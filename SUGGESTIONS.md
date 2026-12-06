@@ -38,3 +38,18 @@ All sixteen (186 to 201) were built in 1.0.4; CONTEXT.md says how.
 208. **Copy a session's changes as a patch.** Review's ⋯ copies or saves the changes as a `git diff` patch, to paste into a chat or apply elsewhere (`coder:export` with a `patch` format, `CodeWorkspace.tsx`).
 209. **Terra Code on a schedule.** Like Briefs, but for a project: "every morning, run the tests and tell me what broke", starting a session that waits under Needs you with its findings and never changes files without asking (`briefs.ts`'s scheduler, `SessionsBoard.tsx`).
 210. **The reading list keeps a copy.** Saving to the reading list also keeps a readable copy, so it opens on a train or after the page changes, with "Open the live page" at the top (`readingList.ts`, `savePage.ts`, `ReadingPage.tsx`).
+
+## Refinements of what's already built (brainstormed 6 December 2026)
+
+Each one improves a feature scTerra already has; none needs a new service.
+
+211. **What each tab costs.** A tab's hover card shows how much memory it's using, and Memory Saver sleeps the heaviest idle tabs first instead of only the oldest (`memorySaver.ts`, `TabManager.sleepOldest`, `app.getAppMetrics()` by the tab's process, `Tab.tsx`'s hover card).
+212. **The address bar learns your picks.** Typing "gh" and choosing the same suggestion a few times makes it the first one for "gh", kept on this computer (`packages/shared/src/omnibox.ts` ranking, a small typed-to-picked table).
+213. **Permissions that forget themselves.** Camera, microphone, location and notification grants for a site you haven't opened in 90 days are taken back, with a line in the padlock saying so, as Chrome does (`permissions.ts`, the site's last visit from history).
+214. **Time on each site.** History's day view says how long each site was the tab in front that day, counted and kept on this computer only (`HistoryPage.tsx`, `TabManager`'s active time).
+215. **Downloads that learn a folder.** After two files from one site, or of one kind, are moved to the same folder, the panel offers "Always save these here", which makes a download rule (`DownloadsPanel.tsx`, `downloadRules.ts`).
+216. **Pause and resume everything.** The downloads panel's header gets Pause all and Resume all, and shows what's left to fetch in total (`DownloadsPanel.tsx`, `downloads.ts`).
+217. **Changes marked on the watched page.** Opening a page whose watch fired scrolls to the new text and marks it, as Read aloud marks its sentence, using the added lines the watch already works out (`pageWatch.ts`'s `diffWatchText`, a CSS highlight like `READ_ALOUD_CSS`).
+218. **Side groups that fold themselves.** An option to fold every side-tab group except the one holding the tab in front, so long lists stay short (`VerticalTabs.tsx`, `TabGroupHeader.tsx`, a setting).
+219. **Sort a bookmarks folder.** A folder's menu offers Sort by name and Sort by date added, once, not as a mode that fights dragging (`BookmarksPage.tsx`, the bookmarks repo).
+220. **How the focus session went.** When a focus or study session ends, its note says how long it ran and how many blocked sites it turned away (`focusTimer.ts`, a count kept by `blocker.ts`).

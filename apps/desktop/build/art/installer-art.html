@@ -1,8 +1,16 @@
 <!doctype html>
 <!--
-  The installers' pictures: the Windows installer's side panel and header, and the Mac disk image's
-  window. scripts/installer-art.cjs renders each piece (?piece=sidebar, header, dmg) and saves it in
-  build/. Drawn from the app icon (a lit horizon over dotted land) and theme.html's greys and teal.
+  The installers' pictures. scripts/installer-art.cjs renders this page and saves what it draws:
+
+  ?piece=setup&theme=light|dark  The Windows setup window's buttons, link and check, each normal and
+                                 under the pointer, laid out in a column. The script crops each one at
+                                 every screen scale and saves build/setup/<theme>-<scale>/<name>.png.
+                                 Words that change (titles, rows, the folder) are drawn by the setup
+                                 itself in Geist, so only what has a shape is a picture here.
+  ?piece=dmg                     The Mac disk image's window.
+
+  Colours and sizes are theme.html's (packages/ui/src/tokens.css): white or #121212, near-black primary
+  buttons at 40 px, a 1 px ring on secondary ones, 6 px corners, teal only for links and the check.
 -->
 <html lang="en">
   <head>
@@ -20,34 +28,109 @@
       }
       html,
       body {
-        background: transparent;
         overflow: hidden;
         font-family: 'Geist', system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
       }
+      [data-theme='light'] {
+        --surface: #ffffff;
+        --hover: #f3f3f3;
+        --border: #e4e4e4;
+        --text: #111111;
+        --faint: #737373;
+        --primary: #111111;
+        --primary-hover: #353535;
+        --on-primary: #ffffff;
+        --accent: #1ea2a8;
+        --accent-hover: #008c93;
+      }
+      [data-theme='dark'] {
+        --surface: #121212;
+        --hover: #232323;
+        --border: #2e2e2e;
+        --text: #f2f2f2;
+        --faint: #959595;
+        --primary: #f2f2f2;
+        --primary-hover: #d0d0d0;
+        --on-primary: #121212;
+        --accent: #3fb8be;
+        --accent-hover: #56ccd2;
+      }
+      body {
+        background: var(--surface);
+        color: var(--text);
+      }
+      /* Every piece sits on a 4 px grid, so it stays whole pixels at 125 and 175%. */
+      #sheet {
+        position: absolute;
+        left: 0;
+        top: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 8px;
+      }
       .piece {
-        position: relative;
-        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        white-space: nowrap;
       }
-      /* The dark panel, as the icon's sky. */
-      .night {
-        background: linear-gradient(180deg, #0c1112 0%, #0a1416 62%, #08181b 100%);
-        color: #f2f2f2;
-      }
-      .word {
-        font-weight: 600;
-        letter-spacing: -0.025em;
-      }
-      .line {
-        color: #8d9c9e;
+      .button {
+        height: 40px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
         letter-spacing: -0.005em;
       }
-      svg {
-        position: absolute;
-        display: block;
+      .primary {
+        background: var(--primary);
+        color: var(--on-primary);
       }
-      /* Mac disk image: theme.html's white page, hairlines and faint words. */
+      .primary.hover {
+        background: var(--primary-hover);
+      }
+      .secondary {
+        background: var(--surface);
+        box-shadow: inset 0 0 0 1px var(--border);
+        color: var(--text);
+      }
+      .secondary.hover {
+        background: var(--hover);
+      }
+      .close {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        color: var(--faint);
+      }
+      .close.hover {
+        background: var(--hover);
+        color: var(--text);
+      }
+      .link {
+        height: 20px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--accent);
+      }
+      .link.hover {
+        color: var(--accent-hover);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .check {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: var(--surface);
+      }
       .paper {
+        position: relative;
+        overflow: hidden;
         background: #ffffff;
         color: #111111;
       }
@@ -66,80 +149,61 @@
         font-size: 12.5px;
         color: #6b6b6b;
       }
+      svg {
+        display: block;
+      }
     </style>
   </head>
   <body>
     <div id="root"></div>
     <script>
-      const piece = new URLSearchParams(location.search).get('piece') || 'sidebar'
+      const query = new URLSearchParams(location.search)
+      const piece = query.get('piece') || 'setup'
       const root = document.getElementById('root')
 
-      /**
-       * The icon's horizon: a planet's lit edge with dotted land under it. `cx`, `cy` and `r` place the
-       * planet; only its top shows. Dots are kept where a few soft blobs of land sit, as in the icon.
-       */
-      function horizon(width, height, cx, cy, r, scale = 1) {
-        const lands = [
-          [cx - r * 0.34, cy - r * 0.86, r * 0.2, r * 0.07],
-          [cx + r * 0.2, cy - r * 0.9, r * 0.17, r * 0.05],
-          [cx - r * 0.02, cy - r * 0.78, r * 0.22, r * 0.06],
-          [cx + r * 0.48, cy - r * 0.72, r * 0.16, r * 0.1],
-          [cx - r * 0.62, cy - r * 0.66, r * 0.14, r * 0.12]
-        ]
-        const step = 7 * scale
-        const dots = []
-        for (let y = cy - r; y < height + step; y += step) {
-          for (let x = (Math.round((y - cy) / step) % 2 ? step / 2 : 0); x < width + step; x += step) {
-            const inside = (x - cx) ** 2 + (y - cy) ** 2 < (r - 6 * scale) ** 2
-            const land = lands.some(([lx, ly, rx, ry]) => ((x - lx) / rx) ** 2 + ((y - ly) / ry) ** 2 < 1)
-            if (inside && land) dots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.25 * scale).toFixed(2)}"/>`)
+      /** The setup window's pictures, by the name the setup loads them under. */
+      const SETUP = [
+        { name: 'install', kind: 'primary', text: 'Install' },
+        { name: 'update', kind: 'primary', text: 'Update' },
+        { name: 'open', kind: 'primary', text: 'Open scTerra' },
+        { name: 'remove', kind: 'primary', text: 'Remove' },
+        { name: 'cancel', kind: 'secondary', text: 'Cancel' },
+        { name: 'done', kind: 'secondary', text: 'Close' },
+        { name: 'finish', kind: 'primary', text: 'Close' },
+        { name: 'x', kind: 'close' },
+        { name: 'change', kind: 'link', text: 'Change' },
+        { name: 'check', kind: 'check', still: true }
+      ]
+
+      const cross =
+        '<svg width="14" height="14" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
+      const tick =
+        '<svg width="14" height="14" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+
+      if (piece === 'setup') {
+        document.documentElement.dataset.theme = query.get('theme') === 'dark' ? 'dark' : 'light'
+        const sheet = document.createElement('div')
+        sheet.id = 'sheet'
+        for (const item of SETUP) {
+          for (const hover of item.still ? [false] : [false, true]) {
+            const element = document.createElement('div')
+            element.className = `piece ${item.kind === 'primary' || item.kind === 'secondary' ? 'button ' : ''}${item.kind}${hover ? ' hover' : ''}`
+            element.dataset.name = hover ? `${item.name}-hover` : item.name
+            if (item.kind === 'close') element.innerHTML = cross
+            else if (item.kind === 'check') element.innerHTML = tick
+            else element.textContent = item.text
+            sheet.append(element)
           }
         }
-        return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="left:0;top:0">
-          <defs>
-            <radialGradient id="haze" cx="${cx}" cy="${cy - r}" r="${r * 0.9}" gradientUnits="userSpaceOnUse">
-              <stop offset="0" stop-color="#2fa3a8" stop-opacity="0.34"/>
-              <stop offset="0.55" stop-color="#2fa3a8" stop-opacity="0.08"/>
-              <stop offset="1" stop-color="#2fa3a8" stop-opacity="0"/>
-            </radialGradient>
-            <linearGradient id="ground" x1="0" y1="${cy - r}" x2="0" y2="${height}" gradientUnits="userSpaceOnUse">
-              <stop offset="0" stop-color="#0f2a2e"/>
-              <stop offset="1" stop-color="#0a1c1f"/>
-            </linearGradient>
-            <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="${3 * scale}"/>
-            </filter>
-          </defs>
-          <rect width="${width}" height="${height}" fill="url(#haze)"/>
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#ground)"/>
-          <g fill="#4f9ba1" fill-opacity="0.75">${dots.join('')}</g>
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#5cc4c9" stroke-width="${3 * scale}" stroke-opacity="0.55" filter="url(#glow)"/>
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#9fe3e6" stroke-width="${1.2 * scale}"/>
-        </svg>`
-      }
-
-      if (piece === 'sidebar') {
-        // MUI's welcome and finish pages: 164 by 314.
-        root.innerHTML = `<div class="piece night" style="width:164px;height:314px">
-          ${horizon(164, 314, 82, 520, 300)}
-          <div style="position:absolute;left:20px;top:26px">
-            <div class="word" style="font-size:21px">scTerra</div>
-            <div class="line" style="font-size:11.5px;margin-top:4px">Browse the World</div>
-          </div>
-        </div>`
-      } else if (piece === 'header') {
-        // MUI's inner pages: 150 by 57, at the right of a white header.
-        root.innerHTML = `<div class="piece" style="width:150px;height:57px;background:#fff">
-          <img src="../icons/128x128.png" alt="" style="position:absolute;right:10px;top:8px;width:41px;height:41px" />
-        </div>`
+        root.append(sheet)
       } else if (piece === 'dmg') {
         // The Mac disk image's Finder window, 540 by 380. The icons sit at (140, 196) and (400, 196).
-        root.innerHTML = `<div class="piece paper" style="width:540px;height:380px">
+        root.innerHTML = `<div class="paper" style="width:540px;height:380px">
           <div style="position:absolute;left:40px;top:34px">
             <div class="eye">Install scTerra</div>
             <div class="title">Drag scTerra into Applications</div>
           </div>
-          <svg width="540" height="380" style="left:0;top:0">
+          <svg width="540" height="380" style="position:absolute;left:0;top:0">
             <line x1="214" y1="196" x2="318" y2="196" stroke="#cfcfcf" stroke-width="1.5" stroke-dasharray="3 5" stroke-linecap="round"/>
             <path d="M318 189 L327 196 L318 203" fill="none" stroke="#2fa3a8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
@@ -149,7 +213,24 @@
           </div>
         </div>`
       }
-      document.fonts.ready.then(() => document.body.setAttribute('data-ready', ''))
+
+      document.fonts.ready.then(() => {
+        // A button is as wide as its words plus 20 px a side, rounded up to the 4 px grid. Both states
+        // of one button share the width, so swapping them under the pointer doesn't shift anything.
+        const widths = {}
+        for (const element of document.querySelectorAll('.button, .link')) {
+          const name = element.dataset.name.replace(/-hover$/, '')
+          const padding = element.classList.contains('link') ? 0 : 40
+          const range = document.createRange()
+          range.selectNodeContents(element)
+          const words = range.getBoundingClientRect().width
+          widths[name] = Math.max(widths[name] ?? 0, Math.ceil((words + padding) / 4) * 4, element.classList.contains('link') ? 0 : 88)
+        }
+        for (const element of document.querySelectorAll('.button, .link')) {
+          element.style.width = `${widths[element.dataset.name.replace(/-hover$/, '')]}px`
+        }
+        document.body.setAttribute('data-ready', '')
+      })
     </script>
   </body>
 </html>

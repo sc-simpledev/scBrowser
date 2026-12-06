@@ -42,6 +42,15 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.0.7',
+    date: '2026-12-06',
+    items: [
+      'On Windows, setup is scTerra’s own window from start to finish, in place of the Windows wizard: one page that says where it goes (with Change), a thin bar while it installs, and Open scTerra at the end. It follows Windows’ light or dark setting and stays sharp at any display scale, and removing scTerra uses the same window.',
+      'On Linux, the AppImage’s install window has the same plain look: where it comes from and goes, what it adds, and Install. Enter installs and Escape is Not now.',
+      'The page’s right-click menu is shorter: Hide part of this page, Change how it looks with AI and Forget this site are together under This site.'
+    ]
+  },
+  {
     version: '1.0.6',
     date: '2026-12-06',
     items: [

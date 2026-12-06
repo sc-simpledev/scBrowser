@@ -48,12 +48,11 @@ win:
   executableName: scTerra
 nsis:
   oneClick: false
-  allowToChangeInstallationDirectory: true
+  # The folder is chosen on the setup's own first page (Change), not on the wizard's folder page.
+  allowToChangeInstallationDirectory: false
   perMachine: false
-  # The installer's own look: build/installer.nsh has its words; the pictures are drawn from
-  # build/art/installer-art.html by scripts/installer-art.cjs.
-  installerSidebar: build/installerSidebar.bmp
-  installerHeader: build/installerHeader.bmp
+  # scTerra's own setup window, drawn by build/installer.nsh instead of the Windows wizard. Its fonts
+  # and pictures are in build/setup (scripts/installer-art.cjs renders the pictures).
   include: build/installer.nsh
 mac:
   # The zip is what updates are checked against, and one is built on each kind of Mac.

@@ -46,7 +46,7 @@ async function startAsAppImage(theme: 'light' | 'dark' = 'light') {
   })
   const window = await app.firstWindow()
   await expect(window).toHaveURL(/installer\.html/)
-  await window.getByRole('heading', { name: 'Put scTerra in your apps' }).waitFor()
+  await window.getByRole('heading', { name: 'Install scTerra' }).waitFor()
   return { home, appImage, window }
 }
 

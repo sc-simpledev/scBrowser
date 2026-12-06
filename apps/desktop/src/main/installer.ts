@@ -53,7 +53,7 @@ export async function offerInstall(kv: KeyValueRepo, argv: string[]): Promise<In
   }
 
   const window = new BrowserWindow({
-    width: 680,
+    width: 640,
     height: 440,
     useContentSize: true,
     resizable: false,

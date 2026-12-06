@@ -235,10 +235,14 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
           { type: 'separator' },
           { label: 'Watched pages…', click: () => actions.openPage('watching') }
         ] },
-        { label: 'Hide part of this page…', click: actions.hidePart },
-        { label: 'Change how this site looks with AI…', click: actions.tweakSiteHelp },
-        ...(actions.hasHiddenParts(params.pageURL) ? [{ label: 'Show hidden parts again', click: actions.showHiddenParts }] : []),
-        { label: 'Forget this site…', click: actions.forgetSite }
+        // What changes the site itself, together, so the menu stays short.
+        { label: 'This site', submenu: [
+          { label: 'Hide part of this page…', click: actions.hidePart },
+          ...(actions.hasHiddenParts(params.pageURL) ? [{ label: 'Show hidden parts again', click: actions.showHiddenParts }] : []),
+          { label: 'Change how it looks with AI…', click: actions.tweakSiteHelp },
+          { type: 'separator' },
+          { label: 'Forget this site…', click: actions.forgetSite }
+        ] }
       ])
     }
     if (sourcePage) {
