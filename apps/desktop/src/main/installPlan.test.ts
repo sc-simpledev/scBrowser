@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { desktopEntry, desktopExecArg, homeRelative, type InstallerProgress } from '@scbrowser/shared'
 import { install, installError, installPaths, installTarget, isInstalled, menuEntryPath } from './installPlan'
 
-describe('installing the AppImage', () => {
+// The AppImage is Linux only, and these use its paths and file modes.
+describe.skipIf(process.platform === 'win32')('installing the AppImage', () => {
   it('writes paths under the home folder with ~', () => {
     expect(homeRelative('/home/sam/Applications/scTerra.AppImage', '/home/sam')).toBe('~/Applications/scTerra.AppImage')
     expect(homeRelative('/home/sam', '/home/sam/')).toBe('~')

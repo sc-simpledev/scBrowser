@@ -333,6 +333,8 @@ test('the chat uses MCP tools after asking, looks at the page, and a sent messag
     await go(h, site.url('/shop'))
     await h.chrome.getByRole('button', { name: 'Assistant' }).click()
     const sidePanel = h.chrome.getByRole('complementary', { name: 'Assistant' })
+    // Asked before the shop has loaded, there's no page yet to send (as on a slow CI runner).
+    await expect(sidePanel.getByRole('button', { name: 'Shop: page text goes with your message' })).toBeVisible()
     mock!.toolQueue.push(['{}'])
     mock!.toolNames.push('look_at_page')
     mock!.queue.push('A desk lamp for $20.')
