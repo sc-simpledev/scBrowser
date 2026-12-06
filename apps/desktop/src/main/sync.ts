@@ -94,6 +94,8 @@ const DEVICES_KEY = 'sync:devices'
  */
 export class SyncService {
   private running = false
+  /** The sync under way, which a second `run()` waits for rather than returning before it lands. */
+  private inFlight: Promise<SyncStatus> | null = null
   private error: string | null = null
   private stopped = false
 
@@ -170,9 +172,17 @@ export class SyncService {
     this.stopped = true
   }
 
-  async run(): Promise<SyncStatus> {
+  run(): Promise<SyncStatus> {
+    if (this.inFlight) return this.inFlight
     const config = this.config
-    if (!config || this.running) return this.status()
+    if (!config) return Promise.resolve(this.status())
+    this.inFlight = this.runOnce(config).finally(() => {
+      this.inFlight = null
+    })
+    return this.inFlight
+  }
+
+  private async runOnce(config: SyncConfig): Promise<SyncStatus> {
     this.running = true
     try {
       const key = Buffer.from(await this.deps.vault.decrypt(config.key), 'base64')

@@ -138,7 +138,7 @@ describe('SyncService', () => {
     expect(targets.map((target) => target.name)).toEqual(['Desktop'])
     expect(two.sync.devices().map((target) => target.name)).toEqual(['Laptop'])
     one.sync.sendTab(targets[0]!.id, 'https://recipe.example/', 'Soup')
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    // sendTab starts a sync of its own; this one waits for it rather than returning before it lands.
     await one.sync.run()
     await two.sync.run()
     expect(two.opened.map((tab) => [tab.url, tab.from])).toEqual([['https://recipe.example/', 'Laptop']])

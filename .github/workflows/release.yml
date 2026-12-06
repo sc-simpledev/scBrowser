@@ -21,8 +21,15 @@ jobs:
       - name: The tag matches the app's version
         run: test "v$(node -p "require('./apps/desktop/package.json').version")" = "$GITHUB_REF_NAME"
       # Made once, here: builds that each made their own split the files between two releases.
+      # A draft left by a failed run of the same tag is used again (the builds overwrite its files),
+      # so moving the tag to a fix needs no release deleted. A published one still stops this.
       - name: Create the draft release
-        run: gh release create "$GITHUB_REF_NAME" --repo sc-simpledev/scTerra --draft --title "${GITHUB_REF_NAME#v}" --notes ""
+        run: |
+          if [ "$(gh release view "$GITHUB_REF_NAME" --repo sc-simpledev/scTerra --json isDraft --jq .isDraft 2>/dev/null)" = "true" ]; then
+            echo "Using the draft left by an earlier run of $GITHUB_REF_NAME."
+          else
+            gh release create "$GITHUB_REF_NAME" --repo sc-simpledev/scTerra --draft --title "${GITHUB_REF_NAME#v}" --notes ""
+          fi
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
   build:
