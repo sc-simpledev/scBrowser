@@ -620,7 +620,8 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   vpnMethod: (v) => v === 'proxy' || v === 'tun',
   vpnAutoConnect: (v) => typeof v === 'boolean',
   vpnFailover: (v) => typeof v === 'boolean',
-  secureDns: (v) => typeof v === 'string' && v in SECURE_DNS,
+  // Own keys only: `in` would also take 'constructor' and 'toString'.
+  secureDns: (v) => typeof v === 'string' && Object.hasOwn(SECURE_DNS, v),
   aiMemory: (v) => typeof v === 'boolean',
   replyStyle: (v) => REPLY_STYLES.some((style) => style.id === v),
   assistantStatusLine: (v) => typeof v === 'boolean',

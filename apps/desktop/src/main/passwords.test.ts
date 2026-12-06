@@ -54,6 +54,22 @@ describe('PasswordVault without a master password', () => {
     expect(again.reveal(id)).toBe('hunter2-secret')
   }, 60_000)
 
+  it('keeps the master password working when the keychain refuses to take over', async () => {
+    const db = new DatabaseSync(':memory:')
+    migrate(db)
+    const kv = new KeyValueRepo(db)
+    const broken = { ...keychain, encrypt: async () => Promise.reject(new Error("This system can't store this securely yet.")) }
+    const make = () => new PasswordVault({ kv, available: true, device: broken, lockMinutes: () => 0, onChange: () => undefined })
+    const vault = make()
+    await vault.create(MASTER)
+    await expect(vault.removeMaster(MASTER)).rejects.toThrow()
+    // Still open, and what's saved now must still open with the master password.
+    const id = vault.saveEntry({ url: 'https://example.com', username: 'sam', password: 'hunter2-secret', note: '' })
+    const reopened = make()
+    expect(await reopened.unlock(MASTER)).toBe(true)
+    expect(reopened.reveal(id)).toBe('hunter2-secret')
+  }, 60_000)
+
   it('marks weak and reused passwords', async () => {
     const db = new DatabaseSync(':memory:')
     migrate(db)

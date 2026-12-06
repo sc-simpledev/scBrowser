@@ -50,7 +50,8 @@ export function Favicon({ url, pageUrl, isLoading, small = false }: FaviconProps
     )
   }
   const Internal = /^sc:\/\/(\w+)/.exec(pageUrl)?.[1]
-  const Icon = Internal ? INTERNAL_ICONS[Internal] : undefined
+  // Own keys only: sc://constructor would otherwise draw Object as a component and take the whole bar down.
+  const Icon = Internal && Object.hasOwn(INTERNAL_ICONS, Internal) ? INTERNAL_ICONS[Internal] : undefined
   // Anything of scTerra's own always has something to show, and source views have no icon of their own.
   const Own = Icon ?? (Internal ? AppWindow : pageUrl.startsWith('view-source:') ? CodeXml : undefined)
   if (Own) return <Own aria-hidden size={small ? 12 : 14} strokeWidth={1.75} className="shrink-0 text-text-muted" />

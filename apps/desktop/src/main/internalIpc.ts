@@ -264,7 +264,8 @@ export function registerInternalIpc(services: InternalServices): () => void {
       settings.set(patch)
       return Object.keys(patch).length
     },
-    'history:list': (query, limit, offset) => history.list(text(query, 1024), Math.min(int(limit), 500), int(offset)),
+    // SQLite reads a negative limit as no limit at all.
+    'history:list': (query, limit, offset) => history.list(text(query, 1024), Math.min(Math.max(int(limit), 0), 500), Math.max(int(offset), 0)),
     'history:delete': (url) => history.delete(text(url)),
     'history:clear': () => history.clear(),
     'data:clear': async (range, kinds) => {
@@ -1125,7 +1126,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
       const address = caller && pdfSource(caller)
       if (address) {
         allowBasicPdf(address)
-        void caller!.loadURL(address)
+        void caller!.loadURL(address).catch(() => undefined)
       }
     }
   }

@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { cx } from '@scbrowser/ui'
 import type { TabState } from '@scbrowser/shared'
+import { isComposing } from '../shared/composing'
 import { useApp } from '../state/app'
 import { Favicon } from './Favicon'
 
@@ -21,19 +22,25 @@ export function toggleGroup(name: string) {
  */
 export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: TabState[]; layout: 'vertical' | 'horizontal' }) {
   const collapsed = useApp((s) => s.settings.collapsedTabGroups.includes(name))
-  const colour = useApp((s) => s.settings.tabGroupColours[name])
+  // Own keys only: a group called "constructor" would otherwise find one on every object.
+  const colour = useApp((s) => (Object.hasOwn(s.settings.tabGroupColours, name) ? s.settings.tabGroupColours[name] : undefined))
   const count = tabs.length
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(name)
   // A double-click renames, so a single click waits a moment before folding.
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Enter or Escape takes the box away, and its blur can follow: only the first of them counts.
+  const finished = useRef(false)
 
   const startRename = () => {
     clearTimeout(pending.current)
+    finished.current = false
     setDraft(name)
     setEditing(true)
   }
   const finish = (save: boolean) => {
+    if (finished.current) return
+    finished.current = true
     setEditing(false)
     if (save && draft.trim() && draft.trim() !== name) void window.scb.invoke('tabs:rename-group', name, draft.trim())
   }
@@ -49,6 +56,7 @@ export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: Tab
         onFocus={(e) => e.target.select()}
         onBlur={() => finish(true)}
         onKeyDown={(e) => {
+          if (isComposing(e)) return
           if (e.key === 'Enter') finish(true)
           if (e.key === 'Escape') finish(false)
         }}

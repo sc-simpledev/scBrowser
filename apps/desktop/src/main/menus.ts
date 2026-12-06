@@ -33,6 +33,17 @@ export function attachPageMenu(
   })
 }
 
+/**
+ * A menu's rows that can't be used just now are left out rather than greyed, so the tab and More
+ * menus only offer what works (Sleep tab on the open tab, Close other tabs with one tab, and so on).
+ * Separators left at either end or doubled up go with them. Rows inside submenus are kept, as there
+ * a greyed row can be the only explanation, such as "No notifications from sites yet".
+ */
+export function withoutGreyed(template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
+  const kept = template.filter((item) => item.type === 'separator' || item.enabled !== false)
+  return kept.filter((item, index) => item.type !== 'separator' || (index > 0 && index < kept.length - 1 && kept[index - 1]!.type !== 'separator'))
+}
+
 /** The usual language first, which also takes a translated page back to the original. */
 function translateRows(actions: BrowserActions): MenuItemConstructorOptions[] {
   const usual = actions.translateLanguage()
@@ -78,8 +89,10 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
     ])
   }
   if (params.mediaType === 'image' && params.srcURL) {
+    // A website can name one of scTerra's own pages as a picture's address, which mustn't open from it.
+    const opens = !/^sc:/i.test(params.srcURL) || /^sc:/i.test(params.pageURL)
     groups.push([
-      { label: 'Open image in new tab', click: () => openInTab(params.srcURL) },
+      ...(opens ? [{ label: 'Open image in new tab', click: () => openInTab(params.srcURL) }] : []),
       { label: 'Save image as…', click: () => contents.downloadURL(params.srcURL) },
       { label: 'Copy image', click: () => contents.copyImageAt(params.x, params.y) },
       { label: 'Copy image address', click: () => clipboard.writeText(params.srcURL) },
@@ -265,7 +278,7 @@ export function popupTabMenu(id: TabId, actions: BrowserActions, window: BaseWin
   const { splitIds, activeId, tabs: open } = tabs.snapshot()
   const tab = open.find((other) => other.id === id)
   const web = !!tab && /^https?:/i.test(tab.url)
-  Menu.buildFromTemplate([
+  Menu.buildFromTemplate(withoutGreyed([
     { label: 'New tab', accelerator: keyFor('new-tab'), registerAccelerator: false, click: () => tabs.create() },
     { label: 'Reload', accelerator: keyFor('reload'), registerAccelerator: false, click: () => tabs.reload(id) },
     ...(web
@@ -365,7 +378,7 @@ export function popupTabMenu(id: TabId, actions: BrowserActions, window: BaseWin
     ...closedTabRows(tabs),
     { label: 'Search tabs', accelerator: keyFor('search-tabs'), click: actions.searchTabs },
     ...closedGroupRows(actions)
-  ]).popup({ window })
+  ])).popup({ window })
 }
 
 /** For several tabs picked with Ctrl or Shift: what can be done to all of them at once. */
@@ -579,7 +592,7 @@ export function popupAppMenu(actions: BrowserActions, bookmarksBarAlways: boolea
       ]
     : []
   const onPage = !!active && /^https?:/i.test(effectiveUrl(active.url))
-  Menu.buildFromTemplate([
+  Menu.buildFromTemplate(withoutGreyed([
     ...updateRow,
     ...spareRows,
     { label: 'New tab', accelerator: keyFor('new-tab'), click: () => tabs.create() },
@@ -663,5 +676,5 @@ export function popupAppMenu(actions: BrowserActions, bookmarksBarAlways: boolea
     { type: 'separator' },
     { label: 'Settings', accelerator: keyFor('settings'), click: () => actions.openPage('settings') },
     { label: 'Quit', accelerator: keyFor('quit'), click: actions.quit }
-  ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+  ])).popup({ window, x: Math.round(x), y: Math.round(y) })
 }

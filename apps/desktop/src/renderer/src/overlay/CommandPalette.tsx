@@ -2,6 +2,7 @@ import { Search } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { cx } from '@scbrowser/ui'
 import { comboLabel, matchPalette, PALETTE_POPUP, shortcutLabel } from '@scbrowser/shared'
+import { isComposing } from '../shared/composing'
 
 const ROW_HEIGHT = 36
 
@@ -52,6 +53,7 @@ export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: numb
           setSelected(0)
         }}
         onKeyDown={(e) => {
+          if (isComposing(e)) return
           if (e.key === 'Escape') close()
           if (e.key === 'Enter') run(commands[selected]?.id)
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

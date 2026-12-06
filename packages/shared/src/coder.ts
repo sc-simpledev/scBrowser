@@ -762,7 +762,11 @@ const OPERATORS = /[;&|<>`\n\r]|\$\(|\$\{/
 /** Commands that only look, which never need asking about. Anything with an operator or redirect is out. */
 const SAFE_COMMANDS: RegExp[] = [
   /^(ls|pwd|tree|wc|head|tail|cat|file|stat|du|df|which|whoami|date|uname|printenv)(\s|$)/,
-  /^git (status|diff|log|show|branch|remote -v|rev-parse|blame|ls-files|describe|shortlog)(\s|$)/,
+  /^git (status|diff|log|show|rev-parse|blame|ls-files|describe|shortlog)(\s|$)/,
+  // Only listing: given a name, these make, rename or delete branches and remotes (`git branch -D x`,
+  // `git remote -v set-url origin …`).
+  /^git branch(\s+(-[arv]+|--(all|remotes|list|verbose|show-current)))*$/,
+  /^git remote(\s+(-v|--verbose))?$/,
   /^(grep|egrep|fgrep)\s/,
   /^(node|npm|pnpm|yarn|bun|deno|python3?|pip3?|cargo|rustc|go|java|ruby|php|dotnet|gcc|clang|make|tsc)\s+(-v|--version|version)$/,
   /^(npm|pnpm|yarn) (ls|list|outdated|why)(\s|$)/
@@ -771,10 +775,16 @@ const SAFE_COMMANDS: RegExp[] = [
 /** Arguments that turn a looking command into one that writes or runs something. */
 const UNSAFE_ARGUMENTS = /(^|\s)(--output|-o\b|--exec|--ext-diff|--textconv|-f\s|--files-from)/
 
+/**
+ * An argument that reaches outside the project: an absolute or home path, a variable, or a step up.
+ * Such a command still runs, but only once the person has seen it (`cat ~/.ssh/id_rsa` mustn't just run).
+ */
+const OUTSIDE_PROJECT = /(^|\s)['"]?(\/|~|\$|[A-Za-z]:[\\/]|\\\\)|(^|[\s/\\'"=])\.\.([\s/\\'"]|$)/
+
 /** Whether a command only reads, so it can run without asking (and in plan mode). */
 export function isSafeCommand(command: string): boolean {
   const text = command.trim()
-  if (!text || OPERATORS.test(text) || UNSAFE_ARGUMENTS.test(text)) return false
+  if (!text || OPERATORS.test(text) || UNSAFE_ARGUMENTS.test(text) || OUTSIDE_PROJECT.test(text)) return false
   return SAFE_COMMANDS.some((pattern) => pattern.test(text))
 }
 

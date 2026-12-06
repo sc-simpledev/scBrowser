@@ -13,6 +13,10 @@ describe('sanitizeSettings', () => {
     expect(sanitizeSettings({ toString: 'x', constructor: 1 })).toEqual({})
     expect(sanitizeSettings(null)).toEqual({})
   })
+  it('takes only real choices for keyed settings, not what every object inherits', () => {
+    expect(sanitizeSettings({ secureDns: 'quad9' })).toEqual({ secureDns: 'quad9' })
+    for (const secureDns of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) expect(sanitizeSettings({ secureDns })).toEqual({})
+  })
 })
 
 describe('sleepMinutes', () => {

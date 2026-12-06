@@ -32,6 +32,13 @@ describe('coder tools', () => {
     expect(await inside(root, 'src/new/b.ts')).toBe(join(await realpath(root), 'src', 'new', 'b.ts'))
   })
 
+  it.skipIf(process.platform === 'win32')('refuses a link to something missing, which a write would follow outside', async () => {
+    await symlink(join(outside, 'not-yet.txt'), join(root, 'dangling.txt'))
+    await symlink(join(outside, 'no-folder'), join(root, 'dangling-dir'))
+    await expect(inside(root, 'dangling.txt')).rejects.toBeInstanceOf(ToolError)
+    await expect(inside(root, 'dangling-dir/file.txt')).rejects.toBeInstanceOf(ToolError)
+  })
+
   it('lists, reads and searches, skipping dependency folders', async () => {
     const list = await listFiles(root, '.')
     expect(list).toContain('src/')

@@ -107,13 +107,21 @@ export class CoderTerminals {
     child.stdout?.on('data', data)
     child.stderr?.on('data', data)
     child.on('error', (error) => send({ id, type: 'data', data: `\r\nCouldn't start the terminal: ${error.message}\r\n` }))
+    // Typing just as the shell exits writes to a closed pipe (EPIPE), which unheard would crash the app.
+    child.stdin?.on('error', () => undefined)
+    const control = child.stdio[3] as NodeJS.WritableStream | null | undefined
+    control?.on('error', () => undefined)
+    // A terminal never outlives the page that opened it.
+    const end = () => this.stop(id)
+    owner.once('destroyed', end)
+    owner.once('did-navigate', end)
     child.on('exit', (code) => {
       this.sessions.delete(id)
+      // Many terminals opened and closed on one page mustn't pile up listeners on it.
+      owner.removeListener('destroyed', end)
+      owner.removeListener('did-navigate', end)
       send({ id, type: 'exit', code })
     })
-    // A terminal never outlives the page that opened it.
-    owner.once('destroyed', () => this.stop(id))
-    owner.once('did-navigate', () => this.stop(id))
     return { id, kind }
   }
 

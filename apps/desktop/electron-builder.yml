@@ -50,6 +50,11 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   perMachine: false
+  # The installer's own look: build/installer.nsh has its words; the pictures are drawn from
+  # build/art/installer-art.html by scripts/installer-art.cjs.
+  installerSidebar: build/installerSidebar.bmp
+  installerHeader: build/installerHeader.bmp
+  include: build/installer.nsh
 mac:
   # The zip is what updates are checked against, and one is built on each kind of Mac.
   target: [dmg, zip]
@@ -62,6 +67,22 @@ mac:
   extendInfo:
     NSCameraUsageDescription: Websites you allow can use your camera.
     NSMicrophoneUsageDescription: Websites you allow can use your microphone.
+# The disk image's window: theme.html's white page with a line from the app to Applications
+# (build/background.png and @2x, drawn with the Windows pictures). Icons are placed by their centres.
+dmg:
+  background: build/background.png
+  window:
+    width: 540
+    height: 380
+  iconSize: 80
+  contents:
+    - x: 140
+      y: 196
+      type: file
+    - x: 400
+      y: 196
+      type: link
+      path: /Applications
 # Only installers go here. The source stays in the private repo.
 publish:
   provider: github

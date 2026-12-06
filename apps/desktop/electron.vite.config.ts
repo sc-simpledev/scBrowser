@@ -59,7 +59,8 @@ export default defineConfig({
           index: resolve(__dirname, 'src/preload/index.ts'),
           overlay: resolve(__dirname, 'src/preload/overlay.ts'),
           internal: resolve(__dirname, 'src/preload/internal.ts'),
-          extensions: resolve(__dirname, 'src/preload/extensions.ts')
+          extensions: resolve(__dirname, 'src/preload/extensions.ts'),
+          installer: resolve(__dirname, 'src/preload/installer.ts')
         }
       }
     }
@@ -73,7 +74,8 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
           overlay: resolve(__dirname, 'src/renderer/overlay.html'),
-          internal: resolve(__dirname, 'src/renderer/internal.html')
+          internal: resolve(__dirname, 'src/renderer/internal.html'),
+          installer: resolve(__dirname, 'src/renderer/installer.html')
         }
       }
     }

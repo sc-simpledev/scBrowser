@@ -131,10 +131,14 @@ function BookmarkRow({ bookmark, groups, path, reload }: { bookmark: Bookmark; g
 }
 
 /** Where a folder can move to: anywhere but inside itself. */
-const folderTargets = (group: BookmarkGroup, groups: BookmarkGroup[]) => {
+export const folderTargets = (group: BookmarkGroup, groups: BookmarkGroup[]) => {
   const tree = folderTree(groups)
-  const self = tree.find((entry) => entry.group.id === group.id)!
-  return tree.filter(({ path }) => path !== self.path && !path.startsWith(`${self.path} / `))
+  // By place in the tree, not by name: two folders can share one, as after importing from two browsers.
+  const at = tree.findIndex((entry) => entry.group.id === group.id)
+  if (at === -1) return tree
+  let end = at + 1
+  while (end < tree.length && tree[end]!.depth > tree[at]!.depth) end++
+  return [...tree.slice(0, at), ...tree.slice(end)]
 }
 
 /** Everything in a folder, however deep. */

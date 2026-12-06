@@ -169,7 +169,8 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
       </button>
       <header className="-mt-3 flex flex-col gap-1">
         <input
-          key={`name-${project.updatedAt}`}
+          // Keyed on its own value, not the project's time, so saving another field doesn't remount this one mid-edit.
+          key={`name-${project.name}`}
           aria-label="Project name"
           defaultValue={project.name}
           maxLength={80}
@@ -178,7 +179,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
           className="-mx-1.5 rounded-md bg-transparent px-1.5 text-xl font-semibold tracking-[-0.03em] outline-none hover:bg-surface-hover focus:bg-field focus:ring-1 focus:ring-border-strong"
         />
         <input
-          key={`description-${project.updatedAt}`}
+          key={`description-${project.description}`}
           aria-label="What it's for"
           defaultValue={project.description}
           placeholder="Add a line about what it’s for"

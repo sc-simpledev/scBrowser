@@ -19,9 +19,12 @@ export async function* readServerEvents(body: ReadableStream<Uint8Array>): Async
     for (;;) {
       const { done, value } = await reader.read()
       buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
-      const lines = buffer.split(/\r\n|\n|\r/)
+      // A chunk ending between the CR and LF of a CRLF keeps its CR, or the LF would read as a blank line
+      // and end the event early.
+      const held = !done && buffer.endsWith('\r')
+      const lines = (held ? buffer.slice(0, -1) : buffer).split(/\r\n|\n|\r/)
       // The last piece may be half a line, unless the stream has ended.
-      buffer = done ? '' : (lines.pop() ?? '')
+      buffer = done ? '' : (lines.pop() ?? '') + (held ? '\r' : '')
       for (const line of done ? [...lines, ''] : lines) {
         const event = takeLine(line)
         if (event !== null) yield event

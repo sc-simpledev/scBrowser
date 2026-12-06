@@ -66,6 +66,30 @@ export function parseResults(html: string): SearchResult[] {
 }
 
 /** Readable text out of a page's HTML, without running it: no scripts, styles, menus or footers. */
+const DROPPED_BLOCKS = ['script', 'style', 'noscript', 'svg', 'template', 'iframe', 'nav', 'footer', 'aside', 'form']
+
+/**
+ * Removes each block of these tags with what's inside. One pass, finding each end with indexOf: a
+ * lazy regex looked to the end of the page for every unclosed tag, so a page of them froze the app.
+ * An unclosed block takes the rest of the page with it, as a browser would read it.
+ */
+export function dropBlocks(html: string, tags: readonly string[]): string {
+  const lower = html.toLowerCase()
+  const open = new RegExp(`<(${tags.join('|')})\\b`, 'gi')
+  let out = ''
+  let from = 0
+  for (let match = open.exec(html); match; match = open.exec(html)) {
+    if (match.index < from) continue
+    out += html.slice(from, match.index) + ' '
+    const close = `</${match[1]!.toLowerCase()}>`
+    const end = lower.indexOf(close, match.index + match[0].length)
+    if (end === -1) return out
+    from = end + close.length
+    open.lastIndex = from
+  }
+  return out + html.slice(from)
+}
+
 export function htmlToText(html: string): { title: string; text: string } {
   const title = stripTags(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '')
   // The whole of <main>, or the page's one <article>. A page of many <article> cards is read as a whole,
@@ -77,8 +101,7 @@ export function htmlToText(html: string): { title: string; text: string } {
     /<body\b[\s\S]*<\/body>/i.exec(html)?.[0] ??
     html
   const text = decodeEntities(
-    body
-      .replace(/<(script|style|noscript|svg|template|iframe|nav|footer|aside|form)\b[\s\S]*?<\/\1>/gi, ' ')
+    dropBlocks(body, DROPPED_BLOCKS)
       // A header holding the headline is the article's own, not the site's banner.
       .replace(/<header\b[\s\S]*?<\/header>/gi, (block) => (/<h1\b/i.test(block) ? block : ' '))
       .replace(/<!--[\s\S]*?-->/g, ' ')

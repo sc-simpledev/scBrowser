@@ -411,11 +411,14 @@ export class TabManager {
     if (!tab) return
     this.setAutoReload(id, null)
 
+    // The other side of split view is already in sight, so it's the one that stays.
+    const partner = this.split?.includes(id) ? this.split.find((side) => side !== id) : undefined
     if (this.split?.includes(id)) this.endSplit()
     const index = this.visible.indexOf(id)
     this.order.splice(this.order.indexOf(id), 1)
     this.tabs.delete(id)
     this.previews.delete(id)
+    this.blockedHosts.delete(id)
     // Its branches move up to where it hung, so the tree keeps its shape.
     for (const other of this.tabs.values()) if (other.state.parentId === id) other.state.parentId = tab.state.parentId ?? null
     if (remember && !isNewTabUrl(tab.state.url)) {
@@ -431,7 +434,7 @@ export class TabManager {
       // Like Firefox/Chrome: focus the tab to the right, else the one to the left.
       // A popup goes back to the page that opened it, like closing a real window does.
       const opener = tab.openerId !== undefined && this.visible.includes(tab.openerId) ? tab.openerId : undefined
-      const next = opener ?? this.visible[index] ?? this.visible[index - 1]
+      const next = partner ?? opener ?? this.visible[index] ?? this.visible[index - 1]
       if (next !== undefined) this.activate(next)
     }
     if (this.order.length === 0 && this.options.closeWhenEmpty()) {
@@ -589,7 +592,12 @@ export class TabManager {
   sleep(id: TabId): boolean {
     const tab = this.tabs.get(id)
     if (!tab?.view || tab.devTools) return false
-    if (this.activeId === id || this.split?.includes(id)) {
+    if (this.split?.includes(id)) {
+      // The other side of split view carries on alone, rather than a neighbour taking over.
+      const other = this.split.find((side) => side !== id)!
+      this.endSplit()
+      if (this.activeId === id) this.activate(other)
+    } else if (this.activeId === id) {
       const visible = this.visible
       const index = visible.indexOf(id)
       const next = visible[index + 1] ?? visible[index - 1]
@@ -1089,7 +1097,8 @@ export class TabManager {
     this.wake(tab)
     const contents = tab.view!.webContents
     this.selfLoads.delete(contents)
-    void contents.loadURL(this.pageFor(contents, target))
+    // A load that fails shows the error page by itself; the promise has nothing more to say.
+    void contents.loadURL(this.pageFor(contents, target)).catch(() => undefined)
     contents.focus()
   }
 
@@ -1131,7 +1140,7 @@ export class TabManager {
     this.personNavigated(id)
     const contents = this.contents(id)
     const url = contents?.getURL() ?? ''
-    if (url.startsWith(ERROR_PAGE_URL)) void contents?.loadURL(effectiveUrl(url))
+    if (url.startsWith(ERROR_PAGE_URL)) void contents?.loadURL(effectiveUrl(url)).catch(() => undefined)
     else if (ignoreCache) contents?.reloadIgnoringCache()
     else contents?.reload()
   }
@@ -1140,7 +1149,7 @@ export class TabManager {
   exitReader(id: TabId): void {
     const contents = this.contents(id)
     const url = contents?.getURL() ?? ''
-    if (isReaderUrl(url)) void contents?.loadURL(effectiveUrl(url))
+    if (isReaderUrl(url)) void contents?.loadURL(effectiveUrl(url)).catch(() => undefined)
   }
 
   stop(id: TabId): void {
@@ -1523,7 +1532,8 @@ export class TabManager {
       const inPopupPair = tab.openerId !== undefined || [...this.tabs.values()].some((other) => other.openerId === state.id)
       if (inPopupPair) continue
       archived.push({ ...this.toSaved(tab), lastActiveAt: tab.lastActiveAt })
-      this.close(state.id)
+      // Kept in the archive, so it doesn't push the tabs the person closed out of Reopen closed tab.
+      this.close(state.id, { remember: false })
     }
     return archived
   }
@@ -1563,6 +1573,7 @@ export class TabManager {
   }
 
   destroy(): void {
+    for (const id of [...this.autoReloads.keys()]) this.setAutoReload(id, null)
     for (const tab of this.tabs.values()) this.destroyView(tab)
     this.tabs.clear()
     this.order = []
@@ -1869,7 +1880,7 @@ export class TabManager {
     contents.on('dom-ready', () => this.options.onDomReady?.(contents))
     contents.on('did-finish-load', () => this.options.onPageLoaded(contents))
     contents.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
-      if (isMainFrame && code !== ABORTED && code !== BLOCKED_BY_CLIENT && !isInternal(url)) void contents.loadURL(this.options.errorUrl(url, description))
+      if (isMainFrame && code !== ABORTED && code !== BLOCKED_BY_CLIENT && !isInternal(url)) void contents.loadURL(this.options.errorUrl(url, description)).catch(() => undefined)
     })
     contents.on('render-process-gone', (_e, { reason }) => {
       if (reason === 'clean-exit') return

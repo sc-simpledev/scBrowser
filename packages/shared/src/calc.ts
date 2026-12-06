@@ -130,8 +130,9 @@ function parse(tokens: Token[]): number | null {
       return value
     }
     if (token.type === 'name') {
-      if (token.value in CONSTANTS) return CONSTANTS[token.value]!
-      const fn = FUNCTIONS[token.value]
+      // Own keys only, or `constructor` would be read as a number or a function.
+      if (Object.hasOwn(CONSTANTS, token.value)) return CONSTANTS[token.value]!
+      const fn = Object.hasOwn(FUNCTIONS, token.value) ? FUNCTIONS[token.value] : undefined
       if (!fn) return null
       const arg = isOp('(') ? atom() : power()
       return arg === null ? null : fn(arg)
@@ -155,7 +156,7 @@ export function calculate(raw: string): number | null {
   const tokens = tokenize(input.replace(/(\d),(?=\d{3}(?!\d))/g, '$1'))
   if (!tokens || tokens.length < 2) return null
   const working =
-    tokens.some((t) => (t.type === 'op' && t.value !== '(' && t.value !== ')') || (t.type === 'name' && t.value in FUNCTIONS)) ||
+    tokens.some((t) => (t.type === 'op' && t.value !== '(' && t.value !== ')') || (t.type === 'name' && Object.hasOwn(FUNCTIONS, t.value))) ||
     // A number written against a constant, like 2pi.
     (tokens.some((t) => t.type === 'num') && tokens.some((t) => t.type === 'name'))
   if (!working) return null

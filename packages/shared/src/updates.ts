@@ -42,6 +42,21 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.0.5',
+    date: '2026-12-06',
+    items: [
+      'A new installer look on every system: on Windows, the installer has scTerra’s own pictures and plain words from start to finish; on a Mac, the disk image shows where to drag it.',
+      'On Linux, the AppImage offers to install itself the first time it runs: it moves to ~/Applications, joins your apps menu with its icon, and opens again from there, where it keeps itself up to date. Not now is remembered.',
+      'New profiles start with the aurora behind the new tab, so a first window isn’t bare. Turn it off in Flags.',
+      'Ctrl D adds the page and opens its bookmark editor, as the star does, instead of quietly removing a bookmark that was already there.',
+      'The tab menu and the More menu leave out what can’t be used just then, rather than showing it greyed.',
+      'Typing Japanese, Chinese or Korean in the address bar, tab search, the palette or find no longer sends half a word when Enter picks the characters.',
+      'A bug sweep across the app: split view keeps its other side when a tab sleeps or closes, the vault can’t be left with a lost key if the system keyring refuses one, a window saved on an unplugged screen opens where it can be reached, a project chat no longer mixes two replies, Terra Code’s Carry on in a copy sends new messages to the copy, notes typed just before closing a new tab are kept, and more.',
+      'Terra Code asks before commands that read outside the project or delete branches, and a link pointing out of the project can no longer be written through.',
+      'Polish from screenshots of every menu: one quiet list of widgets in the new tab’s Customise panel, the padlock’s two “Forget this site” controls told apart, and a workspace’s schedule days shown faintly until it’s switched on.'
+    ]
+  },
+  {
     version: '1.0.4',
     date: '2026-12-01',
     items: [

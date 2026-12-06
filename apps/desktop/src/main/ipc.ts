@@ -428,9 +428,11 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'tabs:set-group': (id, name) => tabs.setGroup([id], name === '' ? tabs.freshGroupName() : name),
     'tabs:rename-group': (from, to) => {
       tabs.renameGroup(from, to)
+      const renamed = to.trim().slice(0, 60)
+      // An empty or unchanged name renames nothing, so the fold and colour stay where they are.
+      if (!renamed || renamed === from) return
       // Keeps it folded if it was.
       const { collapsedTabGroups, tabGroupColours } = settings.get()
-      const renamed = to.trim().slice(0, 60)
       if (collapsedTabGroups.includes(from)) settings.set({ collapsedTabGroups: collapsedTabGroups.map((name) => (name === from ? renamed : name)) })
       // And keeps its colour.
       const colour = tabGroupColours[from]

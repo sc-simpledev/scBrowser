@@ -50,7 +50,11 @@ const EXTENSION_LANGUAGES: Record<string, string> = {
   bash: 'shell', sql: 'sql', yml: 'yaml', yaml: 'yaml', toml: 'toml', xml: 'xml', txt: 'text', csv: 'text'
 }
 
-export const languageOf = (name: string): string => EXTENSION_LANGUAGES[name.split('.').at(-1)?.toLowerCase() ?? ''] ?? 'text'
+export const languageOf = (name: string): string => {
+  const extension = name.split('.').at(-1)?.toLowerCase() ?? ''
+  // Own keys only, so `x.constructor` is plain text rather than a function.
+  return Object.hasOwn(EXTENSION_LANGUAGES, extension) ? EXTENSION_LANGUAGES[extension]! : 'text'
+}
 
 /** What the preview can show: a page, a picture, a document, or a script's output. */
 export function previewKind(name: string): 'html' | 'svg' | 'markdown' | 'script' | null {

@@ -66,7 +66,7 @@ export function WorkspaceEditor({ editor, x, y }: { editor: WorkspaceEditorState
           </div>
           <Switch label="Switch to this workspace on a schedule" checked={scheduled} onChange={setScheduled} />
         </div>
-        <div className={cx('flex flex-col gap-2 transition-opacity', !scheduled && 'pointer-events-none opacity-40')} aria-disabled={!scheduled}>
+        <div className={cx('flex flex-col gap-2 transition-opacity', !scheduled && 'pointer-events-none opacity-60')} aria-disabled={!scheduled}>
           <div role="group" aria-label="Days" className="flex gap-1">
             {DAYS.map(([day, letter, full]) => {
               const on = schedule.days.includes(day)
@@ -78,7 +78,12 @@ export function WorkspaceEditor({ editor, x, y }: { editor: WorkspaceEditorState
                   aria-pressed={on}
                   tabIndex={scheduled ? 0 : -1}
                   onClick={() => setSchedule({ ...schedule, days: on ? schedule.days.filter((other) => other !== day) : [...schedule.days, day] })}
-                  className={cx('h-7 flex-1 rounded-md border text-xs font-medium transition-colors', on ? 'border-transparent bg-text text-surface' : 'border-border text-text-muted hover:bg-surface-hover')}
+                  // Filled only while the schedule is on: switched off, chosen days are outlined, as faded
+                  // black blocks read as a control that's stuck rather than one waiting to be used.
+                  className={cx(
+                    'h-7 flex-1 rounded-md border text-xs font-medium transition-colors',
+                    on && scheduled ? 'border-transparent bg-text text-surface' : on ? 'border-border-strong text-text' : 'border-border text-text-faint hover:bg-surface-hover'
+                  )}
                 >
                   {letter}
                 </button>

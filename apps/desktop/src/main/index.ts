@@ -9,7 +9,7 @@ import { primeLoginPath } from './ai/coderTools'
 import { app, Menu, net } from 'electron'
 import { HOSTED_AI_URL } from '@scbrowser/shared'
 import { AiStore } from './ai/store'
-import { applyFlags } from './flags'
+import { applyFlags, seedNewProfileFlags } from './flags'
 import { applyPrivate, isPrivate, seedPrivate, sweepPrivate } from './private'
 import { applyProfile } from './profiles'
 import { handleInternalPages, registerInternalScheme } from './internal/protocol'
@@ -28,6 +28,7 @@ import { createBrowserWindow } from './window'
 import { isSmokeTest, prepareSmokeTest, runSmokeTest } from './smokeTest'
 import { drmStartup } from './drm'
 import { dropDesktopNameAtExit } from './selfLaunch'
+import { offerInstall } from './installer'
 
 /** The app used to be called scDelta, and scBrowser before that. Copy that profile on first launch, leaving the original. */
 function moveLegacyProfile(): void {
@@ -85,6 +86,7 @@ else moveLegacyProfile()
 applyProfile()
 applyPrivate()
 if (process.platform === 'linux') app.setDesktopName('scterra.desktop')
+if (!smokeTest && !isPrivate) seedNewProfileFlags()
 applyFlags()
 registerInternalScheme()
 
@@ -221,6 +223,9 @@ if (headless) {
     app.on('child-process-gone', (_event, { type, reason }) => {
       if (isCrash(reason)) reporter?.record(type === 'GPU' ? 'gpu' : 'utility', reason)
     })
+    // A Linux AppImage that isn't in the apps menu yet asks first, and may start again from its new place.
+    const installer = smokeTest || isPrivate ? null : await offerInstall(kv, process.argv)
+    if (installer?.relaunched) return
     const aiStore = new AiStore(kv)
     if (process.env.SCB_E2E) Object.assign(globalThis, { scbAi: { kv } })
     core = new BrowserCore(
@@ -243,6 +248,7 @@ if (headless) {
     if (code) setTimeout(() => void openCode(code), 1500)
     await drm
     const first = webApp ? core.openWindow({ kind: 'app', urls: [webApp] }) : core.openWindow({ urls: [...urlsFromArgv(process.argv), ...earlyUrls] })
+    installer?.dispose()
     if (smokeTest) runSmokeTest(first)
     if (process.env.SCB_E2E) Object.assign(globalThis, { scbTabs: first.tabs, scbActions: first.actions, scbExtensions: core.extensions, scbSync: core.sync, scbVpn: core.vpn, scbReporter: reporter, scbUpdates: core.updates, scbCore: core })
   })

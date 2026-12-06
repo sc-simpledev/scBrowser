@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { BROWSER_FLAGS } from '@scbrowser/shared'
@@ -19,6 +19,25 @@ export function setFlag(id: string, enabled: boolean): void {
   if (!BROWSER_FLAGS.some((flag) => flag.id === id)) throw new Error('Unknown flag')
   const others = readFlags().filter((flag) => flag !== id)
   writeFileSync(path(), JSON.stringify(enabled ? [...others, id] : others))
+}
+
+/** What a new profile starts with: the aurora behind new tabs, so a first window isn't bare. */
+export const NEW_PROFILE_FLAGS = ['aurora']
+
+/**
+ * A brand new profile (no database yet, no flags chosen) starts with `NEW_PROFILE_FLAGS`. Profiles
+ * that already exist keep whatever they had, even with no flags file. Tests start plain unless asked.
+ */
+export function seedNewProfileFlags(): void {
+  if (process.env.SCB_E2E && !process.env.SCB_E2E_NEW_PROFILE_FLAGS) return
+  const data = app.getPath('userData')
+  if (existsSync(join(data, 'browser.db')) || existsSync(path())) return
+  try {
+    mkdirSync(data, { recursive: true })
+    writeFileSync(path(), JSON.stringify(NEW_PROFILE_FLAGS))
+  } catch (error) {
+    console.error('Could not write the first flags:', error)
+  }
 }
 
 /** Must run before the app is ready. */

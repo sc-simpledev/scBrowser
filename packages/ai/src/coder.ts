@@ -335,8 +335,11 @@ export function toCall(data: unknown): CoderCall | null {
       return pattern ? { tool, pattern } : null
     }
     case 'read': {
-      const offset = Number.isInteger(d.offset) && (d.offset as number) > 0 ? (d.offset as number) : 1
-      const limit = Number.isInteger(d.limit) && (d.limit as number) > 0 ? Math.min(d.limit as number, 2000) : 600
+      // Numbers can come as text, as every <invoke> parameter does, and still mean where to start.
+      const at = Number(d.offset)
+      const many = Number(d.limit)
+      const offset = Number.isInteger(at) && at > 0 ? at : 1
+      const limit = Number.isInteger(many) && many > 0 ? Math.min(many, 2000) : 600
       return { tool, path, offset, limit }
     }
     case 'search': {

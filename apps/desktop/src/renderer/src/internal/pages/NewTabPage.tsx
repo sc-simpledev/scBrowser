@@ -1,6 +1,7 @@
 import { AppWindow, ArrowDown, ArrowUp, Bot, Calculator, Check, TextSearch, Pause, Play, Columns2, Command, Globe, History, LayoutGrid, MessageCircle, Newspaper, Pin, Plus, Search, Settings2, Sparkles, Square, Star, Volume2, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Button, cx, IconButton, Input, menuKeys, Select, Switch } from '@scbrowser/ui'
+import { isComposing } from '../../shared/composing'
 import {
   DEFAULT_NEW_TAB,
   isDarkColor,
@@ -97,6 +98,9 @@ const SUGGESTION_ICONS: Partial<Record<SuggestionKind, LucideIcon>> = { bookmark
 /** Words on the right of a row, only where it does something other than open, as in the address bar. */
 const SUGGESTION_HINTS: Partial<Record<SuggestionKind, string>> = { tab: 'Switch to tab', calc: 'Copy', keyword: 'Tab' }
 
+/** The row the arrows move to. With none picked yet (-1), Up goes to the last row, as Down goes to the first. */
+export const stepSuggestion = (current: number, count: number, down: boolean) => (count === 0 ? -1 : down ? (current + 1) % count : current <= 0 ? count - 1 : current - 1)
+
 function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
@@ -179,6 +183,8 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={(e) => {
+            // Keys pressed while an input method is composing belong to it.
+            if (isComposing(e)) return
             if (e.key === 'Escape') {
               setOpen(false)
               dismiss()
@@ -196,8 +202,8 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
             }
             if (!showing || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
             e.preventDefault()
-            const count = suggestions.length
-            setSelected((current) => (e.key === 'ArrowDown' ? (current + 1) % count : (current - 1 + count) % count))
+            const down = e.key === 'ArrowDown'
+            setSelected((current) => stepSuggestion(current, suggestions.length, down))
           }}
         />
       </div>
@@ -898,6 +904,20 @@ function FocusWidget() {
 function NotesWidget({ notes, update }: { notes: string; update: Update }) {
   const [text, setText] = useState(notes)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const pending = useRef<string | null>(null)
+  // Closing the tab or leaving the page soon after typing still keeps the last words.
+  useEffect(() => {
+    const flush = () => {
+      clearTimeout(timer.current)
+      if (pending.current !== null) update({ notes: pending.current })
+      pending.current = null
+    }
+    addEventListener('pagehide', flush)
+    return () => {
+      removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [update])
   return (
     <Card title="Notes">
       <textarea
@@ -911,7 +931,11 @@ function NotesWidget({ notes, update }: { notes: string; update: Update }) {
           const next = e.target.value
           setText(next)
           clearTimeout(timer.current)
-          timer.current = setTimeout(() => update({ notes: next }), NOTES_SAVE_DELAY_MS)
+          pending.current = next
+          timer.current = setTimeout(() => {
+            pending.current = null
+            update({ notes: next })
+          }, NOTES_SAVE_DELAY_MS)
         }}
       />
     </Card>
@@ -1007,9 +1031,12 @@ function WidgetList({ config, update }: { config: NewTabConfig; update: Update }
   }
   return (
     <Group title="Widgets">
+      {/* One list with hairlines between rows, as theme.html's rows, rather than a card for each. */}
+      {widgets.length > 0 && (
+      <div className="flex flex-col divide-y divide-border rounded-lg border border-border">
       {widgets.map(({ id, size, when }, index) => (
         // The name gets a line of its own: beside two menus and three buttons it had room for one letter.
-        <div key={id} className="flex flex-col gap-1.5 rounded-md border border-border p-2">
+        <div key={id} className="flex flex-col gap-1.5 px-2.5 py-2">
           <div className="flex items-center gap-0.5">
             <span className="min-w-0 flex-1 truncate font-medium">{name(id)}</span>
             <IconButton size="sm" label={`Move ${name(id)} up`} disabled={index === 0} onClick={() => move(index, -1)}>
@@ -1026,7 +1053,7 @@ function WidgetList({ config, update }: { config: NewTabConfig; update: Update }
             <Select
               aria-label={`When to show ${name(id)}`}
               title="Show it only at some times of day"
-              className="min-w-0 flex-1"
+              className="h-7 min-w-0 flex-1 text-xs"
               value={when ?? 'always'}
               onChange={(e) => update({ widgets: widgets.map((w) => (w.id === id ? { ...w, when: e.target.value as WidgetTime } : w)) })}
             >
@@ -1038,7 +1065,7 @@ function WidgetList({ config, update }: { config: NewTabConfig; update: Update }
             </Select>
             <Select
               aria-label={`${name(id)} width`}
-              className="w-28 shrink-0"
+              className="h-7 w-28 shrink-0 text-xs"
               value={size}
               onChange={(e) => update({ widgets: widgets.map((w) => (w.id === id ? { ...w, size: e.target.value as 'full' | 'half' } : w)) })}
             >
@@ -1048,14 +1075,24 @@ function WidgetList({ config, update }: { config: NewTabConfig; update: Update }
           </div>
         </div>
       ))}
-      {off.map(({ id, name: label }) => (
-        <div key={id} className="flex items-center justify-between gap-1">
-          <span className="text-text-muted">{label}</span>
-          <IconButton label={`Add ${label}`} onClick={() => update({ widgets: [...widgets, { id, size: 'full' }] })}>
-            <Plus size={14} strokeWidth={1.75} />
-          </IconButton>
-        </div>
-      ))}
+      </div>
+      )}
+      {off.length > 0 && <h4 className="mt-2 text-2xs font-medium text-text-faint">Add</h4>}
+      {/* The whole row adds it, not only the small + at its end. */}
+      <div className="-mx-1 flex flex-col">
+        {off.map(({ id, name: label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-label={`Add ${label}`}
+            onClick={() => update({ widgets: [...widgets, { id, size: 'full' }] })}
+            className="flex h-8 items-center justify-between gap-2 rounded-md px-1.5 text-left text-text-muted transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-focus-ring"
+          >
+            <span className="min-w-0 truncate">{label}</span>
+            <Plus aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+          </button>
+        ))}
+      </div>
     </Group>
   )
 }
@@ -1123,7 +1160,8 @@ function BackgroundOptions({ config, update }: { config: NewTabConfig; update: U
 
 function ShortcutOptions({ config, update }: { config: NewTabConfig; update: Update }) {
   const [address, setAddress] = useState('')
-  const url = /^https?:\/\//i.test(address) ? address.trim() : `https://${address.trim()}`
+  // Trimmed first, so a pasted address with a space in front doesn't become https://https://…
+  const url = /^https?:\/\//i.test(address.trim()) ? address.trim() : `https://${address.trim()}`
   const valid = address.trim().includes('.') && URL.canParse(url)
   const add = () => {
     update({ links: [...config.links.filter((link) => link.url !== url), { title: hostOf(url), url }] })

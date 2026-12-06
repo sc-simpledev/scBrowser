@@ -32,6 +32,12 @@ interface Turn extends SavedTurn {
 
 const toSave = (turns: Turn[]) => turns.filter((t) => t.content && !t.error).map(({ role, content, sources }) => ({ role, content, ...(sources ? { sources } : {}) }))
 
+/**
+ * A /compact summary stands in for the first `upTo` messages sent, so it only holds while they're all
+ * still there. Once an edit cuts into them it would also swallow the message sent next.
+ */
+export const keptSummary = (turns: Turn[], summary: { text: string; upTo: number } | null) => (summary && turns.filter((t) => t.content && !t.error).length >= summary.upTo ? summary : null)
+
 type View = 'chat' | 'code'
 
 /** `/code fix the failing test` in the chat box hands the task to Terra Code. */
@@ -94,7 +100,13 @@ export function AssistantPage() {
     setTurnsState(next)
   }, [])
   const [draft, setDraft] = useState('')
-  const [streamId, setStreamId] = useState<string | null>(null)
+  const [streamId, setStreamIdState] = useState<string | null>(null)
+  // Events for any other reply, such as one left running when a project chat started, are ignored.
+  const streamRef = useRef<string | null>(null)
+  const setStreamId = useCallback((next: string | null) => {
+    streamRef.current = next
+    setStreamIdState(next)
+  }, [])
   /** A tool the reply wants to use, waiting for the person's yes. */
   const [approval, setApproval] = useState<{ id: string; text: string; reason: string } | null>(null)
   const answerApproval = (allow: boolean) => {
@@ -243,7 +255,7 @@ export function AssistantPage() {
       webSearch: webSearchRef.current,
       ...(projectRef.current ? { projectId: projectRef.current } : {})
     })
-  }, [setTurns])
+  }, [setTurns, setStreamId])
 
   const showReport = useCallback((next: Report | null) => {
     setReport(next)
@@ -266,7 +278,9 @@ export function AssistantPage() {
     const turn = turnsRef.current[index]
     if (!turn || turn.role !== 'user' || streamId) return
     setDraft(shownMessage(turn.content))
-    setTurns(turnsRef.current.slice(0, index))
+    const kept = turnsRef.current.slice(0, index)
+    summary.current = keptSummary(kept, summary.current)
+    setTurns(kept)
     setApproval(null)
   }
   const reportDraft = useMemo(() => (streamId && thread.at(-1)?.role === 'assistant' ? (splitReply(thread.at(-1)!.content, false).draft ?? null) : null), [thread, streamId])
@@ -310,6 +324,7 @@ export function AssistantPage() {
 
   useEffect(() => {
     const onEvent = (event: AssistantEvent) => {
+      if (event.streamId !== streamRef.current) return
       const update = (patch: (last: Turn) => Turn) => {
         const last = turnsRef.current.at(-1)
         if (last) setTurns([...turnsRef.current.slice(0, -1), patch(last)])
@@ -345,7 +360,7 @@ export function AssistantPage() {
       }
     }
     return api().onAssistantEvent(onEvent)
-  }, [refreshChats, showReport, showFile, setTurns, send])
+  }, [refreshChats, showReport, showFile, setTurns, setStreamId, send])
 
   // Loads what this page was opened for, once the status says whether AI is ready.
   useEffect(() => {
@@ -470,6 +485,14 @@ export function AssistantPage() {
 
   /** A new chat in a project, started from its page: the project's words go with every message. */
   const startInProject = (project: string, text: string) => {
+    // The chat it replaces may still be replying, and its summary and open report aren't this one's.
+    if (streamRef.current) void api().invoke('ai:cancel', streamRef.current)
+    summary.current = null
+    setRemembered({})
+    setApproval(null)
+    setReport(null)
+    setFile(null)
+    setDesigns({})
     projectRef.current = project
     setChatProject(project)
     chatId.current = crypto.randomUUID()

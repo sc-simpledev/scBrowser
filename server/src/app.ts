@@ -145,7 +145,8 @@ function streamReply(chat: ChatBody, upstream: Upstream, finish: (tokens: number
       } catch {
         if (!controller.signal.aborted) send({ ...base, error: { message: 'The AI service had a problem.' } })
       } finally {
-        finish(tokens ?? Math.ceil((inputChars + outputChars) / CHARS_PER_TOKEN))
+        // A route that sends no usage report says 0, which would make every reply free.
+        finish(tokens || Math.ceil((inputChars + outputChars) / CHARS_PER_TOKEN))
         try {
           out.close()
         } catch {

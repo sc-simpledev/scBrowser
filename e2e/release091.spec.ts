@@ -69,7 +69,8 @@ test('Close other tabs is only offered when there are others', async () => {
     await h.chrome.evaluate((tabId) => window.scb.invoke('tabs:context-menu', tabId), id)
     return h.app.evaluate(() => (globalThis as unknown as { lastMenu: { label?: string; enabled?: boolean }[] }).lastMenu.find((row) => row.label === 'Close other tabs')?.enabled)
   }
-  expect(await closeOthers()).toBe(false)
+  // With one tab the row is left out, rather than greyed.
+  expect(await closeOthers()).toBeUndefined()
   await shortcut(h, 'T')
   await expect(h.chrome.getByRole('tab')).toHaveCount(2)
   expect(await closeOthers()).toBe(true)

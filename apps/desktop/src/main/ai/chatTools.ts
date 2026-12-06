@@ -97,6 +97,8 @@ export class ChatTools {
   private ask(context: ChatToolContext, text: string, reason: string): Promise<boolean> {
     const approvalId = randomUUID()
     return new Promise((resolve) => {
+      // Cancelled during an earlier tool: an abort listener added now would never fire.
+      if (context.signal.aborted) return resolve(false)
       const done = (allow: boolean) => {
         this.approvals.delete(approvalId)
         context.signal.removeEventListener('abort', stop)

@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { lstat, mkdir, readdir, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { globToRegExp } from '@scbrowser/ai'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.hg', '.svn', 'dist', 'out', 'build', 'release', '.next', '.nuxt', '.venv', 'venv', '__pycache__', 'target', '.cache', '.turbo', 'coverage'])
 const MAX_READ_BYTES = 2_000_000
@@ -49,9 +49,11 @@ export async function inside(root: string, path: string): Promise<string> {
       existing = await realpath(existing)
       break
     } catch {
+      // A link that leads nowhere would be followed by a write, to wherever it points.
+      if (await lstat(existing).then((info) => info.isSymbolicLink(), () => false)) throw new ToolError('That path is a link to something missing, so it could lead outside the project folder.')
       const parent = dirname(existing)
       if (parent === existing) throw new ToolError('That path is outside the project folder.')
-      rest.unshift(existing.slice(parent.length + 1))
+      rest.unshift(basename(existing))
       existing = parent
     }
   }

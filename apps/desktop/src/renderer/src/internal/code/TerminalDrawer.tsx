@@ -60,6 +60,8 @@ export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () =>
       .invoke('coder:terminal-start', terminal.cols, terminal.rows)
       .then(
         (started) => {
+          // Closed (or made again) before the shell came up: nothing would ever stop that one.
+          if (term.current !== terminal) return void api().invoke('coder:terminal-stop', started.id)
           session.current = started.id
           folderRef.current = started.folder
           setInfo({ kind: started.kind, folder: started.folder })
@@ -117,6 +119,8 @@ export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () =>
       recolour.disconnect()
       resize.disconnect()
       if (session.current) void api().invoke('coder:terminal-stop', session.current)
+      session.current = null
+      term.current = null
       terminal.dispose()
     }
   }, [start])

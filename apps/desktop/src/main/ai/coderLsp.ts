@@ -53,6 +53,8 @@ class Server {
     this.child = spawn(program, args, { cwd: root, env: commandEnv(), stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true })
     this.child.on('exit', () => this.fail('The language server stopped.'))
     this.child.on('error', () => this.fail('The language server couldn’t start.'))
+    // Writing to a server that has just died fails with EPIPE, which unheard would crash the app.
+    this.child.stdin!.on('error', () => this.fail('The language server stopped.'))
     this.child.stdout!.on('data', (chunk: Buffer) => this.read(chunk))
     this.ready = this.request('initialize', {
       processId: process.pid,

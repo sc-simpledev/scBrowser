@@ -110,8 +110,7 @@ describe('1.0.4 settings', () => {
 })
 
 describe('What’s New for 1.0.4', () => {
-  it('comes first, with this round’s changes', () => {
-    expect(WHATS_NEW[0]!.version).toBe('1.0.4')
-    expect(WHATS_NEW[0]!.items.length).toBeGreaterThan(10)
+  it('is listed, with this round’s changes', () => {
+    expect(WHATS_NEW.find((notes) => notes.version === '1.0.4')!.items.length).toBeGreaterThan(10)
   })
 })

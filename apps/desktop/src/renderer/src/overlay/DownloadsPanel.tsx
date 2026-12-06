@@ -1,14 +1,17 @@
 import { ArrowDownToLine, Copy, File, FolderOpen, Pause, Play, SquareArrowOutUpRight, X } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { cx } from '@scbrowser/ui'
 import { DOWNLOADS_POPUP, downloadLine, downloadsPopupHeight, isPictureFile, type DownloadAction, type DownloadInfo, type DownloadsPopupState } from '@scbrowser/shared'
 
 const act = (id: string, action: DownloadAction) => void window.scbOverlay.invoke('overlay:downloads-action', id, action)
 const close = () => void window.scbOverlay.invoke('overlay:downloads-close')
 
+/** The panel opens by itself when a page starts a download, over that page: a click it lured there mustn't open the file. */
+const ARM_DELAY_MS = 500
+
 const SMALL = 'grid size-7 shrink-0 place-items-center rounded-md text-text-muted transition-colors hover:bg-surface-active hover:text-text'
 
-function Row({ download, preview }: { download: DownloadInfo; preview?: string }) {
+function Row({ download, preview, armed }: { download: DownloadInfo; preview?: string; armed: boolean }) {
   const running = download.state === 'progressing' || download.state === 'paused'
   const done = download.state === 'completed'
   const fraction = download.totalBytes > 0 ? Math.min(1, download.receivedBytes / download.totalBytes) : null
@@ -25,7 +28,7 @@ function Row({ download, preview }: { download: DownloadInfo; preview?: string }
     >
       <button
         type="button"
-        disabled={!done}
+        disabled={!done || !armed}
         onClick={() => act(download.id, 'open')}
         title={done ? `Open ${download.filename}` : undefined}
         className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
@@ -56,6 +59,7 @@ function Row({ download, preview }: { download: DownloadInfo; preview?: string }
             aria-label={`Open ${download.filename} when it's done`}
             aria-pressed={!!download.openWhenDone}
             title={download.openWhenDone ? 'Opens when it’s done' : 'Open when it’s done'}
+            disabled={!armed}
             onClick={() => act(download.id, 'open-when-done')}
             className={cx(SMALL, download.openWhenDone ? 'bg-surface-active text-accent' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
           >
@@ -102,6 +106,11 @@ function Row({ download, preview }: { download: DownloadInfo; preview?: string }
  * starts, shows how each is going, and opens the file or its folder when done.
  */
 export function DownloadsPanel({ popup, x, y }: { popup: DownloadsPopupState; x: number; y: number }) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setArmed(true), ARM_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close()
@@ -133,7 +142,7 @@ export function DownloadsPanel({ popup, x, y }: { popup: DownloadsPopupState; x:
       ) : (
         <ul aria-label="Recent downloads" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-1">
           {popup.items.map((download) => (
-            <Row key={download.id} download={download} preview={popup.previews?.[download.id]} />
+            <Row key={download.id} download={download} preview={popup.previews?.[download.id]} armed={armed} />
           ))}
         </ul>
       )}

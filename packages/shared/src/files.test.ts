@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyEdits, conversationFiles, previewKind, safeFileName, shownFileMessage, splitFiles, reviseFilePrompt } from './files'
+import { applyEdits, conversationFiles, languageOf, previewKind, safeFileName, shownFileMessage, splitFiles, reviseFilePrompt } from './files'
 
 const file = (name: string, body: string) => `\`\`\`\`scterra-file name="${name}"\n${body}\n\`\`\`\``
 const edit = (name: string, find: string, replace: string) => `\`\`\`\`scterra-edit name="${name}"\n<<<<<<< FIND\n${find}\n=======\n${replace}\n>>>>>>> REPLACE\n\`\`\`\``
@@ -63,5 +63,14 @@ describe('file names and previews', () => {
 
   it('shows a change request as what was asked', () => {
     expect(shownFileMessage(reviseFilePrompt('index.html', '<p>x</p>', 'make it blue'))).toBe('Change to index.html: make it blue')
+  })
+})
+
+describe('languageOf', () => {
+  it('knows files by their extension, and calls anything else text', () => {
+    expect(languageOf('app.TSX')).toBe('typescript')
+    expect(languageOf('notes')).toBe('text')
+    expect(languageOf('x.constructor')).toBe('text')
+    expect(languageOf('x.__proto__')).toBe('text')
   })
 })

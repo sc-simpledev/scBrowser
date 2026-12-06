@@ -8,6 +8,7 @@ import { CopyReply, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, Thin
 import { CUT_OFF } from '../shared/stopNotes'
 import { ReportPane } from '../shared/ReportPane'
 import { pasteCleanly } from '../shared/pasteCleanly'
+import { isComposing } from '../shared/composing'
 import { pictureData, pictureFile } from '../shared/pastedPicture'
 import { ResizeHandle } from '../shared/ResizeHandle'
 import { useApp } from '../state/app'
@@ -564,6 +565,7 @@ export function AssistantPanel() {
                     takePicture(file)
                   }}
                   onKeyDown={(e) => {
+                    if (isComposing(e)) return
                     if (pickerItems.length > 0 && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
                       e.preventDefault()
                       const step = e.key === 'ArrowDown' ? 1 : -1

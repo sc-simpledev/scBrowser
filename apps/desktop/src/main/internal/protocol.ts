@@ -39,7 +39,14 @@ async function serveAppPage(url: URL): Promise<Response> {
     response = await net.fetch(`${devServer}${path}${url.search}`)
   } else {
     const root = join(__dirname, '../renderer')
-    const file = normalize(join(root, decodeURIComponent(path)))
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(path)
+    } catch {
+      // A badly formed escape (sc://settings/%E0) is simply not a file.
+      return new Response('Not found', { status: 404 })
+    }
+    const file = normalize(join(root, decoded))
     if (!file.startsWith(root + sep)) return new Response('Not found', { status: 404 })
     response = await net.fetch(pathToFileURL(file).toString())
   }
@@ -69,7 +76,8 @@ export function handleInternalPages(target = session.defaultSession): void {
       if (!page) return staticResponse(missingPage('article'), 404)
       return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': READER_CSP } })
     }
-    const render = staticPages[url.host]
+    // Only the table's own pages: sc://constructor would otherwise find Object's.
+    const render = Object.hasOwn(staticPages, url.host) ? staticPages[url.host] : undefined
     // An address that isn't one of scTerra's pages, such as sc://extensions typed from habit.
     if (!render) return staticResponse(missingPage('page'), 404)
     return staticResponse(render())

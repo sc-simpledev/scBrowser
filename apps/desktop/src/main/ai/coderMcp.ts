@@ -257,6 +257,11 @@ export class CoderMcp implements CoderMcpHost {
         }
       }
       const listed = await timeout(client.listTools())
+      // Closed or replaced while starting: `close` found no client to stop, so this one stops its own process.
+      if (this.connections.get(connection.key) !== connection) {
+        await client.close().catch(() => undefined)
+        return
+      }
       for (const tool of listed.tools.slice(0, MAX_TOOLS)) {
         const name = mcpToolName(server.name, tool.name)
         connection.names.set(name, tool.name)

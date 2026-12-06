@@ -50,7 +50,7 @@ import type { KeyValueRepo } from './storage/kv'
 import type { PermissionsRepo } from './storage/permissions'
 import { SyncService, type KeyVault } from './sync'
 import { systemProxyFor } from './systemProxy'
-import type { TabManager } from './tabs/TabManager'
+import { pagesUnloaded, type TabManager } from './tabs/TabManager'
 import { tunnelFor } from './tun'
 import { UpdateService, UPDATER_PARTITION } from './updater'
 import { attachGoogleSignIn } from './googleSignIn'
@@ -677,7 +677,8 @@ export class BrowserCore {
     const hosts = this.windows.flatMap((handle) => handle.tabs.allUrls().flatMap((url) => (/^https?:/.test(url) && URL.canParse(url) ? [new URL(url).hostname] : [])))
     for (const base of listed) {
       if (hosts.some((host) => belongsToSite(host, base))) this.forgettableOpen.add(base)
-      else if (this.forgettableOpen.delete(base)) void Promise.all(siteSessions().map((target) => clearSiteStorage(target, base, []))).catch(() => undefined)
+      // Once its pages have run their unload handlers, which may write a sign-in back as they go.
+      else if (this.forgettableOpen.delete(base)) void pagesUnloaded().then(() => Promise.all(siteSessions().map((target) => clearSiteStorage(target, base, [])))).catch(() => undefined)
     }
     // Taken off the list while open: nothing to clear later.
     for (const base of this.forgettableOpen) if (!listed.includes(base)) this.forgettableOpen.delete(base)

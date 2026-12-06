@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cx, IconButton, Input } from '@scbrowser/ui'
+import { isComposing } from '../shared/composing'
 import { useActiveTab } from '../state/tabs'
 
 export function FindBar() {
@@ -76,6 +77,7 @@ export function FindBar() {
           search(e.target.value, true, false)
         }}
         onKeyDown={(e) => {
+          if (isComposing(e)) return
           if (e.key === 'Enter') search(text, !e.shiftKey, true)
           if (e.key === 'Escape') close()
         }}

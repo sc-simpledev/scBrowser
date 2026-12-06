@@ -20,6 +20,7 @@ import {
 import { clack, hasFlag } from '../shared/funFlags'
 import { useApp } from '../state/app'
 import { useAutofill } from '../shared/useAutofill'
+import { isComposing } from '../shared/composing'
 import { useAssistant } from '../state/assistant'
 import { useOverlay } from '../state/overlay'
 import { useActiveTab, useTabs } from '../state/tabs'
@@ -377,6 +378,8 @@ export function Omnibox() {
   useEffect(() => () => setPopup(null), [setPopup])
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // Enter that picks a word in an input method mustn't go anywhere with half of it.
+    if (isComposing(e)) return
     const row = open ? suggestions[selected] : undefined
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !scope && !e.altKey) {
       // Ctrl+Enter: example → https://www.example.com/

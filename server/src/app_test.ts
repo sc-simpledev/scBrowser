@@ -139,6 +139,24 @@ Deno.test('forged forwarding headers do not change the limited address', () => {
 Deno.test('groups IPv6 addresses by /64', () => {
   const request = new Request('http://server/')
   assertEquals(clientAddress(request, '2001:db8:1:2:aaaa::1', 0), clientAddress(request, '2001:db8:1:2:bbbb::9', 0))
+  // Zeros in the block are often written as ::, which mustn't let each address count on its own.
+  assertEquals(clientAddress(request, '2001:db8::abcd:1:2:3', 0), '2001:db8:0:0')
+  assertEquals(clientAddress(request, '2001:db8::ef01:4:5:6', 0), '2001:db8:0:0')
+  assertEquals(clientAddress(request, '2001:db8:0:0:1::', 0), '2001:db8:0:0')
+  assertEquals(clientAddress(request, '::ffff:192.0.2.7', 0), '192.0.2.7')
+})
+
+Deno.test('charges an estimate when a route reports no usage', async () => {
+  const silent: Upstream = {
+    async *stream() {
+      yield { type: 'text', text: 'Hi' }
+      yield { type: 'done', inputTokens: 0, outputTokens: 0, stopReason: 'stop' }
+    }
+  }
+  const { handle } = setup({ TOKENS_PER_DAY: '100' }, silent)
+  await (await handle(chat({ messages: [{ role: 'user', content: 'x'.repeat(1000) }] }), '1.1.1.1')).text()
+  await new Promise((r) => setTimeout(r, 0))
+  assertEquals((await handle(chat(), '1.1.1.1')).status, 429)
 })
 
 const report = (body: unknown) => new Request('http://server/v1/reports', { method: 'POST', body: JSON.stringify(body) })

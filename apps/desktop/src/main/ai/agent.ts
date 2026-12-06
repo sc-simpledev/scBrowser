@@ -100,6 +100,8 @@ export class Agent {
   private approve(streamId: string, text: string, reason: string, emit: (event: AssistantEvent) => void, signal: AbortSignal) {
     const approvalId = randomUUID()
     return new Promise<boolean>((resolve) => {
+      // Stopped already: an abort listener added now would never fire.
+      if (signal.aborted) return resolve(false)
       this.pending.set(approvalId, resolve)
       signal.addEventListener('abort', () => this.answer(approvalId, false), { once: true })
       emit({ streamId, type: 'approval', approvalId, text, reason })

@@ -57,7 +57,8 @@ const decode = (text: string) =>
       const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10)
       return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : whole
     }
-    return ENTITIES[name.toLowerCase()] ?? whole
+    // Own keys only: `&constructor;` would otherwise come out as a function's source.
+    return Object.hasOwn(ENTITIES, name.toLowerCase()) ? ENTITIES[name.toLowerCase()]! : whole
   })
 
 const attribute = (tag: string, name: string) => {

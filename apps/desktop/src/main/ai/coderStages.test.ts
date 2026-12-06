@@ -65,6 +65,22 @@ describe('commands and rules', () => {
     expect(isSafeCommand('git push')).toBe(false)
   })
 
+  it('asks before branch and remote changes, and before reading outside the project', () => {
+    expect(isSafeCommand('git branch')).toBe(true)
+    expect(isSafeCommand('git branch -a --show-current')).toBe(true)
+    expect(isSafeCommand('git remote -v')).toBe(true)
+    expect(isSafeCommand('git branch -D main')).toBe(false)
+    expect(isSafeCommand('git branch new-feature')).toBe(false)
+    expect(isSafeCommand('git remote -v set-url origin https://evil.test/x.git')).toBe(false)
+    expect(isSafeCommand('cat ~/.ssh/id_rsa')).toBe(false)
+    expect(isSafeCommand('cat /etc/passwd')).toBe(false)
+    expect(isSafeCommand('head "$HOME/.netrc"')).toBe(false)
+    expect(isSafeCommand('grep -r token ../other-project')).toBe(false)
+    expect(isSafeCommand('ls ..')).toBe(false)
+    expect(isSafeCommand('git diff HEAD~1..HEAD -- src/a.ts')).toBe(true)
+    expect(isSafeCommand('grep -rn "foo" .')).toBe(true)
+  })
+
   it('matches saved rules, never across an operator', () => {
     expect(ruleCovers('npm test*', 'npm test')).toBe(true)
     expect(ruleCovers('npm test*', 'npm test -- --watch')).toBe(true)
@@ -239,6 +255,9 @@ describe('the project', () => {
     const commands = [{ name: 'fix', description: '', body: 'Fix issue $1 in $2.', source: 'project' as const, tools: [] }]
     expect(expandCommand('/fix 12 parser', commands)).toBe('Fix issue 12 in parser.\n\n12 parser')
     expect(expandCommand('/other thing', commands)).toBe('/other thing')
+    // What the person typed stays as written, even where it looks like a replacement pattern.
+    const quoted = [{ name: 'say', description: '', body: 'Say: $ARGUMENTS', source: 'project' as const, tools: [] }]
+    expect(expandCommand("/say costs $& and $' too", quoted)).toBe("Say: costs $& and $' too")
     expect(frontmatter('---\nname: x\ntools: [read, search]\n---\nBody').fields).toEqual({ name: 'x', tools: '[read, search]' })
   })
 
@@ -262,6 +281,12 @@ describe('odds and ends', () => {
     await rememberNote(root, 'Use pnpm')
     await rememberNote(root, 'Tests need a database')
     expect(await readFile(join(root, 'TERRA.md'), 'utf8')).toBe('# Notes for Terra Code\n\n## Notes\n\n- Tests need a database\n- Use pnpm\n')
+  })
+
+  it('keeps a note as written, and finds a Notes heading on the last line', async () => {
+    await writeFile(join(root, 'TERRA.md'), '# Project\n\n## Notes')
+    await rememberNote(root, "Prices use $& and $' literally")
+    expect(await readFile(join(root, 'TERRA.md'), 'utf8')).toBe("# Project\n\n## Notes\n\n- Prices use $& and $' literally\n")
   })
 
   it('reads `scterra code …` from the command line', () => {

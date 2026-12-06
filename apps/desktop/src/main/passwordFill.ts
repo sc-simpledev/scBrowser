@@ -237,7 +237,8 @@ const detailsCode = (identity: Identity) => {
 
 /** Only ever by request, and only in the page's top frame. Returns how many fields were filled. */
 export function fillDetails(contents: WebContents, identity: Identity): Promise<number> {
-  return contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: detailsCode(identity) }], true) as Promise<number>
+  // A page that goes away mid-fill filled nothing, rather than leaving the promise to fail unheard.
+  return contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: detailsCode(identity) }], true).then((n) => (typeof n === 'number' ? n : 0)).catch(() => 0)
 }
 
 export interface EnteredLogin {

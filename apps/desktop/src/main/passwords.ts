@@ -140,13 +140,24 @@ export class PasswordVault {
     return true
   }
 
-  /** A fresh random key, sealed by the keychain, for a vault with no master password. */
+  /**
+   * A fresh random key, sealed by the keychain, for a vault with no master password. Nothing changes
+   * until the keychain has sealed it: if it fails, the open vault must keep its old key, or the next
+   * save would seal it with a key that's then lost.
+   */
   private async deviceKey(): Promise<string> {
     if (!this.deps.device) throw new Error("This computer's keychain isn't available, so a master password is needed.")
-    this.key?.fill(0)
-    this.key = randomBytes(32)
-    this.salt = randomBytes(SALT_BYTES)
-    return this.deps.device.encrypt(this.key.toString('base64'))
+    const key = randomBytes(32)
+    const device = await this.deps.device.encrypt(key.toString('base64'))
+    this.useKey(key, randomBytes(SALT_BYTES))
+    return device
+  }
+
+  /** Swaps in a new key, wiping the old one from memory. */
+  private useKey(key: Buffer, salt: Buffer): void {
+    if (this.key !== key) this.key?.fill(0)
+    this.key = key
+    this.salt = salt
   }
 
   private stored(): Sealed | null {
@@ -192,8 +203,8 @@ export class PasswordVault {
       return
     }
     if (master.length < MIN_MASTER_LENGTH) throw new Error(`Use at least ${MIN_MASTER_LENGTH} characters.`)
-    this.salt = randomBytes(SALT_BYTES)
-    this.key = await deriveKey(master, this.salt)
+    const salt = randomBytes(SALT_BYTES)
+    this.useKey(await deriveKey(master, salt), salt)
     this.contents = { logins: [], never: [] }
     this.save()
     this.touch()
@@ -203,12 +214,13 @@ export class PasswordVault {
   async setMaster(next: string): Promise<void> {
     if (!this.usesDevice) throw new Error('You already have a master password.')
     if (next.length < MIN_MASTER_LENGTH) throw new Error(`Use at least ${MIN_MASTER_LENGTH} characters.`)
+    this.touch()
+    // The old key stays in use until the new one is made, so a login saved meanwhile isn't sealed with neither.
+    const salt = randomBytes(SALT_BYTES)
+    const key = await deriveKey(next, salt)
     const contents = this.touch()
-    this.key?.fill(0)
-    this.salt = randomBytes(SALT_BYTES)
-    this.key = await deriveKey(next, this.salt)
-    this.contents = contents
-    this.deps.kv.set(KEY, JSON.stringify(seal(contents, this.key, this.salt)))
+    this.useKey(key, salt)
+    this.deps.kv.set(KEY, JSON.stringify(seal(contents, key, salt)))
     this.deps.onChange()
     this.touch()
   }
@@ -224,7 +236,8 @@ export class PasswordVault {
       return false
     }
     const device = await this.deviceKey()
-    this.contents = contents
+    // An open vault may have changed while the keychain worked; it's the same vault either way.
+    this.contents ??= contents
     this.save(device)
     this.touch()
     return true
@@ -273,9 +286,9 @@ export class PasswordVault {
     } catch {
       return false
     }
-    this.key?.fill(0)
-    this.salt = randomBytes(SALT_BYTES)
-    this.key = await deriveKey(next, this.salt)
+    const salt = randomBytes(SALT_BYTES)
+    const key = await deriveKey(next, salt)
+    this.useKey(key, salt)
     this.contents = contents
     this.save()
     this.touch()

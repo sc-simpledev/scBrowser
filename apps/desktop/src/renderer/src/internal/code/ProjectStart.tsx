@@ -44,20 +44,26 @@ export function RepoPicker({ label, working, onPick, onClose, onConnect, compact
   const [error, setError] = useState<string | null>(null)
   const [picking, setPicking] = useState<string | null>(null)
   useEffect(() => {
+    // GitHub can answer an earlier search after a later one, which mustn't replace its results.
+    let stale = false
     const timer = setTimeout(
       () =>
         void api()
           .invoke('coder:github-repos', query)
           .then(
             (found) => {
+              if (stale) return
               setRepos(found)
               setError(null)
             },
-            (failure: Error) => setError(cleanError(failure.message))
+            (failure: Error) => !stale && setError(cleanError(failure.message))
           ),
       query ? 250 : 0
     )
-    return () => clearTimeout(timer)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
   }, [query])
   const pick = (repo: GithubRepo) => {
     setPicking(repo.fullName)

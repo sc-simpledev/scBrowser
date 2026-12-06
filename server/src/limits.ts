@@ -48,7 +48,21 @@ export function clientAddress(request: Request, remote: string, trustedProxyHops
     address = chain.at(-trustedProxyHops) ?? remote
   }
   // One IPv6 customer usually owns a whole /64, so limit the block rather than each address.
-  return address.includes(':') ? address.split(':').slice(0, 4).join(':') : address
+  return address.includes(':') ? ipv6Block(address) : address
+}
+
+/**
+ * The first four groups of an IPv6 address, written out in full. `::` can stand for zeros inside
+ * those four, and cutting the short form would then keep part of the address's own end.
+ */
+function ipv6Block(address: string): string {
+  // An IPv4 address written as IPv6 (::ffff:1.2.3.4) is limited as that IPv4 address.
+  if (address.includes('.')) return address.slice(address.lastIndexOf(':') + 1)
+  const [head = '', tail] = address.toLowerCase().split('::')
+  const left = head ? head.split(':') : []
+  const right = tail ? tail.split(':') : []
+  const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
+  return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, '')).join(':')
 }
 
 /** A reply that hasn't released its slot by now is treated as gone, so a lost release can't block an address forever. */

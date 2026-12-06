@@ -127,8 +127,9 @@ export function SiteControls({ state, x, y }: { state: SiteControlsState; x: num
         <Line label="AI on this site" hint={state.ai ? 'Pages can be sent when you ask' : 'Never sent to AI'}>
           <Switch label="Allow AI on this site" checked={state.ai} onChange={() => act('ai')} />
         </Line>
-        <Line label="Forget this site" hint={state.forgetOnTabsClose ? 'Signs you out when its last tab closes' : state.forgetOnClose ? 'Signs you out each time scTerra closes' : 'Stays signed in'}>
-          <Select aria-label="Forget this site" className="h-7 w-36 text-xs" value={state.forgetOnTabsClose ? 'tabs' : state.forgetOnClose ? 'quit' : 'keep'} onChange={(e) => act(`forget:${e.target.value as 'keep' | 'quit' | 'tabs'}`)}>
+        {/* "When", so it doesn't read as a second Forget this site beside the one in the footer, which clears now. */}
+        <Line label="Clear its data" hint={state.forgetOnTabsClose ? 'Signs you out when its last tab closes' : state.forgetOnClose ? 'Signs you out each time scTerra closes' : 'Stays signed in'}>
+          <Select aria-label="When to clear this site’s data" className="h-7 w-36 text-xs" value={state.forgetOnTabsClose ? 'tabs' : state.forgetOnClose ? 'quit' : 'keep'} onChange={(e) => act(`forget:${e.target.value as 'keep' | 'quit' | 'tabs'}`)}>
             <option value="keep">Never</option>
             <option value="quit">When scTerra closes</option>
             <option value="tabs">When its tabs close</option>

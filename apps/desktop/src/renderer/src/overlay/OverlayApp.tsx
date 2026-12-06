@@ -33,6 +33,9 @@ import { LinkPreviewCard } from './LinkPreviewCard'
 
 type Payload = OverlayEvents['overlay:state']
 
+/** As for app links: long enough that a click meant for the page underneath can't land on Allow. */
+const PROMPT_ARM_DELAY_MS = 500
+
 export function OverlayApp() {
   const [{ state, origin }, setPayload] = useState<Payload>({ state: { ...EMPTY_OVERLAY, permission: null, palette: null, tabSearch: null, appLink: null, extensionsPopup: null, extensionFrame: null, accent: 'teal', performance: false, toast: null, bookmarkEditor: null, auth: null, passwordPrompt: null, passwordSuggest: null, cleanup: null, workspaceEditor: null, linkPreview: null, siteControls: null, downloads: null }, origin: { x: 0, y: 0 } })
 
@@ -94,7 +97,7 @@ export function OverlayApp() {
       )}
       {bookmarkEditor && <BookmarkEditor key={bookmarkEditor.id} editor={bookmarkEditor} x={bookmarkEditor.x - origin.x} y={bookmarkEditor.y - origin.y} />}
       {linkPreview && <LinkPreviewCard preview={linkPreview} origin={origin} />}
-      {permission && <PermissionPopup popup={permission} origin={origin} />}
+      {permission && <PermissionPopup key={permission.prompt.requestId} popup={permission} origin={origin} />}
       {passwordSuggest && <PasswordSuggest suggest={passwordSuggest} x={passwordSuggest.x - origin.x} y={passwordSuggest.y - origin.y} />}
       {passwordPrompt && <PasswordPrompt prompt={passwordPrompt} x={passwordPrompt.x - origin.x} y={passwordPrompt.y - origin.y} />}
       {extensionFrame && (
@@ -129,6 +132,12 @@ export function OverlayApp() {
 function PermissionPopup({ popup, origin }: { popup: PermissionPopupState; origin: { x: number; y: number } }) {
   const { prompt, x, y } = popup
   const answer = (allow: boolean) => void window.scbOverlay.invoke('overlay:permission', prompt.requestId, allow)
+  // The page decides when this appears, over itself: a click it lured there mustn't land on Allow.
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setArmed(true), PROMPT_ARM_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
   const wants = prompt.permissions.map((p) => PERMISSION_LABELS[p]).join(' and ')
   return (
     <div
@@ -148,7 +157,7 @@ function PermissionPopup({ popup, origin }: { popup: PermissionPopupState; origi
       </p>
       <div className="flex justify-end gap-2">
         <Button onClick={() => answer(false)}>Block</Button>
-        <Button variant="primary" onClick={() => answer(true)}>
+        <Button variant="primary" disabled={!armed} onClick={() => answer(true)}>
           Allow
         </Button>
       </div>

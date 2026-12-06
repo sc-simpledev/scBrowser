@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { cx } from '@scbrowser/ui'
 import { matchPutAway, matchTabs, MIN_TAB_TEXT_QUERY, PALETTE_POPUP, type PutAwayTab, type TabSearchRow, type TabTextMatch } from '@scbrowser/shared'
 import { Favicon } from '../components/Favicon'
+import { isComposing } from '../shared/composing'
 
 const ROW_HEIGHT = 44
 /** Pages are read after a short pause in typing, not on every key. */
@@ -94,6 +95,7 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
           setSelected(0)
         }}
         onKeyDown={(e) => {
+          if (isComposing(e)) return
           if (e.key === 'Escape') close()
           if (e.key === 'Enter') pick(items[current])
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

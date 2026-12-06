@@ -120,7 +120,9 @@ export class AiStore {
   }
 
   roles(): Partial<Record<ModelRole, ModelRef>> {
-    return (this.kv.get(ROLES) as Partial<Record<ModelRole, ModelRef>> | undefined) ?? {}
+    const saved = (this.kv.get(ROLES) as Partial<Record<ModelRole, ModelRef>> | undefined) ?? {}
+    // Older builds saved "Same as chat" as a role with no model, which ran quick tasks with none.
+    return Object.fromEntries(Object.entries(saved).filter(([, ref]) => !!ref?.model))
   }
 
   disabledHosts(): string[] {
@@ -237,7 +239,12 @@ export class AiStore {
 
   setRole(role: ModelRole, ref: ModelRef): void {
     if (!this.provider(ref.providerId)) throw new Error('Unknown provider')
-    this.kv.set(ROLES, { ...this.roles(), [role]: ref })
+    const roles = this.roles()
+    if (ref.model) roles[role] = ref
+    // "Not used for chat" and "Same as chat" send no model: the role is cleared, but only
+    // if it's this provider's, so another provider's choice isn't lost.
+    else if (roles[role]?.providerId === ref.providerId) delete roles[role]
+    this.kv.set(ROLES, roles)
     this.notify()
   }
 

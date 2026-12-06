@@ -777,11 +777,13 @@ export function PasswordsPage() {
     })
   }, [])
   useEffect(reload, [reload])
-  // It can lock itself while this page is open.
+  // It can lock itself while this page is open, or be unlocked from the toolbar: the list is read
+  // again either way, or a vault opened elsewhere would show as empty here.
+  const unlocked = state?.unlocked
   useEffect(() => {
-    const timer = setInterval(() => void api().invoke('passwords:state').then((next) => setState((old) => (old?.unlocked === next.unlocked ? old : next))), 5000)
+    const timer = setInterval(() => void api().invoke('passwords:state').then((next) => next.unlocked !== unlocked && reload()), 5000)
     return () => clearInterval(timer)
-  }, [])
+  }, [unlocked, reload])
 
   const shown = useMemo(() => {
     const needle = filter.toLowerCase()

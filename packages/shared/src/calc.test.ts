@@ -7,6 +7,13 @@ const answer = (input: string) => {
 }
 
 describe('calculate', () => {
+  it("doesn't read names every object has as constants or functions", () => {
+    expect(calculate('constructor^0')).toBeNull()
+    expect(calculate('2constructor')).toBeNull()
+    expect(calculate('constructor(4)')).toBeNull()
+    expect(answer('2pi')).toBe('6.28318530718')
+  })
+
   it('does the usual sums', () => {
     expect(answer('7*8')).toBe('56')
     expect(answer('7 x 8')).toBe('56')

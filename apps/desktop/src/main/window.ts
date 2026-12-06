@@ -105,6 +105,7 @@ import { LinkPreview } from './linkPreview'
 import { SidebarSites } from './sidebarSites'
 import { copySecret, fillDetails, fillLogin, fillLoginInFrame, fillNewPassword, hasLoginForm, loginFrames, nextLoginField, watchForSignIn, type LoginFieldFocus } from './passwordFill'
 import { pagesUnloaded, TabManager } from './tabs/TabManager'
+import { keepOnScreen } from './windowBounds'
 import { notificationLabel } from './siteNotifications'
 import { pluginServers } from './ai/coderPlugins'
 import { extraDirsFor } from './ai/coderDirs'
@@ -189,8 +190,10 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   const colors = nativeColors()
   const savedWindow = isApp ? undefined : (kv.get(WINDOW_KEY) as SavedWindow | undefined)
   const openBrowsers = core.windows.filter((handle) => handle.kind === 'browser')
+  // Bounds saved on a screen that has since been unplugged would open the window out of reach.
+  const screens = screen.getAllDisplays().map((display) => display.workArea)
   const window = new BrowserWindow({
-    ...(options.restore?.bounds ?? (options.little ? littleWindowBounds() : isApp ? APP_WINDOW_SIZE : openBrowsers.length > 0 ? cascaded(openBrowsers.at(-1)!.window.getNormalBounds()) : (savedWindow?.bounds ?? { width: 1320, height: 860 }))),
+    ...(keepOnScreen(options.restore?.bounds, screens) ?? (options.little ? littleWindowBounds() : isApp ? APP_WINDOW_SIZE : openBrowsers.length > 0 ? cascaded(openBrowsers.at(-1)!.window.getNormalBounds()) : (keepOnScreen(savedWindow?.bounds, screens) ?? { width: 1320, height: 860 }))),
     minWidth: 520,
     minHeight: 360,
     show: false,
@@ -431,11 +434,18 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       chromeUi.focus()
       send('ui:open-find', { text, tabId })
     },
+    // As in Chrome and Firefox: adds the page if it isn't saved, then opens its editor, as the star
+    // does. It used to toggle, so pressing it on a saved page removed the bookmark without a word.
     toggleBookmark: () => {
       const active = tabs.active
-      if (!active || !/^(https?|file):/.test(effectiveUrl(active.url))) return
-      bookmarks.toggle(effectiveUrl(active.url), active.title)
-      publishBookmarks()
+      const url = active && effectiveUrl(active.url)
+      if (!active || !url || !/^(https?|file):/.test(url)) return
+      if (!bookmarks.has(url)) {
+        bookmarks.toggle(url, active.title)
+        publishBookmarks()
+      }
+      const bookmark = bookmarks.list().find((b) => b.url === url)
+      if (bookmark) editBookmark(bookmark, false)
     },
     verticalTabs: () => settings.get().tabLayout === 'vertical',
     bookmarkAllTabs: () => {
@@ -536,7 +546,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       void extractArticle(contents)
         .then((article) => {
           if (contents.isDestroyed()) return
-          if (article) void contents.loadURL(storeArticle(article))
+          if (article) void contents.loadURL(storeArticle(article)).catch(() => undefined)
           else notify("Reader view can't find an article on this page")
         })
         .catch(() => notify("Reader view can't open this page"))

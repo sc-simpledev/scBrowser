@@ -70,9 +70,9 @@ test('the padlock opens the site controls, which change things for that site at 
   await panel.getByRole('button', { name: 'Reset zoom' }).click()
   await expect(panel.getByRole('button', { name: 'Reset zoom' })).toHaveText('100%')
 
-  await panel.getByRole('combobox', { name: 'Forget this site' }).selectOption('quit')
+  await panel.getByRole('combobox', { name: 'When to clear this site’s data' }).selectOption('quit')
   await expect.poll(async () => (await settingsNow()).forgetOnClose).toEqual(['127.0.0.1'])
-  await panel.getByRole('combobox', { name: 'Forget this site' }).selectOption('tabs')
+  await panel.getByRole('combobox', { name: 'When to clear this site’s data' }).selectOption('tabs')
   await expect.poll(async () => (await settingsNow()).forgetOnTabsClose).toEqual(['127.0.0.1'])
   await expect.poll(async () => (await settingsNow()).forgetOnClose).toEqual([])
 

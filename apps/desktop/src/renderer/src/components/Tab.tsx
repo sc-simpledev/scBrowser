@@ -159,7 +159,7 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
   const container = CONTAINERS.find((c) => c.id === tab.container)
   const sleepButton = useApp((s) => s.settings.tabSleepButton) && !iconOnly && !tab.isSleeping
   // The tab tree: branches step in under the tab they were opened from. Only where there's room for it.
-  const groupColour = useApp((s) => (tab.group ? s.settings.tabGroupColours[tab.group] : undefined))
+  const groupColour = useApp((s) => (tab.group && Object.hasOwn(s.settings.tabGroupColours, tab.group) ? s.settings.tabGroupColours[tab.group] : undefined))
   const depth = useApp((s) => s.settings.tabTree) && layout === 'vertical' && !tab.pinned ? (tab.depth ?? 0) : 0
   const inset = depth * 12 + (grouped && layout === 'vertical' && !tab.pinned ? 14 : 0)
   // Side tabs get a hover card; across the top, the title is already most of what's there, unless it brings a picture of the page.

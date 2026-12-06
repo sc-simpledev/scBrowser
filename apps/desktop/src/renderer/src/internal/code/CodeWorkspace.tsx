@@ -1627,6 +1627,8 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, onIniti
       .invoke('coder:fork', session.current)
       .then((id) => {
         if (!id) return note('There’s nothing to copy yet.', true)
+        // The screen carries on in the copy, so what's sent next goes to it and the original stays as it was.
+        session.current = id
         onChatRef.current?.(id)
       })
 

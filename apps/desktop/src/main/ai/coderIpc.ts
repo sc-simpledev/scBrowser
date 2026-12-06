@@ -242,7 +242,8 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       const said = text(task, CODER_MAX_TASK_CHARS)
       logs.set(id, { turnId: checked.turnId ?? null, task: said, events: [] })
       // A run keeps going while another chat is on screen; its page catches up from the log when it's back.
-      void ai.coder.run(id, folder, said, settings.get().coderMode, broadcast, savedCodeMessages(chats, id), checked)
+      // One that can't start (already working, a checkpoint that can't be read) says so, rather than rejecting unheard.
+      void ai.coder.run(id, folder, said, settings.get().coderMode, broadcast, savedCodeMessages(chats, id), checked).catch((error: unknown) => broadcast({ sessionId: id, type: 'error', message: error instanceof Error ? error.message : 'Terra Code couldn’t start.' }))
     },
     'coder:steer': (sessionId, message) => {
       coderOnly()

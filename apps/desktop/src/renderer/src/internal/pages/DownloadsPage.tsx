@@ -36,7 +36,8 @@ function RenameForm({ download, onDone }: { download: DownloadInfo; onDone: () =
             setError(null)
             void api()
               .invoke('downloads:suggest-name', download.id)
-              .then((suggested) => setName(suggested.slice(0, suggested.length - extension.length) || suggested), fail)
+              // The suggestion only ends in the extension when the main process recognised one, so it's checked rather than cut blind.
+              .then((suggested) => setName((extension && suggested.endsWith(extension) ? suggested.slice(0, -extension.length) : suggested) || suggested), fail)
               .finally(() => setBusy(false))
           }}
         >

@@ -400,7 +400,9 @@ export class Coder {
   async addNote(sessionId: string, folder: string, text: string): Promise<void> {
     let session = await this.loaded(sessionId)
     if (!session) {
-      session = this.fresh(await realpath(folder).catch(() => folder))
+      const made = this.fresh(await realpath(folder).catch(() => folder))
+      // A run may have started this session while its folder was looked up.
+      session = this.sessions.get(sessionId) ?? made
       this.sessions.set(sessionId, session)
     }
     session.notes.push(text)
@@ -409,7 +411,9 @@ export class Coder {
   async setTodo(sessionId: string, folder: string, items: CoderTodo[], emit: Emit): Promise<void> {
     let session = await this.loaded(sessionId)
     if (!session) {
-      session = this.fresh(await realpath(folder).catch(() => folder))
+      const made = this.fresh(await realpath(folder).catch(() => folder))
+      // A run may have started this session while its folder was looked up.
+      session = this.sessions.get(sessionId) ?? made
       this.sessions.set(sessionId, session)
     }
     session.todo = items
@@ -848,7 +852,8 @@ export class Coder {
       this.reset(sessionId)
       session = undefined
     }
-    session ??= this.fresh(folder, resume ?? [])
+    // Another message to a new session may have made it while this one was looking on disk.
+    session ??= this.sessions.get(sessionId) ?? this.fresh(folder, resume ?? [])
     this.sessions.set(sessionId, session)
     if (session.controller) throw new Error('This session is already working.')
     const controller = new AbortController()
@@ -1260,7 +1265,12 @@ export class Coder {
       messages.push(native ? { role: 'assistant', content: reply.text, toolUses: reply.uses, ...(reply.blocks?.length ? { blocks: reply.blocks } : {}) } : { role: 'assistant', content: reply.text })
       if (calls.length === 0) return (native ? reply.text : parseCoderReply(reply.text).text) || 'The agent finished without a report.'
       const results: ToolOutput[] = []
-      for (const { use, call } of calls.slice(0, MAX_CALLS_PER_REPLY)) {
+      for (const [index, { use, call }] of calls.entries()) {
+        // Every native call needs a result, or the next request is turned down, so ones past the limit are answered too.
+        if (index >= MAX_CALLS_PER_REPLY) {
+          if (use) results.push({ id: use.id, tool: call?.tool ?? 'error', output: `Skipped: only ${MAX_CALLS_PER_REPLY} tools run per reply. Send this one again.` })
+          continue
+        }
         if (call) onStep(describeCall(call))
         const output = !call ? CODER_BAD_TOOL : !fits(call.tool === 'mcp' ? call.name : call.tool) ? `${def.name} can't use ${call.tool === 'mcp' ? call.name : call.tool}.` : (await this.use(sessionId, root, call, mode, session, project, signal, emit, { name: def.name, run })).output
         results.push({ id: use?.id ?? '', tool: call?.tool ?? 'error', output })
@@ -1589,6 +1599,8 @@ export class Coder {
         case 'lsp': {
           announce(`${call.action === 'symbols' ? 'List the symbols in' : call.action === 'hover' ? 'Look up a name in' : call.action === 'references' ? 'Find uses of a name in' : 'Go to a definition from'} ${call.path}${call.action === 'symbols' ? '' : `:${call.line}`}`)
           if (!this.deps.lsp || project.lsp.length === 0) return report(false, 'No language server is installed for this project.')
+          // Checked like every other path, links and all: the server is handed the file's text.
+          await inside(root, call.path)
           return report(true, clip(await this.deps.lsp.run(root, call.action, call.path, call.line, call.column), 30_000))
         }
         case 'github': {
@@ -1832,6 +1844,8 @@ export class Coder {
   private askQuestions(sessionId: string, questions: CoderQuestion[], signal: AbortSignal, emit: Emit): Promise<CoderQuestionAnswer[] | null> {
     const id = randomUUID()
     return new Promise((resolve, reject) => {
+      // An abort listener added after the stop never fires, and the run would wait for ever.
+      if (signal.aborted) return reject(new Error('Stopped'))
       const onAbort = () => {
         this.questions.delete(id)
         reject(new Error('Stopped'))
@@ -1853,6 +1867,8 @@ export class Coder {
   private ask(sessionId: string, kind: CoderApprovalKind, summary: string, detail: string, signal: AbortSignal, emit: Emit, { rule, always }: { rule?: string; always?: string } = {}): Promise<CoderAnswer> {
     const id = randomUUID()
     return new Promise((resolve, reject) => {
+      // Stopped while project files or MCP servers were loading: nothing would ever answer.
+      if (signal.aborted) return reject(new Error('Stopped'))
       const onAbort = () => {
         this.approvals.delete(id)
         reject(new Error('Stopped'))
@@ -1935,7 +1951,8 @@ export function expandCommand(task: string, commands: MarkdownDef[]): string {
   if (!command) return task
   const args = (match[2] ?? '').trim()
   const words = args.split(/\s+/).filter(Boolean)
-  const body = command.body.replace(/\$ARGUMENTS\b/g, args).replace(/\$(\d)\b/g, (_all, n: string) => words[Number(n) - 1] ?? '')
+  // A function, so a `$&` or `$'` the person typed is kept as written rather than read as a pattern.
+  const body = command.body.replace(/\$ARGUMENTS\b/g, () => args).replace(/\$(\d)\b/g, (_all, n: string) => words[Number(n) - 1] ?? '')
   return body.includes(args) || !args ? body : `${body}\n\n${args}`
 }
 
@@ -2156,7 +2173,9 @@ export async function rememberNote(folder: string, note: string): Promise<string
   let after: string
   if (before === null) after = `# Notes for Terra Code\n\n${heading}\n\n${line}\n`
   // The newest note goes first under the heading, above the ones already there.
-  else if (/^## Notes[ \t]*$/m.test(before)) after = before.replace(/^## Notes[ \t]*\n(?:[ \t]*\n)?/m, `${heading}\n\n${line}\n`)
+  // A function, so a note holding `$&` or `$'` isn't read as a replacement pattern. The heading
+  // may be the file's last line, with no newline after it.
+  else if (/^## Notes[ \t]*$/m.test(before)) after = before.replace(/^## Notes[ \t]*(?:\n|$)(?:[ \t]*\n)?/m, () => `${heading}\n\n${line}\n`)
   else after = `${before.trimEnd()}\n\n${heading}\n\n${line}\n`
   await writeText(path, after)
   return path

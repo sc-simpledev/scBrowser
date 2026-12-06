@@ -27,6 +27,18 @@ describe('readServerEvents', () => {
     expect(events).toEqual(['one', 'two', 'a\nb'])
   })
 
+  it('keeps an event whole when a chunk ends between CR and LF', async () => {
+    // Blob streams merge their parts, so each chunk goes in on its own here.
+    const chunks = ['data: a\r', '\ndata: b\r', '\n\r', '\n']
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk))
+        controller.close()
+      }
+    })
+    expect(await collect(readServerEvents(stream))).toEqual(['a\nb'])
+  })
+
   it('emits a final event with no trailing blank line', async () => {
     expect(await collect(readServerEvents(streamOf('data: last')))).toEqual(['last'])
   })

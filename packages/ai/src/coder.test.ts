@@ -81,6 +81,12 @@ describe('parseCoderReply with what models really send', () => {
     expect(parseCoderReply('Testing.\n<invoke name="Bash"><parameter name="command">npm test</parameter></invoke>')).toEqual({ text: 'Testing.', calls: [run], invalid: false })
   })
 
+  it('reads line numbers given as text, as every XML parameter is', () => {
+    const reply = '<invoke name="Read"><parameter name="file_path">src/a.ts</parameter><parameter name="offset">120</parameter><parameter name="limit">40</parameter></invoke>'
+    expect(parseCoderReply(reply).calls).toEqual([{ tool: 'read', path: 'src/a.ts', offset: 120, limit: 40 }])
+    expect(parseCoderReply('{"tool":"read","path":"a","offset":"x","limit":"0"}').calls).toEqual([{ tool: 'read', path: 'a', offset: 1, limit: 600 }])
+  })
+
   it('mends raw newlines, stray backslashes and trailing commas', () => {
     expect(parseCoderReply('```tool\n{"tool":"write","path":"a","content":"one\ntwo",}\n```').calls).toEqual([{ tool: 'write', path: 'a', content: 'one\ntwo' }])
     expect(parseCoderReply('{"tool":"search","pattern":"\\d+"}').calls[0]).toMatchObject({ pattern: '\\d+' })
