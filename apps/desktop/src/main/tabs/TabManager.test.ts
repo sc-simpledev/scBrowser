@@ -144,3 +144,56 @@ describe('TabManager archiving', () => {
     expect(tabs.recentlyClosed().map((tab) => tab.url)).toEqual(['https://closed.example/'])
   })
 })
+
+/** Whether a tab's page is drawn, as the fake view records it. */
+const shown = (tabs: ReturnType<typeof setup>, id: number) => (tabs as unknown as { tabs: Map<number, { view: { getVisible(): boolean } | null }> }).tabs.get(id)?.view?.getVisible()
+
+describe('TabManager hiding pages', () => {
+  it('keeps pages hidden for the update screen when another tab is picked, or a drag ends', () => {
+    const hidden: boolean[] = []
+    const tabs = setup()
+    ;(tabs as unknown as { options: { onResizing: (hidden: boolean) => void } }).options.onResizing = (value) => hidden.push(value)
+    const first = tabs.create('https://first.example/')
+    const second = tabs.create('https://second.example/')
+    tabs.setPagesHidden(true)
+    expect(shown(tabs, second)).toBe(false)
+    tabs.activate(first)
+    expect(shown(tabs, first)).toBe(false)
+    tabs.setResizing(true)
+    tabs.setResizing(false)
+    expect(shown(tabs, first)).toBe(false)
+    expect(hidden.at(-1)).toBe(true)
+    tabs.create('https://third.example/')
+    expect(shown(tabs, tabs.active!.id)).toBe(false)
+
+    tabs.setPagesHidden(false)
+    expect(shown(tabs, tabs.active!.id)).toBe(true)
+    expect(hidden.at(-1)).toBe(false)
+  })
+})
+
+describe('TabManager undoing a close', () => {
+  it('brings back the tab a note names, even after others closed', () => {
+    const tabs = setup()
+    const named = tabs.create('https://named.example/')
+    const later = tabs.create('https://later.example/')
+    tabs.create('https://open.example/')
+    const reopen = tabs.closeForUndo(named)
+    tabs.close(later)
+    reopen!()
+    expect(tabs.active?.url).toBe('https://named.example/')
+    expect(tabs.recentlyClosed().map((tab) => tab.url)).toEqual(['https://later.example/'])
+    // Once back, the note's button does nothing more.
+    reopen!()
+    expect(tabs.recentlyClosed().map((tab) => tab.url)).toEqual(['https://later.example/'])
+  })
+
+  it('offers nothing back for a tab that is not remembered', () => {
+    const tabs = setup()
+    const page = tabs.create('https://page.example/')
+    const blank = tabs.create()
+    tabs.close(page)
+    expect(tabs.closeForUndo(blank)).toBeNull()
+    expect(tabs.recentlyClosed().map((tab) => tab.url)).toEqual(['https://page.example/'])
+  })
+})

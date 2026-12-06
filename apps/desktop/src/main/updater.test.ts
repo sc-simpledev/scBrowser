@@ -21,7 +21,8 @@ const updater = vi.hoisted(() => {
     disableDifferentialDownload: false,
     forceDevUpdateConfig: false,
     logger: null as unknown,
-    setFeedURL: () => undefined,
+    allowDowngrade: false,
+    setFeedURL: (_feed: unknown): void => undefined,
     quitAndInstall: (): void => undefined,
     checkForUpdates: async (): Promise<unknown> => null,
     downloadUpdate: async (_token: Token): Promise<string[]> => []
@@ -159,6 +160,36 @@ describe('UpdateService', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(last()).toMatchObject({ phase: 'error', error: expect.stringContaining('replace its own file') })
     updates.stop()
+  })
+
+  it('checks for the newest release again after a rollback, rather than the old one', async () => {
+    const feeds: unknown[] = []
+    auto.setFeedURL = (feed) => void feeds.push(feed)
+    auto.checkForUpdates = async () => {
+      auto.emit('update-not-available')
+      return { isUpdateAvailable: false }
+    }
+    const rolling = () => new UpdateService({ get: () => ({ autoUpdate: true }), set: () => undefined } as never, () => undefined)
+    let updates = rolling()
+    await updates.rollback('0.5.0')
+    expect(auto.allowDowngrade).toBe(true)
+    // Check now, or automatic updates turned back on.
+    await updates.check()
+    expect(auto.allowDowngrade).toBe(false)
+    expect(feeds.at(-1)).toEqual({ provider: 'generic', url: 'http://127.0.0.1:9/' })
+
+    // A real copy goes back to the release repository electron-builder names.
+    delete process.env.SCB_UPDATE_URL
+    process.env.APPIMAGE = '/apps/scTerra.AppImage'
+    updates = rolling()
+    await updates.rollback('0.5.0')
+    expect(feeds.at(-1)).toEqual({ provider: 'generic', url: 'https://github.com/sc-simpledev/scTerra/releases/download/v0.5.0' })
+    await updates.check()
+    expect(feeds.at(-1)).toEqual({ provider: 'github', owner: 'sc-simpledev', repo: 'scTerra' })
+    // Later checks leave the feed alone.
+    const count = feeds.length
+    await updates.check()
+    expect(feeds).toHaveLength(count)
   })
 
   it('names the usual failures', () => {

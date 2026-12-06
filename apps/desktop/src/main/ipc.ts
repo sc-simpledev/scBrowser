@@ -354,8 +354,8 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'tabs:create': (url) => tabs.create(url),
     'tabs:close': (id) => {
       const closing = tabs.snapshot().tabs.find((tab) => tab.id === id)
-      tabs.close(id)
-      if (closing) actions.closedWithMouse(closing.title)
+      const reopen = tabs.closeForUndo(id)
+      if (closing && reopen) actions.closedWithMouse(closing.title, reopen)
     },
     'tabs:activate': (id) => tabs.activate(id),
     'tabs:navigate': (id, input) => actions.openAddress(id, input),
@@ -507,10 +507,8 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
       else if (action === 'maximize') (window.isMaximized() ? window.unmaximize() : window.maximize())
       else window.close()
     },
-    'layout:resizing': (resizing) => {
-      tabs.setResizing(resizing)
-      extensions.setPanelHidden(resizing, window)
-    },
+    // The extension side panel steps aside with the pages (TabManager's onResizing).
+    'layout:resizing': (resizing) => tabs.setResizing(resizing),
     'extensions:summary': () => extensions.summary(),
     'extensions:menu': (x, y) => extensions.popupMenu(x, y),
     'extensions:anchor': (rect) => extensions.setAnchor(rect, window),

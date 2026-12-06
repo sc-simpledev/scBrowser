@@ -95,8 +95,19 @@ export function BlockerPage() {
   const [domain, setDomain] = useState('')
 
   useEffect(() => {
-    void api().invoke('settings:get').then(setSettings)
+    const load = () => void api().invoke('settings:get').then(setSettings)
+    load()
+    document.addEventListener('visibilitychange', load)
+    return () => document.removeEventListener('visibilitychange', load)
   }, [])
+  // A timed session ends in the background, and nothing tells this page: it looks again as the session
+  // ends, and each minute until then so the time left counts down.
+  const until = settings?.focusMode ? settings.focusUntil : 0
+  useEffect(() => {
+    if (until <= 0) return
+    const timer = setTimeout(() => void api().invoke('settings:get').then(setSettings), Math.min(Math.max(0, until - Date.now()) + 250, 60_000))
+    return () => clearTimeout(timer)
+  }, [until, settings])
   if (!settings) return null
 
   const config = { ...DEFAULT_BLOCKER, ...settings.blocker }

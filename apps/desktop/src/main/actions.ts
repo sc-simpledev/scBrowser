@@ -149,8 +149,8 @@ export interface BrowserActions {
   siteMuted: (url: string) => boolean
   /** Opens Terra Code in a new tab with this task waiting in it. */
   sendToCode: (task: string) => void
-  /** A tab was closed from the tab strip, so a note offers it back. */
-  closedWithMouse: (title: string) => void
+  /** A tab was closed from the tab strip, so a note offers that tab back. */
+  closedWithMouse: (title: string, reopen: () => void) => void
   /** Whether a site's tabs never sleep, and turning that on or off from a tab's menu. */
   siteAwake: (url: string) => boolean
   toggleSiteAwake: (id: number) => void

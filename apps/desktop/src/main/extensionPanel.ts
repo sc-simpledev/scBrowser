@@ -37,6 +37,9 @@ const idFromUrl = (url: string | undefined): string | null => {
   return protocol === 'chrome-extension:' ? host : null
 }
 
+/** Pages stepping aside (a sidebar dragged, the update screen), or a video filling the window. */
+export type PanelHiding = 'pages' | 'fullscreen'
+
 /**
  * `chrome.sidePanel`: one extension's page at a time, beside the page. Chrome can keep a panel to
  * one tab, but here it stays open across tabs unless an extension has turned it off for a tab.
@@ -47,7 +50,8 @@ export class SidePanels {
   private extensionId: string | null = null
   private url: string | null = null
   private rect: PageRect = { x: 0, y: 0, width: 0, height: 0 }
-  private hidden = false
+  /** Why the panel is out of sight, if it is: each reason ends on its own, so one ending can't show it over another. */
+  private readonly hiddenFor = new Set<PanelHiding>()
   private readonly tabOptions = new Map<string, Map<number, PanelOptions>>()
   private readonly workers = new WeakSet<object>()
   /** Running extension workers, to tell about panels opening and closing. */
@@ -197,7 +201,7 @@ export class SidePanels {
     if (!this.view) {
       this.owner = window
       this.view = new WebContentsView({ webPreferences: { session, sandbox: true, contextIsolation: true, nodeIntegration: false } })
-      this.view.setVisible(!this.hidden)
+      this.view.setVisible(this.hiddenFor.size === 0)
       this.view.setBounds(this.rect)
       window.contentView.addChildView(this.view)
       this.host.raiseOverlay(window)
@@ -252,10 +256,11 @@ export class SidePanels {
     this.view?.setBounds(rect)
   }
 
-  /** For dragging a sidebar's edge, and for video that fills the window. */
-  setHidden(hidden: boolean): void {
-    this.hidden = hidden
-    this.view?.setVisible(!hidden)
+  /** While pages are out of sight (a sidebar dragged, the update screen), and for video that fills the window. */
+  setHidden(hidden: boolean, reason: PanelHiding): void {
+    if (hidden) this.hiddenFor.add(reason)
+    else this.hiddenFor.delete(reason)
+    this.view?.setVisible(this.hiddenFor.size === 0)
   }
 
   /** The extension is going away, so nothing of its panel should be left behind. */

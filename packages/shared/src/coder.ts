@@ -759,9 +759,12 @@ export const CLOUD_EVENT_MARK = '[scterra-event] '
 
 const OPERATORS = /[;&|<>`\n\r]|\$\(|\$\{/
 
-/** Commands that only look, which never need asking about. Anything with an operator or redirect is out. */
+/**
+ * Commands that only look, which never need asking about. Anything with an operator or redirect is out.
+ * Not `printenv` or `env`: the environment is where tokens and keys usually live, as unseen as a `$` argument.
+ */
 const SAFE_COMMANDS: RegExp[] = [
-  /^(ls|pwd|tree|wc|head|tail|cat|file|stat|du|df|which|whoami|date|uname|printenv)(\s|$)/,
+  /^(ls|pwd|tree|wc|head|tail|cat|file|stat|du|df|which|whoami|date|uname)(\s|$)/,
   /^git (status|diff|log|show|rev-parse|blame|ls-files|describe|shortlog)(\s|$)/,
   // Only listing: given a name, these make, rename or delete branches and remotes (`git branch -D x`,
   // `git remote -v set-url origin …`).

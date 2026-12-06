@@ -1,0 +1,83 @@
+import { EventEmitter } from 'node:events'
+import { describe, expect, it } from 'vitest'
+import type { PermissionPrompt } from '@scbrowser/shared'
+import { HttpAuthService, type AuthPrompt } from './httpAuth'
+import { PermissionService } from './permissions'
+
+/** A page's WebContents, as far as questions about it go: it navigates and goes away. */
+const page = () => new EventEmitter() as EventEmitter & { id: number }
+const listening = (contents: EventEmitter) => contents.listenerCount('did-navigate') + contents.listenerCount('destroyed')
+
+function permissions() {
+  const saved = new Map<string, boolean>()
+  const shown: (PermissionPrompt | null)[] = []
+  const service = new PermissionService(
+    {
+      get: (origin: string, permission: string) => saved.get(`${origin} ${permission}`) ?? null,
+      set: (origin: string, permission: string, allow: boolean) => void saved.set(`${origin} ${permission}`, allow),
+      list: () => []
+    } as never,
+    { tabIdFor: () => 1, windows: () => [{ activeTabId: 1, show: (prompt) => void shown.push(prompt) }], onExternal: () => undefined }
+  )
+  let handler: (contents: unknown, permission: string, respond: (allow: boolean) => void, details: object) => void = () => undefined
+  service.attach({ setPermissionRequestHandler: (h: typeof handler) => (handler = h), setPermissionCheckHandler: () => undefined } as never)
+  const ask = (contents: EventEmitter) => {
+    const answers: boolean[] = []
+    handler(contents, 'geolocation', (allow) => answers.push(allow), { requestingUrl: 'https://maps.example/where' })
+    return answers
+  }
+  return { service, saved, shown, ask }
+}
+
+describe('permission prompts', () => {
+  it('go away when the page navigates, refused without remembering, and stop listening', () => {
+    const { saved, shown, ask } = permissions()
+    const contents = page()
+    const answers = ask(contents)
+    expect(shown.at(-1)?.permissions).toEqual(['location'])
+    contents.emit('did-navigate')
+    expect(shown.at(-1)).toBeNull()
+    expect(answers).toEqual([false])
+    expect(saved.size).toBe(0)
+    expect(listening(contents)).toBe(0)
+  })
+
+  it('stop listening to the page once answered', () => {
+    const { service, saved, shown, ask } = permissions()
+    const contents = page()
+    const answers = ask(contents)
+    service.decide(shown.at(-1)!.requestId, true)
+    expect(answers).toEqual([true])
+    expect(saved.get('https://maps.example location')).toBe(true)
+    expect(listening(contents)).toBe(0)
+    // A later navigation answers nothing a second time.
+    contents.emit('did-navigate')
+    expect(answers).toEqual([true])
+  })
+})
+
+describe('sign-in prompts', () => {
+  function auth() {
+    const shown: (AuthPrompt | null)[] = []
+    const service = new HttpAuthService({ tabIdFor: () => 1, activeTabId: () => 1, onPromptChanged: (prompt) => void shown.push(prompt) })
+    const ask = (contents: EventEmitter) => service.ask(contents as never, { url: 'https://private.example/' } as never, { isProxy: false, host: 'private.example', port: 443, realm: 'Staff', scheme: 'basic' }, () => undefined)
+    return { service, shown, ask }
+  }
+
+  it("don't leave listeners on the page however they end", () => {
+    const { service, shown, ask } = auth()
+    const contents = page()
+    for (let i = 0; i < 12; i++) {
+      ask(contents)
+      service.answer(shown.at(-1)!.requestId, { username: 'a', password: 'b' })
+    }
+    expect(listening(contents)).toBe(0)
+    ask(contents)
+    contents.emit('did-navigate')
+    expect(shown.at(-1)).toBeNull()
+    expect(listening(contents)).toBe(0)
+    ask(contents)
+    contents.emit('destroyed')
+    expect(listening(contents)).toBe(0)
+  })
+})

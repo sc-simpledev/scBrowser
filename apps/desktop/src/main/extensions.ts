@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, Menu, nativeImage, session as electronSessi
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
 import { installChromeWebStore, loadAllExtensions, uninstallExtension } from 'electron-chrome-web-store'
 import { EXTENSIONS_POPUP, type ExtensionInfo, type ExtensionPanelState, type ExtensionRow, type ExtensionSummary, type ExtensionsPopupState, type PageRect } from '@scbrowser/shared'
-import { SidePanels } from './extensionPanel'
+import { SidePanels, type PanelHiding } from './extensionPanel'
 import { ExtensionPopover } from './extensionPopover'
 import type { KeyValueRepo } from './storage/kv'
 
@@ -338,9 +338,9 @@ export class ExtensionManager {
     if (this.panels.ownedBy(window)) this.panels.setBounds(rect)
   }
 
-  setPanelHidden(hidden: boolean, window: BaseWindow): void {
+  setPanelHidden(hidden: boolean, window: BaseWindow, reason: PanelHiding): void {
     if (hidden && this.popover.ownedBy(window)) this.popover.close()
-    if (this.panels.ownedBy(window)) this.panels.setHidden(hidden)
+    if (this.panels.ownedBy(window)) this.panels.setHidden(hidden, reason)
   }
 
   setAnchor(rect: PageRect, window: BaseWindow): void {

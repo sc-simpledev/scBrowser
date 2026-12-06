@@ -198,15 +198,17 @@ export class SyncService {
       // A device joining takes the settings already in use, rather than pushing its defaults.
       const joining = Object.keys(base.settings).length === 0 && Object.keys(remote.settings).length > 0
       const merged = mergeSync(base, joining ? { ...local, settings: remote.settings } : local, remote)
-      // Tabs sent here open now, and leave the folder so no other device opens them.
+      // Tabs sent here leave the folder so no other device opens them.
       const self = this.self
       const arrived = Object.entries(merged.sent ?? {}).filter(([, tab]) => tab.to === self)
       for (const [id] of arrived) delete merged.sent![id]
-      if (arrived.length > 0) this.deps.openSent(arrived.map(([, tab]) => tab))
       this.apply(local, merged)
       const temporary = `${path}.${process.pid}.tmp`
       await writeFile(temporary, seal(merged, key, Buffer.from(config.salt, 'base64')))
       await rename(temporary, path)
+      // Only now that they're out of the folder do they open: a write that failed leaves them there
+      // for the next run, which would otherwise open them a second time.
+      if (arrived.length > 0) this.deps.openSent(arrived.map(([, tab]) => tab))
       writeFileSync(this.deps.basePath, JSON.stringify(merged))
       // What was waiting to go is in the folder now.
       const sentNow = new Set(Object.keys(local.sent ?? {}))

@@ -248,6 +248,8 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
   const [settings, setSettings] = useState<Settings | null>(null)
   const [sources, setSources] = useState<ImportSource[]>([])
   const [imported, setImported] = useState<Record<string, ImportResult>>({})
+  // One import at a time, as in Settings: a second press while one runs would import it all again.
+  const [importing, setImporting] = useState<string | null>(null)
   const [ai, setAi] = useState<'hosted' | 'own' | 'later'>('hosted')
   const [hostedAvailable, setHostedAvailable] = useState(false)
   const [isDefault, setIsDefault] = useState(false)
@@ -307,10 +309,16 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
                   </span>
                   <button
                     type="button"
-                    disabled={!!done}
-                    onClick={() => void api().invoke('import:run', source.id).then((result) => setImported((all) => ({ ...all, [source.id]: result })))}
+                    disabled={!!done || importing !== null}
+                    onClick={() => {
+                      setImporting(source.id)
+                      void api()
+                        .invoke('import:run', source.id)
+                        .then((result) => setImported((all) => ({ ...all, [source.id]: result })))
+                        .finally(() => setImporting(null))
+                    }}
                   >
-                    {done ? 'Imported' : 'Import'}
+                    {done ? 'Imported' : importing === source.id ? 'Importing…' : 'Import'}
                   </button>
                 </div>
               )

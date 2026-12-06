@@ -309,6 +309,8 @@ export interface CoderDependencies {
   notify?: (text: string) => void
   /** Folders besides the project this one may also read and edit, added with /add-dir. */
   extraDirs?: (folder: string) => string[]
+  /** For a session's separate copy (a git worktree), the project it was made from, whose deny rules hold there too. */
+  worktreeProject?: (folder: string) => string | null
   /** Nobody is watching, as in a cloud run: questions get no answer, and approvals are settled by `approveAll`. */
   unattended?: boolean
 }
@@ -829,19 +831,22 @@ export class Coder {
   /** What the project brings: its settings, agents, skills, commands, hooks and MCP tools. */
   private async project(folder: string): Promise<Project> {
     const home = this.deps.home ?? ''
-    const [settings, agents, skills, commands, hooks, mcp] = await Promise.all([
+    // A separate copy holds only what was committed, so the project's own settings files may not be in it.
+    const source = this.deps.worktreeProject?.(folder) ?? null
+    const [settings, agents, skills, commands, hooks, mcp, sourceSettings] = await Promise.all([
       projectSettings(folder),
       home ? loadDefs(folder, home, 'agents') : loadDefs(folder, join(folder, '.no-home'), 'agents'),
       home ? loadSkills(folder, home) : loadSkills(folder, join(folder, '.no-home')),
       home ? loadDefs(folder, home, 'commands') : loadDefs(folder, join(folder, '.no-home'), 'commands'),
       home ? loadHooks(folder, home) : loadHooks(folder, join(folder, '.no-home')),
-      this.deps.mcp?.tools(folder).catch(() => []) ?? Promise.resolve([])
+      this.deps.mcp?.tools(folder).catch(() => []) ?? Promise.resolve([]),
+      source ? projectSettings(source) : Promise.resolve(null)
     ])
     const servers = (await this.deps.mcp?.views?.(folder).catch(() => [])) ?? []
     const withGeneral = agents.some((agent) => agent.name.toLowerCase() === GENERAL_AGENT.name) ? agents : [...agents, GENERAL_AGENT]
     const access = this.deps.github?.access() ?? 'off'
     const github = access === 'off' ? null : { repo: await this.deps.github!.repo(folder).catch(() => null), write: access === 'write' }
-    return { deny: settings.deny, diagnostics: settings.diagnostics ?? (await detectDiagnostics(folder)), agents: withGeneral, skills, commands, hooks, mcp, github, mcpNote: mcpNote(servers), lsp: this.deps.lsp?.available(folder) ?? [] }
+    return { deny: [...new Set([...settings.deny, ...(sourceSettings?.deny ?? [])])], diagnostics: settings.diagnostics ?? (await detectDiagnostics(folder)), agents: withGeneral, skills, commands, hooks, mcp, github, mcpNote: mcpNote(servers), lsp: this.deps.lsp?.available(folder) ?? [] }
   }
 
   async run(sessionId: string, folder: string, task: string, mode: CoderMode, emit: Emit, resume?: AssistantMessage[], options: CoderRunOptions = {}): Promise<void> {
@@ -1352,10 +1357,19 @@ export class Coder {
    */
   private commandGate(session: Session, project: Project, command: string): 'deny' | 'safe' | 'allowed' | 'ask' {
     const rules = this.trust.rules(session.folder)
-    if ([...rules.deny, ...project.deny].some((rule) => ruleCovers(rule, command))) return 'deny'
+    if ([...this.denyRules(session.folder), ...project.deny].some((rule) => ruleCovers(rule, command))) return 'deny'
     if (isSafeCommand(command)) return 'safe'
     if (session.allowed.has(command) || rules.allow.some((rule) => ruleCovers(rule, command))) return 'allowed'
     return 'ask'
+  }
+
+  /**
+   * The person's deny rules for a folder. A separate copy of a project also keeps the project's, saved
+   * under the project's folder; what was allowed stays with each, so a copy is never let do more.
+   */
+  private denyRules(folder: string): string[] {
+    const source = this.deps.worktreeProject?.(folder)
+    return [...this.trust.rules(folder).deny, ...(source ? this.trust.rules(source).deny : [])]
   }
 
   private allowRule(folder: string, rule: string): void {
@@ -1825,7 +1839,7 @@ export class Coder {
           if (!tool || !this.deps.mcp) return report(false, `There's no tool called ${call.name}. Its server may be off or still starting.`)
           if (looking && !tool.readOnly) return report(false, `${mode === 'review' ? 'Reviewing' : 'Plan mode'}: only MCP tools that just look can be used.`)
           const rules = this.trust.rules(session.folder)
-          if (rules.deny.some((rule) => ruleCovers(rule, call.name))) return report(false, 'A rule for this project blocks that tool.')
+          if (this.denyRules(session.folder).some((rule) => ruleCovers(rule, call.name))) return report(false, 'A rule for this project blocks that tool.')
           const allowed = rules.allow.some((rule) => ruleCovers(rule, call.name))
           if (!allowed && !(await approve('tool', `Use ${call.name.split('__')[2]} from ${tool.server}`, clip(JSON.stringify(call.input, null, 2), 8000), call.name))) return report(false, 'The person declined using that tool.', true)
           const result = await this.deps.mcp.call(session.folder, call.name, call.input, signal)

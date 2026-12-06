@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -145,6 +145,27 @@ describe('SyncService', () => {
     expect(one.opened).toEqual([])
     // Not opened a second time, here or anywhere.
     await one.sync.run()
+    await two.sync.run()
+    expect(two.opened).toHaveLength(1)
+  })
+
+  it("opens a sent tab only once its write to the folder lands, so a failed write doesn't open it twice", async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'scb-folder-'))
+    const one = device(folder, 'Laptop')
+    const two = device(folder, 'Desktop')
+    await one.sync.enable(folder, PASS)
+    await two.sync.enable(folder, PASS)
+    await one.sync.run()
+    one.sync.sendTab(one.sync.devices()[0]!.id, 'https://recipe.example/', 'Soup')
+    await one.sync.run()
+    // The new file can't be written: a folder sits where its temporary copy goes.
+    const blocker = join(folder, `scdelta-sync.bin.${process.pid}.tmp`)
+    mkdirSync(blocker)
+    expect((await two.sync.run()).error).toBeTruthy()
+    expect(two.opened).toEqual([])
+    rmSync(blocker, { recursive: true })
+    expect((await two.sync.run()).error).toBeNull()
+    expect(two.opened.map((tab) => tab.url)).toEqual(['https://recipe.example/'])
     await two.sync.run()
     expect(two.opened).toHaveLength(1)
   })

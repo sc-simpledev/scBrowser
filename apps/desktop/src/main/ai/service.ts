@@ -121,7 +121,7 @@ export class AiService {
         return page ? `${page.title}\n${page.url}\n\n${page.text}` : "That page couldn't be read as text."
       },
       readPdf: async (bytes) => (await parsePdf(bytes))?.text ?? null,
-      ...(coderHome ? { trust: coderHome.trust, home: coderHome.dir, sandbox: coderHome.sandbox, autoCompact: coderHome.autoCompact, autoCheck: coderHome.autoCheck, autoFormat: coderHome.autoFormat, mcp: coderHome.mcp, browser: coderHome.browser, showReasoning: coderHome.showReasoning, budget: coderHome.budget, style: coderHome.style, lspProblems: coderHome.lspProblems, lsp: new CoderLsp(), ...(coderHome.notify ? { notify: coderHome.notify } : {}), ...(coderHome.extraDirs ? { extraDirs: coderHome.extraDirs } : {}), ...(coderHome.github ? { github: coderHome.github } : {}) } : {}),
+      ...(coderHome ? { trust: coderHome.trust, home: coderHome.dir, sandbox: coderHome.sandbox, autoCompact: coderHome.autoCompact, autoCheck: coderHome.autoCheck, autoFormat: coderHome.autoFormat, mcp: coderHome.mcp, browser: coderHome.browser, showReasoning: coderHome.showReasoning, budget: coderHome.budget, style: coderHome.style, lspProblems: coderHome.lspProblems, lsp: new CoderLsp(), ...(coderHome.notify ? { notify: coderHome.notify } : {}), ...(coderHome.extraDirs ? { extraDirs: coderHome.extraDirs } : {}), ...(coderHome.worktreeProject ? { worktreeProject: coderHome.worktreeProject } : {}), ...(coderHome.github ? { github: coderHome.github } : {}) } : {}),
       agentModel: () => (coderHome?.agentModel?.() === 'quick' ? (this.store.roles().fast ?? null) : null),
       webSearch: async (query) => {
         const isSiteOff = (url: string) => URL.canParse(url) && this.store.disabledHosts().includes(new URL(url).host)
@@ -523,6 +523,8 @@ export interface CoderHome {
   notify?: (text: string) => void
   /** Folders a project may also read and edit, from /add-dir. */
   extraDirs?: (folder: string) => string[]
+  /** The project a session's separate copy was made from, whose deny rules hold in the copy too. */
+  worktreeProject?: (folder: string) => string | null
   /** Agent mode shows its plan before acting. */
   agentPlanFirst?: () => boolean
   /** Browsing history for the chat's search_history tool (titles and addresses only). */

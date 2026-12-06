@@ -12,6 +12,8 @@ interface Pending {
   prompt: AuthPrompt
   tabId: TabId | null
   respond: (username?: string, password?: string) => void
+  /** Stops listening to the page, once the question is answered or gone. */
+  detach: () => void
 }
 
 interface HttpAuthOptions {
@@ -29,6 +31,8 @@ export class HttpAuthService {
 
   ask(contents: WebContents, details: AuthenticationResponseDetails, info: AuthInfo, respond: Pending['respond']): void {
     const address = new URL(details.url)
+    // Leaving the page drops the question, so it can't appear over a different site.
+    const abandon = () => this.drop(entry)
     const entry: Pending = {
       prompt: {
         requestId: this.nextRequestId++,
@@ -37,14 +41,14 @@ export class HttpAuthService {
         insecure: !info.isProxy && address.protocol === 'http:'
       },
       tabId: this.options.tabIdFor(contents),
-      respond
+      respond,
+      // Both listeners go however the question ends, so a tab asked many times doesn't collect them.
+      detach: () => {
+        contents.off('did-navigate', abandon)
+        contents.off('destroyed', abandon)
+      }
     }
     this.pending.push(entry)
-    // Leaving the page drops the question, so it can't appear over a different site.
-    const abandon = () => {
-      this.drop(entry)
-      contents.off('did-navigate', abandon)
-    }
     contents.once('did-navigate', abandon)
     contents.once('destroyed', abandon)
     this.refresh()
@@ -64,6 +68,7 @@ export class HttpAuthService {
   }
 
   private drop(entry: Pending): void {
+    entry.detach()
     const index = this.pending.indexOf(entry)
     if (index !== -1) this.pending.splice(index, 1)
     this.refresh()

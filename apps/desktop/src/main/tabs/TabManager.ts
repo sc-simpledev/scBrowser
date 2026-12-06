@@ -124,8 +124,8 @@ interface TabManagerOptions {
   onPreviewLink?: (url: string, session: Session, container: string | null) => boolean
   /** The page area moved or changed size. */
   onPageRect?: (rect: PageRect) => void
-  /** A sidebar is being dragged, so other native views step aside too. */
-  onResizing?: (resizing: boolean) => void
+  /** Pages are out of sight (a sidebar is being dragged, or the update screen is up), so other native views step aside too. */
+  onResizing?: (hidden: boolean) => void
   /** Words that search one site from the address bar, like `yt cats`. */
   keywords?: () => readonly SearchKeyword[]
   /** A playing video floats in picture in picture when its tab is left. */
@@ -218,6 +218,8 @@ export class TabManager {
   private activeId: TabId | null = null
   private pageRect: PageRect = { x: 0, y: 0, width: 0, height: 0 }
   private resizing = false
+  /** The update screen is up, which pages would draw over. Unlike a drag, picking a tab doesn't end it. */
+  private pagesHidden = false
   private closed: SavedTab[] = []
   /** How many closed tabs were ever remembered, so a caller can tell how many of a batch can come back. */
   private rememberedTotal = 0
@@ -758,6 +760,22 @@ export class TabManager {
   }
 
   /**
+   * Closes a tab and hands back a way to reopen that one tab, for a note offering it back; tabs closed
+   * after it don't take its place. Null when it can't come back, as with a new tab page.
+   */
+  closeForUndo(id: TabId): (() => void) | null {
+    const remembered = this.rememberedTotal
+    this.close(id)
+    const saved = this.rememberedTotal > remembered ? this.closed[0] : undefined
+    if (!saved) return null
+    return () => {
+      // Gone already if it was reopened another way, or pushed off the end of the list.
+      const index = this.closed.indexOf(saved)
+      if (index !== -1) this.reopenClosed(index)
+    }
+  }
+
+  /**
    * The newest `count` closed tabs back at once, in the order they sat and with their groups,
    * asleep after the open tab, as after closing several together. The open tab stays open.
    */
@@ -896,7 +914,7 @@ export class TabManager {
     this.wake(next)
     next.lastActiveAt = Date.now()
     this.applyBounds()
-    next.view?.setVisible(true)
+    next.view?.setVisible(!this.hidingPages)
     if (pair && partner && partner.state.workspace === next.state.workspace) {
       this.parked = null
       this.split = [pair.ids[0], pair.ids[1]]
@@ -904,7 +922,7 @@ export class TabManager {
       this.splitLinked = pair.linked
       this.wake(partner)
       partner.lastActiveAt = Date.now()
-      partner.view?.setVisible(true)
+      partner.view?.setVisible(!this.hidingPages)
       this.applyBounds()
     }
     this.options.onActivate(next.state)
@@ -927,7 +945,7 @@ export class TabManager {
     if (remembered !== undefined) this.splitRatio = remembered
     this.wake(other)
     other.lastActiveAt = Date.now()
-    other.view?.setVisible(true)
+    other.view?.setVisible(!this.hidingPages)
     this.applyBounds()
     this.emitChange()
     this.options.onSplit?.()
@@ -1291,11 +1309,26 @@ export class TabManager {
   /** While a sidebar is dragged, a page under the pointer would otherwise take the mouse events. */
   setResizing(resizing: boolean): void {
     this.resizing = resizing
+    this.showPages()
+  }
+
+  /** While the update screen is up; pages stay out of sight whichever tab is picked meanwhile. */
+  setPagesHidden(hidden: boolean): void {
+    this.pagesHidden = hidden
+    this.showPages()
+  }
+
+  private get hidingPages(): boolean {
+    return this.resizing || this.pagesHidden
+  }
+
+  private showPages(): void {
+    const hidden = this.hidingPages
     const shown = this.split ?? (this.activeId === null ? [] : [this.activeId])
-    for (const id of shown) this.tabs.get(id)?.view?.setVisible(!resizing)
-    this.shownDevTools()?.setVisible(!resizing)
+    for (const id of shown) this.tabs.get(id)?.view?.setVisible(!hidden)
+    this.shownDevTools()?.setVisible(!hidden)
     this.applyBounds()
-    this.options.onResizing?.(resizing)
+    this.options.onResizing?.(hidden)
   }
 
   setPageRect(rect: PageRect): void {
@@ -1310,7 +1343,7 @@ export class TabManager {
 
   /** Re-fits the active tab: the page area normally, the whole window for fullscreen video. */
   applyBounds(): void {
-    if (this.activeId === null || this.resizing) return
+    if (this.activeId === null || this.hidingPages) return
     const view = this.tabs.get(this.activeId)?.view
     if (!view) return
     const { width, height } = this.window.getContentBounds()

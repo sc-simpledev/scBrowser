@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('electron', () => ({ session: {} }))
-const { decodeEntities, htmlToText, parseResults, resultAddress } = await import('./webSearch')
+const net = vi.hoisted(() => ({ fetch: (async () => new Response('')) as (url: string, init?: RequestInit) => Promise<Response> }))
+vi.mock('electron', () => ({ session: { defaultSession: { fetch: (url: string, init?: RequestInit) => net.fetch(url, init) } } }))
+const { decodeEntities, htmlToText, parseResults, readResult, resultAddress } = await import('./webSearch')
 
 describe('web search', () => {
   it('takes the real address out of the redirect and skips adverts', () => {
@@ -47,5 +48,30 @@ describe('web search', () => {
 
   it('decodes entities', () => {
     expect(decodeEntities('&lt;a&gt; &#x27;b&#39; &unknown;')).toBe("<a> 'b' &unknown;")
+  })
+
+  it("stops reading a page that doesn't say how long it is once it has enough", async () => {
+    // A page that never ends (or would end only after 40 MB), with no content-length to warn of it.
+    let sent = 0
+    let cancelled = false
+    const chunk = new TextEncoder().encode(`<p>${'Some words of a very long page. '.repeat(2000)}</p>`)
+    net.fetch = async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (sent > 40_000_000) return controller.close()
+            sent += chunk.byteLength
+            controller.enqueue(chunk)
+          },
+          cancel() {
+            cancelled = true
+          }
+        }),
+        { headers: { 'content-type': 'text/html' } }
+      )
+    const page = await readResult({ url: 'https://long.example/', title: 'Long' })
+    expect(page?.text).toContain('Some words of a very long page.')
+    expect(sent).toBeLessThan(3_000_000)
+    expect(cancelled).toBe(true)
   })
 })

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { realpathSync } from 'node:fs'
 import { readdir, realpath, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
@@ -57,6 +58,20 @@ type CoderChannel = Extract<keyof InternalCommands, `coder:${string}`>
 export type CoderHandlers = { [C in CoderChannel]: (...args: unknown[]) => ReturnType<InternalCommands[C]> | Promise<Awaited<ReturnType<InternalCommands[C]>>> }
 
 const WORKTREES_KEY = 'coder:worktrees'
+
+/** The project a session's separate copy (git worktree) was made from, found by the copy's folder as a run knows it. */
+export function worktreeProject(kv: KeyValueRepo, folder: string): string | null {
+  const real = (path: string) => {
+    try {
+      return realpathSync.native(path)
+    } catch {
+      return resolve(path)
+    }
+  }
+  const all = (kv.get(WORKTREES_KEY) as Record<string, CoderWorktree & { project: string }> | undefined) ?? {}
+  const target = real(folder)
+  return Object.values(all).find((worktree) => typeof worktree?.path === 'string' && real(worktree.path) === target)?.project ?? null
+}
 /** What was installed on each repository, by owner/name. */
 const AUTOMATIONS_KEY = 'coder:automations'
 const MAX_CODE_CHAT_CHARS = 6_000_000

@@ -145,6 +145,29 @@ export async function searchWeb(query: string, recency?: Recency): Promise<Searc
   return parseResults(await response.text())
 }
 
+/**
+ * The body as text, stopping after `max` bytes: a page that doesn't say how long it is (or says less
+ * than it sends) could otherwise fill memory until the timeout.
+ */
+export async function readCapped(response: Response, max: number): Promise<string> {
+  const reader = response.body?.getReader()
+  if (!reader) return ''
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    while (size < max) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      size += value.byteLength
+    }
+  } finally {
+    // Nothing more is wanted, so the rest isn't downloaded.
+    void reader.cancel().catch(() => undefined)
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, max))
+}
+
 /** Reads one page as plain text, as the web search does. Null if it can't be read. */
 export async function readResult(result: Pick<SearchResult, 'url' | 'title'>): Promise<PageContext | null> {
   try {
@@ -152,7 +175,7 @@ export async function readResult(result: Pick<SearchResult, 'url' | 'title'>): P
     if (!response.ok || !/html|text\/plain/i.test(response.headers.get('content-type') ?? '')) return null
     const length = Number(response.headers.get('content-length') ?? 0)
     if (length > MAX_PAGE_BYTES) return null
-    const html = (await response.text()).slice(0, MAX_PAGE_BYTES)
+    const html = await readCapped(response, MAX_PAGE_BYTES)
     const { title, text } = htmlToText(html)
     if (text.length < 200) return null
     return { title: title || result.title, url: result.url, text: text.slice(0, PAGE_CHARS) }

@@ -19,6 +19,9 @@ export const STALL_MS = 90_000
 const LAST_VERSION_KEY = 'app:last-version'
 const WHATS_NEW_KEY = 'updates:whats-new'
 
+/** Where releases come from, as electron-builder.yml's `publish` writes it into app-update.yml. */
+const RELEASE_FEED = { provider: 'github', owner: 'sc-simpledev', repo: 'scTerra' } as const
+
 /** electron-updater downloads through its own session, which the VPN has to reach as well. */
 export const UPDATER_PARTITION = 'electron-updater'
 
@@ -65,6 +68,8 @@ export class UpdateService {
   private wired = false
   /** A Mac's next version, unpacked and waiting for the app to quit. */
   private stagedMac: string | null = null
+  /** A rollback pointed electron-updater at an older release, which the next fresh check undoes. */
+  private rolledBack = false
 
   constructor(
     private readonly settings: SettingsStore,
@@ -109,6 +114,7 @@ export class UpdateService {
     this.settings.set({ autoUpdate: false })
     clearTimeout(this.retryTimer)
     this.failures = 0
+    this.rolledBack = true
     autoUpdater.allowDowngrade = true
     autoUpdater.setFeedURL({ provider: 'generic', url: testFeed() ?? releaseDownloadBase(version) })
     await this.attempt()
@@ -140,8 +146,21 @@ export class UpdateService {
     if (!this.current.supported || ['checking', 'available', 'downloading', 'ready', 'installing'].includes(this.current.phase)) return this.current
     clearTimeout(this.retryTimer)
     this.failures = 0
+    this.usualFeed()
     await this.attempt()
     return this.current
+  }
+
+  /**
+   * After a rollback, checks go back to the newest release without going backwards: otherwise Check now,
+   * or automatic updates turned on again, would look at the old release for the rest of the run.
+   */
+  private usualFeed(): void {
+    if (!this.rolledBack) return
+    this.rolledBack = false
+    autoUpdater.allowDowngrade = false
+    const feed = testFeed()
+    autoUpdater.setFeedURL(feed ? { provider: 'generic', url: feed } : RELEASE_FEED)
   }
 
   install(): void {

@@ -63,6 +63,9 @@ describe('commands and rules', () => {
     expect(isSafeCommand('git diff --output=x')).toBe(false)
     expect(isSafeCommand('rm a')).toBe(false)
     expect(isSafeCommand('git push')).toBe(false)
+    // The environment holds tokens and keys, which a person should see go before they do.
+    expect(isSafeCommand('printenv')).toBe(false)
+    expect(isSafeCommand('printenv GITHUB_TOKEN')).toBe(false)
   })
 
   it('asks before branch and remote changes, and before reading outside the project', () => {
@@ -131,6 +134,29 @@ describe('commands and rules', () => {
     await coder.run('s', root, 'push', 'ask', emit)
     expect(events.some((event) => event.type === 'approval')).toBe(false)
     expect(seen[1]!.messages.at(-1)!.content).toContain('rule for this project blocks')
+  })
+
+  it("keeps the project's deny rules in a session's separate copy, without its allow rules", async () => {
+    const copy = await mkdtemp(join(tmpdir(), 'coder-copy-'))
+    try {
+      const { realpath } = await import('node:fs/promises')
+      const [project, worktree] = [await realpath(root), await realpath(copy)]
+      // One rule saved by the person for the project, one in a settings file the copy lacks (never committed).
+      const trust = new MemoryCoderTrust()
+      trust.setRules(project, { allow: ['echo*'], deny: ['git push*'] })
+      await mkdir(join(root, '.terra'))
+      await writeFile(join(root, '.terra', 'settings.json'), JSON.stringify({ deny: ['curl*'] }))
+      const commands = ['git push origin main', 'curl https://example.test/', 'echo hi']
+      const { coder, seen } = scripted([...commands.map((command) => tool({ tool: 'run', command })), 'OK.'], { trust, worktreeProject: (folder) => (folder === worktree ? project : null) })
+      const { events, emit } = collect(coder, () => 'deny')
+      await coder.run('s', copy, 'push', 'ask', emit)
+      expect(seen[1]!.messages.at(-1)!.content).toContain('rule for this project blocks')
+      expect(seen[2]!.messages.at(-1)!.content).toContain('rule for this project blocks')
+      // What the project allows isn't allowed in the copy without asking.
+      expect(events.flatMap((event) => (event.type === 'approval' ? [event.detail] : []))).toEqual(['echo hi'])
+    } finally {
+      await rm(copy, { recursive: true, force: true })
+    }
   })
 })
 

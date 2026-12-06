@@ -6,6 +6,8 @@ interface Pending {
   prompt: PermissionPrompt
   tabId: TabId | null
   respond: (allow: boolean) => void
+  /** Stops listening to the page, once the question is answered or gone. */
+  detach: () => void
 }
 
 /** Harmless capabilities that pages get without being asked. */
@@ -104,13 +106,25 @@ export class PermissionService {
         wanted.length === 1 &&
         wanted[0] === 'notifications' &&
         quietNotificationRequest(options.quietMode?.() ?? 'auto', Date.now() - (this.lastInput.get(contents) ?? 0) < GESTURE_MS, { blocked: decided.filter((one) => !one.allowed).length, allowed: decided.filter((one) => one.allowed).length })
+      // Like Chrome, leaving the page dismisses the question, so it can't be answered over another site.
+      // Nothing is saved: the site asks again next time.
+      const dismiss = () => {
+        this.drop(entry)
+        respond(false)
+      }
+      const gone = () => this.drop(entry)
       const entry: Pending = {
         prompt: { requestId: this.nextRequestId++, origin, permissions: wanted, ...(quiet ? { quiet } : {}) },
         tabId: options.tabIdFor(contents),
-        respond
+        respond,
+        detach: () => {
+          contents.off('did-navigate', dismiss)
+          contents.off('destroyed', gone)
+        }
       }
       this.pending.push(entry)
-      contents.once('destroyed', () => this.drop(entry))
+      contents.once('did-navigate', dismiss)
+      contents.once('destroyed', gone)
       this.refresh()
     })
 
@@ -149,6 +163,7 @@ export class PermissionService {
   }
 
   private drop(entry: Pending): void {
+    entry.detach()
     const index = this.pending.indexOf(entry)
     if (index !== -1) this.pending.splice(index, 1)
     this.refresh()

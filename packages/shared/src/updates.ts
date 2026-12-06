@@ -42,6 +42,21 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.0.6',
+    date: '2026-12-06',
+    items: [
+      'A site’s permission question goes away when you leave its page, and asks again next time, rather than staying up over the next site.',
+      'The closed-tab note’s Reopen brings back the tab it names, not whichever closed last.',
+      'Tabs sent from another device open only once the sync folder has them marked as received, so a sync that fails can’t open them twice.',
+      'Site blocker shows sites as unblocked as soon as a timed focus session ends.',
+      'Import on the welcome page runs once, and says Importing… while it works.',
+      'After going back to an earlier version, the next update check returns to the normal releases.',
+      'Pages hidden behind the update screen stay hidden when you switch tabs, and the side panel no longer shows while something else still hides it.',
+      'Terra Code’s copies of a project keep the project’s deny rules, and it asks before printenv, as the environment is where keys and tokens usually are.',
+      'The assistant stops reading a page at 1.5 MB when the site doesn’t say how big it is.'
+    ]
+  },
+  {
     version: '1.0.5',
     date: '2026-12-06',
     items: [

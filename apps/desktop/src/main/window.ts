@@ -109,6 +109,7 @@ import { keepOnScreen } from './windowBounds'
 import { notificationLabel } from './siteNotifications'
 import { pluginServers } from './ai/coderPlugins'
 import { extraDirsFor } from './ai/coderDirs'
+import { worktreeProject } from './ai/coderIpc'
 
 const TABSTRIP_HEIGHT = 40 // keep in sync with --sc-tabstrip-height
 const SLEEP_CHECK_MS = Number(process.env.SCB_E2E && process.env.SCB_SLEEP_CHECK_MS) || 60_000
@@ -307,9 +308,11 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       return true
     },
     onPageRect: () => preview.place(),
-    onResizing: (resizing) => {
-      preview.setHidden(resizing)
-      sidebarSites.setHidden(resizing, 'resizing')
+    // A sidebar being dragged or the update screen: TabManager weighs both, so neither undoes the other.
+    onResizing: (hidden) => {
+      preview.setHidden(hidden)
+      sidebarSites.setHidden(hidden, 'resizing')
+      extensions.setPanelHidden(hidden, window, 'pages')
     },
     onSplit: () => core.onboarding.mark('split'),
     keepSplitPairs: () => settings.get().splitPairs,
@@ -370,7 +373,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       if (fullscreen || !fullBeforeVideo) window.setFullScreen(fullscreen)
       sidebarSites.setHidden(fullscreen, 'fullscreen')
       if (fullscreen) preview.close()
-      extensions.setPanelHidden(fullscreen, window)
+      extensions.setPanelHidden(fullscreen, window, 'fullscreen')
     },
     newTabPage: (target): string | null => extensions.newTabPage(target),
     engine: () => engineById(settings.get().searchEngine),
@@ -757,9 +760,9 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       ai.setPendingCode(task)
       tabs.create('sc://assistant/?mode=code')
     },
-    closedWithMouse: (title) => {
-      // A tab closed by its × or a middle click can come straight back, as with Ctrl Shift T.
-      if (settings.get().undoCloseToast) notify(title ? `Closed “${title.length > 28 ? `${title.slice(0, 27)}…` : title}”` : 'Tab closed', { label: 'Reopen', run: () => tabs.reopenClosed() })
+    closedWithMouse: (title, reopen) => {
+      // A tab closed by its × or a middle click can come straight back: that tab, even if others closed since.
+      if (settings.get().undoCloseToast) notify(title ? `Closed “${title.length > 28 ? `${title.slice(0, 27)}…` : title}”` : 'Tab closed', { label: 'Reopen', run: reopen })
     },
     siteAwake: (url) => {
       const host = siteOf(url)
@@ -1131,6 +1134,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         if (Notification.isSupported()) new Notification({ title: 'Terra Code', body: text.slice(0, 200) }).show()
       },
       extraDirs: (folder) => extraDirsFor(kv, folder),
+      worktreeProject: (folder) => worktreeProject(kv, folder),
       // Pages on sites the person keeps away from AI aren't listed.
       history: (words, days) => history.searchTerms(words, days > 0 ? Date.now() - days * 86_400_000 : null, null, 40).filter((entry) => !(URL.canParse(entry.url) && aiStore.disabledHosts().includes(new URL(entry.url).host))).slice(0, 25),
       historyAllowed: () => settings.get().assistantHistory && !isPrivate,
@@ -2190,10 +2194,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         clearPendingLogin()
       }
     },
-    hidePages: (hidden) => {
-      tabs.setResizing(hidden)
-      extensions.setPanelHidden(hidden, window)
-    },
+    hidePages: (hidden) => tabs.setPagesHidden(hidden),
     saved: () => ({ ...tabs.session(), bounds: window.getNormalBounds() }),
     refreshDownloads,
     downloadFinished: (info) => {
