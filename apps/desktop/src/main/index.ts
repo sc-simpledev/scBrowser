@@ -203,6 +203,8 @@ if (headless) {
     // The last step of quitting: tabs winding down can still touch the database until then.
     app.on('quit', () => {
       reporter?.finish()
+      // A helper process that ends after this would have its crash written to the closed database.
+      reporter = null
       db.close()
     })
     const kv = new KeyValueRepo(db)

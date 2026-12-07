@@ -74,8 +74,13 @@ export class PrivacyStats {
     this.kv.set(KEY, this.days)
   }
 
-  destroy(): void {
+  /** No more saving by itself, as the database may be closing. */
+  stop(): void {
     clearInterval(this.timer)
+  }
+
+  destroy(): void {
+    this.stop()
     this.flush()
   }
 }

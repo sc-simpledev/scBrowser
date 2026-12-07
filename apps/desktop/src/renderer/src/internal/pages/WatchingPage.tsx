@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Button, cx, IconButton, Input, Select } from '@scbrowser/ui'
 import { intervalLabel, wordChanges, WATCH_INTERVALS, type PageWatch, type WatchInterval, type WordChange } from '@scbrowser/shared'
 import { api } from '../api'
+import { PageActions } from '../PageHeader'
 import { EmptyState } from '../EmptyState'
 
 type Watch = Omit<PageWatch, 'lastText'>
@@ -239,9 +240,11 @@ export function WatchingPage() {
           scTerra loads each page out of sight now and then, and tells you when its words change. To watch one, right-click it and pick Watch for changes.
         </p>
         {unseen > 0 && (
-          <Button className="shrink-0" onClick={() => void api().invoke('watch:seen', null).then(load)}>
-            Mark all as seen
-          </Button>
+          <PageActions>
+            <Button className="h-9 shrink-0" onClick={() => void api().invoke('watch:seen', null).then(load)}>
+              Mark all as seen
+            </Button>
+          </PageActions>
         )}
       </div>
       {watches.length === 0 && <EmptyState icon={Eye} title="Not watching anything yet">Handy for prices, stock, results and changelogs.</EmptyState>}

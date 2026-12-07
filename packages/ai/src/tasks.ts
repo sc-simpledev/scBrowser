@@ -158,14 +158,15 @@ export function parseHistoryQuery(reply: string): HistoryQuery | null {
   const data = extractJson(reply) as { terms?: unknown; after?: unknown; before?: unknown } | null
   if (!Array.isArray(data?.terms)) return null
   const terms = data.terms.filter((t): t is string => typeof t === 'string' && t.trim() !== '').map((t) => t.trim().slice(0, 40)).slice(0, 6)
-  const date = (value: unknown) => {
-    // A plain day is the person's own day, not the day in Greenwich.
+  // `before` covers the whole day it names, so it ends at the next midnight. A plain day is the
+  // person's own day, not the day in Greenwich, and is counted on the calendar: a day the clocks
+  // change on is 23 or 25 hours long.
+  const date = (value: unknown, end = false) => {
     const day = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim()) : null
-    const time = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).getTime() : typeof value === 'string' ? Date.parse(value) : NaN
+    const time = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]) + (end ? 1 : 0)).getTime() : typeof value === 'string' ? Date.parse(value) + (end ? DAY_MS : 0) : NaN
     return Number.isNaN(time) ? null : time
   }
-  const before = date(data.before)
-  return terms.length > 0 ? { terms, after: date(data.after), before: before === null ? null : before + DAY_MS } : null
+  return terms.length > 0 ? { terms, after: date(data.after), before: date(data.before, true) } : null
 }
 
 export type AgentAction =

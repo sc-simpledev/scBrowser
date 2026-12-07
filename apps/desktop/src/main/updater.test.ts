@@ -146,6 +146,24 @@ describe('UpdateService', () => {
     updates.stop()
   })
 
+  it('starts nothing again once stopped, even with a download under way', async () => {
+    const { updates } = service()
+    let checks = 0
+    auto.checkForUpdates = async () => {
+      checks++
+      auto.emit('update-available', { version: '9.9.9' })
+      return { isUpdateAvailable: true }
+    }
+    auto.downloadUpdate = (token) => new Promise((_, reject) => token.onCancel(() => reject(new Error('cancelled'))))
+    const checking = updates.check()
+    await vi.advanceTimersByTimeAsync(0)
+    // scTerra closing: the download is cancelled, which mustn't read as a stall to retry.
+    updates.stop()
+    await checking
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS.reduce((sum, wait) => sum + wait, 0) + STALL_MS)
+    expect(checks).toBe(1)
+  })
+
   it('takes the update screen down when installing fails', async () => {
     const { updates, last } = service()
     auto.checkForUpdates = available()

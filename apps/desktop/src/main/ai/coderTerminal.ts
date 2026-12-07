@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import type { TerminalEvent } from '@scbrowser/shared'
-import { commandEnv, findProgram } from './coderTools'
+import { commandEnv, findProgram, killTree } from './coderTools'
 
 /**
  * A real terminal (a pseudo-terminal, so prompts, colours, Ctrl C and full-screen programs work)
@@ -106,7 +106,6 @@ export class CoderTerminals {
     const data = (chunk: Buffer) => send({ id, type: 'data', data: chunk.toString('utf8') })
     child.stdout?.on('data', data)
     child.stderr?.on('data', data)
-    child.on('error', (error) => send({ id, type: 'data', data: `\r\nCouldn't start the terminal: ${error.message}\r\n` }))
     // Typing just as the shell exits writes to a closed pipe (EPIPE), which unheard would crash the app.
     child.stdin?.on('error', () => undefined)
     const control = child.stdio[3] as NodeJS.WritableStream | null | undefined
@@ -115,13 +114,22 @@ export class CoderTerminals {
     const end = () => this.stop(id)
     owner.once('destroyed', end)
     owner.once('did-navigate', end)
-    child.on('exit', (code) => {
+    let ended = false
+    const finish = (code: number | null) => {
+      if (ended) return
+      ended = true
       this.sessions.delete(id)
       // Many terminals opened and closed on one page mustn't pile up listeners on it.
       owner.removeListener('destroyed', end)
       owner.removeListener('did-navigate', end)
       send({ id, type: 'exit', code })
+    }
+    child.on('error', (error) => {
+      send({ id, type: 'data', data: `\r\nCouldn't start the terminal: ${error.message}\r\n` })
+      // One that never started has no exit to report, so the page would wait on it for good.
+      if (child.pid === undefined) finish(null)
     })
+    child.on('exit', (code) => finish(code))
     return { id, kind }
   }
 
@@ -144,7 +152,9 @@ export class CoderTerminals {
     if (!session) return
     this.sessions.delete(id)
     session.child.stdin?.end()
-    session.child.kill('SIGHUP')
+    // Windows has no hangup to pass on, so whatever the shell started there is ended with it.
+    if (session.kind === 'pipes') killTree(session.child)
+    else session.child.kill('SIGHUP')
   }
 
   stopAll(): void {

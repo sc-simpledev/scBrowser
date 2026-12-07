@@ -30,7 +30,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={cx(
         'sc-no-drag inline-flex shrink-0 items-center justify-center rounded-md font-medium whitespace-nowrap transition-[background-color,color,opacity,scale] active:scale-[0.98]',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring',
-        'disabled:pointer-events-none disabled:opacity-50',
+        'disabled:pointer-events-none disabled:opacity-40',
         sizes[size],
         variants[variant],
         className

@@ -483,7 +483,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
         )}
         {warning && <p className="px-3.5 pt-2.5 text-2xs text-danger">{warning}</p>}
         {special && (
-          <p role="status" className={cx('flex items-center gap-1.5 px-3.5 pt-2.5 text-2xs', special === 'shell' ? 'text-text-muted' : 'text-accent')}>
+          <p role="status" className={cx('flex items-center gap-1.5 px-3.5 pt-2.5 text-2xs', special === 'shell' ? 'text-text-muted' : 'text-link')}>
             {special === 'shell' ? <SquareTerminal aria-hidden size={11} strokeWidth={1.75} /> : <BookmarkPlus aria-hidden size={11} strokeWidth={1.75} />}
             {special === 'shell' ? 'Command: runs in your project folder now, and Terra Code sees what it printed' : 'Memory: Enter adds this line to TERRA.md, read at the start of every session'}
           </p>

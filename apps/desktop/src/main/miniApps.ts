@@ -109,6 +109,7 @@ export class MiniApps {
       event.preventDefault()
       window.setTitle(title ? `${title} — ${app.name}` : app.name)
     })
-    void window.loadURL(home)
+    // An app that moves itself on while it loads stops that first load, which isn't a failure to report.
+    void window.loadURL(home).catch(() => undefined)
   }
 }

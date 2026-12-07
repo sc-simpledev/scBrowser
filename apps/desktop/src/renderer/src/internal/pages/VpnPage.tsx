@@ -118,7 +118,7 @@ const ROUTE_NOTES: Record<string, string> = {
 /** Just the browser by default. Anything wider is a deliberate choice, with the cost of each spelled out. */
 /** Whether other apps really go through the VPN, checked once TUN is up. */
 function TunCheckNote({ check }: { check: TunCheck }) {
-  const tone = check.state === 'through' ? 'text-accent' : check.state === 'leaking' ? 'text-danger' : 'text-text-muted'
+  const tone = check.state === 'through' ? 'text-link' : check.state === 'leaking' ? 'text-danger' : 'text-text-muted'
   const text =
     check.state === 'checking'
       ? 'Checking that other apps go through the VPN…'

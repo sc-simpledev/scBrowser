@@ -134,7 +134,6 @@ export function BlockerPage() {
   return (
     <>
       <section aria-label="Blocker" className="flex flex-col gap-2">
-        <h2 className="px-1 text-sm font-medium text-text">Blocker</h2>
         {/* Rows with hairlines between them, as Settings has. */}
         <div className="flex flex-col divide-y divide-border rounded-lg bg-surface shadow-1">
           <div className="flex min-h-12 items-center justify-between gap-4 px-3 py-2">

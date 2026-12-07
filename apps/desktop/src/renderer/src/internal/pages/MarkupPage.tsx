@@ -196,7 +196,7 @@ export function MarkupPage() {
               aria-pressed={tool === id}
               title={`${label} (${key.toUpperCase()})`}
               onClick={() => setTool(id)}
-              className={cx('flex h-8 items-center gap-1.5 rounded-md px-2 text-xs transition-colors', tool === id ? 'bg-accent-soft text-accent' : 'text-text-muted hover:bg-surface-hover hover:text-text')}
+              className={cx('flex h-8 items-center gap-1.5 rounded-md px-2 text-xs transition-colors', tool === id ? 'bg-accent-soft text-link' : 'text-text-muted hover:bg-surface-hover hover:text-text')}
             >
               <Icon aria-hidden size={14} strokeWidth={1.75} />
               <span className="max-[720px]:sr-only">{label}</span>

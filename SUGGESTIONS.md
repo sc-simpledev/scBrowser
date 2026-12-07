@@ -53,3 +53,18 @@ Each one improves a feature scTerra already has; none needs a new service.
 218. **Side groups that fold themselves.** An option to fold every side-tab group except the one holding the tab in front, so long lists stay short (`VerticalTabs.tsx`, `TabGroupHeader.tsx`, a setting).
 219. **Sort a bookmarks folder.** A folder's menu offers Sort by name and Sort by date added, once, not as a mode that fights dragging (`BookmarksPage.tsx`, the bookmarks repo).
 220. **How the focus session went.** When a focus or study session ends, its note says how long it ran and how many blocked sites it turned away (`focusTimer.ts`, a count kept by `blocker.ts`).
+
+## Refinements and new ideas (brainstormed 7 December 2026, with 1.1.0)
+
+Each was checked against the code first, so none of them is already there.
+
+221. **Try a failed download again.** A download that was interrupted and can't resume gets Try again, which fetches its address once more into the same folder (a `retry` action in `downloads.ts`'s `act`, `DownloadsPage.tsx`, `DownloadsPanel.tsx`).
+222. **Whole words in the find bar.** Beside Match case, a Whole words toggle, to find "cat" without "category". Electron 45's `findInPage` has no word option, so it would mark matches with a script in an isolated world, as find in all tabs reads text (`FindBar.tsx`, `TabManager.find`).
+223. **Copy the page as a Markdown link.** The page menu and the palette put `[Title](address)` on the clipboard, as the tab menu already does for several tabs (`linksMarkdown` in `shared/tabs.ts`, `menus.ts`).
+224. **Sites with their own zoom, listed.** Settings › Appearance lists every site you zoomed, with its level and a reset, as Chrome does (the saved zoom table, `SettingsPage.tsx`).
+225. **Dark in the evening.** A theme choice that's light by day and dark from a time you set, checked like workspace hours (`nativeTheme.themeSource`, a timer in `browserCore.ts`).
+226. **A denser sidebar.** Compact rows for side tabs and the sc:// sidebar, 28 px instead of 32, for long tab lists on small screens (`VerticalTabs.tsx`, `InternalApp.tsx`, a setting).
+227. **Save a tab group as a set.** A group's menu gets Save as a tab set, which Archived tabs already keeps and can reopen on a timetable (`tabs:saved-sets`, the group menu in `menus.ts`).
+228. **"/" to search on every page.** Settings already focuses its search on "/"; History, Bookmarks, Highlights, Archived tabs and Passwords would do the same (a small hook in `internal/`).
+229. **Every shortcut at a glance.** Ctrl / opens a sheet of the browser's shortcuts as key caps, from the one shortcuts table, like Terra Code's ? sheet (`shared/shortcuts.ts`, the overlay, `Keys` in the UI kit).
+230. **Forget a site from History.** A folded site's row in History gets Forget this site, the same as the page menu's, for a site you're not on (`HistoryPage.tsx`, the main process's forget-site action).

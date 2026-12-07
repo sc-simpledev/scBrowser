@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { PrivacyStats } from './privacyStats'
 import type { KeyValueRepo } from './storage/kv'
 
@@ -40,5 +40,20 @@ describe('privacy stats', () => {
     stats.noteBlocked('https://new.test/x')
     stats.flush()
     expect(Object.keys(kv.get('privacy:stats') as object)).toHaveLength(1)
+  })
+
+  it('saves nothing by itself once stopped, as the database may be closing', () => {
+    vi.useFakeTimers()
+    try {
+      const kv = memoryKv()
+      const set = vi.spyOn(kv, 'set')
+      const stats = new PrivacyStats(kv)
+      stats.noteBlocked('https://tracker.test/a.js')
+      stats.stop()
+      vi.advanceTimersByTime(60_000)
+      expect(set).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

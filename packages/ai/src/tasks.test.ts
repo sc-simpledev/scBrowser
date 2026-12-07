@@ -46,6 +46,20 @@ describe('parseHistoryQuery', () => {
     expect(query).toEqual({ terms: ['gpu', 'graphics'], after: new Date(2026, 0, 1).getTime(), before: new Date(2026, 0, 2).getTime() + 86_400_000 })
   })
 
+  it('ends a day the clocks go back on at its own midnight, not 24 hours after its start', () => {
+    const zone = process.env.TZ
+    process.env.TZ = 'America/New_York'
+    try {
+      // 1 November 2026 is 25 hours long in New York.
+      const query = parseHistoryQuery('{"terms":["gpu"],"after":"2026-11-01","before":"2026-11-01"}')
+      expect(query?.before).toBe(new Date(2026, 10, 2).getTime())
+      expect(query!.before! - query!.after!).toBe(25 * 3_600_000)
+    } finally {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    }
+  })
+
   it('tolerates missing dates and rejects no terms', () => {
     expect(parseHistoryQuery('{"terms":["a"],"after":null}')?.after).toBeNull()
     expect(parseHistoryQuery('{"terms":[]}')).toBeNull()

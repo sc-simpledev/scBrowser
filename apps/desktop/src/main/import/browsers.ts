@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { ImportSource } from '@scbrowser/shared'
 
@@ -44,6 +44,17 @@ export function browserLocations(platform = process.platform, home = homedir(), 
       { id: 'firefox', name: 'Firefox', kind: 'firefox', path: join(roaming, 'Mozilla', 'Firefox') }
     ]
   }
+  if (platform === 'darwin') {
+    // A Mac keeps every browser's profile under Application Support, not in ~/.config.
+    const support = join(home, 'Library', 'Application Support')
+    return [
+      { id: 'chrome', name: 'Google Chrome', kind: 'chromium', path: join(support, 'Google', 'Chrome', 'Default') },
+      { id: 'chromium', name: 'Chromium', kind: 'chromium', path: join(support, 'Chromium', 'Default') },
+      { id: 'edge', name: 'Microsoft Edge', kind: 'chromium', path: join(support, 'Microsoft Edge', 'Default') },
+      { id: 'brave', name: 'Brave', kind: 'chromium', path: join(support, 'BraveSoftware', 'Brave-Browser', 'Default') },
+      { id: 'firefox', name: 'Firefox', kind: 'firefox', path: join(support, 'Firefox') }
+    ]
+  }
   const config = join(home, '.config')
   return [
     { id: 'chrome', name: 'Google Chrome', kind: 'chromium', path: join(config, 'google-chrome', 'Default') },
@@ -62,8 +73,10 @@ export function firefoxProfile(root: string): string | null {
   const lines = readFileSync(ini, 'utf8').split(/\r?\n/)
   const installDefault = lines.find((line) => line.startsWith('Default=') && line.includes('/'))?.slice('Default='.length)
   const paths = lines.filter((line) => line.startsWith('Path=')).map((line) => line.slice('Path='.length))
-  const chosen = [installDefault, ...paths].find((path) => path && existsSync(join(root, path, 'places.sqlite')))
-  return chosen ? join(root, chosen) : null
+  // A profile made somewhere else of the person's choosing is listed by its whole path (IsRelative=0).
+  const where = (path: string) => (isAbsolute(path) ? path : join(root, path))
+  const chosen = [installDefault, ...paths].find((path) => path && existsSync(join(where(path), 'places.sqlite')))
+  return chosen ? where(chosen) : null
 }
 
 export function availableSources(locations = browserLocations()): ImportSource[] {

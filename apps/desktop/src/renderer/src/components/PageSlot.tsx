@@ -80,7 +80,7 @@ function SplitCard({ tab, rect, active, linked }: { tab: TabState; rect: PageRec
             size="sm"
             label={linked ? 'Links open on the right. Click to stop' : 'Open links on the right'}
             aria-pressed={linked}
-            className={linked ? 'bg-accent-soft text-accent' : undefined}
+            className={linked ? 'bg-accent-soft text-link' : undefined}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={() => void window.scb.invoke('tabs:split-link')}
           >

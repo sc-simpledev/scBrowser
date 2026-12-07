@@ -70,6 +70,8 @@ export class UpdateService {
   private stagedMac: string | null = null
   /** A rollback pointed electron-updater at an older release, which the next fresh check undoes. */
   private rolledBack = false
+  /** scTerra is shutting down: nothing starts again, not even a retry. */
+  private stopped = false
 
   constructor(
     private readonly settings: SettingsStore,
@@ -181,11 +183,15 @@ export class UpdateService {
   }
 
   stop(): void {
+    this.stopped = true
     clearTimeout(this.firstCheck)
     clearInterval(this.timer)
     clearTimeout(this.retryTimer)
     clearTimeout(this.stallTimer)
-    this.download?.cancel()
+    // Let go of it first, so the cancelled download doesn't read as a stall and set up another try.
+    const download = this.download
+    this.download = null
+    download?.cancel()
   }
 
   private async attempt(): Promise<void> {
@@ -234,7 +240,7 @@ export class UpdateService {
     // A damaged patch is the usual cause, so the next try fetches the whole file.
     if (badChecksum(error)) autoUpdater.disableDifferentialDownload = true
     const reason = updateError(error)
-    if (this.failures < RETRY_DELAYS_MS.length) {
+    if (this.failures < RETRY_DELAYS_MS.length && !this.stopped) {
       const wait = delay(this.failures++)
       this.set({ phase: 'error', error: `${reason} Trying again shortly.` })
       clearTimeout(this.retryTimer)

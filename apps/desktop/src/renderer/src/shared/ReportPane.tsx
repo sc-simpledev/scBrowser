@@ -241,7 +241,7 @@ function QuizMode({ cards, memory, progress, onClose }: { cards: QuizCard[]; mem
         {card ? (
           <>
             <div className="flex w-full max-w-140 flex-col gap-4 rounded-lg border border-border bg-surface px-7 py-8 shadow-1">
-              <div className="flex items-center gap-2 text-2xs font-medium tracking-wide text-accent uppercase">
+              <div className="flex items-center gap-2 text-2xs font-medium tracking-wide text-link uppercase">
                 Question
                 {progress[cardKey(card.question)] && isDue(progress[cardKey(card.question)], now) && <span className="rounded-sm bg-accent-soft px-1.5 py-0.5 tracking-normal normal-case">Due for review</span>}
               </div>
@@ -592,7 +592,7 @@ export function ReportPane(props: ReportPaneProps) {
           <Button className="shrink-0 px-2.5 text-xs whitespace-nowrap" onClick={() => setQuiz(true)}>
             <GraduationCap aria-hidden size={14} strokeWidth={1.75} />
             Quiz me
-            {due > 0 && <span className="rounded-sm bg-accent-soft px-1 text-2xs text-accent tabular-nums">{due} due</span>}
+            {due > 0 && <span className="rounded-sm bg-accent-soft px-1 text-2xs text-link tabular-nums">{due} due</span>}
           </Button>
         )}
         {onEdit && (
@@ -651,7 +651,7 @@ export function ReportPane(props: ReportPaneProps) {
                 setComparing(!comparing)
                 setEditing(false)
               }}
-              className={cx('ml-1 flex h-6 items-center gap-1 rounded-sm px-1.5 transition-colors hover:bg-surface-hover', comparing ? 'bg-accent-soft text-accent' : 'hover:text-text')}
+              className={cx('ml-1 flex h-6 items-center gap-1 rounded-sm px-1.5 transition-colors hover:bg-surface-hover', comparing ? 'bg-accent-soft text-link' : 'hover:text-text')}
             >
               <GitCompareArrows aria-hidden size={12} strokeWidth={1.75} />
               {counts ? (counts.added + counts.removed === 0 ? 'No changes' : `${counts.added} added, ${counts.removed} removed`) : 'What changed'}
@@ -660,7 +660,7 @@ export function ReportPane(props: ReportPaneProps) {
         </nav>
       )}
       {editing && (
-        <div role="status" className="relative flex h-9 shrink-0 items-center gap-1.5 border-b border-border bg-accent-soft pr-2 pl-4 text-xs text-accent">
+        <div role="status" className="relative flex h-9 shrink-0 items-center gap-1.5 border-b border-border bg-accent-soft pr-2 pl-4 text-xs text-link">
           <Pencil aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
           <span className="min-w-0 flex-1 truncate">Click any text to change it. Empty a line to remove it. Esc undoes the one you're in.</span>
           {loadHighlights && onEdit && (

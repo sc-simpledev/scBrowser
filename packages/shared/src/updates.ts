@@ -42,6 +42,21 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.1.0',
+    date: '2026-12-07',
+    items: [
+      'A cleaner look across scTerra’s own pages: each opens with where it sits, its name and one line on what it’s for, with its buttons to the right of the name rather than scattered down the page.',
+      'Links and teal words are a deeper teal that’s easier to read on light and dark, and text you select is highlighted in teal.',
+      'The command palette shows its shortcuts as keys, and buttons you can’t use yet are lighter.',
+      'Smaller tidy-ups: Use memory sits with the memory it controls on the AI page, History’s Recap with AI buttons sit together, and Site blocker loses a heading it repeated.',
+      'Import from another browser finds Chrome, Edge, Brave, Chromium and Firefox on a Mac, and Firefox profiles kept in a folder of your choosing.',
+      'Links in reader view can’t open scTerra’s own pages, as the article is the website’s own.',
+      'Describing a page to History as from before a day now searches up to that day’s midnight, including days the clocks change.',
+      'A Terra Code terminal that can’t start says so and finishes, rather than waiting for good, and closing one on Windows ends what it was running.',
+      'Quitting no longer leaves an update download, a page check, the privacy counts or the crash log working against the closed database.'
+    ]
+  },
+  {
     version: '1.0.7',
     date: '2026-12-06',
     items: [

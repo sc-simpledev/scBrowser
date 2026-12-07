@@ -79,7 +79,7 @@ function PresetButton({ preset, onPick, onDelete }: { preset: ReportPreset; onPi
 export function PresetChip({ preset, onRemove }: { preset: ReportPreset; onRemove: () => void }) {
   const Icon = presetIcon(preset)
   return (
-    <div className="flex items-center gap-1.5 rounded-md bg-accent-soft px-2 py-1 text-xs text-accent">
+    <div className="flex items-center gap-1.5 rounded-md bg-accent-soft px-2 py-1 text-xs text-link">
       <Icon aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
       <span className="min-w-0 flex-1 truncate font-medium">{preset.name} report</span>
       <IconButton size="sm" label={`Don't make a ${preset.name} report`} onClick={onRemove}>

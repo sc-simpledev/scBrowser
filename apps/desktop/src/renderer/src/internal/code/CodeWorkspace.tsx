@@ -2390,7 +2390,7 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, onIniti
                     icon={<KeyRound size={13} strokeWidth={1.75} />}
                     onClose={closeHostedNote}
                     action={
-                      <a href="sc://ai/" className="text-accent hover:text-accent-hover">
+                      <a href="sc://ai/" className="text-link hover:text-link-hover">
                         Add a key
                       </a>
                     }
@@ -2477,7 +2477,7 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, onIniti
                     {!status.ready && (
                       <p className="text-sm text-text-muted">
                         It needs a model first.{' '}
-                        <a href="sc://ai/" className="text-accent hover:text-accent-hover">
+                        <a href="sc://ai/" className="text-link hover:text-link-hover">
                           Open AI settings
                         </a>
                       </p>

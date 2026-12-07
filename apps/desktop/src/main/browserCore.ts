@@ -278,7 +278,8 @@ export class BrowserCore {
         // Only a tab can show the block page, as it's an sc:// page that needs the tab's bridge.
         const elsewhere = this.extraPages.get(contents)
         if (elsewhere) return elsewhere(url)
-        void contents.loadURL(this.blocker.pageFor(url, reason)).catch(() => undefined)
+        // A check by the AI takes up to a few seconds, in which the tab may have closed.
+        if (!contents.isDestroyed()) void contents.loadURL(this.blocker.pageFor(url, reason)).catch(() => undefined)
       },
       isTab: (contents): boolean => !!this.ownerOf(contents),
       onPdf: (url, contents) => {
@@ -289,7 +290,10 @@ export class BrowserCore {
     })
     this.privacyStats = isPrivate ? null : new PrivacyStats(kv)
     onBannerRejected(() => this.privacyStats?.noteBanner())
+    // The last counts are saved on will-quit, while the database is still open. app.exit skips that,
+    // and by `quit` the database has closed, so then the timer only stops.
     app.on('will-quit', () => this.privacyStats?.destroy())
+    app.on('quit', () => this.privacyStats?.stop())
     this.downloads = new DownloadManager(services.downloads, settings, (progress) => this.broadcast('downloads:progress', progress), {
       // The window in front shows it: its button appears, and its panel opens.
       started: () => (this.focused() ?? this.browser()).send('downloads:started'),
@@ -552,7 +556,7 @@ export class BrowserCore {
         return slept
       }
     })
-    app.on('will-quit', stopSaver)
+    onQuitting(stopSaver)
     const say = (text: string) => this.focused()?.actions.notify(text)
     const stopFocus = startFocusTimer(settings, () => say('Focus session over. Focus Mode is off.'), undefined, (event) =>
       say(
@@ -563,7 +567,7 @@ export class BrowserCore {
             : `Study session done: ${event.rounds} rounds. Nice work.`
       )
     )
-    app.on('will-quit', stopFocus)
+    onQuitting(stopFocus)
     const stopSchedules = this.startWorkspaceSchedules()
     const stopRoutines = this.startRoutines(settings)
     // On `quit`, not `will-quit`: app.exit (the smoke test's way out) skips will-quit but still

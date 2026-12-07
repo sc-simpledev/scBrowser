@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { availableSources, firefoxProfile, parseChromiumBookmarks, readChromiumHistory, readFirefoxPlaces, readSource } from './browsers'
+import { availableSources, browserLocations, firefoxProfile, parseChromiumBookmarks, readChromiumHistory, readFirefoxPlaces, readSource } from './browsers'
 
 const dir = () => mkdtempSync(join(tmpdir(), 'scb-test-'))
 
@@ -96,6 +96,15 @@ describe('Firefox import', () => {
     expect(firefoxProfile(dir())).toBeNull()
   })
 
+  it('finds a profile kept outside its folder, listed by its whole path', () => {
+    const root = dir()
+    const elsewhere = join(dir(), 'work.profile')
+    mkdirSync(elsewhere)
+    writeFileSync(join(elsewhere, 'places.sqlite'), '')
+    writeFileSync(join(root, 'profiles.ini'), `[Profile0]\nName=work\nIsRelative=0\nPath=${elsewhere}\n`)
+    expect(firefoxProfile(root)).toBe(elsewhere)
+  })
+
   it('reads bookmarks and visited history only', () => {
     const root = dir()
     firefoxRoot(root)
@@ -105,5 +114,15 @@ describe('Firefox import', () => {
       { url: 'https://never.dev/', title: 'Never', folder: ['Bookmarks menu', 'Recipes', 'Bread'] }
     ])
     expect(history).toEqual([{ url: 'https://fox.dev/', title: 'Fox', visitCount: 2, lastVisit: Date.UTC(2020, 0, 1) }])
+  })
+})
+
+describe('browserLocations', () => {
+  it('looks in Application Support on a Mac', () => {
+    const support = join('/Users/sam', 'Library', 'Application Support')
+    const paths = Object.fromEntries(browserLocations('darwin', '/Users/sam', {}).map(({ id, path }) => [id, path]))
+    expect(paths.chrome).toBe(join(support, 'Google', 'Chrome', 'Default'))
+    expect(paths.firefox).toBe(join(support, 'Firefox'))
+    expect(Object.values(paths).every((path) => path.startsWith(support))).toBe(true)
   })
 })

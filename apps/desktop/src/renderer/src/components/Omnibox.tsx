@@ -460,7 +460,7 @@ export function Omnibox() {
     >
       <SecurityIcon url={url} editing={focused && draft !== null} />
       {scope && (
-        <span className="-ml-0.5 shrink-0 rounded-sm bg-accent-soft px-1.5 text-xs font-medium leading-5 text-accent">
+        <span className="-ml-0.5 shrink-0 rounded-sm bg-accent-soft px-1.5 text-xs font-medium leading-5 text-link">
           {OMNIBOX_SCOPES.find((option) => option.id === scope)!.name}
         </span>
       )}

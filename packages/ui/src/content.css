@@ -6,7 +6,7 @@
 
 /* How assistant replies and reports look, wherever they appear. */
 .sc-link {
-  color: var(--sc-accent);
+  color: var(--sc-link);
   text-decoration: underline;
   text-underline-offset: 2px;
   text-align: left;
@@ -24,7 +24,7 @@
   vertical-align: 2px;
   border-radius: var(--sc-radius-sm);
   background: var(--sc-accent-soft);
-  color: var(--sc-accent);
+  color: var(--sc-link);
   font: var(--sc-weight-medium) var(--sc-text-2xs) / 1 var(--sc-font-sans);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -417,7 +417,7 @@
 /* The kind of report, set small above its title. */
 .sc-report .kind {
   margin-bottom: calc(var(--sc-space) * -2);
-  color: var(--sc-accent);
+  color: var(--sc-link);
   font-size: var(--sc-text-xs);
   font-weight: var(--sc-weight-semibold);
   letter-spacing: 0.08em;
@@ -489,7 +489,7 @@
 }
 
 .sc-report .timeline .when {
-  color: var(--sc-accent);
+  color: var(--sc-link);
   font-size: var(--sc-text-xs);
   letter-spacing: 0.02em;
 }
@@ -585,7 +585,7 @@
   height: 26px;
   border: 1px solid var(--sc-accent);
   border-radius: 50%;
-  color: var(--sc-accent);
+  color: var(--sc-link);
   font-size: var(--sc-text-xs);
   font-weight: var(--sc-weight-semibold);
   font-variant-numeric: tabular-nums;
@@ -633,7 +633,7 @@
 .sc-report .quiz .question::before {
   content: 'Q' counter(question);
   flex-shrink: 0;
-  color: var(--sc-accent);
+  color: var(--sc-link);
   font-size: var(--sc-text-xs);
   font-weight: var(--sc-weight-semibold);
   font-variant-numeric: tabular-nums;

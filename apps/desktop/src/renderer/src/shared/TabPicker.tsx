@@ -70,7 +70,7 @@ export function PickedTabs({ tabs, onRemove }: { tabs: PickableTab[]; onRemove: 
     <ul aria-label="Tabs to research" className="flex flex-wrap gap-1.5">
       {tabs.map((tab, index) => (
         <li key={tab.id} className="flex h-6 max-w-60 items-center gap-1.5 rounded-sm border border-border bg-surface pr-0.5 pl-1.5 text-xs">
-          <span className="font-medium text-accent tabular-nums">{index + 1}</span>
+          <span className="font-medium text-link tabular-nums">{index + 1}</span>
           <span className="min-w-0 truncate">{tab.title || hostOf(tab.url)}</span>
           <IconButton size="sm" label={`Stop researching ${tab.title || hostOf(tab.url)}`} className="size-5" onClick={() => onRemove(tab.id)}>
             <X size={11} strokeWidth={2} />

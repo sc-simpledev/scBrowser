@@ -2,7 +2,7 @@ import { keyFor } from './shortcuts'
 import { isLocalPage, pageErrorsOf, pageErrorsTask, snippetTask } from './pageErrors'
 import { clipboard, Menu, MenuItem, nativeImage, type NativeImage, type BaseWindow, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import type { RewriteStyle } from '@scbrowser/ai'
-import { SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, appScheme, CONTAINERS, isVideoPage, MAX_MENTIONED_TABS, presetById, presetPrompt, videoReportPrompt, TRANSLATE_LANGUAGES, effectiveUrl, folderTree, isJavascriptUrl, summarisePromptFor, treeFolds, resolveOmniboxInput, DEFAULT_SEARCH_ENGINE, cleanUrl, highlightLink, type BarItem, type Bookmark, type BookmarkGroup, type TabId, type UpdateState } from '@scbrowser/shared'
+import { SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, appScheme, CONTAINERS, isVideoPage, MAX_MENTIONED_TABS, presetById, presetPrompt, videoReportPrompt, TRANSLATE_LANGUAGES, effectiveUrl, folderTree, isJavascriptUrl, summarisePromptFor, treeFolds, resolveOmniboxInput, DEFAULT_SEARCH_ENGINE, cleanUrl, highlightLink, isReaderUrl, type BarItem, type Bookmark, type BookmarkGroup, type TabId, type UpdateState } from '@scbrowser/shared'
 import type { BrowserActions } from './actions'
 import { listProfiles, openProfile } from './profiles'
 import type { BookmarksRepo } from './storage/bookmarks'
@@ -89,8 +89,9 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
     ])
   }
   if (params.mediaType === 'image' && params.srcURL) {
-    // A website can name one of scTerra's own pages as a picture's address, which mustn't open from it.
-    const opens = !/^sc:/i.test(params.srcURL) || /^sc:/i.test(params.pageURL)
+    // A website can name one of scTerra's own pages as a picture's address, which mustn't open from it,
+    // nor from reader view, which shows the website's own article.
+    const opens = !/^sc:/i.test(params.srcURL) || (/^sc:/i.test(params.pageURL) && !isReaderUrl(params.pageURL))
     groups.push([
       ...(opens ? [{ label: 'Open image in new tab', click: () => openInTab(params.srcURL) }] : []),
       { label: 'Save image as…', click: () => contents.downloadURL(params.srcURL) },

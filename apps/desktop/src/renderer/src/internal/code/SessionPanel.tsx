@@ -274,7 +274,7 @@ export function SessionPanel(props: SessionPanelProps) {
                   <p className="text-2xs text-text-muted">
                     {blocker}{' '}
                     {!blocker.startsWith('Checking') && (
-                      <button type="button" onClick={() => onOpenSettings('github')} className="text-accent hover:text-accent-hover">
+                      <button type="button" onClick={() => onOpenSettings('github')} className="text-link hover:text-link-hover">
                         Open settings
                       </button>
                     )}

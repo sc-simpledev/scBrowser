@@ -143,7 +143,7 @@ export function GithubSettings({ prefs, onPrefs, github }: { prefs: Settings; on
             </div>
           </form>
         ) : (
-          <button type="button" onClick={() => setPasting(true)} className="self-start text-2xs text-accent hover:text-accent-hover">
+          <button type="button" onClick={() => setPasting(true)} className="self-start text-2xs text-link hover:text-link-hover">
             {status.cliReady ? 'Or paste a token instead' : 'Paste a token'}
           </button>
         )}
@@ -247,7 +247,7 @@ function ProjectStep({ status, onStatus }: { status: CoderGithubStatus; onStatus
           <span className="min-w-0 truncate">
             This project is <span className="font-mono text-text">{status.repo}</span> on GitHub.
           </span>
-          <button type="button" className="shrink-0 text-accent hover:text-accent-hover" onClick={() => void api().invoke('browser:open', `https://github.com/${status.repo}`)}>
+          <button type="button" className="shrink-0 text-link hover:text-link-hover" onClick={() => void api().invoke('browser:open', `https://github.com/${status.repo}`)}>
             Open
           </button>
         </p>
@@ -347,7 +347,7 @@ export function GithubStartLine({ folder, onSetUp }: { folder: string; onSetUp: 
     <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-text-faint">
       <FolderGit2 aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
       {words}
-      <button type="button" onClick={onSetUp} className="font-medium text-accent hover:text-accent-hover">
+      <button type="button" onClick={onSetUp} className="font-medium text-link hover:text-link-hover">
         {status.source ? 'Put it on GitHub' : 'Connect GitHub'}
       </button>
     </p>

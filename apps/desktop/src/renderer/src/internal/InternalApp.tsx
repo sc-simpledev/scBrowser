@@ -1,8 +1,9 @@
 import { Activity, AlarmClock, Archive, Bookmark, BookMarked, Bot, Download, Eye, FlaskConical, Globe, Highlighter, History, KeyRound, MessageCircle, Newspaper, Settings, ShieldBan, type LucideIcon } from 'lucide-react'
-import { lazy, Suspense, useEffect, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { cx, TooltipProvider } from '@scbrowser/ui'
 import type { InternalPage } from '@scbrowser/shared'
 import { applyPerformance, applyTint } from './api'
+import { PageActionsSlot, PageHeader } from './PageHeader'
 import { openSettingsGroup, SETTINGS_GROUPS, useSettingsGroup, useSettingsSearching } from './settingsGroups'
 import { useVpnInstalled } from './VpnInstall'
 const AiPage = lazy(() => import('./pages/AiPage').then((m) => ({ default: m.AiPage })))
@@ -28,25 +29,25 @@ const FocusPage = lazy(() => import('./pages/FocusPage').then((m) => ({ default:
 const WelcomePage = lazy(() => import('./welcome/WelcomePage').then((m) => ({ default: m.WelcomePage })))
 const MarkupPage = lazy(() => import('./pages/MarkupPage').then((m) => ({ default: m.MarkupPage })))
 
-/** `bare` pages draw their own heading; `wide` ones use more of the window. */
-const pages: Record<InternalPage, { title: string; icon: LucideIcon; component: ComponentType; bare?: boolean; wide?: boolean }> = {
+/** `bare` pages draw their own heading; `wide` ones use more of the window. `summary` is the line under the heading. */
+const pages: Record<InternalPage, { title: string; icon: LucideIcon; component: ComponentType; bare?: boolean; wide?: boolean; summary?: string }> = {
   settings: { title: 'Settings', icon: Settings, component: SettingsPage, bare: true },
-  ai: { title: 'AI', icon: Bot, component: AiPage },
+  ai: { title: 'AI', icon: Bot, component: AiPage, summary: 'Use your own key, a model running on this computer, or scTerra AI where it’s offered. Page text is only sent when you ask the assistant something with the page attached.' },
   assistant: { title: 'Assistant', icon: MessageCircle, component: AssistantPage },
-  history: { title: 'History', icon: History, component: HistoryPage },
-  bookmarks: { title: 'Bookmarks', icon: Bookmark, component: BookmarksPage },
-  passwords: { title: 'Passwords', icon: KeyRound, component: PasswordsPage },
-  downloads: { title: 'Downloads', icon: Download, component: DownloadsPage },
-  blocker: { title: 'Site blocker', icon: ShieldBan, component: BlockerPage },
-  vpn: { title: 'VPN', icon: Globe, component: VpnPage },
-  tasks: { title: 'Task Manager', icon: Activity, component: TasksPage },
-  reading: { title: 'Reading list', icon: BookMarked, component: ReadingPage },
-  highlights: { title: 'Highlights', icon: Highlighter, component: HighlightsPage },
-  watching: { title: 'Watched pages', icon: Eye, component: WatchingPage },
-  archive: { title: 'Archived tabs', icon: Archive, component: ArchivePage },
+  history: { title: 'History', icon: History, component: HistoryPage, summary: 'Every page you’ve visited, kept on this device.' },
+  bookmarks: { title: 'Bookmarks', icon: Bookmark, component: BookmarksPage, summary: 'Pages you’ve saved, in folders of your own.' },
+  passwords: { title: 'Passwords', icon: KeyRound, component: PasswordsPage, summary: 'Logins, two-step codes and addresses, sealed on this computer and filled only where they belong.' },
+  downloads: { title: 'Downloads', icon: Download, component: DownloadsPage, summary: 'Files you’ve downloaded, newest first.' },
+  blocker: { title: 'Site blocker', icon: ShieldBan, component: BlockerPage, summary: 'Keep distracting sites closed, all day or at the hours you choose.' },
+  vpn: { title: 'VPN', icon: Globe, component: VpnPage, summary: 'Send scTerra’s traffic, or the whole computer’s, through a connection you add.' },
+  tasks: { title: 'Task Manager', icon: Activity, component: TasksPage, summary: 'What each part of scTerra is using. End a tab that’s stuck.' },
+  reading: { title: 'Reading list', icon: BookMarked, component: ReadingPage, summary: 'Pages saved to read later. Opening one marks it read.' },
+  highlights: { title: 'Highlights', icon: Highlighter, component: HighlightsPage, summary: 'Words you’ve highlighted on pages, with your notes on them.' },
+  watching: { title: 'Watched pages', icon: Eye, component: WatchingPage, summary: 'Pages scTerra checks for changes, and what changed on them.' },
+  archive: { title: 'Archived tabs', icon: Archive, component: ArchivePage, summary: 'Saved tab sets, and tabs put away or snoozed, ready to open again.' },
   briefs: { title: 'AI Briefs', icon: Newspaper, component: BriefsPage, bare: true },
   focus: { title: 'Focus timer', icon: AlarmClock, component: FocusPage, bare: true, wide: true },
-  flags: { title: 'Flags', icon: FlaskConical, component: FlagsPage }
+  flags: { title: 'Flags', icon: FlaskConical, component: FlagsPage, summary: 'Experimental switches and a few for fun. They may cause problems, and take effect after a restart.' }
 }
 
 /** The sidebar in quiet labelled sections. The rarely needed ones sit apart at the bottom. */
@@ -58,6 +59,11 @@ const NAV: { label: string | null; pages: InternalPage[] }[] = [
   { label: 'Privacy', pages: ['passwords', 'vpn'] }
 ]
 const NAV_ADVANCED: InternalPage[] = ['tasks', 'flags']
+
+/** The sidebar section a page sits in, shown above its heading. */
+function pageSection(page: InternalPage): string | null {
+  return NAV.find(({ pages: section }) => section.includes(page))?.label ?? (NAV_ADVANCED.includes(page) ? 'Advanced' : null)
+}
 
 function NavLink({ page, current }: { page: InternalPage; current: InternalPage }) {
   const { title, icon: Icon } = pages[page]
@@ -138,7 +144,9 @@ function SettingsSections() {
 
 function PageFrame() {
   const current = (location.host in pages ? location.host : 'settings') as InternalPage
-  const { title, component: Page, bare, wide } = pages[current]
+  const { title, component: Page, bare, wide, summary } = pages[current]
+  // The header's buttons are drawn by the page, into this spot (PageActions).
+  const [actions, setActions] = useState<HTMLDivElement | null>(null)
   // After "Remove VPN" its page leaves the sidebar, unless it's the one open, which offers Install VPN.
   const vpnInstalled = useVpnInstalled()
   const shown = (page: InternalPage) => page !== 'vpn' || vpnInstalled !== false || current === 'vpn'
@@ -182,8 +190,10 @@ function PageFrame() {
           // A steady gutter, so a page doesn't shift sideways when it's long enough to scroll.
           <main className="sc-scroll-quiet min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] [scrollbar-width:thin]">
             <div className={cx('mx-auto flex flex-col gap-6 px-10 py-10 max-[720px]:px-5 max-[720px]:py-6', wide ? 'max-w-264' : 'max-w-180')}>
-              {!bare && <h1 className="text-display leading-[1.1] font-semibold tracking-[-0.035em] max-[720px]:text-xl">{title}</h1>}
-              <Page />
+              {!bare && <PageHeader section={pageSection(current) === title ? null : pageSection(current)} title={title} summary={summary} actions={<div ref={setActions} className="flex shrink-0 flex-wrap items-center gap-2 empty:hidden" />} />}
+              <PageActionsSlot.Provider value={actions}>
+                <Page />
+              </PageActionsSlot.Provider>
             </div>
           </main>
         )}

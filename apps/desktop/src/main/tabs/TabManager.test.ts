@@ -25,7 +25,10 @@ vi.mock('electron', async () => {
       this.destroyed = true
       this.emit('destroyed')
     }
-    setWindowOpenHandler() {}
+    openHandler: ((details: { url: string; disposition: string; features: string }) => unknown) | null = null
+    setWindowOpenHandler(handler: (details: { url: string; disposition: string; features: string }) => unknown) {
+      this.openHandler = handler
+    }
     setAudioMuted() {}
     focus() {}
     stopFindInPage() {}
@@ -195,5 +198,37 @@ describe('TabManager undoing a close', () => {
     tabs.close(page)
     expect(tabs.closeForUndo(blank)).toBeNull()
     expect(tabs.recentlyClosed().map((tab) => tab.url)).toEqual(['https://page.example/'])
+  })
+})
+
+describe('TabManager keeping websites away from scTerra\'s pages', () => {
+  type Page = { emit: (event: string, details: unknown) => void; openHandler: (details: { url: string; disposition: string; features: string }) => unknown }
+  const navigate = (page: Page, url: string) => {
+    let stopped = false
+    page.emit('will-navigate', { url, preventDefault: () => (stopped = true) })
+    return !stopped
+  }
+
+  it('lets scTerra\'s own pages lead to each other, but not a website or reader view', () => {
+    const tabs = setup()
+    const settings = tabs.contentsFor(tabs.create('sc://settings/'))! as unknown as Page
+    const site = tabs.contentsFor(tabs.create('https://site.example/'))! as unknown as Page
+    // Reader view shows the website's own article, links and all.
+    const reader = tabs.contentsFor(tabs.create('sc://reader/?id=1&url=https%3A%2F%2Fsite.example%2F'))! as unknown as Page
+    expect(navigate(settings, 'sc://passwords/')).toBe(true)
+    expect(navigate(site, 'sc://passwords/')).toBe(false)
+    expect(navigate(reader, 'sc://passwords/')).toBe(false)
+    expect(navigate(reader, 'https://other.example/')).toBe(true)
+  })
+
+  it('opens no tab of scTerra\'s pages from a link in reader view', () => {
+    const tabs = setup()
+    const reader = tabs.contentsFor(tabs.create('sc://reader/?id=1&url=https%3A%2F%2Fsite.example%2F'))! as unknown as Page
+    const before = tabs.snapshot().tabs.length
+    expect(reader.openHandler({ url: 'sc://passwords/', disposition: 'foreground-tab', features: '' })).toEqual({ action: 'deny' })
+    expect(tabs.snapshot().tabs).toHaveLength(before)
+    const settings = tabs.contentsFor(tabs.create('sc://settings/'))! as unknown as Page
+    settings.openHandler({ url: 'sc://passwords/', disposition: 'foreground-tab', features: '' })
+    expect(tabs.snapshot().tabs).toHaveLength(before + 2)
   })
 })

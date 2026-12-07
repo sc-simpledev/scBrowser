@@ -161,6 +161,11 @@ const BLOCKED_BY_CLIENT = -20
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
 
 const isInternal = (url: string) => url.startsWith('sc:')
+/**
+ * One of scTerra's own pages that may lead to another. Reader view isn't: its article, links and
+ * all, is a website's own HTML, and those links mustn't reach scTerra's pages.
+ */
+const mayOpenInternal = (url: string) => isInternal(url) && !isReaderUrl(url)
 const isSavable = (url: string) => /^(https?|sc|file|chrome-extension):/i.test(url)
 const remembersZoom = (url: string) => /^(https?|file):/i.test(url)
 /** The first-run intro plays again if it was closed partway through, rather than coming back as a tab. */
@@ -1938,7 +1943,7 @@ export class TabManager {
 
     // Web pages must never reach sc:// pages, which have extra privileges.
     contents.on('will-navigate', (event) => {
-      if ((isInternal(event.url) && !isInternal(contents.getURL())) || isPreviewUrl(event.url)) return event.preventDefault()
+      if ((isInternal(event.url) && !mayOpenInternal(contents.getURL())) || isPreviewUrl(event.url)) return event.preventDefault()
       // In linked split view, the left side stays where it is and its links open on the right.
       const other = this.linkTarget(state.id)
       if (other && /^https?:/i.test(event.url) && /^https?:/i.test(contents.getURL())) {
@@ -1992,7 +1997,7 @@ export class TabManager {
       }
       // Addresses like these have no `origin` to compare, as far as `URL` is concerned.
       const sameExtension = /^chrome-extension:/i.test(url) && /^chrome-extension:/i.test(opener) && URL.canParse(url) && URL.canParse(opener) && new URL(url).host === new URL(opener).host
-      const allowed = /^https?:/i.test(url) || (isInternal(url) && isInternal(opener)) || sameExtension
+      const allowed = /^https?:/i.test(url) || (isInternal(url) && mayOpenInternal(opener)) || sameExtension
       if (allowed) this.create(url, { activate: disposition !== 'background-tab', afterId: this.lastInBranch(state.id), container: state.container, parentId: state.id })
       else if (appScheme(url)) this.options.onAppLink(contents, url, opener)
       return { action: 'deny' }

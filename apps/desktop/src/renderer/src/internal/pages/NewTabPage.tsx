@@ -678,7 +678,7 @@ function GetStarted({ onCustomise }: { onCustomise: () => void }) {
                   <span className={cx('font-medium', done && 'text-text-muted line-through decoration-text-faint')}>{step.title}</span>
                   <span className="text-xs text-text-muted">{step.detail}</span>
                   {!done && (
-                    <span className="mt-0.5 text-xs font-medium text-accent group-hover:text-accent-hover">
+                    <span className="mt-0.5 text-xs font-medium text-link group-hover:text-link-hover">
                       {step.action}
                       {step.shortcut && <span className="font-normal text-text-faint"> · {step.shortcut}</span>}
                     </span>
@@ -1174,7 +1174,7 @@ function ShortcutOptions({ config, update }: { config: NewTabConfig; update: Upd
       </Row>
       <p className="text-2xs text-text-faint">Right-click a shortcut to pin it in place or remove it.</p>
       {(config.hiddenSites?.length ?? 0) > 0 && (
-        <button type="button" className="self-start text-xs text-accent hover:text-accent-hover" onClick={() => update({ hiddenSites: [] })}>
+        <button type="button" className="self-start text-xs text-link hover:text-link-hover" onClick={() => update({ hiddenSites: [] })}>
           Show {config.hiddenSites!.length} removed {config.hiddenSites!.length === 1 ? 'site' : 'sites'} again
         </button>
       )}

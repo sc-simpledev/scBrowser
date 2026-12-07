@@ -2,13 +2,13 @@
 
 scTerra (formerly scDelta, and before that scBrowser) is an Electron browser for Linux, Windows and macOS with AI built in, inspired by Firefox and Dia. Its catchphrase is "Browse the World". The source is `sc-simpledev/scBrowser` (branch `main`, public since about 2026-11-30); installers and update files go to the public `sc-simpledev/scTerra`, which never gets the source.
 
-Other files: [Plan.md](Plan.md) (roadmap and design rules), [README.md](README.md) (layout and shortcuts), [SUGGESTIONS.md](SUGGESTIONS.md) (open ideas only: built ones are deleted; 211 to 220 are the newest), [TESTING.md](TESTING.md) (the hand checklist for Windows, Mac and real models), [docs/auto-update.md](docs/auto-update.md), and `theme.html` (the owner's style reference, see below). `WHATS_NEW` in `packages/shared/src/updates.ts` is the user-facing list of what each version added.
+Other files: [Plan.md](Plan.md) (roadmap and design rules), [README.md](README.md) (layout and shortcuts), [SUGGESTIONS.md](SUGGESTIONS.md) (open ideas only: built ones are deleted; 221 to 230 are the newest), [TESTING.md](TESTING.md) (the hand checklist for Windows, Mac and real models), [docs/auto-update.md](docs/auto-update.md), and `theme.html` (the owner's style reference, see below). `WHATS_NEW` in `packages/shared/src/updates.ts` is the user-facing list of what each version added.
 
 This file was reorganised on 2026-12-06: it used to carry long notes for every version. Those are in git history (`git show eea984a:CONTEXT.md`); what still matters from them is in the sections below. Keep it that way: after a round, add one row to "Release history", put anything a later session must know into the right section, and add what nobody could check to "Not yet checked by a person".
 
-## Where things stand (2026-12-06)
+## Where things stand (2026-12-07)
 
-- **Latest:** 1.0.7, tagged `v1.0.7` on `eea984a`: scTerra's own setup window on Windows, the Linux install window to match, and a shorter page menu. See "Release history" for its run.
+- **Latest:** 1.1.0, tagged `v1.1.0`: a UI pass to theme.html across the sc:// pages (shared page header, link teal, teal selection, key caps) and a bug scan (15 fixes, mostly quitting and reader view). See "Release history" for its run.
 - **Built:** a full browser (tabs down the side or across the top, groups, split view, workspaces, containers, private windows, installed sites, extensions with side panels, DRM), an AI assistant (side panel and sc://assistant with reports, projects, artifacts, briefs, agent mode), Terra Code (a coding agent like Claude Code, with git, GitHub, cloud and SSH runs), a VPN with a bundled Xray core, a password vault, folder sync, a focus timer and site blocker, and custom installers. Plan.md has the checklist.
 - **On hold until the owner says otherwise:** code signing (Authenticode, Apple), store distribution and extra update channels. Widevine VMP signing is separate and is done.
 - **Hardly checked by a person:** macOS (never run by a person), most of Windows, and almost everything AI against a real model (tests use a mock). See "Not yet checked by a person".
@@ -19,7 +19,7 @@ This file was reorganised on 2026-12-06: it used to carry long notes for every v
 - Work directly on `main`, and pull first: a coworker commits there too. Commit with `git -c user.name=... -c user.email=...` using the last commit's author, as no git identity is set.
 - Avoid needless pushes: every push runs CI, and Actions was once disabled for the account (1.0.3). `macos.yml` stays manual.
 - Don't spend their AI credit without asking. Live requests to the hosted server use real keys.
-- **Look:** modern but not "vibe coded". `theme.html` (their scFlow page, tracked since `a669f75`) is the reference: Geist, flat white or #121212 surfaces, thin borders, near-black primary buttons, teal only for focus, progress, checks and links, 6 to 8 px corners, small uppercase section labels, shadows only on things that float. Use tokens, not raw colours or sizes. They've already pulled back glass, pills, big shadows and gradients. Check new UI as screenshots, light and dark, before saying it's done.
+- **Look:** modern but not "vibe coded". `theme.html` (their scFlow page, tracked since `a669f75`) is the reference: Geist, flat white or #121212 surfaces, thin borders, near-black primary buttons, teal only for focus, progress, checks and links (teal words use `text-link`, which passes AA; `text-accent` is for icons and fills), 6 to 8 px corners, small uppercase section labels, shadows only on things that float. Use tokens, not raw colours or sizes. They've already pulled back glass, pills, big shadows and gradients. Check new UI as screenshots, light and dark, before saying it's done.
 - Report honestly what was and wasn't tested, and say when something only ran against mocks.
 - Rebuild the Linux beta after a round of changes and say where it is.
 - Their desktop is Kubuntu (KDE Plasma) with a Windows-style theme, so screenshots can look like Windows. They use the packaged Linux build (the .deb is installed in `/opt/scTerra`), and have run Windows builds on a fresh profile. Nobody has run a Mac build.
@@ -51,7 +51,7 @@ cd apps/desktop && npx electron-builder --linux AppImage deb
 ```
 
 ```bash
-SCB_E2E_EXECUTABLE="$PWD/apps/desktop/release/1.0.7/linux-unpacked/scterra" npx playwright test --timeout 20000
+SCB_E2E_EXECUTABLE="$PWD/apps/desktop/release/1.1.0/linux-unpacked/scterra" npx playwright test --timeout 20000
 ```
 
 The packaged app takes `--smoke-test` (a throwaway profile; passes once the interface and first tab load, exit 0 or 1 within a minute). For the AppImage outside a desktop: `--appimage-extract-and-run --no-sandbox`.
@@ -63,7 +63,7 @@ CI (`.github/workflows/ci.yml`) runs on pushes to `main` and pull requests: Linu
 ### Where tests run
 
 - **The owner's machine:** `e2e/hidden.sh` (extra arguments go to Playwright) runs the suite on an invisible kwin_wayland screen, so test windows don't cover the desktop or steal focus. Don't take desktop screenshots with spectacle: it can capture their own windows.
-- **A cloud container** (no KDE): start `Xvfb :5 -screen 0 1400x900x24 &` and run Playwright with `DISPLAY=:5`. It runs as root, so tests launched with `SCB_E2E_SANDBOX` (phase10's "extensions in a panel") fail there: Chromium refuses its sandbox as root. Only `gh api` works (`gh run`, `gh pr` and GraphQL are refused), and the proxy refuses tag pushes, so ask the owner to push the tag.
+- **A cloud container** (no KDE): start `Xvfb :5 -screen 0 1400x900x24 &` and run Playwright with `DISPLAY=:5`. It runs as root, so tests launched with `SCB_E2E_SANDBOX` (phase5's extension tests and phase10's "extensions in a panel") fail there: Chromium refuses its sandbox as root. `phase6.spec.ts:232` (the private window's separate copy) fails there on unchanged code too. Only `gh api` works (`gh run`, `gh pr` and GraphQL are refused), and the proxy refuses tag pushes, so ask the owner to push the tag.
 - **The Windows setup, without Windows:** install Wine 9 (`wine32:i386`, and create `/run/user/0`), then `electron-builder --win nsis --x64 --prepackaged <win-unpacked> --publish never` around a stand-in `win-unpacked` (a small Windows program named scTerra.exe). Under Wine, electron-builder's "scTerra is running" check always fires (Wine's `tasklist` ignores `/FI` and its `findstr` ignores `/B /I`), so for clicking through, append an empty `!macro customCheckAppRunning` / `!macroend` to `build/installer.nsh` for the test build only and put the file back after.
 - **CHROME_DESKTOP:** castLabs' Electron crashes at launch when it's set (see "DRM"). `e2e/app.ts` and the packaged launcher drop it; `pnpm dev`, and any Electron script, started from inside an Electron app (such as the Claude desktop app) needs `env -u CHROME_DESKTOP`.
 
@@ -100,7 +100,7 @@ CI (`.github/workflows/ci.yml`) runs on pushes to `main` and pull requests: Linu
 - Tabs are sandboxed `WebContentsView`s. Native views draw above the browser UI, so popups that cover a page must go in the overlay view (`overlay.ts` and `renderer/src/overlay`). The overlay takes every click inside its bounds and can't let them through, so keep popup regions tight: `overlayBounds` only keeps what touches the most important popup, and tooltips clear as soon as the pointer moves.
 - A native page view swallows mouse events over itself, so `layout:resizing` hides it while a sidebar or tab is dragged.
 - `browserCore.ts` holds what exists once per process, and `window.ts` builds each window on top of it. Every chrome and overlay channel goes through `ipcRouter.ts`, which picks the handler by sender and refuses anyone else, as Electron allows one handler per channel. Tab ids are unique across windows. All windows open when quitting come back (`session:extra-windows`); one closed by itself doesn't.
-- `sc://` pages get `window.scbInternal`, and the main process checks the calling frame. Websites must never reach them: navigation, redirects, iframes and `window.open` are all blocked. Only sc://assistant may call `coder:*` (sc://code just redirects to `sc://assistant/?mode=code`).
+- `sc://` pages get `window.scbInternal`, and the main process checks the calling frame. Websites must never reach them: navigation, redirects, iframes and `window.open` are all blocked. `sc://reader` shows the website's own HTML, so it counts as a website there (`mayOpenInternal` in TabManager.ts, and the image menu in menus.ts). Only sc://assistant may call `coder:*` (sc://code just redirects to `sc://assistant/?mode=code`).
 - Page content is untrusted. It's read in isolated worlds and wrapped in `<page>` tags. Replies never render images or raw HTML.
 - API keys, VPN links (they hold passwords) and the GitHub token stay in the main process, encrypted with `safeStorage`. Use only its async calls (`encryptStringAsync`, `decryptStringAsync`, `isAsyncEncryptionAvailable`): with KDE Wallet the old synchronous ones report no encryption at all. Dev builds use `basic_text`, so only packaged builds show this. The toolbar and `sc://vpn` only see names, hosts and ports.
 - Nothing goes to an AI provider unless the person acts. Respect the per-site AI off list. The address bar's answer card only runs once someone picks Ask scTerra, and never includes page text.
@@ -167,6 +167,12 @@ If Google starts refusing again, in order: look for a second cause first (Mise's
 
 ## Notes by area
 
+### scTerra's own pages (UI)
+
+- Every sc:// page opens with `PageHeader` (`internal/PageHeader.tsx`): section in small capitals (the NAV group, hidden when it equals the title), the title at `text-display`, one summary line, and the page's buttons on the right. `PageFrame` in `InternalApp.tsx` draws it from the `pages` map (`title`, `summary`); a page puts its buttons there with `<PageActions>`, a portal that keeps them in the page's React tree. Pages with their own top (Briefs, Focus) use `PageHeader` directly. Header buttons are `h-9`, secondary unless they're the page's one main action.
+- Keyboard shortcuts in lists use `Keys` from `@scbrowser/ui` (one bordered cap per key, the whole label for screen readers).
+- Text selection is teal with white text (`--sc-selection`, `--sc-on-selection`, 4.5:1); links are `--sc-link` (`text-link`), 5.8:1 on white and 9.8:1 on dark. Disabled buttons are at 40% as in theme.html.
+
 ### Installers
 
 - **Windows setup** (`build/installer.nsh`, through electron-builder.yml's `nsis.include`): the NSIS wizard is restyled into a borderless 640×440 window (WS_POPUP; Windows 11 rounds it and draws its border with DWM attributes 33 and 34) and each page is drawn by the script: words in Geist through GDI (`build/setup/Geist-*.ttf`, loaded privately; Segoe UI for letters Geist lacks), buttons, × and the check as PNGs loaded with GDI+ for the theme (`AppsUseLightTheme`) and the nearest scale at or under the screen's. Pages: welcome (Install, or Update; skipped with `--updated`), installing, done (Open scTerra, Close), and the uninstaller's three. Silent installs (`/S`, as updates run) show nothing. electron-builder's own message boxes stay Windows' standard ones.
@@ -225,6 +231,10 @@ If Google starts refusing again, in order: look for a second cause first (Mise's
 
 `sc-simpledev/scBrowser` (the coworker's clone points at it), `@scbrowser/*` packages, the `scdelta-sync.bin` file so sync keeps working, and reading old `scdelta-report` blocks in saved chats. The scDelta rename (2026-11-02) copied the profile but changed the keychain entry, so AI keys, VPN links and the sync key had to be added again, and the old `scdelta` package has to be uninstalled by hand.
 
+### Small bugs found and left (1.1.0 bug scan)
+
+Reasoned only, none seen by a person: plain-key lookups of `siteWorkspaces` and `siteCss` in window.ts (a host named "constructor"); `server/src/upstream.ts` doesn't catch a malformed SSE line and ignores `{"error":…}` chunks; sync.ts can touch kv after `stop()`; `runShell` ignores an abort signal that fired before spawn; coderLsp `read()` stalls on a malformed header; the error page's Try again does nothing for `file:` addresses; `clearFinishedSince` and `act` in DownloadsRepo only see the newest 500 rows; `vpn.setEnabled(false).then` and `fetchIcon().then(storeIcon)` in window.ts have no catch; `removeWorkspace` can make an extra new tab; the permission check handler reports undecided permissions as granted (may be on purpose).
+
 ## Flags
 
 `BROWSER_FLAGS` in `packages/shared/src/containers.ts` lists them, kept in `flags.json`. The ones marked `fun` become `data-flag-<id>` on each page's root (`renderer/src/shared/funFlags.ts` and `.css`), so most are only CSS. They take effect after a restart and must never take clicks. New profiles start with `aurora` (`seedNewProfileFlags`); tests start plain unless `SCB_E2E_NEW_PROFILE_FLAGS`.
@@ -259,8 +269,8 @@ If Google starts refusing again, in order: look for a second cause first (Mise's
 
 Ask about these when the work touches them, and move a line out once the owner confirms it.
 
-- **Windows:** the custom setup on real Windows 10 and 11 (corners and border, progress bar, SmartScreen, 125% and 175% to 300%, per-machine install, screen readers); whether the 0.4.7 fixes for the intro and the reload loop held, and the 0.4.9 tab freeze; TUN (never run there); the piped terminal; window buttons beside tabs across the top.
-- **macOS:** anything at all, including self-updating (`macUpdate.ts`), the `sandbox-exec` profile, the disk image, TUN, and the traffic lights with the toolbar hidden.
+- **Windows:** the custom setup on real Windows 10 and 11 (corners and border, progress bar, SmartScreen, 125% and 175% to 300%, per-machine install, screen readers); whether the 0.4.7 fixes for the intro and the reload loop held, and the 0.4.9 tab freeze; TUN (never run there); the piped terminal, and closing it ending what it started (1.1.0); window buttons beside tabs across the top.
+- **macOS:** anything at all, including importing from other browsers (Mac folders since 1.1.0), self-updating (`macUpdate.ts`), the `sandbox-exec` profile, the disk image, TUN, and the traffic lights with the toolbar hidden.
 - **Updates:** only AppImage self-updating has been seen working. Windows, .deb and Mac updates, and going back a version against a real release, haven't.
 - **DRM:** Netflix, Spotify or any real licence server, on any system.
 - **Real AI models:** nearly everything (reports, briefs and the empty first brief, agent mode, translation by model, /tweak, Terra Code, cloud runs, thinking replay, voice input). Needs the owner's OK to spend credit.
@@ -277,6 +287,7 @@ All published on sc-simpledev/scTerra for Linux, Windows and both Macs unless no
 
 | Version | Date | Tag commit | What it brought |
 |---|---|---|---|
+| 1.1.0 | 2026-12-07 | | UI pass to theme.html (page header with section, summary and buttons on every sc:// page; link teal for AA; teal selection; key caps in the palette; lighter disabled buttons), a bug scan by a subagent (reader view reaching sc:// pages, Mac browser import, Firefox profiles by whole path, quit-time timers and the crash log against the closed database, Terra Code terminals that fail to start, a daylight-saving day in History search), SUGGESTIONS 221 to 230 |
 | 1.0.7 | 2026-12-06 | `eea984a` | scTerra's own setup window on Windows (tested under Wine only), the Linux install window to match, a shorter page menu (This site submenu), SUGGESTIONS 211 to 220. Release run 47695806062 passed every job and published at 20:18 UTC; all four VMP-signed where needed, smoke tests Windows 1.2 s, Linux 1.3 s (Widevine 4.10.3112.0 ready), Apple silicon 3.5 s, Intel Mac 5.6 s |
 | 1.0.6 | 2026-12-06 | `35a14a5` | The fixes left from 1.0.5's bug scan (prompts on navigation, update rollback feed, side panel hiding, sync sends, worktree deny rules) |
 | 1.0.5 | 2026-12-06 | `b2aac8b` | Themed installers, the AppImage installing itself, Aurora on for new profiles, a four-part bug scan, menu polish. First run reused a failed run's draft |

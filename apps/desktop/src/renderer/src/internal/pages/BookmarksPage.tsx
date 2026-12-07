@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Button, cx, IconButton, Input, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
 import { duplicateBookmarks, folderTree, type Bookmark, type BookmarkGroup, type LinkCheck } from '@scbrowser/shared'
 import { api } from '../api'
+import { PageActions } from '../PageHeader'
 import { EmptyState, NoMatches } from '../EmptyState'
 import { ConfirmButton } from '../ConfirmButton'
 
@@ -369,55 +370,57 @@ export function BookmarksPage() {
             <Search aria-hidden size={15} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
             <Input type="search" aria-label="Search bookmarks" placeholder="Search bookmarks" className="h-9 w-full pl-9" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQuery('')} />
           </label>
-          <Button className="h-9 shrink-0" onClick={() => setCreating(true)}>
-            <FolderPlus aria-hidden size={14} strokeWidth={1.75} className="text-text-muted" />
-            New folder
-          </Button>
-          <Menu
-            label="Bookmark tools"
-            align="end"
-            width="w-72"
-            trigger={(props) => (
-              <IconButton label="More bookmark actions" className="size-9 shrink-0 border border-border" {...props}>
-                <Ellipsis size={15} strokeWidth={1.75} />
-              </IconButton>
-            )}
-          >
-            {(close) => (
-              <>
-                <MenuItem
-                  icon={<FileUp size={14} strokeWidth={1.75} />}
-                  label="Import a bookmarks file"
-                  hint="The HTML file every browser saves"
-                  onClick={() => {
-                    close()
-                    importFile()
-                  }}
-                />
-                <MenuItem
-                  icon={<FileDown size={14} strokeWidth={1.75} />}
-                  label="Export as a file"
-                  onClick={() => {
-                    close()
-                    exportFile()
-                  }}
-                />
-                {all.length > 1 && (
-                  <>
-                    <MenuSeparator />
-                    <MenuItem
-                      icon={<Sparkles size={14} strokeWidth={1.75} />}
-                      label="Tidy up: find duplicates and dead links"
-                      onClick={() => {
-                        close()
-                        setTidying(true)
-                      }}
-                    />
-                  </>
-                )}
-              </>
-            )}
-          </Menu>
+          <PageActions>
+            <Button className="h-9 shrink-0" onClick={() => setCreating(true)}>
+              <FolderPlus aria-hidden size={14} strokeWidth={1.75} className="text-text-muted" />
+              New folder
+            </Button>
+            <Menu
+              label="Bookmark tools"
+              align="end"
+              width="w-72"
+              trigger={(props) => (
+                <IconButton label="More bookmark actions" className="size-9 shrink-0 border border-border" {...props}>
+                  <Ellipsis size={15} strokeWidth={1.75} />
+                </IconButton>
+              )}
+            >
+              {(close) => (
+                <>
+                  <MenuItem
+                    icon={<FileUp size={14} strokeWidth={1.75} />}
+                    label="Import a bookmarks file"
+                    hint="The HTML file every browser saves"
+                    onClick={() => {
+                      close()
+                      importFile()
+                    }}
+                  />
+                  <MenuItem
+                    icon={<FileDown size={14} strokeWidth={1.75} />}
+                    label="Export as a file"
+                    onClick={() => {
+                      close()
+                      exportFile()
+                    }}
+                  />
+                  {all.length > 1 && (
+                    <>
+                      <MenuSeparator />
+                      <MenuItem
+                        icon={<Sparkles size={14} strokeWidth={1.75} />}
+                        label="Tidy up: find duplicates and dead links"
+                        onClick={() => {
+                          close()
+                          setTidying(true)
+                        }}
+                      />
+                    </>
+                  )}
+                </>
+              )}
+            </Menu>
+          </PageActions>
         </div>
         <p className="flex flex-wrap gap-x-3 px-1 text-xs text-text-faint">
           <span>

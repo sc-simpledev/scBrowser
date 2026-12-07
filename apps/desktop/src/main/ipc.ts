@@ -435,7 +435,8 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
       const { collapsedTabGroups, tabGroupColours } = settings.get()
       if (collapsedTabGroups.includes(from)) settings.set({ collapsedTabGroups: collapsedTabGroups.map((name) => (name === from ? renamed : name)) })
       // And keeps its colour.
-      const colour = tabGroupColours[from]
+      // Own keys only, so a group named like an object's built-ins ("constructor") has no colour of its own.
+      const colour = Object.hasOwn(tabGroupColours, from) ? tabGroupColours[from] : undefined
       if (colour) {
         const { [from]: _old, ...others } = tabGroupColours
         settings.set({ tabGroupColours: { ...others, [renamed]: colour } })
@@ -449,6 +450,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
           const others = settings.get().collapsedTabGroups.filter((other) => other !== name)
           settings.set({ collapsedTabGroups: on ? [...others, name] : others })
         }
+        const colourOf = () => (Object.hasOwn(settings.get().tabGroupColours, name) ? settings.get().tabGroupColours[name] : undefined)
         const colourGroup = (colour: TabGroupColour | null) => {
           const { [name]: _old, ...others } = settings.get().tabGroupColours
           settings.set({ tabGroupColours: colour ? { ...others, [name]: colour } : others })
@@ -459,8 +461,8 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
           {
             label: 'Colour',
             submenu: [
-              { label: 'None', type: 'radio' as const, checked: !settings.get().tabGroupColours[name], click: () => colourGroup(null) },
-              ...TAB_GROUP_COLOURS.map((colour) => ({ label: TAB_GROUP_COLOUR_NAMES[colour], type: 'radio' as const, checked: settings.get().tabGroupColours[name] === colour, click: () => colourGroup(colour) }))
+              { label: 'None', type: 'radio' as const, checked: !colourOf(), click: () => colourGroup(null) },
+              ...TAB_GROUP_COLOURS.map((colour) => ({ label: TAB_GROUP_COLOUR_NAMES[colour], type: 'radio' as const, checked: colourOf() === colour, click: () => colourGroup(colour) }))
             ]
           },
           {

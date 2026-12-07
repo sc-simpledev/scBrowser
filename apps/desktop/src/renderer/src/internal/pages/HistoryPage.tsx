@@ -5,6 +5,7 @@ import type { HistoryEntry } from '@scbrowser/shared'
 import { api } from '../api'
 import { EmptyState, NoMatches } from '../EmptyState'
 import { ConfirmButton } from '../ConfirmButton'
+import { PageActions } from '../PageHeader'
 
 const PAGE_SIZE = 200
 
@@ -91,15 +92,19 @@ export function HistoryPage() {
               </Button>
             )}
           </label>
+        </div>
+        <PageActions>
           <ConfirmButton className="h-9 shrink-0" disabled={entries.length === 0} confirmLabel="Clear everything?" onConfirm={() => void api().invoke('history:clear').then(load)}>
             Clear all
           </ConfirmButton>
-        </div>
-        <div className="flex flex-wrap items-center gap-1">
-          <span className="px-1 text-xs text-text-faint">Recap with AI</span>
+        </PageActions>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-0.5 flex items-center gap-1 text-xs text-text-faint">
+            <Sparkles aria-hidden size={12} strokeWidth={1.75} />
+            Recap with AI
+          </span>
           <Button
             size="sm"
-            variant="ghost"
             title="A short recap of what you were doing yesterday, from page titles and addresses"
             onClick={() => {
               setNote(null)
@@ -112,7 +117,6 @@ export function HistoryPage() {
           </Button>
           <Button
             size="sm"
-            variant="ghost"
             title="A recap of the past seven days, grouped by theme, from page titles and addresses"
             onClick={() => {
               setNote(null)

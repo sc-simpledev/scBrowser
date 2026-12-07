@@ -31,7 +31,6 @@ export function FlagsPage() {
 
   return (
     <>
-      <p className="text-text-muted">Experimental switches. They may cause problems, and take effect after a restart.</p>
       {list(BROWSER_FLAGS.filter((flag) => !flag.fun))}
       <h2 className="text-sm font-medium text-text">Just for fun</h2>
       {list(BROWSER_FLAGS.filter((flag) => flag.fun))}

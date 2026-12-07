@@ -24,6 +24,7 @@ import {
   type StudySubject
 } from '@scbrowser/shared'
 import { api } from '../api'
+import { PageHeader } from '../PageHeader'
 import { playChime } from '../../shared/chime'
 
 type Update = (call: Promise<StudyState>) => Promise<void>
@@ -862,20 +863,16 @@ export function FocusPage() {
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-display leading-[1.1] font-semibold tracking-[-0.035em] max-[720px]:text-xl">Focus timer</h1>
-          <p className="text-sm text-text-muted">Time what you focus on: work, study, writing or practice. It adds up the day and pauses itself when you step away.</p>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-text-faint">
-            <span>
-              <kbd className="sc-kbd">Space</kbd> start or stop
-            </span>
-            <span>
-              <kbd className="sc-kbd">B</kbd> take a break
-            </span>
-          </p>
-        </div>
-      </header>
+      <PageHeader section="Focus" title="Focus timer" summary="Time what you focus on: work, study, writing or practice. It adds up the day and pauses itself when you step away.">
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-text-faint">
+          <span>
+            <kbd className="sc-kbd">Space</kbd> start or stop
+          </span>
+          <span>
+            <kbd className="sc-kbd">B</kbd> take a break
+          </span>
+        </p>
+      </PageHeader>
 
       {state.pausedReason === 'away' && !running && (
         <p role="status" className="rounded-md border border-border bg-surface px-3 py-2 text-xs text-text-muted">

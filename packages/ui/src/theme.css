@@ -19,6 +19,8 @@
   --color-accent: var(--sc-accent);
   --color-accent-hover: var(--sc-accent-hover);
   --color-accent-soft: var(--sc-accent-soft);
+  --color-link: var(--sc-link);
+  --color-link-hover: var(--sc-link-hover);
   --color-on-accent: var(--sc-on-accent);
   --color-focus-ring: var(--sc-focus-ring);
   --color-danger: var(--sc-danger);
@@ -124,6 +126,14 @@
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--sc-border-strong) transparent;
+  }
+}
+
+/* Selected text in the accent, as theme.html, rather than the system's blue. */
+@layer base {
+  ::selection {
+    background: var(--sc-selection);
+    color: var(--sc-on-selection);
   }
 }
 

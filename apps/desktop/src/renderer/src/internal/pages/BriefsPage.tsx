@@ -29,6 +29,7 @@ import {
   type BriefState
 } from '@scbrowser/shared'
 import { api } from '../api'
+import { PageHeader } from '../PageHeader'
 import { EmptyState } from '../EmptyState'
 import { CopyReply, ReplyMarkdown, type OpenSource } from '../../shared/ReplyContent'
 import { useSpeak } from '../../shared/speak'
@@ -527,7 +528,7 @@ function IssueCard({ issue, open, onToggle, onDelete, canFollow, onFollow, icons
           <div className="flex min-w-0 items-center gap-2">
             <h3 className={cx('truncate tracking-[-0.01em]', open ? 'text-lg font-semibold' : folded ? 'text-sm font-medium text-text-muted' : 'text-md font-semibold')}>{issue.title}</h3>
             {issue.unseen && (
-              <span aria-label="New" className="shrink-0 rounded-sm bg-accent-soft px-1.5 py-px text-2xs font-medium text-accent">
+              <span aria-label="New" className="shrink-0 rounded-sm bg-accent-soft px-1.5 py-px text-2xs font-medium text-link">
                 New
               </span>
             )}
@@ -604,7 +605,7 @@ function IssueCard({ issue, open, onToggle, onDelete, canFollow, onFollow, icons
                         className="flex w-full items-center gap-2.5 rounded-md border border-border px-2.5 py-2 text-left transition-colors hover:bg-surface-hover"
                         onClick={() => openSource(source, { quote: null, seconds: null })}
                       >
-                        <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-accent-soft text-2xs font-medium text-accent tabular-nums">{source.n}</span>
+                        <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-accent-soft text-2xs font-medium text-link tabular-nums">{source.n}</span>
                         <span className="flex min-w-0 flex-col">
                           <span className="truncate text-xs font-medium">{source.title || host}</span>
                           <span className="flex min-w-0 items-center gap-1 text-2xs text-text-faint">
@@ -659,7 +660,7 @@ function Edition({ issues, onOpen }: { issues: BriefIssue[]; onOpen: (id: string
                 {issue.unseen && <span aria-label="New" className="size-1.5 rounded-full bg-accent" />}
                 {clock(issue.createdAt)}
               </span>
-              <span className="truncate font-semibold group-hover:text-accent">{issue.title}</span>
+              <span className="truncate font-semibold group-hover:text-link">{issue.title}</span>
               <span className="line-clamp-2 text-xs text-text-muted">{briefPreview(issue.text, 160)}</span>
             </button>
           </li>
@@ -769,18 +770,19 @@ export function BriefsPage() {
   return (
     <>
       <header className="flex flex-col gap-3">
-        <div className="flex items-end justify-between gap-4 max-[560px]:flex-col max-[560px]:items-start">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <h1 className="text-display leading-[1.1] font-semibold tracking-[-0.035em] max-[720px]:text-xl">AI Briefs</h1>
-            <p className="text-sm text-text-muted">{line.join(' · ')}</p>
-          </div>
-          {!form && (
-            <Button variant="primary" className="shrink-0" onClick={() => setForm({ id: null, input: blankInput() })}>
-              <Plus aria-hidden size={14} strokeWidth={2} />
-              New brief
-            </Button>
-          )}
-        </div>
+        <PageHeader
+          section="AI"
+          title="AI Briefs"
+          summary={line.join(' · ')}
+          actions={
+            !form && (
+              <Button variant="primary" className="h-9 shrink-0" onClick={() => setForm({ id: null, input: blankInput() })}>
+                <Plus aria-hidden size={14} strokeWidth={2} />
+                New brief
+              </Button>
+            )
+          }
+        />
         <p className="max-w-[60ch] text-sm text-text-muted">
           Tell scAI what to keep you up to date on, and when. At that time it searches the web and writes you a brief, which waits here, on the new tab page and in the toolbar. If scTerra is closed then, it writes it as soon as scTerra opens.
         </p>
@@ -788,7 +790,7 @@ export function BriefsPage() {
           <Notice
             icon={<Bot size={13} strokeWidth={1.75} />}
             action={
-              <a href="sc://ai/" className="text-accent hover:text-accent-hover">
+              <a href="sc://ai/" className="text-link hover:text-link-hover">
                 Choose one in AI settings
               </a>
             }

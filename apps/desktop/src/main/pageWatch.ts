@@ -30,6 +30,8 @@ interface WatcherHost {
  */
 export class PageWatcher {
   private checking = false
+  /** scTerra is quitting: a page still loading out of sight comes back to a closed database. */
+  private stopped = false
   private readonly first: ReturnType<typeof setTimeout>
   private readonly timer: ReturnType<typeof setInterval>
 
@@ -104,6 +106,8 @@ export class PageWatcher {
 
   /** Reads the page now. Compares with the last reading, and says so if it's different. */
   async check(id: string): Promise<void> {
+    // Waiting its turn, or next in a round of due pages, it would find the database closed.
+    if (this.stopped) return
     const watch = this.list().find((candidate) => candidate.id === id)
     if (!watch) return
     if (this.checking) {
@@ -114,6 +118,7 @@ export class PageWatcher {
     this.checking = true
     try {
       const text = await readPage(watch.url, watch.selector)
+      if (this.stopped) return
       const current = this.list().find((candidate) => candidate.id === id)
       if (!current) return
       if (text === null) return this.patch(id, { lastCheckedAt: Date.now(), error: watch.selector ? "The watched part isn't on the page any more." : 'The page had no text to read.' })
@@ -133,10 +138,11 @@ export class PageWatcher {
       if (!news) return
       if (target !== null) return this.notify(current, [`Now ${value}, ${target.direction} your ${target.value}.`])
       const summary = await this.host.summarise?.(current, added, removed).catch(() => null)
+      if (this.stopped) return
       if (summary) this.patch(id, { summary: summary.slice(0, 600) })
       this.notify(current, summary ? [summary] : added)
     } catch (error) {
-      this.patch(id, { lastCheckedAt: Date.now(), error: error instanceof Error ? error.message : "Couldn't load the page." })
+      if (!this.stopped) this.patch(id, { lastCheckedAt: Date.now(), error: error instanceof Error ? error.message : "Couldn't load the page." })
     } finally {
       this.checking = false
     }
@@ -151,6 +157,7 @@ export class PageWatcher {
   }
 
   destroy(): void {
+    this.stopped = true
     clearTimeout(this.first)
     clearInterval(this.timer)
   }

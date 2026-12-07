@@ -42,11 +42,17 @@ function MemoryEditor() {
   return (
     <section aria-label="Memory" className="flex flex-col gap-1.5">
       {/* The title above its box, as Settings has them. */}
-      <div className="flex items-end justify-between gap-4 px-1">
-        <div className="min-w-0">
-          <h2 className="text-sm font-medium">Memory</h2>
-          <p className="text-xs text-text-faint">Notes the assistant is told with every message. Type /remember in the assistant to add one. It never keeps anything without your click.</p>
-        </div>
+      <div className="min-w-0 px-1">
+        <h2 className="text-sm font-medium">Memory</h2>
+        <p className="text-xs text-text-faint">Notes the assistant is told with every message. Type /remember in the assistant to add one. It never keeps anything without your click.</p>
+      </div>
+      <div className="flex flex-col gap-3 rounded-lg p-3 shadow-1">
+      {/* The switch sits in its box, like every other setting, rather than beside the heading. */}
+      <label className="flex items-center justify-between gap-4 text-sm">
+        <span className="min-w-0">
+          Use memory
+          <span className="block text-xs text-text-faint">Off, the notes stay here but aren’t sent.</span>
+        </span>
         <Switch
           label="Use memory"
           checked={on}
@@ -55,8 +61,7 @@ function MemoryEditor() {
             void api().invoke('settings:set', { aiMemory })
           }}
         />
-      </div>
-      <div className="flex flex-col gap-3 rounded-lg p-3 shadow-1">
+      </label>
       {on && (
         <label className="flex items-center justify-between gap-4 text-sm">
           <span className="min-w-0">
@@ -245,7 +250,7 @@ function ProviderRow({ provider, state, onChange }: { provider: AiState['provide
           <div className="truncate font-medium">{provider.name}</div>
           <div className="truncate text-xs text-text-faint">{provider.baseUrl}</div>
         </div>
-        <Button variant="ghost" onClick={() => void load()}>
+        <Button size="sm" onClick={() => void load()}>
           Test connection
         </Button>
         <IconButton
@@ -442,10 +447,6 @@ export function AiPage() {
   if (!state) return null
   return (
     <>
-      <p className="text-text-muted">
-        Use your own key, a model running on this computer, or scTerra AI where it's offered. Page text is only sent
-        when you ask the assistant something with the page attached.
-      </p>
       {!state.keysProtected && (
         <Notice tone="problem" icon={<TriangleAlert size={13} strokeWidth={1.75} />}>
           No system keyring was found, so saved keys are only lightly protected on this device.

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button, cx, IconButton, Input } from '@scbrowser/ui'
 import { downloadLine, type DownloadAction, type DownloadInfo } from '@scbrowser/shared'
 import { api } from '../api'
+import { PageActions } from '../PageHeader'
 import { EmptyState } from '../EmptyState'
 
 const POLL_MS = 1000
@@ -78,14 +79,14 @@ export function DownloadsPage() {
           {downloads.length} {downloads.length === 1 ? 'file' : 'files'}
           {downloads.some(running) && `, ${downloads.filter(running).length} in progress`}
         </span>
-        <span className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={() => void api().invoke('browser:open', 'sc://settings/#browsing')}>
+        <PageActions>
+          <Button className="h-9" onClick={() => void api().invoke('browser:open', 'sc://settings/#browsing')}>
             Folders and rules
           </Button>
-          <Button size="sm" disabled={downloads.every(running)} onClick={() => void api().invoke('downloads:clear').then(load)}>
+          <Button className="h-9" disabled={downloads.every(running)} onClick={() => void api().invoke('downloads:clear').then(load)}>
             Clear finished
           </Button>
-        </span>
+        </PageActions>
       </div>
       {/* Rows in one box, as the panel under the toolbar's button draws them. */}
       <ul aria-label="Downloads" className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">

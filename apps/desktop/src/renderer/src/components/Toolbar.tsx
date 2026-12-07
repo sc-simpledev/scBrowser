@@ -77,7 +77,7 @@ function PrivateBadge() {
   }, [])
   if (!isPrivate) return null
   return (
-    <span className="sc-no-drag flex h-6 shrink-0 items-center gap-1.5 rounded-sm bg-accent-soft px-2 text-xs font-medium text-accent">
+    <span className="sc-no-drag flex h-6 shrink-0 items-center gap-1.5 rounded-sm bg-accent-soft px-2 text-xs font-medium text-link">
       <EyeOff aria-hidden size={13} strokeWidth={1.75} />
       Private
     </span>
@@ -106,7 +106,7 @@ function FocusChip() {
   return (
     <IconButton
       label={label}
-      className={cx('w-auto gap-1 px-2 text-xs font-medium tabular-nums', onBreak ? 'text-text-muted' : 'text-accent')}
+      className={cx('w-auto gap-1 px-2 text-xs font-medium tabular-nums', onBreak ? 'text-text-muted' : 'text-link')}
       onClick={() => void window.scb.invoke('settings:set', { focusMode: false, focusUntil: 0, focusBreakUntil: 0, studyRound: 0 })}
     >
       {onBreak ? <Coffee size={14} strokeWidth={1.75} /> : <Timer size={14} strokeWidth={1.75} />}
@@ -290,7 +290,7 @@ function UpdateButton() {
   const ready = update.phase === 'ready' && !(waitForQuit && update.installsOnQuit)
   if (ready || update.phase === 'manual') {
     return (
-      <button type="button" onClick={() => void window.scb.invoke('updates:install')} className={cx(chip, 'bg-accent-soft text-accent hover:text-accent-hover')}>
+      <button type="button" onClick={() => void window.scb.invoke('updates:install')} className={cx(chip, 'bg-accent-soft text-link hover:text-link-hover')}>
         <ArrowUpCircle aria-hidden size={14} strokeWidth={1.75} />
         {update.phase === 'ready' ? 'Restart to update' : 'Update available'}
       </button>
@@ -298,12 +298,12 @@ function UpdateButton() {
   }
   if (!update.whatsNew) return null
   return (
-    <span className={cx(chip, 'gap-0 bg-accent-soft p-0 text-accent')}>
-      <button type="button" className="flex h-full items-center gap-1.5 rounded-l-md pr-1 pl-2 hover:text-accent-hover" onClick={() => void window.scb.invoke('tabs:create', 'sc://settings/#about')}>
+    <span className={cx(chip, 'gap-0 bg-accent-soft p-0 text-link')}>
+      <button type="button" className="flex h-full items-center gap-1.5 rounded-l-md pr-1 pl-2 hover:text-link-hover" onClick={() => void window.scb.invoke('tabs:create', 'sc://settings/#about')}>
         <Sparkles aria-hidden size={13} strokeWidth={1.75} />
         What’s new in {update.whatsNew}
       </button>
-      <button type="button" aria-label="Dismiss what’s new" title="Dismiss" className="grid h-full w-6 place-items-center rounded-r-md hover:text-accent-hover" onClick={() => void window.scb.invoke('updates:seen')}>
+      <button type="button" aria-label="Dismiss what’s new" title="Dismiss" className="grid h-full w-6 place-items-center rounded-r-md hover:text-link-hover" onClick={() => void window.scb.invoke('updates:seen')}>
         <X aria-hidden size={12} strokeWidth={2} />
       </button>
     </span>
@@ -321,12 +321,12 @@ function BriefChip() {
   if (!summary?.latest || summary.unseen === 0) return null
   const label = summary.unseen > 1 ? `${summary.unseen} new briefs` : 'New brief'
   return (
-    <span className="sc-no-drag flex h-7 shrink-0 items-center rounded-md bg-accent-soft text-xs font-medium text-accent">
-      <button type="button" title={`${label}: ${summary.latest.title}`} className="flex h-full min-w-0 items-center gap-1.5 rounded-l-md pr-1 pl-2 hover:text-accent-hover" onClick={() => void window.scb.invoke('briefs:open')}>
+    <span className="sc-no-drag flex h-7 shrink-0 items-center rounded-md bg-accent-soft text-xs font-medium text-link">
+      <button type="button" title={`${label}: ${summary.latest.title}`} className="flex h-full min-w-0 items-center gap-1.5 rounded-l-md pr-1 pl-2 hover:text-link-hover" onClick={() => void window.scb.invoke('briefs:open')}>
         <Newspaper aria-hidden size={13} strokeWidth={1.75} />
         {compact ? summary.unseen : label}
       </button>
-      <button type="button" aria-label="Dismiss new briefs" title="Dismiss" className="grid h-full w-6 place-items-center rounded-r-md hover:text-accent-hover" onClick={() => void window.scb.invoke('briefs:dismiss')}>
+      <button type="button" aria-label="Dismiss new briefs" title="Dismiss" className="grid h-full w-6 place-items-center rounded-r-md hover:text-link-hover" onClick={() => void window.scb.invoke('briefs:dismiss')}>
         <X aria-hidden size={12} strokeWidth={2} />
       </button>
     </span>
