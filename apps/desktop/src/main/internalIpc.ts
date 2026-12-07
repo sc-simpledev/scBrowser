@@ -9,6 +9,7 @@ import { speakerNotes } from './reportNotes'
 import { bookmarksHtml, chatArtifacts, isCodeChat, projectPrompt, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport } from '@scbrowser/shared'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, session, shell, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import { adminRights, disableAdminRights, enableAdminRights } from './adminRights'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
@@ -64,7 +65,7 @@ import { withHiddenPage } from './hiddenPage'
 import { extractContext } from './ai/pageText'
 import { trimPage, withContext } from '@scbrowser/ai'
 import type { PasswordVault } from './passwords'
-import { useVpnForAi, type VpnService } from './vpn'
+import { useVpnForAi, xrayPath, type VpnService } from './vpn'
 import { checkLinks, MAX_LINKS_CHECKED } from './linkCheck'
 
 import { endTask, taskList } from './tasks'
@@ -1094,6 +1095,13 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'updates:seen': () => updates.seenWhatsNew(),
     'updates:previous': () => updates.previousVersion(),
     'updates:rollback': (version) => updates.rollback(text(version, 20)),
+    'admin:state': () => adminRights(),
+    // Turning it on asks for an administrator's password; turning it off needs none.
+    'admin:set': async (on) => {
+      const rights = on === true ? await enableAdminRights(xrayPath(process.resourcesPath, app.getAppPath(), app.isPackaged)) : await disableAdminRights()
+      updates.refreshAdmin(rights.enabled)
+      return rights
+    },
     'welcome:finish': () => {
       const id = caller && tabs.tabIdFor(caller)
       core.onboarding.begin()

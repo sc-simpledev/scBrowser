@@ -230,3 +230,65 @@ test('menus inside scTerra’s pages', async () => {
   await briefs.getByRole('button', { name: 'New brief' }).click().catch(() => undefined)
   await shot(briefs, 'briefs-new-light')
 })
+
+test('menus scTerra draws in place of the system’s', async () => {
+  test.setTimeout(180_000)
+  h = await launch()
+  site = await serveSite({ '/': titled('Example page', '<p id="w" style="font-size:20px">Some words to pick.</p><p><a href="/b">A link</a></p>'), '/b': titled('Second page') })
+  await size(1320, 860)
+  await go(h, site.url('/'))
+  const page = await h.page(site.url('/'))
+  const overlay = await h.overlay()
+  /** The window as it looks: the browser's UI, the page in its place, and the overlay over both. */
+  const snap = async (name: string) => {
+    await wait(350)
+    const rect = await h.app.evaluate(({ BaseWindow, WebContentsView }, url) => {
+      const find = (view: Electron.View, x: number, y: number): { x: number; y: number; width: number; height: number } | null => {
+        for (const child of view.children) {
+          const b = child.getBounds()
+          if (child instanceof WebContentsView && child.webContents.getURL().startsWith(url) && child.getVisible()) return { x: x + b.x, y: y + b.y, width: b.width, height: b.height }
+          const inner = find(child, x + b.x, y + b.y)
+          if (inner) return inner
+        }
+        return null
+      }
+      return find(BaseWindow.getAllWindows()[0]!.contentView, 0, 0)
+    }, site!.url('/'))
+    await h.chrome.screenshot({ path: join(OUT, `${name}.chrome.png`) })
+    await page.screenshot({ path: join(OUT, `${name}.page.png`) })
+    await overlay.screenshot({ path: join(OUT, `${name}.overlay.png`), omitBackground: true })
+    writeFileSync(join(OUT, `${name}.json`), JSON.stringify(rect))
+  }
+  const close = async () => {
+    await overlay.keyboard.press('Escape').catch(() => undefined)
+    await overlay.keyboard.press('Escape').catch(() => undefined)
+    await wait(250)
+  }
+  for (const theme of ['light', 'dark'] as const) {
+    await setSetting(h, { theme })
+    await wait(600)
+    await h.chrome.getByRole('button', { name: 'Menu' }).click()
+    await wait(300)
+    await snap(`themed-more-${theme}`)
+    await close()
+    await h.chrome.getByRole('tab').first().click({ button: 'right' })
+    await wait(300)
+    await snap(`themed-tab-${theme}`)
+    await close()
+    await page.locator('a').click({ button: 'right' })
+    await wait(300)
+    await snap(`themed-link-${theme}`)
+    await close()
+    await page.evaluate(() => {
+      const range = document.createRange()
+      range.selectNodeContents(document.getElementById('w')!)
+      getSelection()!.removeAllRanges()
+      getSelection()!.addRange(range)
+    })
+    await page.locator('#w').click({ button: 'right' })
+    await overlay.getByRole('menuitem', { name: 'Ask AI' }).hover()
+    await wait(500)
+    await snap(`themed-selection-${theme}`)
+    await close()
+  }
+})

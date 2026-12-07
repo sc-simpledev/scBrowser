@@ -10,8 +10,8 @@ export function PageHeader({ section, title, summary, actions, className, childr
   return (
     <header className={cx('flex items-end justify-between gap-x-6 gap-y-3 max-[720px]:flex-col max-[720px]:items-start', className)}>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {section && <p className="text-2xs font-semibold tracking-[0.06em] text-text-faint uppercase">{section}</p>}
-        <h1 className="text-display leading-[1.1] font-semibold tracking-[-0.035em] max-[720px]:text-xl">{title}</h1>
+        {section && <p className="text-sm text-text-muted">{section}</p>}
+        <h1 className="text-display leading-[1.15] font-semibold tracking-[-0.025em]">{title}</h1>
         {summary && <p className="max-w-[68ch] text-sm text-text-muted">{summary}</p>}
         {children}
       </div>

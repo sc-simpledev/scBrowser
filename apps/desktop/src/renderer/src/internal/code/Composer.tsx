@@ -386,7 +386,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
 
   return (
     <div className="flex flex-col gap-1">
-      <div className={cx('@container relative flex flex-col rounded-xl border bg-field shadow-[0_1px_2px_oklch(0_0_0/0.04)] transition-colors', special === 'shell' ? 'border-text-muted' : special === 'memory' ? 'border-accent' : 'border-border focus-within:border-border-strong')}>
+      <div className={cx('@container relative flex flex-col rounded-lg border bg-field shadow-[0_1px_3px_oklch(0_0_0/0.05)] transition-[border-color,box-shadow] focus-within:shadow-[0_2px_10px_oklch(0_0_0/0.07)]', special === 'shell' ? 'border-text-muted' : special === 'memory' ? 'border-accent' : 'border-border focus-within:border-border-strong')}>
         {rows.length > 0 && (
           <ul role="listbox" aria-label={slash !== null ? 'Commands' : 'Files and tabs'} className="sc-glass-strong absolute inset-x-0 bottom-full z-20 mb-1.5 max-h-72 overflow-y-auto rounded-lg p-1 text-text shadow-3">
             {rows.map((row, index) => (
@@ -571,9 +571,9 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
             if (e.key === 'ArrowUp' && onFirstLine && (draft === '' || back > 0) && recall(1)) e.preventDefault()
             else if (e.key === 'ArrowDown' && onLastLine && back > 0 && recall(-1)) e.preventDefault()
           }}
-          className={cx('max-h-56 min-h-12 resize-none bg-transparent px-3.5 pt-3 pb-1 text-text outline-none [field-sizing:content] placeholder:text-text-faint disabled:cursor-not-allowed', special === 'shell' ? 'font-mono text-xs leading-5' : 'text-sm leading-relaxed')}
+          className={cx('max-h-56 min-h-14 resize-none bg-transparent px-4 pt-3.5 pb-1 text-text outline-none [field-sizing:content] placeholder:text-text-faint disabled:cursor-not-allowed', special === 'shell' ? 'font-mono text-xs leading-5' : 'text-sm leading-relaxed')}
         />
-        <div className="flex items-center gap-1 px-2 pb-2">
+        <div className="flex items-center gap-0.5 px-2.5 pb-2.5">
           <input
             ref={picker}
             type="file"
@@ -608,92 +608,89 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
               </>
             )}
           </Menu>
+          <Menu
+            label="Changes"
+            placement="above"
+            width="w-80"
+            trigger={(props) => (
+              <UnderButton props={props} label={`Changes: ${modeInfo.label}`} title={`${modeInfo.hint} Shift+Tab switches.`}>
+                <Shield aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+                {modeInfo.label}
+              </UnderButton>
+            )}
+          >
+            {(close) => (
+              <>
+                <MenuLabel>What it may do without asking · Shift+Tab switches</MenuLabel>
+                {MODES.map((option) => (
+                  <MenuItem key={option.id} label={option.label} hint={option.hint} checked={mode === option.id} onClick={() => (close(), onMode(option.id))} />
+                ))}
+              </>
+            )}
+          </Menu>
           <span className="min-w-0 flex-1" />
+          <Menu
+            label="Model for this session"
+            placement="above"
+            width="w-72"
+            open={modelOpen}
+            onOpenChange={setModelOpen}
+            trigger={(props) => (
+              <UnderButton props={props} label={modelLabel} title={`The model for this session. Commands you allow run with your own permissions.`}>
+                <span className="max-w-44 truncate">{modelLabel}</span>
+              </UnderButton>
+            )}
+          >
+            {(close) => (
+              <ModelRows
+                pick={model}
+                onPick={(next) => {
+                  onModel(next)
+                  close()
+                }}
+              />
+            )}
+          </Menu>
+          <Menu
+            label="Thinking"
+            placement="above"
+            width="w-80"
+            trigger={(props) => (
+              <UnderButton props={props} label={`Thinking: ${effortLabel(effort)}`} title="How hard the model thinks">
+                <EffortBars effort={effort} />
+                {effort && <span className="@max-[480px]:hidden">{effortLabel(effort)}</span>}
+              </UnderButton>
+            )}
+          >
+            {(close) => (
+              <>
+                <MenuLabel>How hard the model thinks before acting. Higher is slower and uses more of your limit.</MenuLabel>
+                {[{ id: null, label: 'Auto', hint: 'Medium for coding, or the model’s own default' }, ...CODER_EFFORTS].map((option) => (
+                  <MenuItem key={option.label} icon={<EffortBars effort={option.id} />} label={option.label} hint={option.hint} checked={effort === option.id} onClick={() => (close(), onEffort(option.id))} />
+                ))}
+              </>
+            )}
+          </Menu>
           {/* Only once it's worth knowing; the summary takes over when it fills. */}
           {context && context.used / Math.max(1, context.limit) >= 0.1 && <ContextRing context={context} />}
           {working && draft.trim() && (
-            <IconButton label="Send to Terra Code" className="size-7 bg-text! text-surface! hover:opacity-85" onClick={send}>
+            <IconButton label="Send to Terra Code" className="size-8 bg-text! text-surface! hover:opacity-85" onClick={send}>
               <ArrowUp size={15} strokeWidth={2} />
             </IconButton>
           )}
           {working ? (
-            <IconButton label="Stop" shortcut="Esc" onClick={onStop} className="size-7 bg-surface-active! text-text!">
+            <IconButton label="Stop" shortcut="Esc" onClick={onStop} className="size-8 bg-surface-active! text-text!">
               <Square size={11} strokeWidth={2} className="fill-current" />
             </IconButton>
           ) : (
-            <IconButton label="Send" disabled={!canSend} className={cx('size-7', canSend ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={send}>
+            <IconButton label="Send" disabled={!canSend} className={cx('size-8', canSend ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={send}>
               <ArrowUp size={15} strokeWidth={2} />
             </IconButton>
           )}
         </div>
       </div>
 
-      <div className="flex min-h-7 items-center gap-0.5 px-0.5">
-        <Menu
-          label="Changes"
-          placement="above"
-          width="w-80"
-          trigger={(props) => (
-            <UnderButton props={props} label={`Changes: ${modeInfo.label}`} title={`${modeInfo.hint} Shift+Tab switches.`}>
-              <Shield aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
-              {modeInfo.label}
-            </UnderButton>
-          )}
-        >
-          {(close) => (
-            <>
-              <MenuLabel>What it may do without asking · Shift+Tab switches</MenuLabel>
-              {MODES.map((option) => (
-                <MenuItem key={option.id} label={option.label} hint={option.hint} checked={mode === option.id} onClick={() => (close(), onMode(option.id))} />
-              ))}
-            </>
-          )}
-        </Menu>
-        <Menu
-          label="Model for this session"
-          placement="above"
-          width="w-72"
-          open={modelOpen}
-          onOpenChange={setModelOpen}
-          trigger={(props) => (
-            <UnderButton props={props} label={modelLabel} title={`The model for this session. Commands you allow run with your own permissions.`}>
-              <span className="max-w-44 truncate">{modelLabel}</span>
-            </UnderButton>
-          )}
-        >
-          {(close) => (
-            <ModelRows
-              pick={model}
-              onPick={(next) => {
-                onModel(next)
-                close()
-              }}
-            />
-          )}
-        </Menu>
-        <Menu
-          label="Thinking"
-          placement="above"
-          width="w-80"
-          trigger={(props) => (
-            <UnderButton props={props} label={`Thinking: ${effortLabel(effort)}`} title="How hard the model thinks">
-              <EffortBars effort={effort} />
-              {effort && <span className="@max-[480px]:hidden">{effortLabel(effort)}</span>}
-            </UnderButton>
-          )}
-        >
-          {(close) => (
-            <>
-              <MenuLabel>How hard the model thinks before acting. Higher is slower and uses more of your limit.</MenuLabel>
-              {[{ id: null, label: 'Auto', hint: 'Medium for coding, or the model’s own default' }, ...CODER_EFFORTS].map((option) => (
-                <MenuItem key={option.label} icon={<EffortBars effort={option.id} />} label={option.label} hint={option.hint} checked={effort === option.id} onClick={() => (close(), onEffort(option.id))} />
-              ))}
-            </>
-          )}
-        </Menu>
-        <span className="min-w-0 flex-1" />
-        {aside}
-      </div>
+      {aside && <div className="flex min-h-7 items-center justify-end gap-0.5 px-0.5">{aside}</div>}
     </div>
   )
 }

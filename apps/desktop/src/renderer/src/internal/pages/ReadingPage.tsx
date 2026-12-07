@@ -5,8 +5,8 @@ import { isHalfRead, minutesLeft, pickForMinutes, type ReadingItem } from '@scbr
 import { api } from '../api'
 import { EmptyState } from '../EmptyState'
 import { ReplyMarkdown } from '../../shared/ReplyContent'
+import { siteLabel } from '../../shared/urls'
 
-const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host.replace(/^www\./, '') || url : url)
 const cleanError = (error: Error) => error.message.replace(/^.*Error: /, '')
 const openLink = (href: string) => void api().invoke('browser:open', href)
 
@@ -24,7 +24,7 @@ function ReadingRow({ item, reload }: { item: ReadingItem; reload: () => void })
             {item.title || item.url}
           </button>
           <div className="truncate text-xs text-text-faint">
-            {hostOf(item.url)}
+            {siteLabel(item.url)}
             {started
               ? ` · ${Math.round(item.progress! * 100)}% read${typeof item.minutes === 'number' ? `, about ${minutesLeft(item)} min left` : ''}`
               : typeof item.minutes === 'number' && ` · ${item.minutes} min read`}{' '}

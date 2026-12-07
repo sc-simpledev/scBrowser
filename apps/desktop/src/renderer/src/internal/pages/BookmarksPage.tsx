@@ -6,15 +6,11 @@ import { api } from '../api'
 import { PageActions } from '../PageHeader'
 import { EmptyState, NoMatches } from '../EmptyState'
 import { ConfirmButton } from '../ConfirmButton'
+import { LIST, ON_HOVER, ROW } from '../lists'
 
 /** An address without the parts everyone knows: the scheme, "www." and a lone trailing slash. */
 const shortAddress = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
 
-/** Rows in one box with hairlines between them, as theme.html draws lists. No clipping, so a row's menu can hang below the box. */
-const LIST = 'flex flex-col divide-y divide-border rounded-lg border border-border bg-surface'
-const ROW = 'group relative flex min-h-11 items-center gap-3 px-3 first:rounded-t-[inherit] last:rounded-b-[inherit] hover:bg-surface-hover focus-within:bg-surface-hover'
-/** Shown on the row under the pointer or keyboard, and while its menu is open. */
-const ON_HOVER = 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100'
 
 function BookmarkRow({ bookmark, groups, path, reload }: { bookmark: Bookmark; groups: BookmarkGroup[]; /** Its folder, shown in search results where folders aren't. */ path?: string; reload: () => void }) {
   const [editing, setEditing] = useState(false)

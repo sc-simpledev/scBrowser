@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UpdateState } from '@scbrowser/shared'
 
@@ -34,6 +37,8 @@ vi.mock('electron', () => ({ app: { isPackaged: true, getVersion: () => '0.6.0',
 vi.mock('electron-updater', () => ({ autoUpdater: updater.emitter, CancellationToken: updater.Token }))
 vi.mock('./macUpdate', () => ({ canReplaceApp: () => true, stageUpdate: async () => '', swapOnExit: () => undefined, zipForArch: () => null }))
 vi.mock('./private', () => ({ isPrivate: false }))
+// Remember admin rights is on, for the .deb tests; the others never reach it.
+vi.mock('./adminRights', () => ({ helperReady: async () => true, installDebOnExit: () => undefined, installDebWithHelper: async () => false }))
 
 import { RETRY_DELAYS_MS, STALL_MS, UpdateService, updateError } from './updater'
 
@@ -208,6 +213,25 @@ describe('UpdateService', () => {
     const count = feeds.length
     await updates.check()
     expect(feeds).toHaveLength(count)
+  })
+
+  it('doesn’t promise that going back a version on a .deb happens on quitting, which the admin helper refuses', async () => {
+    const resources = mkdtempSync(join(tmpdir(), 'resources-'))
+    writeFileSync(join(resources, 'package-type'), 'deb')
+    Object.assign(process, { resourcesPath: resources })
+    delete process.env.APPIMAGE
+    const updates = new UpdateService({ get: () => ({ autoUpdate: true }), set: () => undefined } as never, () => undefined)
+    updates.refreshAdmin(true)
+    expect(updates.state().installsOnQuit).toBe(true)
+    auto.checkForUpdates = available('0.5.0')
+    auto.downloadUpdate = async () => {
+      auto.emit('update-downloaded', { version: '0.5.0', downloadedFile: join(resources, 'scterra_0.5.0_amd64.deb') })
+      return []
+    }
+    await updates.rollback('0.5.0')
+    // So the toolbar keeps its Restart button, which asks for the password as before.
+    expect(updates.state()).toMatchObject({ phase: 'ready', version: '0.5.0', installsOnQuit: false })
+    updates.stop()
   })
 
   it('names the usual failures', () => {

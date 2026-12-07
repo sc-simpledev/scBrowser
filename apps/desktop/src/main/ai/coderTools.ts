@@ -420,6 +420,9 @@ export function runCommand(root: string, command: string, signal: AbortSignal, t
 }
 
 function runShell(root: string, command: string, signal: AbortSignal, timeoutMs: number, options: Omit<ShellOptions, 'signal' | 'timeoutMs'>): Promise<{ ok: boolean; output: string; code: number | null }> {
+  // Stopped before it started (say, while a dev container came up): 'abort' won't fire again, so
+  // the command would otherwise run to the end after the person pressed Stop.
+  if (signal.aborted) return Promise.resolve({ ok: false, output: '(stopped)', code: null })
   return new Promise((done) => {
     const windows = process.platform === 'win32'
     const { file, args } = shellCommand(root, command, options.sandbox)

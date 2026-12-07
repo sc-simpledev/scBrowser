@@ -159,7 +159,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
       }}
     >
       {dropping && (
-        <div aria-hidden className="pointer-events-none absolute -inset-3 z-10 grid place-items-center rounded-xl border-2 border-dashed border-border-strong bg-bg/85 text-sm font-medium text-text-muted">
+        <div aria-hidden className="pointer-events-none absolute -inset-3 z-10 grid place-items-center rounded-lg border-2 border-dashed border-border-strong bg-bg/85 text-sm font-medium text-text-muted">
           Drop text files to add them to {project.name}
         </div>
       )}
@@ -191,7 +191,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
       </header>
       <div className="grid grid-cols-[minmax(0,1fr)_17rem] items-start gap-6 max-[900px]:grid-cols-1">
         <div className="flex min-w-0 flex-col gap-6">
-          <div className="flex flex-col rounded-xl border border-border bg-field transition-colors focus-within:border-border-strong">
+          <div className="flex flex-col rounded-lg border border-border bg-field transition-colors focus-within:border-border-strong">
             <textarea
               aria-label={`Start a chat in ${project.name}`}
               rows={2}
@@ -216,7 +216,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
             </div>
           </div>
           <section aria-label="Chats in this project" className="flex flex-col gap-2">
-            <h2 className="px-1 text-2xs font-semibold tracking-[0.06em] text-text-faint uppercase">Chats in this project</h2>
+            <h2 className="px-1 text-xs font-medium text-text-faint">Chats in this project</h2>
             {inProject.length === 0 ? (
               <p className="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-text-faint">None yet. Ask something above to start one, or move a chat here from its menu in the sidebar.</p>
             ) : (

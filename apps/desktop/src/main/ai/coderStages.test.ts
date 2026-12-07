@@ -84,6 +84,18 @@ describe('commands and rules', () => {
     expect(isSafeCommand('grep -rn "foo" .')).toBe(true)
   })
 
+  it('sees paths outside the project however the shell would spell them', () => {
+    expect(isSafeCommand('cat \\/home/u/.ssh/id_rsa')).toBe(false)
+    expect(isSafeCommand('cat ""$HOME/.ssh/id_rsa')).toBe(false)
+    expect(isSafeCommand('cat {,~/.ssh/id_rsa}')).toBe(false)
+    expect(isSafeCommand('git blame --contents=/etc/passwd f')).toBe(false)
+    // Patterns that only look like paths are still fine.
+    expect(isSafeCommand("grep 'foo$' src")).toBe(true)
+    expect(isSafeCommand("grep -E 'a{2,3}' f")).toBe(true)
+    expect(isSafeCommand("grep -rE '[a-z]{2}/' src")).toBe(true)
+    expect(isSafeCommand('git log --format=%H')).toBe(true)
+  })
+
   it('matches saved rules, never across an operator', () => {
     expect(ruleCovers('npm test*', 'npm test')).toBe(true)
     expect(ruleCovers('npm test*', 'npm test -- --watch')).toBe(true)

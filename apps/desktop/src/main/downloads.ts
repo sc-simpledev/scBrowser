@@ -55,7 +55,7 @@ export class DownloadManager {
 
   act(id: string, action: DownloadAction): void {
     const live = this.live.get(id)
-    const info = live?.info ?? this.repo.list().find((d) => d.id === id)
+    const info = live?.info ?? this.repo.find(id)
     if (!info) return
     if (action === 'pause') live?.item.pause()
     if (action === 'resume' && live?.item.canResume()) live.item.resume()
@@ -71,7 +71,7 @@ export class DownloadManager {
 
   /** Renames a finished download in its own folder, keeping clear of names already there. Returns the new name. */
   async rename(id: string, name: string): Promise<string> {
-    const info = this.repo.list().find((d) => d.id === id)
+    const info = this.repo.find(id)
     if (!info || info.state !== 'completed' || this.live.has(id)) throw new Error('Only finished downloads can be renamed.')
     if (!existsSync(info.path)) throw new Error('The file has been moved or deleted.')
     const target = uniquePath(dirname(info.path), basename(name), (p) => p !== info.path && existsSync(p))

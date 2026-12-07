@@ -303,14 +303,19 @@ function editsOf(d: Record<string, unknown>): { find: string; replace: string }[
   return edits
 }
 
+const MCP_NAME = /^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/
+const isMcpName = (value: unknown): value is string => typeof value === 'string' && MCP_NAME.test(value)
+
 /** An MCP tool, which goes by `mcp__server__tool` whatever shape the call came in. */
 function mcpCall(data: Record<string, unknown>): CoderCall | null {
   const fn = isObject(data.function) ? data.function : null
-  const name = [data.tool, data.tool_name, data.toolName, fn?.name, data.name].find((value): value is string => typeof value === 'string' && /^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/.test(value))
+  const name = [data.tool, data.tool_name, data.toolName, fn?.name, data.name].find(isMcpName)
   if (!name) return null
   const rawNested = fn?.arguments ?? data.arguments ?? data.args ?? data.input ?? data.parameters ?? data.params
   const nested = typeof rawNested === 'string' ? looseJson(rawNested) : rawNested
-  const rest = Object.fromEntries(Object.entries(data).filter(([key]) => !['tool', 'tool_name', 'toolName', 'function', 'name', 'arguments', 'args', 'input', 'parameters', 'params'].includes(key)))
+  // A `name` beside the tool is one of its own arguments (create_repository's, say), unless it's the tool's name.
+  const naming = ['tool', 'tool_name', 'toolName', 'function', 'arguments', 'args', 'input', 'parameters', 'params', ...(isMcpName(data.name) ? ['name'] : [])]
+  const rest = Object.fromEntries(Object.entries(data).filter(([key]) => !naming.includes(key)))
   return { tool: 'mcp', name: name.slice(0, 64), input: isObject(nested) ? nested : rest }
 }
 
@@ -763,8 +768,13 @@ export function extraToolsPrompt({ agents, skills, mcp, github, lsp }: { agents:
   return parts.length ? `\n\n${parts.join('\n\n')}` : ''
 }
 
-/** A native tool call as the call to run, or null if its arguments can't be used. */
-export const nativeCall = ({ name, input }: ToolUse): CoderCall | null => toCall({ ...(isObject(input) ? input : {}), tool: name })
+/**
+ * A native tool call as the call to run, or null if its arguments can't be used. An MCP tool's
+ * arguments are its own, whatever they're called (`name`, `input`, `tool`), so they go through
+ * whole rather than being read as the shape of a call.
+ */
+export const nativeCall = ({ name, input }: ToolUse): CoderCall | null =>
+  isMcpName(name) ? { tool: 'mcp', name: name.slice(0, 64), input: isObject(input) ? input : {} } : toCall({ ...(isObject(input) ? input : {}), tool: name })
 
 /** Told to the model, in place of the text-protocol wording, when native tools are in use. */
 export const CODER_NATIVE_NUDGE = '(Your last reply called no tool, so nothing ran. Carry on now by calling a tool. If the task really is finished, reply with exactly DONE.)'

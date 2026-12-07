@@ -2,6 +2,7 @@ import { ArrowDownToLine, Download, File, FolderOpen, Pause, Pencil, Play, Spark
 import { useCallback, useEffect, useState } from 'react'
 import { Button, cx, IconButton, Input } from '@scbrowser/ui'
 import { downloadLine, type DownloadAction, type DownloadInfo } from '@scbrowser/shared'
+import { LIST, ROW } from '../lists'
 import { api } from '../api'
 import { PageActions } from '../PageHeader'
 import { EmptyState } from '../EmptyState'
@@ -89,7 +90,7 @@ export function DownloadsPage() {
         </PageActions>
       </div>
       {/* Rows in one box, as the panel under the toolbar's button draws them. */}
-      <ul aria-label="Downloads" className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
+      <ul aria-label="Downloads" className={LIST}>
         {downloads.map((d) => {
           const fraction = d.totalBytes > 0 ? Math.min(1, d.receivedBytes / d.totalBytes) : null
           const failed = d.state === 'cancelled' || d.state === 'interrupted'
@@ -103,7 +104,7 @@ export function DownloadsPage() {
                 void api().invoke('downloads:drag', d.id)
               }}
               title={d.state === 'completed' ? 'Drag the file into another app' : undefined}
-              className={cx('group flex min-h-16 items-center gap-3 px-3 py-2.5 first:rounded-t-[inherit] last:rounded-b-[inherit] hover:bg-surface-hover', d.state === 'completed' && 'cursor-grab active:cursor-grabbing')}
+              className={cx(ROW, 'min-h-16 py-2.5', d.state === 'completed' && 'cursor-grab active:cursor-grabbing')}
             >
               {renaming === d.id ? (
                 <RenameForm

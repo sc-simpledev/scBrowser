@@ -4,8 +4,8 @@ import { Button, IconButton, Input, Menu, MenuItem, MenuLabel, MenuSeparator } f
 import { highlightsMarkdown, MAX_NOTE_CHARS, type Highlight, type ProjectSummary } from '@scbrowser/shared'
 import { api } from '../api'
 import { EmptyState, NoMatches } from '../EmptyState'
+import { siteLabel } from '../../shared/urls'
 
-const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host.replace(/^www\./, '') || url : url)
 
 /** A note saves when the box loses focus, so typing doesn't write on every key. */
 function NoteField({ highlight, onSaved }: { highlight: Highlight; onSaved: () => void }) {
@@ -169,7 +169,7 @@ export function HighlightsPage() {
               <a href={url} className="block truncate font-medium">
                 {marks[0]?.title || url}
               </a>
-              <div className="truncate text-xs text-text-faint">{hostOf(url)}</div>
+              <div className="truncate text-xs text-text-faint">{siteLabel(url)}</div>
             </div>
             <Button variant="ghost" size="sm" className="shrink-0" onClick={() => report(marks.map((mark) => mark.id))}>
               Report from this page

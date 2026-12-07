@@ -60,8 +60,8 @@
   --sc-text-md: 15px;
   --sc-text-lg: 20px;
   --sc-text-xl: 28px;
-  /* Page headings, as in the scSpace style. */
-  --sc-text-display: 40px;
+  /* Page headings, as theme.html's last ("quieter") pass draws them. */
+  --sc-text-display: 26px;
   --sc-leading-tight: 1.2;
   --sc-leading-normal: 1.45;
   --sc-weight-regular: 400;
@@ -85,6 +85,15 @@
   --sc-glass: var(--sc-surface);
   --sc-glass-strong: var(--sc-surface);
   --sc-glass-edge: var(--sc-border);
+  /*
+   * The one glass left: the sidebar's cards (the open tab, pinned tiles, bookmark tiles). Faintly
+   * see-through with a lit top edge, so a tinted sidebar shows through them; on the plain grey they
+   * read as soft white cards. No blur, as there's nothing behind them to blur.
+   */
+  --sc-frost: oklch(1 0 0 / 0.72);
+  --sc-frost-soft: oklch(1 0 0 / 0.42);
+  --sc-frost-edge: oklch(0 0 0 / 0.07);
+  --sc-frost-light: oklch(1 0 0 / 0.9);
   --sc-wash: none;
   /* Dims the page behind something opened over it, like a link preview. */
   --sc-scrim: color-mix(in oklab, black 34%, transparent);
@@ -115,6 +124,8 @@
 :root[data-performance] {
   --sc-glass: var(--sc-surface);
   --sc-glass-strong: var(--sc-surface);
+  --sc-frost: var(--sc-surface);
+  --sc-frost-soft: var(--sc-surface);
   --sc-duration-fast: 0ms;
   --sc-duration-base: 0ms;
   --sc-duration-slow: 0ms;
@@ -186,6 +197,10 @@
   --sc-shadow-1: 0 0 0 1px var(--sc-border);
   --sc-shadow-2: 0 0 0 1px var(--sc-border), 0 2px 8px oklch(0 0 0 / 0.3);
   --sc-shadow-3: 0 0 0 1px var(--sc-glass-edge), 0 2px 6px oklch(0 0 0 / 0.3), 0 12px 32px oklch(0 0 0 / 0.45);
+  --sc-frost: oklch(1 0 0 / 0.07);
+  --sc-frost-soft: oklch(1 0 0 / 0.035);
+  --sc-frost-edge: oklch(1 0 0 / 0.07);
+  --sc-frost-light: oklch(1 0 0 / 0.06);
 }
 
 /* Pages scTerra doesn't tell (none of its own should be left out) follow the system. */
@@ -213,6 +228,10 @@
     --sc-shadow-1: 0 0 0 1px var(--sc-border);
     --sc-shadow-2: 0 0 0 1px var(--sc-border), 0 2px 8px oklch(0 0 0 / 0.3);
     --sc-shadow-3: 0 0 0 1px var(--sc-glass-edge), 0 2px 6px oklch(0 0 0 / 0.3), 0 12px 32px oklch(0 0 0 / 0.45);
+  --sc-frost: oklch(1 0 0 / 0.07);
+  --sc-frost-soft: oklch(1 0 0 / 0.035);
+  --sc-frost-edge: oklch(1 0 0 / 0.07);
+  --sc-frost-light: oklch(1 0 0 / 0.06);
   }
 }
 

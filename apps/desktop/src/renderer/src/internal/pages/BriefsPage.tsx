@@ -33,11 +33,11 @@ import { PageHeader } from '../PageHeader'
 import { EmptyState } from '../EmptyState'
 import { CopyReply, ReplyMarkdown, type OpenSource } from '../../shared/ReplyContent'
 import { useSpeak } from '../../shared/speak'
+import { siteLabel } from '../../shared/urls'
 
 const openLink = (href: string) => void api().invoke('browser:open', href)
 const openSource: OpenSource = (source, target) => void api().invoke('ai:open-source', { tabId: source.tabId, url: source.url }, target)
 const cleanError = (error: unknown) => (error instanceof Error ? error.message.replace(/^.*Error: /, '') : "Something went wrong.")
-const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host.replace(/^www\./, '') : url)
 
 const LENGTH_HINTS: Record<BriefLength, string> = {
   short: 'A few bullet points. About a minute to read.',
@@ -396,7 +396,7 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.char
  * reach it), with its sources, under a policy that blocks every request.
  */
 function briefHtml(issue: BriefIssue, prose: HTMLElement, sources: BriefIssue['sources']): string {
-  const list = sources.map((source) => `<li>${escapeHtml(source.title || hostOf(source.url))} <span class="host">${escapeHtml(source.url)}</span></li>`).join('')
+  const list = sources.map((source) => `<li>${escapeHtml(source.title || siteLabel(source.url))} <span class="host">${escapeHtml(source.url)}</span></li>`).join('')
   const when = new Date(issue.createdAt).toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${escapeHtml(issue.title)}</title><style>
 body{font:15px/1.65 system-ui,sans-serif;color:#111;max-width:680px;margin:0 auto}
@@ -409,7 +409,7 @@ button{all:unset}.sc-cite{display:inline-block;min-width:14px;padding:0 4px;bord
 
 /** A brief as Markdown, with its sources as a numbered list. */
 const briefMarkdown = (issue: BriefIssue, sources: BriefIssue['sources']) =>
-  `# ${issue.title}\n\n${issue.text}\n${sources.length ? `\n## Sources\n\n${sources.map((source) => `${source.n}. [${source.title || hostOf(source.url)}](${source.url})`).join('\n')}\n` : ''}`
+  `# ${issue.title}\n\n${issue.text}\n${sources.length ? `\n## Sources\n\n${sources.map((source) => `${source.n}. [${source.title || siteLabel(source.url)}](${source.url})`).join('\n')}\n` : ''}`
 
 /** Save as PDF or Markdown, or add to the new tab's notes. */
 function SaveMenu({ issue, sources, prose, onDone }: { issue: BriefIssue; sources: BriefIssue['sources']; prose: () => HTMLElement | null; onDone: (message: string) => void }) {
@@ -508,7 +508,7 @@ function FollowForm({ initial, onFollow, onCancel }: { initial: string; onFollow
 function IssueCard({ issue, open, onToggle, onDelete, canFollow, onFollow, icons, keepQuestions, onState }: { issue: BriefIssue; open: boolean; onToggle: () => void; onDelete: () => void; canFollow: boolean; onFollow: (story: string) => Promise<void>; icons: Record<string, string>; keepQuestions: boolean; onState: (state: BriefState) => void }) {
   const speech = useSpeak(issue.id)
   const preview = briefPreview(issue.text)
-  const sources = issue.sources.filter((source) => !/duckduckgo\.com$/.test(hostOf(source.url)) && /^https?:/i.test(source.url))
+  const sources = issue.sources.filter((source) => !/duckduckgo\.com$/.test(siteLabel(source.url)) && /^https?:/i.test(source.url))
   const meta = [clock(issue.createdAt), LENGTH_LABELS[issue.length], `${readMinutes(issue.text)} min read`, ...(sources.length ? [`${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`] : [])]
   const proseRef = useRef<HTMLDivElement>(null)
   const [following, setFollowing] = useState<string | null>(null)
@@ -595,7 +595,7 @@ function IssueCard({ issue, open, onToggle, onDelete, canFollow, onFollow, icons
               <h4 className="text-xs font-medium text-text-muted">Sources</h4>
               <ol className="grid grid-cols-2 gap-2 max-[560px]:grid-cols-1">
                 {sources.map((source) => {
-                  const host = hostOf(source.url)
+                  const host = siteLabel(source.url)
                   const icon = icons[host]
                   return (
                     <li key={source.n} className="min-w-0">
@@ -736,7 +736,7 @@ export function BriefsPage() {
   }, [state, openIds, show])
 
   // Icons saved for bookmarked sites, so sources show them without contacting anyone.
-  const hostList = [...new Set((state?.issues ?? []).flatMap((issue) => issue.sources.map((source) => hostOf(source.url))))].slice(0, 50).join(' ')
+  const hostList = [...new Set((state?.issues ?? []).flatMap((issue) => issue.sources.map((source) => siteLabel(source.url))))].slice(0, 50).join(' ')
   useEffect(() => {
     if (!hostList) return
     void api().invoke('site-icons:for', hostList.split(' ')).then(setIcons).catch(() => undefined)

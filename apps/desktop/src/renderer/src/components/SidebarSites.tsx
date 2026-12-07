@@ -4,11 +4,11 @@ import { cx, IconButton } from '@scbrowser/ui'
 import { MAX_SIDEBAR_SITES, type SidebarSite, type SidebarSiteState } from '@scbrowser/shared'
 import { ResizeHandle } from '../shared/ResizeHandle'
 import { useApp } from '../state/app'
+import { siteLabel } from '../shared/urls'
 
 const MIN_WIDTH = 300
 const MAX_WIDTH = 720
 
-const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host.replace(/^www\./, '') : url)
 
 /** The open sidebar site, shared by the rail and the panel. */
 function useSidebarState() {
@@ -25,9 +25,9 @@ function useSidebarState() {
  * never fetches icons itself, so drawing it contacts nobody.
  */
 function SiteIcon({ site }: { site: SidebarSite }) {
-  const icon = useApp((s) => s.bookmarks.find((bookmark) => bookmark.icon && hostOf(bookmark.url) === hostOf(site.url))?.icon ?? null)
+  const icon = useApp((s) => s.bookmarks.find((bookmark) => bookmark.icon && siteLabel(bookmark.url) === siteLabel(site.url))?.icon ?? null)
   if (icon) return <img src={icon} alt="" className="size-4 rounded-sm" draggable={false} />
-  return <span className="grid size-5 place-items-center rounded-sm bg-surface-active text-2xs font-semibold text-text-muted uppercase">{hostOf(site.url).charAt(0)}</span>
+  return <span className="grid size-5 place-items-center rounded-sm bg-surface-active text-2xs font-semibold text-text-muted uppercase">{siteLabel(site.url).charAt(0)}</span>
 }
 
 /** A slim column at the window's right edge with a button for each sidebar site. */
@@ -42,7 +42,7 @@ export function SidebarRail() {
         return (
           <IconButton
             key={site.url}
-            label={site.title || hostOf(site.url)}
+            label={site.title || siteLabel(site.url)}
             aria-pressed={open}
             className={cx('relative', open && 'bg-surface-active')}
             onClick={() => void window.scb.invoke('sidebar-sites:toggle', site.url)}
@@ -94,7 +94,7 @@ export function SidebarSitePanel() {
   if (!state) return null
   const act = (action: 'back' | 'reload' | 'open-tab' | 'close') => void window.scb.invoke('sidebar-sites:action', action)
   return (
-    <aside aria-label={`${state.title || hostOf(state.url)} in the sidebar`} className="relative flex shrink-0 flex-col border-l border-border bg-surface" style={{ width }}>
+    <aside aria-label={`${state.title || siteLabel(state.url)} in the sidebar`} className="relative flex shrink-0 flex-col border-l border-border bg-surface" style={{ width }}>
       <ResizeHandle
         label="Sidebar site width"
         edge="left"
@@ -109,7 +109,7 @@ export function SidebarSitePanel() {
         <IconButton size="sm" label="Back" disabled={!state.canGoBack} onClick={() => act('back')}>
           <ArrowLeft size={14} strokeWidth={1.75} />
         </IconButton>
-        <span className="min-w-0 flex-1 truncate px-1 font-medium">{state.title || hostOf(state.url)}</span>
+        <span className="min-w-0 flex-1 truncate px-1 font-medium">{state.title || siteLabel(state.url)}</span>
         <IconButton size="sm" label="Reload" onClick={() => act('reload')}>
           <RotateCw size={13} strokeWidth={1.75} className={state.loading ? 'animate-spin' : undefined} />
         </IconButton>

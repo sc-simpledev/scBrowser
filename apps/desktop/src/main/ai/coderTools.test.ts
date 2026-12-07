@@ -82,4 +82,13 @@ describe('coder tools', () => {
     expect(slow.output).toContain('stopped after')
     expect(await readFile(join(root, 'src', 'a.ts'), 'utf8')).toContain('const b')
   })
+
+  it.skipIf(process.platform === 'win32')("doesn't start a command that was stopped before it began", async () => {
+    const stopped = new AbortController()
+    stopped.abort()
+    const result = await runCommand(root, 'echo ran > stopped.txt', stopped.signal)
+    expect(result).toMatchObject({ ok: false, code: null })
+    expect(result.output).toContain('stopped')
+    await expect(readFile(join(root, 'stopped.txt'), 'utf8')).rejects.toThrow()
+  })
 })

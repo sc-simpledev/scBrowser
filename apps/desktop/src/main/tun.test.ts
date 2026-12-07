@@ -1,9 +1,11 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { xrayComputerConfig } from '@scbrowser/shared'
-import { refusedReason, TUN_SCRIPT, WINDOWS_TUN, windowsBootstrap, windowsExitReason, windowsTunScript } from './tun'
+import { MAC_TUN_SCRIPT, refusedReason, TUN_SCRIPT, WINDOWS_TUN, windowsBootstrap, windowsExitReason, windowsTunScript } from './tun'
 
 describe('TUN on Linux', () => {
   it('never runs the core from /run, which is usually mounted noexec', () => {
@@ -17,8 +19,66 @@ describe('TUN on Linux', () => {
   })
 })
 
+// The Mac script, run here with stand-ins for the core and macOS's tools, as root's own folder and
+// shasum aren't on Linux. What matters is what it does with the folder anything of this account's can change.
+describe.skipIf(process.platform === 'win32')('TUN on macOS', () => {
+  const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
+  const run = (plant: (control: string) => void) => {
+    const root = mkdtempSync(join(tmpdir(), 'mac-tun-'))
+    const bin = join(root, 'bin')
+    const runDir = join(root, 'run')
+    const control = join(root, 'control')
+    for (const folder of [bin, runDir, control]) mkdirSync(folder)
+    const tool = (name: string, body: string) => {
+      writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`)
+      chmodSync(join(bin, name), 0o755)
+    }
+    tool('shasum', 'shift 2; sha256sum "$@"')
+    tool('ifconfig', `[ -e ${join(root, 'up')} ]`)
+    tool('xray', `cat > ${join(root, 'seen')}; touch ${join(root, 'up')}; sleep 5`)
+    writeFileSync(join(control, 'xray'), readFileSync(join(bin, 'xray')))
+    chmodSync(join(control, 'xray'), 0o755)
+    writeFileSync(join(control, 'config'), 'SETTINGS')
+    writeFileSync(join(control, 'alive'), '')
+    plant(control)
+    const script = MAC_TUN_SCRIPT.replace('PATH=/usr/sbin:/usr/bin:/sbin:/bin', `PATH=${bin}:/usr/bin:/bin`).replace('/var/run/scterra-', `${runDir}/scterra-`)
+    // An app that has already gone, so it stops as soon as it's up.
+    const args = [join(control, 'xray'), sha256(readFileSync(join(bin, 'xray'), 'utf8')), control, '999999', 'utun77', sha256('SETTINGS')]
+    const { status } = spawnSync('sh', ['-c', script, 'scterra-tun', ...args], { encoding: 'utf8', timeout: 10_000 })
+    const seen = existsSync(join(root, 'seen')) ? readFileSync(join(root, 'seen'), 'utf8') : null
+    return { status, seen, root, control }
+  }
+
+  it('starts the core with the settings scTerra wrote, and says so with a folder', () => {
+    const { status, seen, control } = run(() => undefined)
+    expect(status).toBe(0)
+    expect(seen).toBe('SETTINGS')
+    expect(statSync(join(control, 'ready')).isDirectory()).toBe(true)
+  })
+
+  it('won’t take settings another program swapped in', () => {
+    const { status, seen } = run((control) => writeFileSync(join(control, 'config'), '{"log":{"access":"/etc/zshrc"}}'))
+    expect(status).toBe(12)
+    expect(seen).toBeNull()
+  })
+
+  it('never writes through a link another program left in the folder', () => {
+    let victims: string[] = []
+    const { root } = run((control) => {
+      victims = ['status', 'ready'].map((name) => {
+        const victim = join(dirname(control), `victim-${name}`)
+        writeFileSync(victim, 'KEEP')
+        symlinkSync(victim, join(control, name))
+        return victim
+      })
+    })
+    expect(existsSync(root)).toBe(true)
+    for (const victim of victims) expect(readFileSync(victim, 'utf8')).toBe('KEEP')
+  })
+})
+
 describe('TUN on Windows', () => {
-  const script = windowsTunScript({ control: "C:\\Users\\o'brien\\AppData\\Local\\Temp\\scterra-tun-1", xrayHash: 'ab', wintunHash: 'cd', appPid: 42, device: 'scTerra' })
+  const script = windowsTunScript({ control: "C:\\Users\\o'brien\\AppData\\Local\\Temp\\scterra-tun-1", xrayHash: 'ab', wintunHash: 'cd', configHash: 'ef', appPid: 42, device: 'scTerra' })
 
   it('locks the core into a folder under Windows\\Temp, with quotes in paths escaped', () => {
     // A lone backslash in the template used to vanish, which made the folder C:\Windows\Tempscterra-….
@@ -41,6 +101,13 @@ describe('TUN on Windows', () => {
       autoSystemRoutingTable: ['0.0.0.0/1', '128.0.0.0/1', '::/1', '8000::/1'],
       autoOutboundsInterface: 'auto'
     })
+  })
+
+  it('takes the settings from the person’s folder only if they’re what scTerra wrote, and deletes nothing there', () => {
+    // Anything running as the person can change that folder, and these run as an administrator.
+    expect(script).toContain("Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash -ne 'EF') { Quit 12 'config' }")
+    expect(script.indexOf("-ne 'EF')")).toBeLessThan(script.indexOf('Start-Process'))
+    expect(script).not.toMatch(/Remove-Item -LiteralPath \(Join-Path \$control/)
   })
 
   it('runs the script only if it matches its hash', () => {

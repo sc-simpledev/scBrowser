@@ -180,6 +180,8 @@ interface Session {
   steps: Map<string, CoderStep>
   /** Formatters the person answered about this session: true to run, false not to. */
   formatters: Map<string, boolean>
+  /** Whether the person let the project's language server start this session (null: not asked yet). */
+  lspAllowed: boolean | null
   /** The checklist as it stands, from the model or the person. */
   todo: CoderTodo[]
   /** The person changed the checklist since the model last heard, as what to tell it. */
@@ -298,7 +300,7 @@ export interface CoderDependencies {
   /** The person's GitHub, when they connected it and let Terra Code use it. */
   github?: CoderGithubHost
   /** Language servers installed for the project, for the lsp tool. */
-  lsp?: { available(root: string): string[]; run(root: string, action: 'definition' | 'references' | 'hover' | 'symbols', path: string, line: number, column: number): Promise<string>; problems?(root: string, path: string): Promise<string>; dispose?(): void }
+  lsp?: { available(root: string): string[]; run(root: string, action: 'definition' | 'references' | 'hover' | 'symbols', path: string, line: number, column: number): Promise<string>; problems?(root: string, path: string): Promise<string>; ownProgram?(root: string, path: string): boolean; dispose?(): void }
   /** After an edit, tell the model what the language server finds wrong in the file. On unless this says otherwise. */
   lspProblems?: () => boolean
   /** How Terra Code explains its work: as usual, with insights on its choices, or leaving small parts for the person to write. */
@@ -506,6 +508,7 @@ export class Coder {
       hooksAllowed: null,
       steps: new Map(),
       formatters: new Map(),
+      lspAllowed: null,
       todo: [],
       todoNote: null,
       notes: []
@@ -1476,7 +1479,7 @@ export class Coder {
       }
     }
     // Like an editor's red underlines: errors the language server sees in the file now.
-    if (this.deps.lsp?.problems && this.deps.lspProblems?.() !== false && project.lsp.includes(extname(full).toLowerCase())) {
+    if (this.deps.lsp?.problems && this.deps.lspProblems?.() !== false && project.lsp.includes(extname(full).toLowerCase()) && (await this.mayUseLsp(session, session.folder, full, signal, emit, sessionId))) {
       const problems = await this.deps.lsp.problems(session.folder, shown(session.folder, full))
       if (problems) notes.push(`The language server sees these errors in the file now (fix them if your change caused them):\n${problems}`)
     }
@@ -1490,6 +1493,21 @@ export class Coder {
       notes.push('(A hook changed the file after your edit, so read it again before editing it.)')
     }
     return notes.length ? `\n\n${notes.join('\n\n')}` : ''
+  }
+
+  /**
+   * A language server that's the project's own program (in its node_modules) is the project's code
+   * running, which a cloned repository can bring with it. So, like a formatter, the person says yes
+   * once per project (or per session) before one starts, even for a tool that only looks.
+   */
+  private async mayUseLsp(session: Session, root: string, file: string, signal: AbortSignal, emit: Emit, sessionId: string): Promise<boolean> {
+    if (!this.deps.lsp?.ownProgram?.(root, file)) return true
+    if (this.trust.trusted(session.folder, 'lsp') === 'yes') return true
+    if (session.lspAllowed !== null) return session.lspAllowed
+    const answer = await this.ask(sessionId, 'command', "Start this project's language server?", 'It reads the code as an editor does. This one is a program in the project folder, so starting it runs code from the project.', signal, emit, { always: 'Always allow language servers here' })
+    session.lspAllowed = answer !== 'deny'
+    if (answer === 'always') this.trust.trust(session.folder, 'lsp', 'yes')
+    return session.lspAllowed
   }
 
   /** A formatter runs project code, so the person says yes once per project (or per session). */
@@ -1614,7 +1632,8 @@ export class Coder {
           announce(`${call.action === 'symbols' ? 'List the symbols in' : call.action === 'hover' ? 'Look up a name in' : call.action === 'references' ? 'Find uses of a name in' : 'Go to a definition from'} ${call.path}${call.action === 'symbols' ? '' : `:${call.line}`}`)
           if (!this.deps.lsp || project.lsp.length === 0) return report(false, 'No language server is installed for this project.')
           // Checked like every other path, links and all: the server is handed the file's text.
-          await inside(root, call.path)
+          const full = await inside(root, call.path)
+          if (project.lsp.includes(extname(full).toLowerCase()) && !(await this.mayUseLsp(session, root, full, signal, emit, sessionId))) return report(false, 'The person declined starting the language server. Search the code instead.', true)
           return report(true, clip(await this.deps.lsp.run(root, call.action, call.path, call.line, call.column), 30_000))
         }
         case 'github': {

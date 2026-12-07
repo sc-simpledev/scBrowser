@@ -161,10 +161,13 @@ export async function gitState(folder: string, github: ShipGithub | null, withPr
 }
 
 /** Checks what's about to be pushed for keys and tokens, unless told to go ahead anyway. */
-async function scanOutgoing(folder: string, upstream: string | null, base: string | null, force: boolean): Promise<void> {
+export async function scanOutgoing(folder: string, upstream: string | null, force = false): Promise<void> {
   if (force) return
-  const range = upstream ? `${upstream}..HEAD` : base ? `origin/${base}..HEAD` : 'HEAD'
-  const diff = await runGit(folder, ['log', '-p', '--no-color', '--unified=0', '--format=', range], 60_000)
+  // Never pushed: every commit origin hasn't got. Counting from origin's copy of the default branch
+  // failed outright when origin had none yet (a repository just linked), so the first push, the one
+  // most likely to carry a committed key, went out unchecked.
+  const range = upstream ? [`${upstream}..HEAD`] : ['HEAD', '--not', '--remotes=origin']
+  const diff = await runGit(folder, ['log', '-p', '--no-color', '--unified=0', '--format=', ...range], 60_000)
   const warning = secretWarning(findSecrets(diff.out.slice(0, 5_000_000)))
   if (warning) throw new Error(warning)
 }
@@ -175,7 +178,7 @@ export async function push(folder: string, github: ShipGithub | null, force = fa
   if (!state.remote) throw new Error('This project has no remote to push to. Link it to GitHub first, in Terra Code settings.')
   if (!state.branch) throw new Error('No branch is checked out. Make one first, from the branch menu.')
   if (state.midway) throw new Error(`Finish or give up the ${state.midway} first.`)
-  await scanOutgoing(folder, state.upstream, state.defaultBranch, force)
+  await scanOutgoing(folder, state.upstream, force)
   try {
     await remoteGit(folder, ['push', '--set-upstream', 'origin', state.branch], github)
   } catch (error) {

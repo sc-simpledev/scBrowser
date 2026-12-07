@@ -205,6 +205,14 @@ describe('native tool messages', () => {
     ])
   })
 
+  it('leave out a turn where Claude said nothing, which the API refuses anywhere but last', () => {
+    expect(toAnthropicMessages([{ role: 'user', content: 'Fix it' }, { role: 'assistant', content: '' }, { role: 'user', content: 'Well?' }])).toEqual([
+      { role: 'user', content: 'Fix it' },
+      { role: 'user', content: 'Well?' }
+    ])
+    expect(toAnthropicMessages([{ role: 'assistant', content: '\n\n', toolUses: uses }])).toEqual([{ role: 'assistant', content: [{ type: 'tool_use', id: 'c1', name: 'read', input: { path: 'a' } }] }])
+  })
+
   it('become OpenAI tool messages', () => {
     expect(toOpenAiMessages(turns)).toEqual([
       { role: 'assistant', content: 'Looking', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read', arguments: '{"path":"a"}' } }] },

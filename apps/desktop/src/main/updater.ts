@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { app, net, shell } from 'electron'
 import { autoUpdater, CancellationToken, type UpdateInfo } from 'electron-updater'
 import { compareVersions, IDLE_UPDATE, previousRelease, releaseDownloadBase, RELEASES_API_URL, RELEASES_URL, WHATS_NEW, type UpdateState } from '@scbrowser/shared'
+import { helperReady, installDebOnExit, installDebWithHelper } from './adminRights'
 import { canReplaceApp, stageUpdate, swapOnExit, zipForArch } from './macUpdate'
 import { isPrivate } from './private'
 import type { SettingsStore } from './settings'
@@ -72,6 +73,10 @@ export class UpdateService {
   private rolledBack = false
   /** scTerra is shutting down: nothing starts again, not even a retry. */
   private stopped = false
+  /** The .deb electron-updater downloaded, for the admin helper to install. */
+  private debFile: string | null = null
+  /** Remember admin rights is on, so a .deb goes in with no password, and by itself on quitting. */
+  private adminSaved = false
 
   constructor(
     private readonly settings: SettingsStore,
@@ -117,6 +122,7 @@ export class UpdateService {
     clearTimeout(this.retryTimer)
     this.failures = 0
     this.rolledBack = true
+    this.refreshAdmin(this.adminSaved)
     autoUpdater.allowDowngrade = true
     autoUpdater.setFeedURL({ provider: 'generic', url: testFeed() ?? releaseDownloadBase(version) })
     await this.attempt()
@@ -160,26 +166,48 @@ export class UpdateService {
   private usualFeed(): void {
     if (!this.rolledBack) return
     this.rolledBack = false
+    this.refreshAdmin(this.adminSaved)
     autoUpdater.allowDowngrade = false
     const feed = testFeed()
     autoUpdater.setFeedURL(feed ? { provider: 'generic', url: feed } : RELEASE_FEED)
+  }
+
+  /**
+   * Remember admin rights changed: a .deb now installs by itself as scTerra quits, or asks again.
+   * Never an older release: the helper only takes the newest, so after going back a version the
+   * update would quietly stay out on quitting, with the toolbar's Restart button hidden waiting for it.
+   */
+  refreshAdmin(enabled: boolean): void {
+    this.adminSaved = enabled && isDeb()
+    if (isDeb()) this.set({ installsOnQuit: this.current.supported && this.adminSaved && !this.rolledBack })
   }
 
   install(): void {
     if (this.current.phase === 'manual') void shell.openExternal(RELEASES_URL)
     if (this.current.phase !== 'ready') return
     this.set({ phase: 'installing' })
-    setTimeout(() => {
-      if (this.stagedMac) {
-        swapOnExit(this.stagedMac, true)
-        this.stagedMac = null
-        app.quit()
-        return
-      }
-      // isSilent is for Windows, and the second argument reopens the browser afterwards.
-      // A failure here comes back through the error event, which takes the update screen down again.
-      autoUpdater.quitAndInstall(true, true)
-    }, INSTALL_PAINT_MS)
+    setTimeout(() => void this.installNow(), INSTALL_PAINT_MS)
+  }
+
+  private async installNow(): Promise<void> {
+    // With admin rights kept, the helper checks the .deb against GitHub and installs it, no password.
+    // Where it can't (an older release after a rollback, or GitHub out of reach), the password prompt does.
+    const deb = this.debFile
+    if (deb && this.adminSaved && (await helperReady()) && (await installDebWithHelper(deb))) {
+      this.debFile = null
+      app.relaunch()
+      app.quit()
+      return
+    }
+    if (this.stagedMac) {
+      swapOnExit(this.stagedMac, true)
+      this.stagedMac = null
+      app.quit()
+      return
+    }
+    // isSilent is for Windows, and the second argument reopens the browser afterwards.
+    // A failure here comes back through the error event, which takes the update screen down again.
+    autoUpdater.quitAndInstall(true, true)
   }
 
   stop(): void {
@@ -276,7 +304,17 @@ export class UpdateService {
       this.watchStall()
       this.set({ phase: 'downloading', percent: Math.round(percent) })
     })
-    autoUpdater.on('update-downloaded', ({ version }) => this.set({ phase: 'ready', version, percent: 100 }))
+    autoUpdater.on('update-downloaded', ({ version, downloadedFile }) => {
+      if (isDeb()) this.debFile = downloadedFile
+      this.set({ phase: 'ready', version, percent: 100 })
+    })
+    // A .deb only goes in on quitting when admin rights are kept; the helper carries on once scTerra has gone.
+    if (isDeb()) {
+      app.once('will-quit', () => {
+        if (this.current.installsOnQuit && this.debFile && this.current.phase === 'ready') installDebOnExit(this.debFile)
+      })
+      void helperReady().then((ready) => this.refreshAdmin(ready))
+    }
     // Checks and downloads report their errors through their promises; only installing has no other way.
     autoUpdater.on('error', (error) => {
       if (this.current.phase === 'installing') this.set({ phase: 'error', error: updateError(error) })

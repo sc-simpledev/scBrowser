@@ -163,6 +163,7 @@ const validators: Validators = {
   'tabs:back': idArg,
   'tabs:forward': idArg,
   'tabs:reload': idArg,
+  'tabs:restart': idArg,
   'tabs:stop': idArg,
   'tabs:snapshot': noArgs,
   'layout:page-rect': (args): args is [PageRect] => args.length === 1 && isRect(args[0]),
@@ -362,6 +363,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'tabs:back': (id) => tabs.back(id),
     'tabs:forward': (id) => tabs.forward(id),
     'tabs:reload': (id) => tabs.reload(id),
+    'tabs:restart': (id) => tabs.restart(id),
     'tabs:stop': (id) => tabs.stop(id),
     'tabs:snapshot': () => tabs.snapshot(),
     'layout:page-rect': (rect) =>

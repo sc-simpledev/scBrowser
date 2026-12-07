@@ -782,7 +782,9 @@ const UNSAFE_ARGUMENTS = /(^|\s)(--output|-o\b|--exec|--ext-diff|--textconv|-f\s
  * An argument that reaches outside the project: an absolute or home path, a variable, or a step up.
  * Such a command still runs, but only once the person has seen it (`cat ~/.ssh/id_rsa` mustn't just run).
  */
-const OUTSIDE_PROJECT = /(^|\s)['"]?(\/|~|\$|[A-Za-z]:[\\/]|\\\\)|(^|[\s/\\'"=])\.\.([\s/\\'"]|$)/
+// Quotes can come in any number (`""$HOME`), an option can carry a path (`--contents=/etc/passwd`),
+// and the shell turns `\/` and `{,~/x}` into paths too.
+const OUTSIDE_PROJECT = /(^|[\s=])['"]*(\/|~|\$|[A-Za-z]:[\\/]|\\\\)|\\\/|\{[^}]*[~/$]|(^|[\s/\\'"=])\.\.([\s/\\'"]|$)/
 
 /** Whether a command only reads, so it can run without asking (and in plan mode). */
 export function isSafeCommand(command: string): boolean {

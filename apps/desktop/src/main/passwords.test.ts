@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generatePassword, originOf, parsePasswordCsv, passwordCsv } from '@scbrowser/shared'
 import { PasswordVault } from './passwords'
 import { migrate } from './storage/database'
@@ -201,4 +201,22 @@ describe('addresses and details', () => {
     await vault.create(MASTER)
     expect(vault.identities()).toEqual([])
   })
+})
+
+describe('PasswordVault locking itself', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('locks after the minutes set even while pages keep asking which logins they have', async () => {
+    vi.useFakeTimers()
+    const db = new DatabaseSync(':memory:')
+    migrate(db)
+    const vault = new PasswordVault({ kv: new KeyValueRepo(db), available: true, lockMinutes: () => 1, onChange: () => undefined })
+    await vault.create(MASTER)
+    vault.saveEntry({ url: 'https://example.com', username: 'sam', password: 'hunter2-secret', note: '' })
+    vi.advanceTimersByTime(50_000)
+    // Pages loading and focusing fields look for logins, which isn't the person using the vault.
+    expect(vault.matches('https://example.com')).toHaveLength(1)
+    vi.advanceTimersByTime(15_000)
+    expect(vault.unlocked).toBe(false)
+  }, 30_000)
 })

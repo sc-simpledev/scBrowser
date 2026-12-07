@@ -15,10 +15,11 @@ vi.mock('electron', () => {
 
 const { SidePanels } = await import('./extensionPanel')
 
-function openPanel() {
+/** Side panels for one extension, `ext`, whose saved panel page is `path`. */
+function makePanels(path = 'panel.html') {
   const window = { contentView: { addChildView: () => undefined, removeChildView: () => undefined }, isDestroyed: () => false }
   const noop = () => undefined
-  const kv = { get: () => ({ ext: { path: 'panel.html' } }), set: noop }
+  const kv = { get: () => ({ ext: { path } }), set: noop }
   const panels = new SidePanels(kv as never, {
     window: () => window as never,
     activeTab: () => undefined,
@@ -29,10 +30,23 @@ function openPanel() {
     showInPopover: () => false,
     closePopover: noop
   })
-  panels.open('ext', { extensions: { getExtension: () => ({ name: 'Notes' }) } } as never)
+  return { panels, session: { extensions: { getExtension: () => ({ name: 'Notes' }) } } as never }
+}
+
+function openPanel() {
+  const { panels, session } = makePanels()
+  panels.open('ext', session)
   const view = (panels as unknown as { view: { visible: boolean } }).view
   return { panels, visible: () => view.visible }
 }
+
+describe('SidePanels paths', () => {
+  it('takes a path an extension gave that isn’t an address at all as no panel, rather than failing every time it’s asked', () => {
+    const { panels, session } = makePanels('http://[')
+    expect(panels.has('ext', session)).toBe(false)
+    expect(() => panels.open('ext', session)).toThrow('no side panel here')
+  })
+})
 
 describe('SidePanels hiding', () => {
   it('stays hidden until every reason to hide it has ended', () => {

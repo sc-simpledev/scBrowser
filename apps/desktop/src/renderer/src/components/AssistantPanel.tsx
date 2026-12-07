@@ -28,7 +28,7 @@ const when = (time: number) => {
 }
 
 /** A small heading over a part of the panel. */
-const PanelLabel = ({ children }: { children: ReactNode }) => <h3 className="px-1.5 pb-1 text-2xs font-semibold tracking-[0.06em] text-text-faint uppercase">{children}</h3>
+const PanelLabel = ({ children }: { children: ReactNode }) => <h3 className="px-1.5 pb-1 text-xs font-medium text-text-faint">{children}</h3>
 
 function ChatList() {
   const chats = useAssistant((s) => s.chats) ?? []

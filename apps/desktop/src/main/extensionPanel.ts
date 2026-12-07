@@ -174,6 +174,9 @@ export class SidePanels {
     const path = options.path ?? this.defaultPath(id, session)
     if (options.enabled === false || !path) return null
     const root = `chrome-extension://${id}/`
+    // The extension names the path (setOptions, or its manifest) and it's kept, so one that doesn't
+    // parse mustn't throw here: the extensions menu and every tab switch ask, and would fail for good.
+    if (!URL.canParse(path, root)) return null
     const { href } = new URL(path, root)
     return href.startsWith(root) ? href : null
   }

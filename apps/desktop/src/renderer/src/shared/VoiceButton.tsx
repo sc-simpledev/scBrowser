@@ -58,6 +58,7 @@ export function VoiceButton({ onText, onError }: { onText: (text: string) => voi
   const [voice, setVoice] = useState<{ available: boolean; service: string | null } | null>(null)
   const [state, setState] = useState<'idle' | 'recording' | 'working'>('idle')
   const recorder = useRef<MediaRecorder | null>(null)
+  const starting = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => {
     void window.scb.invoke('ai:voice').then(setVoice, () => setVoice(null))
@@ -71,6 +72,9 @@ export function VoiceButton({ onText, onError }: { onText: (text: string) => voi
   )
   if (!voice) return null
   const start = async () => {
+    // A second press while the microphone opens would start a recording nothing can stop.
+    if (starting.current || recorder.current?.state === 'recording') return
+    starting.current = true
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
       const chunks: Blob[] = []
@@ -96,6 +100,8 @@ export function VoiceButton({ onText, onError }: { onText: (text: string) => voi
       timer.current = setTimeout(() => made.state === 'recording' && made.stop(), MAX_SECONDS * 1000)
     } catch {
       onError('The microphone couldn’t be used. Check that one is connected and allowed for scTerra.')
+    } finally {
+      starting.current = false
     }
   }
   const stop = () => {

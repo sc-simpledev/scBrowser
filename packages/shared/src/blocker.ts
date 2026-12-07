@@ -70,11 +70,20 @@ export function toDomain(input: string): string | null {
   if (!text) return null
   const url = /^[a-z][a-z0-9+.-]*:\/\//.test(text) ? text : `https://${text}`
   if (!URL.canParse(url)) return null
-  const host = new URL(url).hostname.replace(/^www\./, '')
+  const host = siteHost(new URL(url).hostname).replace(/^www\./, '')
   return host.includes('.') || host === 'localhost' ? host : null
 }
 
-export const matchesDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`)
+/**
+ * A host as rules name it. A name written out in full ends with a dot (`reddit.com.`), which still
+ * reaches the same site, so without this one dot typed after it walked past every rule.
+ */
+const siteHost = (host: string) => host.toLowerCase().replace(/\.+$/, '')
+
+export const matchesDomain = (host: string, domain: string) => {
+  const [site, rule] = [siteHost(host), siteHost(domain)]
+  return site === rule || site.endsWith(`.${rule}`)
+}
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
 
@@ -112,7 +121,7 @@ const PRIVATE_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\
 export function hostToClassify(config: BlockerConfig, focus: boolean, url: string): string | null {
   if (!config.enabled || config.categories.length === 0 || !screenable(url)) return null
   if (config.categoryMode === 'off' || (config.categoryMode === 'focus' && !focus)) return null
-  const host = new URL(url).hostname
+  const host = siteHost(new URL(url).hostname)
   return allowed(config, host) || PRIVATE_HOST.test(host) ? null : host
 }
 

@@ -2,6 +2,7 @@ import { Check, Moon, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cx, IconButton } from '@scbrowser/ui'
 import { MAX_MENTIONED_TABS } from '@scbrowser/shared'
+import { siteLabel } from './urls'
 
 export interface PickableTab {
   id: number
@@ -10,7 +11,6 @@ export interface PickableTab {
   isSleeping: boolean
 }
 
-const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host.replace(/^www\./, '') || url : url)
 
 /** Open tabs to research, with a tick for each picked. Sleeping tabs load in the background when sent. */
 export function TabPicker({ load, picked, onChange, onClose }: { load: () => Promise<PickableTab[]>; picked: number[]; onChange: (ids: number[]) => void; onClose: () => void }) {
@@ -49,8 +49,8 @@ export function TabPicker({ load, picked, onChange, onClose }: { load: () => Pro
                   {on && <Check size={11} strokeWidth={3} />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate">{tab.title || hostOf(tab.url)}</span>
-                  <span className="block truncate text-2xs text-text-faint">{hostOf(tab.url)}</span>
+                  <span className="block truncate">{tab.title || siteLabel(tab.url)}</span>
+                  <span className="block truncate text-2xs text-text-faint">{siteLabel(tab.url)}</span>
                 </span>
                 {tab.isSleeping && <Moon aria-label="Asleep, loads when sent" size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />}
               </button>
@@ -71,8 +71,8 @@ export function PickedTabs({ tabs, onRemove }: { tabs: PickableTab[]; onRemove: 
       {tabs.map((tab, index) => (
         <li key={tab.id} className="flex h-6 max-w-60 items-center gap-1.5 rounded-sm border border-border bg-surface pr-0.5 pl-1.5 text-xs">
           <span className="font-medium text-link tabular-nums">{index + 1}</span>
-          <span className="min-w-0 truncate">{tab.title || hostOf(tab.url)}</span>
-          <IconButton size="sm" label={`Stop researching ${tab.title || hostOf(tab.url)}`} className="size-5" onClick={() => onRemove(tab.id)}>
+          <span className="min-w-0 truncate">{tab.title || siteLabel(tab.url)}</span>
+          <IconButton size="sm" label={`Stop researching ${tab.title || siteLabel(tab.url)}`} className="size-5" onClick={() => onRemove(tab.id)}>
             <X size={11} strokeWidth={2} />
           </IconButton>
         </li>

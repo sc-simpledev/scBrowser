@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { Spinner } from '@scbrowser/ui'
 import { Columns2, ExternalLink, Loader2, PanelTopOpen, Sparkles, X } from 'lucide-react'
 import { LINK_PREVIEW, type LinkPreviewState } from '@scbrowser/shared'
+import { siteLabel } from '../shared/urls'
 
-const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host.replace(/^www\./, '') : url)
 const act = (action: 'open' | 'background' | 'split' | 'close' | 'summarise') => void window.scbOverlay.invoke('overlay:preview-action', action)
 
 function HeaderButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
@@ -36,7 +36,7 @@ export function LinkPreviewCard({ preview, origin }: { preview: LinkPreviewState
       />
       <div
         role="dialog"
-        aria-label={`Preview of ${hostOf(preview.url)}`}
+        aria-label={`Preview of ${siteLabel(preview.url)}`}
         className="absolute flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-3"
         style={{ left: card.x - origin.x - 1, top: card.y - origin.y - 1, width: card.width + 2, height: card.height + 2 }}
         onKeyDown={(e) => {
@@ -50,8 +50,8 @@ export function LinkPreviewCard({ preview, origin }: { preview: LinkPreviewState
             <PanelTopOpen aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" />
           )}
           <div className="min-w-0 flex-1 leading-tight">
-            <div className="truncate text-sm font-medium">{preview.title || hostOf(preview.url)}</div>
-            <div className="truncate text-2xs text-text-faint">{hostOf(preview.url)}</div>
+            <div className="truncate text-sm font-medium">{preview.title || siteLabel(preview.url)}</div>
+            <div className="truncate text-2xs text-text-faint">{siteLabel(preview.url)}</div>
           </div>
           <button
             type="button"

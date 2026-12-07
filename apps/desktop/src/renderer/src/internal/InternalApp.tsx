@@ -75,9 +75,9 @@ function NavLink({ page, current }: { page: InternalPage; current: InternalPage 
         title={title}
         aria-current={page === current ? 'page' : undefined}
         // Settings open shows its pages under it; the page picked there is the one marked, not Settings too.
-        className={cx('flex h-8 shrink-0 items-center gap-2.5 rounded-md px-2 transition-colors', page === current ? (page === 'settings' ? 'font-medium text-text hover:bg-surface-hover' : 'bg-surface-active font-medium text-text') : 'text-text-muted hover:bg-surface-hover hover:text-text')}
+        className={cx('flex h-8 shrink-0 items-center gap-2.5 rounded-md px-2.5 transition-colors', page === current ? (page === 'settings' ? 'font-medium text-text hover:bg-surface-hover' : 'bg-surface-active font-medium text-text') : 'text-text-muted hover:bg-surface-hover hover:text-text')}
       >
-        <Icon aria-hidden size={14} strokeWidth={1.75} className="shrink-0" />
+        <Icon aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
         <span className="truncate max-[720px]:sr-only">{title}</span>
       </a>
       {page === 'settings' && current === 'settings' && <SettingsSections />}
@@ -122,7 +122,7 @@ function SettingsSections() {
   // While searching, results come from every page, so none of them is the current one.
   const current = useSettingsSearching() ? null : group
   return (
-    <div className="mb-1 ml-3 flex flex-col gap-px border-l border-border pl-1.5 max-[720px]:hidden">
+    <div className="mb-1 ml-[1.1rem] flex flex-col gap-px border-l border-border pl-1.5 max-[720px]:hidden">
       {SETTINGS_GROUPS.map(({ id, title, icon: Icon }) => (
         <a
           key={id}
@@ -167,10 +167,10 @@ function PageFrame() {
     <TooltipProvider>
       <div className="flex h-full">
         {/* The assistant wants the width, and has its own way back to Settings. */}
-        {current !== 'assistant' && <nav aria-label="Browser pages" className="sc-scroll-quiet flex w-52 shrink-0 flex-col overflow-y-auto border-r border-border bg-bg p-2.5 text-sm [scrollbar-width:thin] max-[720px]:w-14 max-[720px]:px-2">
+        {current !== 'assistant' && <nav aria-label="Browser pages" className="sc-scroll-quiet flex w-56 shrink-0 flex-col overflow-y-auto border-r border-border bg-surface px-2.5 py-3 text-sm [scrollbar-width:thin] max-[720px]:w-14 max-[720px]:px-2">
           {NAV.map(({ label, pages: section }) => (
             <div key={section[0]} className="flex shrink-0 flex-col gap-px">
-              {label && <h2 className="px-2 pt-4 pb-1.5 text-2xs font-semibold tracking-[0.06em] text-text-faint uppercase max-[720px]:sr-only">{label}</h2>}
+              {label && <h2 className="px-2.5 pt-4 pb-1.5 text-xs font-medium text-text-faint max-[720px]:sr-only">{label}</h2>}
               {section.filter(shown).map((page) => (
                 <NavLink key={page} page={page} current={current} />
               ))}
@@ -189,7 +189,7 @@ function PageFrame() {
         ) : (
           // A steady gutter, so a page doesn't shift sideways when it's long enough to scroll.
           <main className="sc-scroll-quiet min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] [scrollbar-width:thin]">
-            <div className={cx('mx-auto flex flex-col gap-6 px-10 py-10 max-[720px]:px-5 max-[720px]:py-6', wide ? 'max-w-264' : 'max-w-180')}>
+            <div className={cx('mx-auto flex flex-col gap-6 px-12 pt-9 pb-14 max-[720px]:px-5 max-[720px]:py-6', wide ? 'max-w-280' : 'max-w-200')}>
               {!bare && <PageHeader section={pageSection(current) === title ? null : pageSection(current)} title={title} summary={summary} actions={<div ref={setActions} className="flex shrink-0 flex-wrap items-center gap-2 empty:hidden" />} />}
               <PageActionsSlot.Provider value={actions}>
                 <Page />

@@ -9,7 +9,8 @@ import { primeLoginPath } from './ai/coderTools'
 import { app, Menu, net } from 'electron'
 import { HOSTED_AI_URL } from '@scbrowser/shared'
 import { AiStore } from './ai/store'
-import { applyFlags, seedNewProfileFlags } from './flags'
+import { applyFlags, readFlags, seedNewProfileFlags } from './flags'
+import { useThemedMenus } from './themedMenus'
 import { applyPrivate, isPrivate, seedPrivate, sweepPrivate } from './private'
 import { applyProfile } from './profiles'
 import { handleInternalPages, registerInternalScheme } from './internal/protocol'
@@ -88,6 +89,8 @@ applyPrivate()
 if (process.platform === 'linux') app.setDesktopName('scterra.desktop')
 if (!smokeTest && !isPrivate) seedNewProfileFlags()
 applyFlags()
+// Read each time a menu opens, so the flag needs no restart.
+useThemedMenus(() => !readFlags().includes('system-menus'))
 registerInternalScheme()
 
 // Present a plain Chrome user agent, as some sites refuse browsers that advertise Electron.

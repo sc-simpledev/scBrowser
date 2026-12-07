@@ -91,7 +91,7 @@ export function Section({ title, description, keywords = '', children }: { title
   return (
     <section aria-label={title} data-settings-section className="flex flex-col gap-1.5">
       <div className="px-1 pb-0.5">
-        <h3 className="text-sm font-medium">{title}</h3>
+        <h3 className="text-sm font-semibold">{title}</h3>
         {description && <p className="text-xs text-text-faint">{description}</p>}
       </div>
       <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">

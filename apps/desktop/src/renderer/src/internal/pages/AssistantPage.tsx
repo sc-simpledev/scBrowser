@@ -1,4 +1,4 @@
-import { ArrowUp, Check, ChevronRight, Code2, Download, FolderClosed, Pencil, Plug, Globe, Layers, LayoutTemplate, MessageSquare, PanelLeft, Square, SquareTerminal } from 'lucide-react'
+import { ArrowUp, FolderClosed, Pencil, Globe, Layers, LayoutTemplate, PanelLeft, Square } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Chip, cx, IconButton } from '@scbrowser/ui'
 import { isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn } from '@scbrowser/shared'
@@ -16,6 +16,7 @@ import { CodeSessions } from '../code/CodeSessions'
 import { SessionsBoard } from '../code/SessionsBoard'
 import { AiNetworkHelp } from '../../shared/AiNetworkHelp'
 import { ChatStart, greeting } from './ChatStart'
+import { AiCaveat, ApprovalCard, ChatTitle, ModelPicker, ScrollToEnd, SidebarHead, ToolSteps, ViewSwitch, type View } from './AssistantParts'
 import { ChatSidebar, type AssistantSection } from './ChatSidebar'
 import { ProjectsView } from './ProjectsView'
 import { ArtifactsView } from './ArtifactsView'
@@ -38,33 +39,11 @@ const toSave = (turns: Turn[]) => turns.filter((t) => t.content && !t.error).map
  */
 export const keptSummary = (turns: Turn[], summary: { text: string; upTo: number } | null) => (summary && turns.filter((t) => t.content && !t.error).length >= summary.upTo ? summary : null)
 
-type View = 'chat' | 'code'
 
 /** `/code fix the failing test` in the chat box hands the task to Terra Code. */
 export function codeCommand(text: string): string | null {
   const match = /^\/code(?:\s+([\s\S]*))?$/i.exec(text.trim())
   return match ? (match[1] ?? '').trim() : null
-}
-
-function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
-  const option = (id: View, label: string, Icon: typeof MessageSquare) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={view === id}
-      onClick={() => onChange(id)}
-      className={cx('flex h-6 items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring', view === id ? 'bg-text text-surface' : 'text-text-muted hover:bg-surface-hover hover:text-text')}
-    >
-      <Icon aria-hidden size={12} strokeWidth={1.75} />
-      {label}
-    </button>
-  )
-  return (
-    <div role="tablist" aria-label="Assistant mode" className="flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-surface p-[3px]">
-      {option('chat', 'Chat', MessageSquare)}
-      {option('code', 'Code', SquareTerminal)}
-    </div>
-  )
 }
 
 const openLink = (href: string) => void api().invoke('browser:open', href)
@@ -92,6 +71,8 @@ const REPORT_START_WIDTH = 640
 /** A whole page for longer conversations and reports. */
 export function AssistantPage() {
   const [status, setStatus] = useState<AiStatus | null>(null)
+  /** After the model is changed from the box. */
+  const refreshStatus = useCallback(() => void api().invoke('ai:status').then(setStatus), [])
   const [turns, setTurnsState] = useState<Turn[]>([])
   // Events arrive faster than renders, so the conversation is kept here and the state follows it.
   const turnsRef = useRef<Turn[]>([])
@@ -280,6 +261,8 @@ export function AssistantPage() {
     setDraft(shownMessage(turn.content))
     const kept = turnsRef.current.slice(0, index)
     summary.current = keptSummary(kept, summary.current)
+    // A new reply in the same place gets its own "Remember this?" offer.
+    setRemembered((current) => Object.fromEntries(Object.entries(current).filter(([key]) => Number(key) < index)))
     setTurns(kept)
     setApproval(null)
   }
@@ -436,6 +419,7 @@ export function AssistantPage() {
     const lastUser = turns.findLastIndex((turn) => turn.role === 'user')
     if (lastUser === -1) return
     const text = turns[lastUser]!.content
+    setRemembered((current) => Object.fromEntries(Object.entries(current).filter(([key]) => Number(key) < lastUser)))
     setTurns(turns.slice(0, lastUser))
     send(text)
   }
@@ -515,8 +499,20 @@ export function AssistantPage() {
         refreshChats()
         refreshProjects()
       }}
+      head={<SidebarHead view={view} onView={setView} onHide={() => setListOpen(false)} />}
     />
   )
+  /** With the sidebar folded away, its button and the mode switch sit at the top of the page instead. */
+  const unfold = !listOpen && (
+    <>
+      <IconButton size="sm" label={view === 'code' ? 'Show sessions' : 'Show chats'} side="right" onClick={() => setListOpen(true)}>
+        <PanelLeft size={15} strokeWidth={1.75} />
+      </IconButton>
+      <ViewSwitch view={view} onChange={setView} />
+    </>
+  )
+  const openChat = chats.find((chat) => chat.id === chatId.current) ?? null
+  const exportChat = () => void api().invoke('chats:export', turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}) })))
   const empty = turns.length === 0
   // Saved chats can still be read with no AI set up.
   if (view === 'chat' && !codeOpened && !section && status && !status.ready && turns.length === 0) {
@@ -561,9 +557,14 @@ export function AssistantPage() {
       )}
       {picking && <TabPicker load={loadTabs} picked={research} onChange={setResearch} onClose={() => setPicking(false)} />}
       {notice && <p role="status" className="px-1 pb-1 text-xs text-text-muted">{notice}</p>}
-      {preset && <PresetChip preset={preset} onRemove={() => setPreset(null)} />}
-      <PickedTabs tabs={researchTabs} onRemove={(id) => setResearch(research.filter((other) => other !== id))} />
-      <div className="flex flex-col rounded-xl border border-border bg-field shadow-[0_1px_2px_oklch(0_0_0/0.04)] transition-colors focus-within:border-border-strong">
+      <div className="flex flex-col rounded-lg border border-border bg-field shadow-[0_1px_3px_oklch(0_0_0/0.05)] transition-[border-color,box-shadow] focus-within:border-border-strong focus-within:shadow-[0_2px_10px_oklch(0_0_0/0.07)]">
+        {/* What goes with the message sits in the box, above the words, as attachments do in the Claude app. */}
+        {(preset || researchTabs.length > 0) && (
+          <div className="flex flex-col gap-1.5 px-2.5 pt-2.5">
+            {preset && <PresetChip preset={preset} onRemove={() => setPreset(null)} />}
+            <PickedTabs tabs={researchTabs} onRemove={(id) => setResearch(research.filter((other) => other !== id))} />
+          </div>
+        )}
         <textarea
           ref={boxRef}
           autoFocus
@@ -587,10 +588,10 @@ export function AssistantPage() {
               }
             }
           }}
-          className="max-h-60 min-h-14 w-full resize-none bg-transparent px-3.5 pt-3 text-sm leading-relaxed text-text outline-none [field-sizing:content] placeholder:text-text-faint"
+          className="max-h-60 min-h-16 w-full resize-none bg-transparent px-4 pt-3.5 text-sm leading-relaxed text-text outline-none [field-sizing:content] placeholder:text-text-faint"
         />
         {/* The same footer as Terra Code's box: toggles as chips, the model, and Send or Stop. */}
-        <div className="flex items-center gap-1.5 px-2 pb-2">
+        <div className="flex items-center gap-1.5 px-2.5 pb-2.5">
           <Chip on={gallery || !!preset} onClick={() => setGallery(!gallery)}>
             <LayoutTemplate aria-hidden size={12} strokeWidth={1.75} />
             Report
@@ -609,26 +610,26 @@ export function AssistantPage() {
             <Globe aria-hidden size={12} strokeWidth={1.75} />
             Web
           </Chip>
-          <span title="Change it in AI settings" className="min-w-0 flex-1 truncate px-1 text-right text-xs text-text-faint">
-            {status?.model}
-          </span>
+          <span className="min-w-0 flex-1" />
+          <ModelPicker model={status?.model} onChanged={refreshStatus} />
           {streamId ? (
-            <IconButton label="Stop" onClick={() => void api().invoke('ai:cancel', streamId)} className="size-7 bg-surface-active! text-text!">
+            <IconButton label="Stop" onClick={() => void api().invoke('ai:cancel', streamId)} className="size-8 bg-surface-active! text-text!">
               <Square size={11} strokeWidth={2} className="fill-current" />
             </IconButton>
           ) : (
-            <IconButton label="Send" disabled={!draft.trim()} className={cx('size-7', draft.trim() ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={submit}>
+            <IconButton label="Send" disabled={!draft.trim()} className={cx('size-8', draft.trim() ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={submit}>
               <ArrowUp size={15} strokeWidth={2} />
             </IconButton>
           )}
         </div>
       </div>
+      {!empty && <AiCaveat />}
     </div>
   )
 
   return (
     <div className="flex h-full">
-      {listOpen && (view === 'code' ? <CodeSessions chats={chats} current={codeId} onDelete={deleteChat} onChanged={refreshChats} onBoard={() => setBoard(true)} /> : sidebar)}
+      {listOpen && (view === 'code' ? <CodeSessions chats={chats} current={codeId} onDelete={deleteChat} onChanged={refreshChats} onBoard={() => setBoard(true)} head={<SidebarHead view={view} onView={setView} onHide={() => setListOpen(false)} />} /> : sidebar)}
       {codeOpened && (
         <div className={cx('relative min-w-72 flex-1 flex-col', view === 'code' ? 'flex' : 'hidden')}>
           {board && <SessionsBoard chats={chats} onClose={() => setBoard(false)} />}
@@ -641,42 +642,24 @@ export function AssistantPage() {
             onChat={onCodeChat}
             initialTask={codeTask}
             onInitialTaskTaken={takeCodeTask}
-            leading={
-              <>
-                <IconButton size="sm" label={listOpen ? 'Hide chats' : 'Show chats'} aria-pressed={listOpen} onClick={() => setListOpen(!listOpen)}>
-                  <PanelLeft size={15} strokeWidth={1.75} />
-                </IconButton>
-                <ViewSwitch view={view} onChange={setView} />
-              </>
-            }
+            leading={unfold || undefined}
           />
         </div>
       )}
       {view === 'chat' && <>
       <div className="relative flex min-w-72 flex-1 flex-col">
         {/* A bar of its own, so the conversation scrolls under nothing. */}
-        <div className="flex h-11 shrink-0 items-center gap-2 px-3">
-          <IconButton size="sm" label={listOpen ? 'Hide chats' : 'Show chats'} side="right" aria-pressed={listOpen} onClick={() => setListOpen(!listOpen)}>
-            <PanelLeft size={15} strokeWidth={1.75} />
-          </IconButton>
-          <ViewSwitch view={view} onChange={setView} />
-          {/* The project this chat is in, a step back to its page. */}
-          {!section && chatProject && projectName && (
+        <div className="flex h-12 shrink-0 items-center gap-2 px-3">
+          {unfold}
+          {!section && openChat && !empty ? (
+            <ChatTitle chat={openChat} projects={projects} busy={!!streamId} onChanged={refreshChats} onExport={exportChat} onDelete={() => deleteChat(openChat.id)} onOpenProject={(id) => showSection('projects', id)} />
+          ) : /* The project this chat is in, a step back to its page. */ (
+            !section && chatProject && projectName && (
             <button type="button" onClick={() => showSection('projects', chatProject)} title="Open the project" className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
               <FolderClosed aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
               <span className="max-w-48 truncate">{projectName}</span>
             </button>
-          )}
-          {!empty && !section && (
-            <IconButton
-              size="sm"
-              label="Save chat as Markdown"
-              className="ml-auto"
-              disabled={!!streamId}
-              onClick={() => void api().invoke('chats:export', turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}) })))}
-            >
-              <Download size={15} strokeWidth={1.75} />
-            </IconButton>
+            )
           )}
         </div>
         {section === 'projects' ? (
@@ -686,42 +669,28 @@ export function AssistantPage() {
         ) : empty ? (
           <div className="sc-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto">
             {/* Up from the middle, so what's under the box has room without pushing it off screen. */}
-            <div className="my-auto flex flex-col pt-6 pb-16">
-              <div className="mx-auto w-full max-w-180 px-8 pb-5">
-                <p className="text-xs text-text-faint">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-                <h1 className="text-xl font-semibold tracking-[-0.03em]">{greeting()}. What can I help with?</h1>
+            <div className="my-auto flex flex-col pt-6 pb-[12vh]">
+              <div className="mx-auto flex w-full max-w-180 flex-col items-center gap-3 px-8 pb-6 text-center">
+                <span aria-hidden className="grid size-9 place-items-center rounded-lg border border-border bg-surface text-text shadow-[0_1px_2px_oklch(0_0_0/0.05)]">
+                  <svg viewBox="0 0 24 24" className="size-4.5" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
+                  </svg>
+                </span>
+                <h1 className="text-display leading-[1.15] font-semibold tracking-[-0.025em]">{greeting()}. What can I help with?</h1>
               </div>
               {composer}
               {status?.ready && !gallery && !picking && (
-                <div className="mx-auto flex w-full max-w-180 flex-col gap-8 px-8">
-                  <div className="flex flex-wrap gap-2 [&>button]:whitespace-nowrap">
-                    <Button size="sm" onClick={() => setGallery(true)}>
-                      <LayoutTemplate aria-hidden size={13} strokeWidth={1.75} className="text-text-muted" />
-                      Make a report
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setPreset(REPORT_PRESETS.find((candidate) => candidate.id === 'brief') ?? null)
-                        setPicking(true)
-                      }}
-                    >
-                      <Layers aria-hidden size={13} strokeWidth={1.75} className="text-text-muted" />
-                      Research my tabs
-                    </Button>
-                    <Button size="sm" onClick={() => setDraft('Make a web page that ')}>
-                      <Code2 aria-hidden size={13} strokeWidth={1.75} className="text-text-muted" />
-                      Build something
-                    </Button>
-                    <Button size="sm" onClick={() => setView('code')}>
-                      <SquareTerminal aria-hidden size={13} strokeWidth={1.75} className="text-text-muted" />
-                      Code in a folder
-                    </Button>
-                  </div>
+                <div className="mx-auto flex w-full max-w-180 flex-col px-8">
                   <ChatStart
                     chats={chats}
                     loadTabs={loadTabs}
                     picked={research}
+                    onReport={() => setGallery(true)}
+                    onCode={() => setView('code')}
+                    onResearch={() => {
+                      setPreset(REPORT_PRESETS.find((candidate) => candidate.id === 'brief') ?? null)
+                      setPicking(true)
+                    }}
                     onStarter={(text) => {
                       setDraft(text)
                       focusBox()
@@ -740,21 +709,23 @@ export function AssistantPage() {
           </div>
         ) : (
           <>
+            <div className="relative flex min-h-0 flex-1 flex-col">
             <div ref={logRef} role="log" aria-label="Conversation" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto">
-              <div className="mx-auto flex max-w-180 flex-col gap-7 px-8 pt-4 pb-10">
+              <div className="mx-auto flex max-w-180 flex-col gap-8 px-8 pt-4 pb-10">
                 {thread.map((turn, index) => {
                   const newest = index === thread.length - 1
                   const streaming = streamId !== null && newest
                   return turn.role === 'user' ? (
-                    <div key={index} data-turn={index} className="group/ask ml-16 flex flex-col items-end gap-0.5 self-end">
-                      <div className="rounded-lg bg-surface-hover px-3.5 py-2.5 whitespace-pre-wrap [overflow-wrap:anywhere]">{shownMessage(turn.content)}</div>
-                      {!streamId && (
-                        <div className="flex h-6 opacity-0 transition-opacity group-focus-within/ask:opacity-100 group-hover/ask:opacity-100">
+                    <div key={index} data-turn={index} className="group/ask ml-16 flex flex-col items-end gap-1 self-end">
+                      <div className="rounded-lg bg-surface-active/70 px-4 py-2.5 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{shownMessage(turn.content)}</div>
+                      <div className="flex h-6 opacity-0 transition-opacity group-focus-within/ask:opacity-100 group-hover/ask:opacity-100 [@media(hover:none)]:opacity-100">
+                        <CopyReply text={shownMessage(turn.content)} />
+                        {!streamId && (
                           <IconButton size="sm" label="Edit this message" onClick={() => editFrom(index)}>
                             <Pencil size={12} strokeWidth={1.75} />
                           </IconButton>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </div>
                   ) : (
                     <div key={index} data-turn={index} className="group/reply flex flex-col gap-1.5">
@@ -816,7 +787,7 @@ export function AssistantPage() {
                               />
                             )}
                             {offered.remember && remembered[index] === 'kept' && <p className="text-2xs text-text-faint">Remembered. Change it in AI settings, under Memory.</p>}
-                            <div className="-ml-1 flex h-6 opacity-0 transition-opacity group-focus-within/reply:opacity-100 group-hover/reply:opacity-100">
+                            <div className={cx('-ml-1 flex h-6 transition-opacity', newest ? 'opacity-100' : 'opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100 [@media(hover:none)]:opacity-100')}>
                               <CopyReply text={offered.text} />
                               <SaveNoteReply onSave={() => api().invoke('notes:save', noteMarkdown(offered.text, { question, page: null, date: new Date() }), question ?? turn.pageTitle ?? 'Answer')} />
                               {newest && status?.ready && !turn.error && <RetryReply onRetry={retry} />}
@@ -828,6 +799,8 @@ export function AssistantPage() {
                   )
                 })}
               </div>
+            </div>
+            <ScrollToEnd log={logRef} watch={turns.length} />
             </div>
             {composer}
           </>
@@ -890,46 +863,3 @@ export function AssistantPage() {
 }
 
 const loadHasVpn = () => api().invoke('vpn:state').then((state) => (state.installed ? state.connections.length > 0 : ('removed' as const)))
-
-/** What the reply did to answer: searches, pages read, tools used. Folded to one line once there are a few. */
-function ToolSteps({ steps, working }: { steps: string[]; working: boolean }) {
-  const [open, setOpen] = useState(false)
-  const shown = open || steps.length <= 2 ? steps : steps.slice(-1)
-  return (
-    <div className="flex flex-col gap-0.5 text-xs text-text-muted">
-      {steps.length > 2 && (
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-fit items-center gap-1 rounded-sm text-text-faint transition-colors hover:text-text">
-          <ChevronRight aria-hidden size={12} strokeWidth={1.75} className={cx('transition-transform', open && 'rotate-90')} />
-          {steps.length} steps
-        </button>
-      )}
-      {shown.map((step, index) => (
-        <div key={index} className="flex min-w-0 items-center gap-1.5">
-          <Check aria-hidden size={12} strokeWidth={2} className="shrink-0 text-accent" />
-          <span className="min-w-0 truncate">{step}</span>
-        </div>
-      ))}
-      {working && <Thinking label="Working" />}
-    </div>
-  )
-}
-
-function ApprovalCard({ text, reason, onAnswer }: { text: string; reason: string; onAnswer: (allow: boolean) => void }) {
-  return (
-    <div role="group" aria-label={text} className="flex flex-col gap-2 rounded-lg border border-border-strong bg-surface p-3">
-      <div className="flex items-center gap-2 text-sm font-medium">
-        <Plug aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
-        <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
-      </div>
-      {reason && <code className="sc-scroll-quiet max-h-24 overflow-auto rounded-md bg-surface-hover px-2 py-1.5 font-mono text-2xs whitespace-pre-wrap [overflow-wrap:anywhere] text-text-muted">{reason}</code>}
-      <div className="flex justify-end gap-1.5">
-        <Button variant="ghost" onClick={() => onAnswer(false)}>
-          Decline
-        </Button>
-        <Button variant="primary" onClick={() => onAnswer(true)}>
-          Allow
-        </Button>
-      </div>
-    </div>
-  )
-}

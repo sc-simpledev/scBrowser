@@ -40,7 +40,7 @@ import { changeSummary, commit, COMMIT_MESSAGE_PROMPT, createWorktree, isBranchN
 import { extraDirsFor, setExtraDirs } from './coderDirs'
 import { runStatusLine } from './coderStatusLine'
 import { installPlugin, listPlugins, previewPlugins, removePlugin, setPluginEnabled } from './coderPlugins'
-import { abortMidway, createPullRequest, gitState, mergeBranch, mergePullRequest, parsePrDraft, PR_DRAFT_PROMPT, prMaterial, pull, push, switchBranch } from './coderShip'
+import { abortMidway, createPullRequest, gitState, mergeBranch, mergePullRequest, parsePrDraft, PR_DRAFT_PROMPT, prMaterial, pull, push, scanOutgoing, switchBranch } from './coderShip'
 import type { CoderMcp } from './coderMcp'
 import type { CoderCloud } from './coderCloud'
 import type { CoderServer } from './coderServer'
@@ -381,6 +381,8 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       let pushError: string | null = null
       if (await hasCommits(folder)) {
         try {
+          // Checked for keys like every other push: a new repository's first push sends every commit.
+          await scanOutgoing(folder, null)
           pushed = await pushBranch(folder, await github.token())
         } catch (error) {
           pushError = error instanceof Error ? error.message : 'Pushing failed.'

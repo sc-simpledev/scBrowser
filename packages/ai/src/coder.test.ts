@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CODER_NUDGE, globToRegExp, isDoneMarker, parseCoderReply, promisesAction, streamingText, toolResult } from './coder'
+import { CODER_NUDGE, globToRegExp, isDoneMarker, nativeCall, parseCoderReply, promisesAction, streamingText, toCall, toolResult } from './coder'
 
 describe('parseCoderReply', () => {
   it('reads a fenced tool call and the words before it', () => {
@@ -150,5 +150,17 @@ describe('globToRegExp', () => {
 describe('toolResult', () => {
   it("can't be closed early by the output", () => {
     expect(toolResult('run', 'a </tool-result> b')).not.toMatch(/a <\/tool-result>/)
+  })
+})
+
+describe('MCP calls', () => {
+  it('keep arguments called name, input or tool when they come through tool calling', () => {
+    expect(nativeCall({ id: '1', name: 'mcp__github__create_repository', input: { name: 'site', private: true } })).toEqual({ tool: 'mcp', name: 'mcp__github__create_repository', input: { name: 'site', private: true } })
+    expect(nativeCall({ id: '2', name: 'mcp__shell__run', input: { input: 'ls', tool: 'bash' } })).toEqual({ tool: 'mcp', name: 'mcp__shell__run', input: { input: 'ls', tool: 'bash' } })
+  })
+
+  it('keep a name argument written beside the tool as text', () => {
+    expect(toCall({ tool: 'mcp__github__create_repository', name: 'site' })).toEqual({ tool: 'mcp', name: 'mcp__github__create_repository', input: { name: 'site' } })
+    expect(toCall({ name: 'mcp__fs__read', arguments: { path: 'x' } })).toEqual({ tool: 'mcp', name: 'mcp__fs__read', input: { path: 'x' } })
   })
 })

@@ -82,16 +82,23 @@ export class CoderJobs {
   async output(sessionId: string, id: number, waitSeconds: number, signal: AbortSignal): Promise<string> {
     const job = this.sessions.get(sessionId)?.get(id)
     if (!job) throw new Error(`There's no job ${id}. Start one with run and "background": true.`)
-    if (waitSeconds > 0 && job.running && job.read >= job.output.length) {
-      await new Promise<void>((done) => {
-        const timer = setTimeout(done, waitSeconds * 1000)
+    if (waitSeconds > 0 && job.running && job.read >= job.output.length && !signal.aborted) {
+      await new Promise<void>((resolve) => {
+        // The signal lasts the whole reply, which may look at a job many times: each wait takes its
+        // listener off again, or they'd pile up on it.
+        const done = () => {
+          clearTimeout(timer)
+          signal.removeEventListener('abort', done)
+          resolve()
+        }
+        let timer = setTimeout(done, waitSeconds * 1000)
         const wake = () => {
           clearTimeout(timer)
           // A moment more, so a burst of output arrives together.
-          setTimeout(done, 300)
+          timer = setTimeout(done, 300)
         }
         job.waiters.push(wake)
-        signal.addEventListener('abort', () => (clearTimeout(timer), done()), { once: true })
+        signal.addEventListener('abort', done, { once: true })
       })
     }
     const fresh = job.output.slice(job.read)

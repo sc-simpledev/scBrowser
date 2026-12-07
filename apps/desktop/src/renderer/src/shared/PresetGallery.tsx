@@ -30,13 +30,13 @@ export function PresetGallery({ onPick, onClose, wide = false, custom = [], onDe
       <div className="sc-scroll-quiet flex min-h-0 flex-col gap-2 overflow-y-auto p-2">
         {custom.length > 0 && (
           <section aria-label="Your templates" className="flex flex-col gap-1.5">
-            <h3 className="px-1 text-2xs font-semibold tracking-[0.06em] text-text-muted uppercase">Yours</h3>
+            <h3 className="px-1 text-xs font-medium text-text-muted">Yours</h3>
             <div className={cx('grid gap-1.5', wide ? 'grid-cols-[repeat(auto-fill,minmax(200px,1fr))]' : 'grid-cols-2')}>
               {custom.map((preset) => (
                 <PresetButton key={preset.id} preset={preset} onPick={onPick} onDelete={onDelete} />
               ))}
             </div>
-            <h3 className="px-1 pt-1 text-2xs font-semibold tracking-[0.06em] text-text-muted uppercase">Built in</h3>
+            <h3 className="px-1 pt-1 text-xs font-medium text-text-muted">Built in</h3>
           </section>
         )}
         <div className={cx('grid gap-1.5', wide ? 'grid-cols-[repeat(auto-fill,minmax(200px,1fr))]' : 'grid-cols-2')}>

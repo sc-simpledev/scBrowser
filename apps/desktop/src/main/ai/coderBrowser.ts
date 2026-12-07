@@ -117,6 +117,8 @@ export function coderBrowser(deps: BrowserDeps): CoderBrowserHost {
       const finish = () => {
         clearTimeout(timer)
         contents.off('did-stop-loading', finish)
+        // The signal lasts the whole reply, through many page loads: each takes its listener off again.
+        signal.removeEventListener('abort', finish)
         done()
       }
       const timer = setTimeout(finish, LOAD_MS)

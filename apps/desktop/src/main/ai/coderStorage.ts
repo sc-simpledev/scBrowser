@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ChatMessage } from '@scbrowser/ai'
 import { commandEnv } from './coderTools'
@@ -144,6 +144,10 @@ export class CoderSnapshots {
     if (!(await this.ensure(sessionId, folder))) return null
     if ((await this.git(sessionId, folder, ['add', '-A', '--ignore-errors'])) === null) return null
     const tree = await this.git(sessionId, folder, ['write-tree'])
+    // Pruning goes by the session folder's date, which git's writes inside .git never change: a
+    // session in use for a month would otherwise lose its copies, and with them the undo of its files.
+    const now = new Date()
+    await utimes(join(this.dir, nameOf(sessionId)), now, now).catch(() => undefined)
     return tree && tree.toString('utf8').trim()
   }
 

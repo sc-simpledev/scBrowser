@@ -41,6 +41,8 @@ deb:
   packageName: scterra
   # Covers scterra-bin as well as the launcher: see scripts/after-pack.cjs.
   appArmorProfile: build/apparmor-profile.tpl
+  # electron-builder's own removal script, plus taking away the admin helper (adminRights.ts).
+  afterRemove: build/after-remove.tpl
   artifactName: scterra_${version}_${arch}.${ext}
 win:
   target: [nsis]

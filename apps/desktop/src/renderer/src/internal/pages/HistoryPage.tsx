@@ -6,6 +6,7 @@ import { api } from '../api'
 import { EmptyState, NoMatches } from '../EmptyState'
 import { ConfirmButton } from '../ConfirmButton'
 import { PageActions } from '../PageHeader'
+import { LIST, LIST_LABEL, ON_HOVER, ROW, ROW_LINK } from '../lists'
 
 const PAGE_SIZE = 200
 
@@ -136,15 +137,17 @@ export function HistoryPage() {
       )}
       {entries.length === 0 && (query ? <NoMatches /> : <EmptyState icon={History} title="No history yet">Pages you visit appear here, newest first.</EmptyState>)}
       {[...days].map(([day, visits]) => (
-        <section key={day} aria-label={day} className="flex flex-col gap-1">
-          <h2 className="sticky top-0 z-10 -mx-2 bg-surface/90 px-2 py-1.5 text-xs font-medium text-text-muted backdrop-blur-sm">{day}</h2>
-          <ul>
+        <section key={day} aria-label={day} className="flex flex-col gap-2">
+          <h2 className={cx(LIST_LABEL, 'sticky top-0 z-10 -mx-1 bg-surface px-1 py-1.5')}>{day}</h2>
+          <ul className={LIST}>
             {(folding ? foldBySite(visits) : visits.map((entry) => ({ kind: 'page' as const, entry }))).map((row) => {
               if (row.kind === 'page') return <VisitRow key={row.entry.url} entry={row.entry} onRemove={remove} />
               const key = `${day} ${row.host}`
               const open = openSites.has(key)
+              const first = timeLabel(row.entries.at(-1)!.lastVisit)
+              const last = timeLabel(row.entries[0]!.lastVisit)
               return (
-                <li key={key} className="flex flex-col">
+                <li key={key} className="flex flex-col first:rounded-t-[inherit] last:rounded-b-[inherit]">
                   <button
                     type="button"
                     aria-expanded={open}
@@ -154,25 +157,19 @@ export function HistoryPage() {
                       else next.add(key)
                       return next
                     })}
-                    className="flex h-9 items-center gap-3 rounded-md px-2 text-left hover:bg-surface-hover"
+                    className="flex min-h-11 items-center gap-3 rounded-[inherit] px-3 text-left transition-colors hover:bg-surface-hover"
                   >
-                    <span className="w-16 shrink-0 text-xs text-text-faint">{timeLabel(row.entries[0]!.lastVisit)}</span>
-                    <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                      <ChevronRight aria-hidden size={15} strokeWidth={2} className={cx('-ml-0.5 shrink-0 text-text-muted transition-transform', open && 'rotate-90')} />
-                      <span className="truncate font-medium">{row.host}</span>
-                      <span className="shrink-0 rounded-sm bg-surface-active px-1.5 text-2xs text-text-muted tabular-nums">{row.entries.length} pages</span>
-                    </span>
-                    {/* The span of the visits, when there is one: the first time is already at the start of the row. */}
-                    {timeLabel(row.entries.at(-1)!.lastVisit) !== timeLabel(row.entries[0]!.lastVisit) && (
-                      <span className="min-w-0 max-w-60 truncate text-xs text-text-faint">
-                        {timeLabel(row.entries.at(-1)!.lastVisit)} to {timeLabel(row.entries[0]!.lastVisit)}
-                      </span>
-                    )}
+                    <span className="w-16 shrink-0 text-xs text-text-faint tabular-nums">{last}</span>
+                    <ChevronRight aria-hidden size={14} strokeWidth={2} className={cx('-mx-0.5 shrink-0 text-text-faint transition-transform', open && 'rotate-90')} />
+                    <span className="truncate font-medium">{row.host}</span>
+                    <span className="shrink-0 text-xs text-text-faint tabular-nums">{row.entries.length} pages</span>
+                    {/* The span of the visits, when there is one: the newest is already at the start of the row. */}
+                    {first !== last && <span className="ml-auto min-w-0 max-w-60 truncate text-xs text-text-faint tabular-nums">from {first}</span>}
                   </button>
                   {open && (
-                    <ul aria-label={`Pages on ${row.host}`} className="ml-[5.25rem] border-l border-border pl-1">
+                    <ul aria-label={`Pages on ${row.host}`} className="flex flex-col border-t border-border bg-bg/60 py-1 pl-[5.25rem]">
                       {row.entries.map((entry) => (
-                        <VisitRow key={entry.url} entry={entry} onRemove={remove} hideHost />
+                        <VisitRow key={entry.url} entry={entry} onRemove={remove} hideHost nested />
                       ))}
                     </ul>
                   )}
@@ -186,17 +183,20 @@ export function HistoryPage() {
   )
 }
 
-function VisitRow({ entry, onRemove, hideHost }: { entry: HistoryEntry; onRemove: (url: string) => void; hideHost?: boolean }) {
+function VisitRow({ entry, onRemove, hideHost, nested }: { entry: HistoryEntry; onRemove: (url: string) => void; hideHost?: boolean; /** Inside a folded site, which draws its own box. */ nested?: boolean }) {
   return (
-    <li className="group flex h-9 items-center gap-3 rounded-md px-2 hover:bg-surface-hover">
-      <span className="w-16 shrink-0 text-xs text-text-faint">{timeLabel(entry.lastVisit)}</span>
-      <a href={entry.url} className="min-w-0 flex-1 truncate">
+    <li className={nested ? 'group relative flex min-h-9 items-center gap-3 rounded-md pr-3 pl-2 hover:bg-surface-hover' : ROW}>
+      {!nested && <span className="w-16 shrink-0 text-xs text-text-faint tabular-nums">{timeLabel(entry.lastVisit)}</span>}
+      <a href={entry.url} className={cx(ROW_LINK, 'min-w-0 flex-1')}>
         {entry.title || entry.url}
       </a>
+      {nested && <span className="shrink-0 text-xs text-text-faint tabular-nums">{timeLabel(entry.lastVisit)}</span>}
       {!hideHost && <span className="min-w-0 max-w-60 truncate text-xs text-text-faint">{hostOf(entry.url)}</span>}
-      <IconButton size="sm" label="Remove from history" className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => onRemove(entry.url)}>
-        <X size={12} strokeWidth={2} />
-      </IconButton>
+      <div className={ON_HOVER}>
+        <IconButton size="sm" label="Remove from history" onClick={() => onRemove(entry.url)}>
+          <X size={12} strokeWidth={2} />
+        </IconButton>
+      </div>
     </li>
   )
 }

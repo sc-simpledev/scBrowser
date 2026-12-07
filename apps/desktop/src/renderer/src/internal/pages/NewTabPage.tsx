@@ -40,6 +40,7 @@ import { useSpeak } from '../../shared/speak'
 import { useAutofill } from '../../shared/useAutofill'
 import { api, applyPerformance, applyTint } from '../api'
 import { ColorPicker } from '../ColorPicker'
+import { siteLabel } from '../../shared/urls'
 
 const NOTES_SAVE_DELAY_MS = 500
 const MAX_SHORTCUTS = 8
@@ -47,14 +48,13 @@ const MAX_SHORTCUTS = 8
 const openHere = (input: string) => void api().invoke('newtab:go', input)
 const openNewTab = (url: string) => void api().invoke('browser:open', url)
 
-const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host.replace(/^www\./, '') : url)
 
 type Update = (patch: Partial<NewTabConfig>) => void
 
 function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="sc-glass flex flex-col gap-2 rounded-lg p-3.5 text-text shadow-1">
-      {title && <h2 className="text-2xs font-semibold tracking-[0.06em] text-text-faint uppercase">{title}</h2>}
+      {title && <h2 className="text-xs font-medium text-text-faint">{title}</h2>}
       {children}
     </section>
   )
@@ -363,14 +363,14 @@ function QuickAiWidget({ keepChats }: { keepChats: boolean }) {
 
 /** The site's own first letter, or the page's where the address is a number, as on a local server. */
 const tileLetter = (link: NewTabLink) => {
-  const host = hostOf(link.url).replace(/^www\./, '')
+  const host = siteLabel(link.url).replace(/^www\./, '')
   const fromHost = /^[\d.:[\]]+$/.test(host) || host.startsWith('localhost') ? '' : host
   return (fromHost || link.title || host).match(/[\p{L}\p{N}]/u)?.[0] ?? '·'
 }
 /** The same eight hues as brief monograms, so the page's colours sit together. */
 
 function SiteTile({ link, pinned, onMenu }: { link: NewTabLink; pinned?: boolean; onMenu?: (x: number, y: number) => void }) {
-  const label = link.title || hostOf(link.url)
+  const label = link.title || siteLabel(link.url)
   return (
     <a
       href={link.url}
@@ -432,7 +432,7 @@ function ShortcutsWidget({ config, update }: { config: NewTabConfig; update: Upd
   // Nothing to show on a new profile, so no empty card either.
   if (links.length === 0) return null
   const pinned = (link: NewTabLink) => chosen.has(link.url)
-  const pin = (link: NewTabLink) => update({ links: [...config.links, { title: link.title.slice(0, 80) || hostOf(link.url), url: link.url }].slice(0, MAX_NEW_TAB_LINKS) })
+  const pin = (link: NewTabLink) => update({ links: [...config.links, { title: link.title.slice(0, 80) || siteLabel(link.url), url: link.url }].slice(0, MAX_NEW_TAB_LINKS) })
   const remove = (link: NewTabLink) =>
     update({
       links: config.links.filter((other) => other.url !== link.url),
@@ -450,7 +450,7 @@ function ShortcutsWidget({ config, update }: { config: NewTabConfig; update: Upd
         <div
           role="menu"
           onKeyDown={menuKeys}
-          aria-label={`Shortcut: ${menu.link.title || hostOf(menu.link.url)}`}
+          aria-label={`Shortcut: ${menu.link.title || siteLabel(menu.link.url)}`}
           style={{ left: Math.min(menu.x, innerWidth - 216), top: Math.min(menu.y, innerHeight - 120) }}
           className="sc-glass-strong fixed z-50 flex w-52 flex-col rounded-lg p-1 shadow-3"
           onPointerDown={(e) => e.stopPropagation()}
@@ -506,7 +506,7 @@ function BookmarksWidget() {
               openHere(bookmark.url)
             }}
           >
-            {bookmark.title || hostOf(bookmark.url)}
+            {bookmark.title || siteLabel(bookmark.url)}
           </a>
         ))}
       </div>
@@ -552,7 +552,7 @@ function DownloadsWidget() {
         <ListItem
           key={download.id}
           title={download.filename}
-          detail={download.state === 'completed' ? `${hostOf(download.url)} · ${ago(download.startedAt)}` : ({ progressing: 'Downloading…', paused: 'Paused', cancelled: 'Cancelled', interrupted: "Didn't finish" } as const)[download.state]}
+          detail={download.state === 'completed' ? `${siteLabel(download.url)} · ${ago(download.startedAt)}` : ({ progressing: 'Downloading…', paused: 'Paused', cancelled: 'Cancelled', interrupted: "Didn't finish" } as const)[download.state]}
           onOpen={() => void api().invoke('downloads:action', download.id, download.state === 'completed' ? 'open' : 'show')}
         />
       ))}
@@ -566,7 +566,7 @@ function ReadingWidget() {
   return (
     <ListCard title={items.length > 0 ? `Reading list · ${items.length} unread` : 'Reading list'} empty={items.length === 0 ? 'Nothing waiting. Right-click a page to save it for later.' : null} more={{ label: 'Open reading list', page: 'sc://reading' }}>
       {items.slice(0, 4).map((item) => (
-        <ListItem key={item.id} title={item.title || hostOf(item.url)} detail={`${hostOf(item.url)} · saved ${ago(item.addedAt)}`} onOpen={() => void api().invoke('reading:open', item.id)} />
+        <ListItem key={item.id} title={item.title || siteLabel(item.url)} detail={`${siteLabel(item.url)} · saved ${ago(item.addedAt)}`} onOpen={() => void api().invoke('reading:open', item.id)} />
       ))}
     </ListCard>
   )
@@ -580,7 +580,7 @@ function WatchingWidget() {
   return (
     <ListCard title={changed.length > 0 ? `Watched pages · ${changed.length} changed` : 'Watched pages'} empty={empty} more={{ label: changed.length > 0 ? 'See what changed' : 'Open watched pages', page: 'sc://watching' }}>
       {changed.slice(0, 4).map((watch) => (
-        <ListItem key={watch.id} title={watch.title || hostOf(watch.url)} detail={`Changed ${ago(watch.changedAt ?? Date.now())}${watch.added[0] ? ` · ${watch.added[0]}` : ''}`} onOpen={() => openHere(watch.url)} />
+        <ListItem key={watch.id} title={watch.title || siteLabel(watch.url)} detail={`Changed ${ago(watch.changedAt ?? Date.now())}${watch.added[0] ? ` · ${watch.added[0]}` : ''}`} onOpen={() => openHere(watch.url)} />
       ))}
     </ListCard>
   )
@@ -1164,7 +1164,7 @@ function ShortcutOptions({ config, update }: { config: NewTabConfig; update: Upd
   const url = /^https?:\/\//i.test(address.trim()) ? address.trim() : `https://${address.trim()}`
   const valid = address.trim().includes('.') && URL.canParse(url)
   const add = () => {
-    update({ links: [...config.links.filter((link) => link.url !== url), { title: hostOf(url), url }] })
+    update({ links: [...config.links.filter((link) => link.url !== url), { title: siteLabel(url), url }] })
     setAddress('')
   }
   return (
@@ -1180,8 +1180,8 @@ function ShortcutOptions({ config, update }: { config: NewTabConfig; update: Upd
       )}
       {config.links.map((link) => (
         <div key={link.url} className="flex items-center justify-between gap-1">
-          <span className="min-w-0 truncate">{hostOf(link.url)}</span>
-          <IconButton label={`Remove ${hostOf(link.url)}`} onClick={() => update({ links: config.links.filter((l) => l.url !== link.url) })}>
+          <span className="min-w-0 truncate">{siteLabel(link.url)}</span>
+          <IconButton label={`Remove ${siteLabel(link.url)}`} onClick={() => update({ links: config.links.filter((l) => l.url !== link.url) })}>
             <X size={14} strokeWidth={1.75} />
           </IconButton>
         </div>

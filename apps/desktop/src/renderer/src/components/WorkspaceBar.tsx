@@ -37,7 +37,7 @@ export function WorkspaceBar({ direction, showAdd }: { direction: 'row' | 'colum
           label={workspace.name}
           shortcut={index < 9 ? `Ctrl Alt ${index + 1}` : undefined}
           aria-pressed={workspace.id === active}
-          className={cx('relative text-xs font-medium', workspace.id === active && 'bg-surface text-text shadow-1')}
+          className={cx('relative text-xs font-medium', workspace.id === active && 'sc-frost text-text')}
           onClick={() => void window.scb.invoke('workspaces:switch', workspace.id)}
           onContextMenu={(e) => edit(workspace.id, e.currentTarget)}
         >

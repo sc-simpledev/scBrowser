@@ -33,9 +33,12 @@ import {
   type SiteControlsState,
   type SiteAction,
   isSiteAction,
-  PALETTE_POPUP, isWorkspaceSchedule, type PaletteState } from '@scbrowser/shared'
+  PALETTE_POPUP, isWorkspaceSchedule, type PaletteState,
+  type MenuPopupState,
+  type MenuRow } from '@scbrowser/shared'
 
 import { route, unroute } from './ipcRouter'
+import { setMenuHost, trackPresses } from './themedMenus'
 
 const TOAST_MS = 3000
 
@@ -69,6 +72,11 @@ export class Overlay {
   private siteControls: SiteControlsState | null = null
   private downloads: DownloadsPopupState | null = null
   private downloadsClosedAt = 0
+  /** A menu drawn in place of the system's, and what to tell when it closes. */
+  private menu: MenuPopupState | null = null
+  private menuPick: ((id: number | null) => void) | null = null
+  private menuKey = 0
+  private readonly closeMenuOnResize = () => this.closeMenu()
   private toastTimer: ReturnType<typeof setTimeout> | undefined
   private destroyed = false
   private readonly channels: string[] = []
@@ -282,11 +290,41 @@ export class Overlay {
       this.hooks.onTabSearchReopen(key)
     })
     handle('overlay:tab-search-close', () => this.closeTabSearch())
+    handle('overlay:menu-pick', (key, id) => {
+      if (key !== this.menu?.key) return
+      this.closeMenu(Number.isInteger(id) ? (id as number) : null)
+    })
+    setMenuHost(window, this)
+    window.on('resize', this.closeMenuOnResize)
+    // The browser's own controls are the window's page; the overlay's popups sit wherever it's been put.
+    const own = (window as BaseWindow & { webContents?: Electron.WebContents }).webContents
+    if (own) trackPresses(window, own, () => ({ x: 0, y: 0 }))
+    trackPresses(window, contents, () => this.view.getBounds())
     // A crashed overlay shouldn't take popups down for the rest of the session.
     reloadAfterCrash(contents)
 
     if (process.env.ELECTRON_RENDERER_URL) void contents.loadURL(`${process.env.ELECTRON_RENDERER_URL}/overlay.html`)
     else void contents.loadFile(join(__dirname, '../renderer/overlay.html'))
+  }
+
+  /** Covers the window while it's open, as the system's menus take the next click wherever it lands. */
+  openMenu(menu: { x: number; y: number; rows: MenuRow[] }, onPick: (id: number | null) => void): void {
+    this.closeMenu()
+    const { width, height } = this.window.getContentBounds()
+    this.menu = { ...menu, area: { x: 0, y: 0, width, height }, key: ++this.menuKey }
+    this.menuPick = onPick
+    this.render()
+    this.view.webContents.focus()
+  }
+
+  /** Closes the menu, running the row picked, if any. */
+  closeMenu(id: number | null = null): void {
+    if (!this.menu) return
+    const pick = this.menuPick
+    this.menu = null
+    this.menuPick = null
+    this.render()
+    pick?.(id)
   }
 
   openBookmarkEditor(editor: BookmarkEditorState): void {
@@ -525,7 +563,7 @@ export class Overlay {
   }
 
   private current(): OverlayView {
-    return { ...this.state, passwordPrompt: this.passwordPrompt, passwordSuggest: this.passwordSuggest, permission: this.permission, palette: this.palette, tabSearch: this.tabSearch, appLink: this.appLink, extensionsPopup: this.extensionsPopup, extensionFrame: this.extensionFrame, accent: this.hooks.accent(), performance: this.hooks.performance(), toast: this.toast, bookmarkEditor: this.bookmarkEditor, auth: this.auth, cleanup: this.cleanup, workspaceEditor: this.workspaceEditor, linkPreview: this.linkPreview, siteControls: this.siteControls, downloads: this.downloads }
+    return { ...this.state, passwordPrompt: this.passwordPrompt, passwordSuggest: this.passwordSuggest, permission: this.permission, palette: this.palette, tabSearch: this.tabSearch, appLink: this.appLink, extensionsPopup: this.extensionsPopup, extensionFrame: this.extensionFrame, accent: this.hooks.accent(), performance: this.hooks.performance(), toast: this.toast, bookmarkEditor: this.bookmarkEditor, auth: this.auth, cleanup: this.cleanup, workspaceEditor: this.workspaceEditor, linkPreview: this.linkPreview, siteControls: this.siteControls, downloads: this.downloads, menu: this.menu }
   }
 
   private render(): void {
@@ -550,6 +588,9 @@ export class Overlay {
   }
 
   destroy(): void {
+    this.closeMenu()
+    setMenuHost(this.window, null)
+    this.window.off('resize', this.closeMenuOnResize)
     this.destroyed = true
     clearTimeout(this.toastTimer)
     unroute(this.routed)

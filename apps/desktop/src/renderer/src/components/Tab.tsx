@@ -242,14 +242,14 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
         layout === 'horizontal' && tab.pinned && 'w-10 shrink-0 justify-center',
         layout === 'horizontal' && (active ? 'h-8.75 rounded-t-[10px]' : 'mb-1 h-7.5 rounded-md'),
         layout === 'vertical' && !tab.pinned && 'h-8 w-full shrink-0 gap-2 pr-1 pl-2',
-        // A pinned tile: its own hairline box, raised when open.
-        layout === 'vertical' && tab.pinned && 'h-10 w-full justify-center rounded-lg border border-border',
-        layout === 'vertical' && tab.pinned && !active && 'bg-surface/50 hover:border-border-strong',
+        // A pinned tile: a soft card of its own, frosted when open.
+        layout === 'vertical' && tab.pinned && 'h-10 w-full justify-center rounded-lg',
+        layout === 'vertical' && tab.pinned && !active && 'bg-[var(--sc-frost-soft)] shadow-[0_0_0_1px_var(--sc-frost-edge)] hover:bg-[var(--sc-frost)]',
         layout === 'rail' && 'size-9 shrink-0 justify-center self-center',
         draggingId === tab.id && 'opacity-50',
         picked && 'ring-1 ring-accent ring-inset',
         active
-          ? cx('bg-surface font-medium text-text', side && (layout === 'vertical' && tab.pinned ? 'border-border-strong shadow-[0_1px_2px_oklch(0_0_0/0.06)]' : 'shadow-[0_0_0_1px_var(--sc-border),0_1px_2px_oklch(0_0_0/0.06)]'))
+          ? cx('font-medium text-text', side ? 'sc-frost' : 'bg-surface')
           : picked
             ? 'bg-accent-soft text-text'
             : split

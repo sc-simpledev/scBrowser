@@ -219,7 +219,7 @@ export function SetupCard({ folder, onStart, onShown, aside }: { folder: string;
       </div>
       {setup.rules.length > 0 && (
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="pb-1.5 text-2xs font-semibold tracking-[0.06em] text-text-faint uppercase">Run these without asking</legend>
+          <legend className="pb-1.5 text-xs font-medium text-text-faint">Run these without asking</legend>
           {setup.rules.map((rule) => (
             <Tick key={rule} on={rules.includes(rule)} onClick={() => toggle(rules, rule, setRules)}>
               <code className="font-mono text-2xs">{rule}</code>
@@ -229,7 +229,7 @@ export function SetupCard({ folder, onStart, onShown, aside }: { folder: string;
       )}
       {suggested.length > 0 && (
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="pb-1.5 text-2xs font-semibold tracking-[0.06em] text-text-faint uppercase">Add MCP servers that fit</legend>
+          <legend className="pb-1.5 text-xs font-medium text-text-faint">Add MCP servers that fit</legend>
           {suggested.map((entry) => (
             <Tick key={entry!.id} on={servers.includes(entry!.id)} onClick={() => toggle(servers, entry!.id, setServers)}>
               <span className="text-xs font-medium">{entry!.name}</span> <span className="text-2xs text-text-faint">{entry!.description}</span>

@@ -7,6 +7,7 @@ import { ExtensionPanel } from './components/ExtensionPanel'
 import { SidebarRail, SidebarSitePanel } from './components/SidebarSites'
 import { FindBar } from './components/FindBar'
 import { PageSlot } from './components/PageSlot'
+import { StuckPageBar } from './components/StuckPageBar'
 import { TabStrip } from './components/TabStrip'
 import { Toolbar } from './components/Toolbar'
 import { UpdatingScreen } from './components/UpdatingScreen'
@@ -39,6 +40,7 @@ export function App() {
         <div className="flex h-full flex-col">
           <AppWindowBar />
           <FindBar />
+          <StuckPageBar />
           <div className="flex min-h-0 flex-1">
             <PageSlot />
           </div>
@@ -67,6 +69,7 @@ export function App() {
           </div>
         )}
         <FindBar />
+        <StuckPageBar />
         <div className="flex min-h-0 flex-1">
           {vertical && <VerticalTabs />}
           {!vertical && sideBookmarks && <BookmarksSidebar />}

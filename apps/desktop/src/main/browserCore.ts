@@ -422,6 +422,12 @@ export class BrowserCore {
 
     this.syncFirst = setTimeout(() => void this.sync.run(), SYNC_FIRST_MS)
     this.syncTimer = setInterval(() => void this.sync.run(), SYNC_EVERY_MS)
+    // app.exit skips shutDown(), so quitting stops sync here too, before the database closes.
+    onQuitting(() => {
+      clearTimeout(this.syncFirst)
+      clearInterval(this.syncTimer)
+      this.sync.stop()
+    })
     let installing = false
     this.updates = new UpdateService(
       settings,

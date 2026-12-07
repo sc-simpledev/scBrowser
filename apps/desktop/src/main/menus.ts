@@ -1,4 +1,5 @@
 import { keyFor } from './shortcuts'
+import { viewOrigin } from './themedMenus'
 import { isLocalPage, pageErrorsOf, pageErrorsTask, snippetTask } from './pageErrors'
 import { clipboard, Menu, MenuItem, nativeImage, type NativeImage, type BaseWindow, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import type { RewriteStyle } from '@scbrowser/ai'
@@ -29,7 +30,9 @@ export function attachPageMenu(
     const menu = Menu.buildFromTemplate(template)
     if (template.length > 0 && added.length > 0) menu.append(new MenuItem({ type: 'separator' }))
     added.forEach((item) => menu.append(item))
-    menu.popup({ window })
+    // At the click, which the pointer's place in the window may not match: a page can be zoomed, and a test clicks without moving it.
+    const origin = viewOrigin(window, contents)
+    menu.popup(origin ? { window, x: Math.round(origin.x + params.x), y: Math.round(origin.y + params.y) } : { window })
   })
 }
 
@@ -288,6 +291,8 @@ export function popupTabMenu(id: TabId, actions: BrowserActions, window: BaseWin
     { label: 'Reload', accelerator: keyFor('reload'), registerAccelerator: false, click: () => tabs.reload(id) },
     ...(web
       ? [
+          // For a page that's stuck in a way the page itself can't see: a new view, at the same place.
+          { label: 'Restart page', enabled: !tab.isSleeping, click: () => tabs.restart(id) },
           {
             label: 'Reload every',
             submenu: [null, 1, 5, 15, 30].map((minutes) => ({

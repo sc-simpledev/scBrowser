@@ -49,7 +49,7 @@ export function BlockedPage() {
   return (
     <main className="grid h-full place-items-center p-8">
       <div className="flex max-w-120 flex-col gap-4 text-center">
-        <p className="text-2xs font-semibold tracking-[0.06em] text-text-muted uppercase">{host}</p>
+        <p className="text-xs font-medium text-text-muted">{host}</p>
         <h1 className="text-xl font-semibold tracking-[-0.03em]">{message}</h1>
         <p className="text-text-muted">{reason}</p>
         <div className="mt-2 flex justify-center gap-2">

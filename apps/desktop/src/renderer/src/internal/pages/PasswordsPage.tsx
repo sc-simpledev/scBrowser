@@ -1,9 +1,10 @@
 import { Copy, Eye, EyeOff, Globe, KeyRound, Pencil, RefreshCw, ShieldAlert, User, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Button, IconButton, Input, Select } from '@scbrowser/ui'
+import { Button, cx, IconButton, Input, Select } from '@scbrowser/ui'
 import { EMPTY_IDENTITY, formatTotp, generatePassword, IDENTITY_FIELDS, identityName, MIN_MASTER_LENGTH, PASSWORD_LOCK_CHOICES, passwordStrength, STRENGTH_LABELS, type Identity, type LeakCheck, type PasswordEntry, type PasswordState, type PasswordSummary, type TotpCode } from '@scbrowser/shared'
 import { api } from '../api'
 import { EmptyState } from '../EmptyState'
+import { LIST, ROW } from '../lists'
 import { Choice, ChoiceList } from '../../shared/ChoiceList'
 
 const cleanError = (error: Error) => error.message.replace(/^.*Error: /, '')
@@ -328,7 +329,7 @@ function LoginRow({ login, reload }: { login: PasswordSummary; reload: () => voi
   const [copied, setCopied] = useState(false)
   if (editing) {
     return (
-      <li className="py-1">
+      <li className="p-2">
         <EntryForm
           initial={editing}
           hasTotp={!!login.totp}
@@ -342,7 +343,7 @@ function LoginRow({ login, reload }: { login: PasswordSummary; reload: () => voi
     )
   }
   return (
-    <li className="group flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-1 hover:bg-surface-hover">
+    <li className={cx(ROW, 'flex-wrap gap-y-1 py-1')}>
       <Globe aria-hidden size={14} strokeWidth={1.5} className="shrink-0 text-text-faint" />
       {/* The site keeps some room when a narrow page fills up with buttons; the hidden password gives way first. */}
       <div className="min-w-28 flex-1">
@@ -495,16 +496,15 @@ function Details() {
   const load = useCallback(() => void api().invoke('autofill:list').then(setIdentities), [])
   useEffect(load, [load])
   return (
-    <section aria-label="Addresses and details" className="flex flex-col gap-1.5">
+    <section aria-label="Addresses and details" className="flex flex-col gap-2">
       <div className="flex items-end justify-between gap-2 px-1">
         <h2 className="text-sm font-medium text-text">Addresses and details</h2>
         <Button size="sm" onClick={() => setEditing({ ...EMPTY_IDENTITY })}>Add</Button>
       </div>
-      <div className={CARD}>
       {editing && (
         <form
           aria-label={editing.id ? 'Edit details' : 'New details'}
-          className="flex flex-col gap-2 rounded-md border border-border p-3"
+          className={CARD}
           onSubmit={(e) => {
             e.preventDefault()
             void api()
@@ -531,10 +531,10 @@ function Details() {
           </div>
         </form>
       )}
-      {identities.length === 0 && !editing && <p className="px-2 py-1 text-text-muted">Nothing yet. Add your name and address to fill in forms from the key button.</p>}
-      <ul>
+      {identities.length === 0 && !editing && <p className="px-1 text-text-muted">Nothing yet. Add your name and address to fill in forms from the key button.</p>}
+      {identities.length > 0 && <ul className={LIST}>
         {identities.map((identity) => (
-          <li key={identity.id} className="flex min-h-11 items-center gap-3 rounded-md px-2 hover:bg-surface-hover">
+          <li key={identity.id} className={ROW}>
             <div className="min-w-0 flex-1">
               <div className="truncate">{identityName(identity)}</div>
               <div className="truncate text-xs text-text-muted">{[identity.address1, identity.city, identity.email].filter(Boolean).join(', ')}</div>
@@ -547,8 +547,7 @@ function Details() {
             </IconButton>
           </li>
         ))}
-      </ul>
-      </div>
+      </ul>}
     </section>
   )
 }
@@ -800,7 +799,7 @@ export function PasswordsPage() {
 
   return (
     <>
-      <section aria-label="Logins" className={CARD}>
+      <section aria-label="Logins" className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <Input aria-label="Find a login" placeholder="Find a login" className="min-w-0 flex-1" value={filter} onChange={(e) => setFilter(e.target.value)} />
           <Button onClick={() => setAdding(true)}>Add login</Button>
@@ -848,12 +847,14 @@ export function PasswordsPage() {
             }}
           />
         )}
-        {logins.length === 0 && !adding && <EmptyState compact icon={KeyRound} title="No logins yet">Sign in to a site and scTerra will offer to save it, or add one here.</EmptyState>}
-        <ul>
-          {shown.map((login) => (
-            <LoginRow key={login.id} login={login} reload={reload} />
-          ))}
-        </ul>
+        {logins.length === 0 && !adding && <EmptyState icon={KeyRound} title="No logins yet">Sign in to a site and scTerra will offer to save it, or add one here.</EmptyState>}
+        {shown.length > 0 && (
+          <ul className={LIST}>
+            {shown.map((login) => (
+              <LoginRow key={login.id} login={login} reload={reload} />
+            ))}
+          </ul>
+        )}
       </section>
       <LeakCheckCard count={logins.length} onChecked={reload} />
       <Details />

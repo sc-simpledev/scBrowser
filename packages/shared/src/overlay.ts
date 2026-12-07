@@ -312,6 +312,37 @@ export interface LinkPreviewState {
   loading: boolean
 }
 
+/** One row of a menu scTerra draws in place of the system's (right-click menus and the rest). */
+export interface MenuRow {
+  /** What the main process knows the row by, for running it. */
+  id: number
+  kind: 'item' | 'separator' | 'checkbox' | 'radio' | 'submenu'
+  label: string
+  enabled: boolean
+  checked?: boolean
+  /** Its key, written out to show, such as "Ctrl+Shift+T". */
+  accelerator?: string
+  /** A small picture as a data URL, such as a bookmark's site icon. */
+  icon?: string
+  /** A quieter second line. */
+  hint?: string
+  rows?: MenuRow[]
+}
+
+export interface MenuPopupState {
+  /** Where it was asked for, in the window: its top left corner, unless it would run off the edge. */
+  x: number
+  y: number
+  rows: MenuRow[]
+  /** The window's whole page area. The overlay covers it while a menu is open, so a click anywhere else closes it, as with the system's. */
+  area: PageRect
+  /** New for every menu, so an answer meant for one that has gone is ignored. */
+  key: number
+}
+
+/** A menu's row height and width, for keeping it inside the window. */
+export const MENU_POPUP = { row: 30, separator: 9, padding: 4, minWidth: 200, maxWidth: 340, gap: 2 }
+
 export interface OverlayView extends OverlayState {
   permission: PermissionPopupState | null
   /** Left edge and top of the command palette, when it's open. */
@@ -335,6 +366,8 @@ export interface OverlayView extends OverlayState {
   linkPreview: LinkPreviewState | null
   siteControls: SiteControlsState | null
   downloads: DownloadsPopupState | null
+  /** Optional, so a view written before menus came along is still whole. */
+  menu?: MenuPopupState | null
 }
 
 export const EMPTY_OVERLAY: OverlayState = { omnibox: null, tooltip: null }
@@ -416,6 +449,7 @@ export function overlayRegions(state: OverlayView): PageRect[] {
     })
   }
   if (state.linkPreview) regions.push(state.linkPreview.backdrop)
+  if (state.menu) regions.push(state.menu.area)
   if (state.toast) {
     regions.push({
       x: state.toast.x - OVERLAY_MARGIN,
@@ -436,7 +470,7 @@ export function overlayRegions(state: OverlayView): PageRect[] {
 }
 
 /** Most important first: anything that needs an answer outranks what's only passing through. */
-const OVERLAY_LAYERS: (keyof OverlayView)[] = ['linkPreview', 'auth', 'permission', 'passwordPrompt', 'appLink', 'palette', 'tabSearch', 'bookmarkEditor', 'workspaceEditor', 'cleanup', 'siteControls', 'downloads', 'extensionFrame', 'extensionsPopup', 'omnibox', 'passwordSuggest', 'toast', 'tooltip']
+const OVERLAY_LAYERS: (keyof OverlayView)[] = ['menu', 'linkPreview', 'auth', 'permission', 'passwordPrompt', 'appLink', 'palette', 'tabSearch', 'bookmarkEditor', 'workspaceEditor', 'cleanup', 'siteControls', 'downloads', 'extensionFrame', 'extensionsPopup', 'omnibox', 'passwordSuggest', 'toast', 'tooltip']
 
 const touches = (a: PageRect, b: PageRect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 

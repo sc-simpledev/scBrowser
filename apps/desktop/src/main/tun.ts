@@ -1,14 +1,14 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
 import { accessSync, constants, existsSync } from 'node:fs'
-import { chmod, copyFile, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { copyCore, HELPER_PATH, HELPER_TUN, helperArgs, helperReady, tunDeviceOpen } from './adminRights'
 
-const DEVICE = 'scterra0'
-const MARK = 0x5c7e
-const TABLE = 5342
+// The admin helper has the same values written into it, so both ways of starting TUN agree.
+const { device: DEVICE, mark: MARK, table: TABLE } = HELPER_TUN
 /** Long enough to find and type a password. */
 const START_MS = 120_000
 
@@ -92,7 +92,8 @@ const REASONS: Record<number, string> = {
   12: "The VPN core didn't match its check, so it wasn't started.",
   13: "That connection didn't start. Its settings may not work with TUN.",
   14: "The network device didn't appear in time.",
-  15: "The network routes couldn't be set."
+  15: "The network routes couldn't be set.",
+  16: 'Only root may open the TUN device on this computer, so the admin helper can’t start TUN.'
 }
 
 /** Why pkexec said no. It exits 127 for all of these, so its own words are what tell them apart. */
@@ -122,13 +123,24 @@ const onPath = (command: string) =>
     }
   })
 
-async function start({ corePath, config, onExit, isCancelled }: TunnelStart): Promise<TunnelHandle> {
+async function start(options: TunnelStart): Promise<TunnelHandle> {
+  // With admin rights kept, the helper starts it with no password, using its own copy of the core.
+  // Where only root may open the TUN device, the helper can't hand it to the core, so pkexec does it as before.
+  if (tunDeviceOpen() && (await helperReady())) return runLinux(() => spawn('sudo', helperArgs('tun'), { stdio: ['pipe', 'pipe', 'pipe'] }), options, async (code) => (code === 1 ? "scTerra's admin rights were taken away. Turn Remember admin rights on again in Settings, or turn it off to be asked each time." : null))
   // Root can't read inside a running AppImage's mount, so it's given a copy to check and take.
   const folder = await mkdtemp(join(tmpdir(), 'scterra-tun-'))
-  const copy = join(folder, 'xray')
-  await copyFile(corePath, copy)
-  const hash = createHash('sha256').update(await readFile(copy)).digest('hex')
-  const child = spawn('pkexec', ['/bin/sh', '-c', TUN_SCRIPT, 'scterra-tun', copy, hash, DEVICE, String(MARK), String(TABLE)], { stdio: ['pipe', 'pipe', 'pipe'] })
+  try {
+    const copy = join(folder, 'xray')
+    const hash = await copyCore(options.corePath, copy)
+    return await runLinux(() => spawn('pkexec', ['/bin/sh', '-c', TUN_SCRIPT, 'scterra-tun', copy, hash, DEVICE, String(MARK), String(TABLE)], { stdio: ['pipe', 'pipe', 'pipe'] }), options, async (code, errors) => (code === 127 ? refusedReason(errors, await isAdministrator()) : null))
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+}
+
+/** Starts the root script, hands it the settings, and waits for READY. Closing its stdin stops it. */
+async function runLinux(launch: () => ChildProcessWithoutNullStreams, { config, onExit, isCancelled }: TunnelStart, refused: (code: number | null, errors: string) => Promise<string | null>): Promise<TunnelHandle> {
+  const child = launch()
   let errors = ''
   child.stderr.on('data', (data: Buffer) => (errors = (errors + data.toString()).slice(-400)))
   child.stdin.on('error', () => undefined)
@@ -154,14 +166,12 @@ async function start({ corePath, config, onExit, isCancelled }: TunnelStart): Pr
       })
       void exited.then(async (code) => {
         clearTimeout(timer)
-        reject(new Error(code === 127 ? refusedReason(errors, await isAdministrator()) : (REASONS[code ?? -1] ?? "TUN didn't start.")))
+        reject(new Error((await refused(code, errors)) ?? REASONS[code ?? -1] ?? "TUN didn't start."))
       })
     })
   } catch (error) {
     void stop()
     throw error
-  } finally {
-    await rm(folder, { recursive: true, force: true })
   }
   if (isCancelled()) {
     await stop()
@@ -171,22 +181,28 @@ async function start({ corePath, config, onExit, isCancelled }: TunnelStart): Pr
   return { stop }
 }
 
+/** For the settings handed over in a file, which root takes only if they still match. */
+const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex')
+
 /** A unit high enough to be free, as macOS's own VPNs and iCloud Private Relay take the low ones. */
 const MAC_DEVICE = 'utun77'
 
 /**
  * The macOS version runs as root through the system's own password box. That box can't pass a
  * pipe along, so this script watches a folder that only this account can reach: the config
- * arrives as a file it reads once and deletes, and it says READY in another. It stops when the
- * `alive` file goes, when scTerra's process is gone (even after a crash), or when the core
- * stops. Xray adds the routes itself, and takes them out again when it's stopped.
+ * arrives as a file, and it says it's ready with a `ready` folder. It stops when the `alive` file
+ * goes, when scTerra's process is gone (even after a crash), or when the core stops. Xray adds the
+ * routes itself, and takes them out again when it's stopped.
+ *
+ * Anything else running as this account can change that folder too, so root writes nothing there
+ * (a file put in place as a link would have root overwrite whatever it points at) and takes the
+ * config, like the core, only once it's in root's own folder and matches the hash scTerra gave.
  */
 export const MAC_TUN_SCRIPT = `
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
-source=$1 hash=$2 control=$3 app=$4 device=$5
+source=$1 hash=$2 control=$3 app=$4 device=$5 confighash=$6
 down() {
   [ -n "$pid" ] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null
-  rm -f "$control/config"
   [ -n "$dir" ] && rm -rf "$dir"
 }
 trap down EXIT
@@ -195,7 +211,9 @@ dir=$(mktemp -d /var/run/scterra-XXXXXX) || exit 10
 cp "$source" "$dir/xray" || exit 11
 [ "$(shasum -a 256 "$dir/xray" | cut -d' ' -f1)" = "$hash" ] || exit 12
 chmod 700 "$dir/xray"
-"$dir/xray" run -c stdin: < "$control/config" >/dev/null 2>&1 &
+cp "$control/config" "$dir/config" || exit 11
+[ "$(shasum -a 256 "$dir/config" | cut -d' ' -f1)" = "$confighash" ] || exit 12
+"$dir/xray" run -c stdin: < "$dir/config" >/dev/null 2>&1 &
 pid=$!
 tries=0
 until ifconfig "$device" >/dev/null 2>&1; do
@@ -204,8 +222,9 @@ until ifconfig "$device" >/dev/null 2>&1; do
   [ "$tries" -gt 100 ] && exit 14
   sleep 0.1
 done
-rm -f "$control/config"
-echo READY > "$control/status"
+rm -f "$dir/config"
+# A folder, as making one never follows a link that's already there.
+mkdir "$control/ready" || exit 14
 while kill -0 "$pid" 2>/dev/null && kill -0 "$app" 2>/dev/null && [ -e "$control/alive" ]; do sleep 1; done
 `
 
@@ -224,13 +243,13 @@ async function startMac({ corePath, config, onExit, isCancelled }: TunnelStart):
   const control = await mkdtemp(join(tmpdir(), 'scterra-tun-'))
   await chmod(control, 0o700)
   const copy = join(control, 'xray')
-  await copyFile(corePath, copy)
-  const hash = createHash('sha256').update(await readFile(copy)).digest('hex')
-  // It holds passwords, so it's only readable by this account, and root deletes it once read.
-  await writeFile(join(control, 'config'), JSON.stringify(config({ device: MAC_DEVICE, autoRoute: true })), { mode: 0o600 })
+  const hash = await copyCore(corePath, copy)
+  // It holds passwords, so it's only readable by this account, and goes once root has its own copy.
+  const settings = JSON.stringify(config({ device: MAC_DEVICE, autoRoute: true }))
+  await writeFile(join(control, 'config'), settings, { mode: 0o600 })
   await writeFile(join(control, 'alive'), '')
   const args = ASK_AS_ADMIN.flatMap((line) => ['-e', line])
-  const child = spawn('osascript', [...args, MAC_TUN_SCRIPT, copy, hash, control, String(process.pid), MAC_DEVICE], { stdio: ['ignore', 'ignore', 'pipe'] })
+  const child = spawn('osascript', [...args, MAC_TUN_SCRIPT, copy, hash, control, String(process.pid), MAC_DEVICE, sha256(settings)], { stdio: ['ignore', 'ignore', 'pipe'] })
   let errors = ''
   child.stderr.on('data', (data: Buffer) => (errors = (errors + data.toString()).slice(-400)))
   const exited = new Promise<number | null>((resolve) => {
@@ -260,7 +279,7 @@ async function startMac({ corePath, config, onExit, isCancelled }: TunnelStart):
       })
       const check = async () => {
         if (done) return
-        const ready = await stat(join(control, 'status')).then(() => true, () => false)
+        const ready = await stat(join(control, 'ready')).then(() => true, () => false)
         if (ready) {
           done = true
           return resolve()
@@ -278,6 +297,7 @@ async function startMac({ corePath, config, onExit, isCancelled }: TunnelStart):
     throw error
   } finally {
     await rm(copy, { force: true })
+    await rm(join(control, 'config'), { force: true })
   }
   if (isCancelled()) {
     await stop()
@@ -318,7 +338,7 @@ const psQuote = (value: string) => `'${value.replace(/'/g, "''")}'`
  * as the core ends. It leaves its exit code in `result` and any error in `error`, as an elevated
  * process's exit code doesn't always reach the one that asked for it.
  */
-export const windowsTunScript = ({ control, xrayHash, wintunHash, appPid, device }: { control: string; xrayHash: string; wintunHash: string; appPid: number; device: string }) => `
+export const windowsTunScript = ({ control, xrayHash, wintunHash, configHash, appPid, device }: { control: string; xrayHash: string; wintunHash: string; configHash: string; appPid: number; device: string }) => `
 $ErrorActionPreference = 'Stop'
 $control = ${psQuote(control)}
 $core = $null
@@ -339,9 +359,10 @@ try {
   if ((Get-FileHash -LiteralPath (Join-Path $dir 'xray.exe') -Algorithm SHA256).Hash -ne ${psQuote(xrayHash.toUpperCase())}) { Quit 12 'xray.exe' }
   if ((Get-FileHash -LiteralPath (Join-Path $dir 'wintun.dll') -Algorithm SHA256).Hash -ne ${psQuote(wintunHash.toUpperCase())}) { Quit 12 'wintun.dll' }
   # It holds passwords, so it's moved in behind the locked folder and gone once the core has read it.
+  # Anything running as the person can change their folder, so it's taken only if it's what scTerra wrote.
   $config = Join-Path $dir 'config.json'
   Copy-Item -LiteralPath (Join-Path $control 'config') -Destination $config
-  Remove-Item -LiteralPath (Join-Path $control 'config') -Force
+  if ((Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash -ne ${psQuote(configHash.toUpperCase())}) { Quit 12 'config' }
   $out = Join-Path $dir 'out.txt'
   $core = Start-Process -FilePath (Join-Path $dir 'xray.exe') -ArgumentList 'run', '-c', ('"' + $config + '"') -WorkingDirectory $dir -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError (Join-Path $dir 'err.txt')
   $tries = 0
@@ -365,7 +386,6 @@ try {
 } finally {
   if ($core -and -not $core.HasExited) { Stop-Process -Id $core.Id -Force -ErrorAction SilentlyContinue; $core.WaitForExit(3000) | Out-Null }
   if ($dir) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
-  Remove-Item -LiteralPath (Join-Path $control 'config') -Force -ErrorAction SilentlyContinue
   Set-Content -LiteralPath (Join-Path $control 'result') -Value $code -ErrorAction SilentlyContinue
 }
 `
@@ -397,15 +417,13 @@ async function startWindows({ corePath, config, onExit, isCancelled }: TunnelSta
   const driver = join(dirname(corePath), 'wintun.dll')
   if (!existsSync(driver)) throw new Error("This copy of scTerra doesn't include the wintun driver that TUN needs on Windows. Use the system proxy instead.")
   const control = await mkdtemp(join(tmpdir(), 'scterra-tun-'))
-  const hashOf = async (path: string) => createHash('sha256').update(await readFile(path)).digest('hex')
-  await copyFile(corePath, join(control, 'xray.exe'))
-  await copyFile(driver, join(control, 'wintun.dll'))
-  const xrayHash = await hashOf(join(control, 'xray.exe'))
-  const wintunHash = await hashOf(join(control, 'wintun.dll'))
-  // The folder sits in this account's own temp folder, which other accounts can't read.
-  await writeFile(join(control, 'config'), JSON.stringify(config(WINDOWS_TUN)))
+  const xrayHash = await copyCore(corePath, join(control, 'xray.exe'))
+  const wintunHash = await copyCore(driver, join(control, 'wintun.dll'))
+  // The folder sits in this account's own temp folder, which other accounts can't read. It goes once the core is up.
+  const settings = JSON.stringify(config(WINDOWS_TUN))
+  await writeFile(join(control, 'config'), settings)
   await writeFile(join(control, 'alive'), '')
-  const script = windowsTunScript({ control, xrayHash, wintunHash, appPid: process.pid, device: WINDOWS_DEVICE })
+  const script = windowsTunScript({ control, xrayHash, wintunHash, configHash: sha256(settings), appPid: process.pid, device: WINDOWS_DEVICE })
   const scriptPath = join(control, 'tun.ps1')
   await writeFile(scriptPath, script, 'utf8')
   const inner = encodePowerShell(windowsBootstrap(scriptPath, createHash('sha256').update(script, 'utf8').digest('hex')))
@@ -451,6 +469,7 @@ async function startWindows({ corePath, config, onExit, isCancelled }: TunnelSta
   } finally {
     await rm(join(control, 'xray.exe'), { force: true })
     await rm(join(control, 'wintun.dll'), { force: true })
+    await rm(join(control, 'config'), { force: true })
   }
   if (isCancelled()) {
     await stop()
@@ -467,7 +486,8 @@ const resolve = async (host: string) => (await lookup(host)).address
 
 /** Linux through pkexec, macOS through its password box, and Windows through its admin prompt with the bundled wintun driver. */
 export const tunnelFor = (): Tunnel | null => {
-  if (process.platform === 'linux') return onPath('pkexec') ? { resolve, start } : null
+  // pkexec asks each time; the admin helper, once set up, doesn't need it.
+  if (process.platform === 'linux') return onPath('pkexec') || existsSync(HELPER_PATH) ? { resolve, start } : null
   if (process.platform === 'darwin') return { resolve, start: startMac }
   if (process.platform === 'win32') return { resolve, start: startWindows }
   return null

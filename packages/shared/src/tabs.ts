@@ -39,6 +39,8 @@ export interface TabState {
   collapsed?: boolean
   /** Pop-ups this page tried to open with no click or key press behind them, newest last. */
   blockedPopups?: string[]
+  /** The page has stopped answering (Chromium's hang monitor), until it does again or is started again. */
+  unresponsive?: boolean
 }
 
 /** A page may open a pop-up this long after a click or key press in it, as in Chromium. */

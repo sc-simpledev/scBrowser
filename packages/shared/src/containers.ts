@@ -55,6 +55,7 @@ export interface BrowserFlag {
 export const BROWSER_FLAGS: BrowserFlag[] = [
   { id: 'no-gpu', name: 'Turn off hardware acceleration', description: 'Try this if pages flicker or the window draws incorrectly.' },
   { id: 'no-smooth-scrolling', name: 'Turn off smooth scrolling', description: 'Pages jump when scrolled instead of gliding.' },
+  { id: 'system-menus', name: 'Use system menus', description: 'Right-click and other menus use your system’s own look, rather than scTerra’s. Try this if a menu opens in the wrong place.' },
   { id: 'force-dark-pages', name: 'Force dark pages', description: 'Darkens websites that have no dark theme of their own, keeping pictures and video as they are.' },
   { id: 'site-colours', fun: true, name: 'Site colours', description: 'The toolbar takes on a tint of the colour each website asks for.' },
   { id: 'day-cycle', fun: true, name: 'Accent follows the sun', description: 'The accent colour drifts through the day, from indigo nights to a warm dusk.' },

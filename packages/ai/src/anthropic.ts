@@ -22,10 +22,15 @@ export function toAnthropicMessages(messages: ChatMessage[]) {
       const parts = imageParts(url)
       return parts ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: parts.mediaType, data: parts.data } }] : []
     })
-  return messages.map(({ role, content, images, toolUses, toolResults, blocks }) => {
+  // Claude can end a turn with nothing to say. The API refuses an empty (or blank) assistant turn
+  // anywhere but last, so one kept would fail every later request in that chat or saved session;
+  // the person's turns either side of it are simply read as one.
+  const sendable = messages.filter(({ role, content, toolUses, blocks }) => role !== 'assistant' || content.trim() || toolUses?.length || blocks?.length)
+  return sendable.map(({ role, content, images, toolUses, toolResults, blocks }) => {
     // Its own record, thinking and all, goes back exactly as it came.
     if (role === 'assistant' && blocks?.length) return { role, content: blocks as Anthropic.Beta.BetaContentBlockParam[] }
-    const said = content ? [{ type: 'text' as const, text: content }] : []
+    // A blank text block beside a tool call is refused too.
+    const said = content.trim() ? [{ type: 'text' as const, text: content }] : []
     if (toolUses?.length) return { role, content: [...said, ...toolUses.map(({ id, name, input }) => ({ type: 'tool_use' as const, id, name, input: input ?? {} }))] }
     if (toolResults?.length) {
       return {

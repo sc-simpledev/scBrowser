@@ -127,6 +127,19 @@ describe('resume after a restart', () => {
     await deps.prune()
     expect(await readdir(join(home, 'c'))).toHaveLength(1)
   })
+
+  it('keeps the copies of a session still in use, however long ago it started', async () => {
+    const snapshots = new CoderSnapshots(join(home, 's'))
+    expect(await snapshots.take('long', root)).toBeTruthy()
+    const { readdir } = await import('node:fs/promises')
+    const [session] = await readdir(join(home, 's'))
+    // Started forty days ago, and used again today.
+    const started = new Date(Date.now() - 40 * 86_400_000)
+    await utimes(join(home, 's', session!), started, started)
+    const tree = await snapshots.take('long', root)
+    await snapshots.prune()
+    expect((await snapshots.show('long', root, `${tree}:a.txt`))?.toString()).toContain('one')
+  })
 })
 
 describe('review', () => {

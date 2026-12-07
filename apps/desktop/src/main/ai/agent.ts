@@ -37,7 +37,7 @@ const SNAPSHOT = `(() => {
   }
 })()`
 
-const ACT = (action: Extract<AgentAction, { action: 'click' | 'type' | 'scroll' }>) => `((action) => {
+export const ACT = (action: Extract<AgentAction, { action: 'click' | 'type' | 'scroll' }>) => `((action) => {
   if (action.action === 'scroll') {
     window.scrollBy({ top: (action.direction === 'up' ? -0.8 : 0.8) * innerHeight })
     return true
@@ -49,6 +49,18 @@ const ACT = (action: Extract<AgentAction, { action: 'click' | 'type' | 'scroll' 
     element.click()
     return true
   }
+  // A list of choices takes the option with that label or value; typing is the only way to pick one.
+  if (element instanceof HTMLSelectElement) {
+    const wanted = action.text.trim().toLowerCase()
+    const option = [...element.options].find((one) => one.text.trim().toLowerCase() === wanted || one.value.toLowerCase() === wanted)
+    if (!option) return false
+    element.value = option.value
+    element.dispatchEvent(new Event('input', { bubbles: true }))
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+    return true
+  }
+  // A button or link has no text to set: HTMLInputElement's setter would throw on it.
+  if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) return false
   const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(proto, 'value').set.call(element, action.text)
   element.dispatchEvent(new Event('input', { bubbles: true }))
@@ -102,16 +114,23 @@ export class Agent {
     return new Promise<boolean>((resolve) => {
       // Stopped already: an abort listener added now would never fire.
       if (signal.aborted) return resolve(false)
-      this.pending.set(approvalId, resolve)
-      signal.addEventListener('abort', () => this.answer(approvalId, false), { once: true })
+      const stop = () => this.answer(approvalId, false)
+      // One run asks up to twenty times on the same signal, so each answer takes its listener off again.
+      this.pending.set(approvalId, (allow) => {
+        signal.removeEventListener('abort', stop)
+        resolve(allow)
+      })
+      signal.addEventListener('abort', stop, { once: true })
       emit({ streamId, type: 'approval', approvalId, text, reason })
     })
   }
 
   async run(streamId: string, goal: string, contents: WebContents, emit: (event: AssistantEvent) => void, signal: AbortSignal): Promise<void> {
     const see = () => contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: SNAPSHOT }]) as Promise<Snapshot>
+    // A script that throws in the page (a file field refuses text) or a page part-way through
+    // loading is a step that didn't work, for the model to hear, not the end of the whole run.
     const act = (action: Parameters<typeof ACT>[0]) =>
-      contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: ACT(action) }], true) as Promise<boolean>
+      (contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: ACT(action) }], true) as Promise<boolean>).catch(() => false)
 
     let snapshot = await see()
     const messages: AssistantMessage[] = [{ role: 'user', content: `My goal: ${goal}\n\n${observe(snapshot)}` }]
@@ -177,7 +196,7 @@ export class Agent {
             emit({ streamId, type: 'step', text })
             result = 'Done.'
           } else {
-            result = allowed ? 'That element has gone.' : 'The person declined this.'
+            result = allowed ? "That didn't work: the element may have gone, or it can't take that (a list needs one of its choices)." : 'The person declined this.'
           }
         }
       }

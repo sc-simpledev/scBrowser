@@ -7,13 +7,26 @@ import { EMPTY_SYNC } from '@scbrowser/shared'
 
 vi.mock('electron', () => ({ nativeTheme: { themeSource: 'system' } }))
 
+// Lets a test act while the sync file is being written, the one wait between reading and saving.
+const writing = vi.hoisted(() => ({ during: null as (() => unknown) | null }))
+vi.mock('node:fs/promises', async (original) => {
+  const actual = await original<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    rename: async (...args: Parameters<typeof actual.rename>) => {
+      await writing.during?.()
+      return actual.rename(...args)
+    }
+  }
+})
+
 import { SettingsStore } from './settings'
 import { BookmarksRepo } from './storage/bookmarks'
 import { migrate } from './storage/database'
 import { HistoryRepo } from './storage/history'
 import { KeyValueRepo } from './storage/kv'
 import type { SentTab } from '@scbrowser/shared'
-import { deriveKey, saltOf, seal, SyncService, unseal } from './sync'
+import { deriveKey, saltOf, seal, SyncService, unseal, type KeyVault } from './sync'
 
 const salt = Buffer.alloc(16, 7)
 const data = { ...EMPTY_SYNC, bookmarks: { 'https://a.example/': 'Private title' } }
@@ -38,7 +51,7 @@ describe('sync encryption', () => {
   })
 })
 
-function device(folder: string, name = 'Laptop') {
+function device(folder: string, name = 'Laptop', vault: KeyVault = { encrypt: async (v) => v, decrypt: async (v) => v }) {
   const db = new DatabaseSync(':memory:')
   migrate(db)
   const kv = new KeyValueRepo(db)
@@ -51,14 +64,14 @@ function device(folder: string, name = 'Laptop') {
     settings,
     history,
     bookmarks,
-    vault: { encrypt: async (v) => v, decrypt: async (v) => v },
+    vault,
     basePath: join(dir, 'base.json'),
     onBookmarksChanged: () => undefined,
     deviceName: () => name,
     openSent: (tabs) => opened.push(...tabs)
   })
   const opened: SentTab[] = []
-  return { sync, settings, history, bookmarks, folder, opened }
+  return { sync, settings, history, bookmarks, folder, opened, db }
 }
 
 describe('SyncService', () => {
@@ -168,5 +181,62 @@ describe('SyncService', () => {
     expect(two.opened.map((tab) => tab.url)).toEqual(['https://recipe.example/'])
     await two.sync.run()
     expect(two.opened).toHaveLength(1)
+  })
+
+  it('leaves the database alone once stopped, even mid-write, and still finishes the file', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'scb-folder-'))
+    const one = device(folder)
+    await one.sync.enable(folder, PASS)
+    one.bookmarks.toggle('https://late.example/', 'Late')
+    // Quitting: the database closes while the file is being written.
+    writing.during = () => {
+      one.sync.stop()
+      one.db.close()
+    }
+    try {
+      expect((await one.sync.run()).error).toBeNull()
+    } finally {
+      writing.during = null
+    }
+    await expect(one.sync.run()).resolves.toMatchObject({ running: false })
+    const two = device(folder)
+    await two.sync.enable(folder, PASS)
+    expect(urls(two)).toEqual(['https://late.example/'])
+  })
+
+  it('stays off when turned off while a sync is under way', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'scb-folder-'))
+    const one = device(folder)
+    await one.sync.enable(folder, PASS)
+    writing.during = () => one.sync.disable()
+    try {
+      await one.sync.run()
+    } finally {
+      writing.during = null
+    }
+    expect(one.sync.status().folder).toBeNull()
+  })
+
+  it('gives a newly chosen folder its own first sync, even with an old one still running', async () => {
+    const first = mkdtempSync(join(tmpdir(), 'scb-folder-'))
+    const second = mkdtempSync(join(tmpdir(), 'scb-folder-'))
+    let encrypting = () => undefined as void
+    const one = device(first, 'Laptop', { encrypt: async (v) => (encrypting(), v), decrypt: async (v) => v })
+    one.bookmarks.toggle('https://moved.example/', 'Moved')
+    await one.sync.enable(first, PASS)
+    // A timer's sync with the old folder is still writing when the new folder's key is ready.
+    const ready = new Promise<void>((resolve) => (encrypting = resolve))
+    writing.during = () => ready
+    const old = one.sync.run()
+    try {
+      expect((await one.sync.enable(second, PASS)).folder).toBe(second)
+    } finally {
+      writing.during = null
+    }
+    await old
+    expect(one.sync.status().folder).toBe(second)
+    const two = device(second)
+    await two.sync.enable(second, PASS)
+    expect(urls(two)).toEqual(['https://moved.example/'])
   })
 })

@@ -13,6 +13,15 @@ describe('rules', () => {
     expect(blockReason(config, false, 'https://notreddit.com/', at('10:00'))).toBeNull()
   })
 
+  it('still matches a site written out in full, with its trailing dot', () => {
+    const config = { ...DEFAULT_BLOCKER, rules: [rule()] }
+    expect(blockReason(config, false, 'https://reddit.com./r/x', at('10:00'))).toBeTruthy()
+    expect(blockReason(config, false, 'https://old.reddit.com./', at('10:00'))).toBeTruthy()
+    expect(blockReason({ ...config, allowlist: ['old.reddit.com'] }, false, 'https://old.reddit.com./', at('10:00'))).toBeNull()
+    expect(hostToClassify({ ...config, categories: ['Social'], categoryMode: 'always' }, false, 'https://a.example./')).toBe('a.example')
+    expect(toDomain('reddit.com.')).toBe('reddit.com')
+  })
+
   it('follows the schedule, including overnight', () => {
     const day = rule({ when: 'schedule' })
     expect(ruleActive(day, false, at('10:00'))).toBe(true)

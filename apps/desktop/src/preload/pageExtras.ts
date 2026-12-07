@@ -53,7 +53,8 @@ export function mouseGestures(enabled: () => boolean): void {
   page.addEventListener(
     'mousemove',
     (event: any) => {
-      if (!stroke) return
+      // Only the real pointer draws: a page's own events could otherwise steer a stroke the person started.
+      if (!stroke || !event.isTrusted) return
       if (!(event.buttons & 2)) {
         stroke = null
         clearHint()
@@ -102,7 +103,7 @@ export function mouseGestures(enabled: () => boolean): void {
   page.addEventListener(
     'mouseup',
     (event: any) => {
-      if (event.button !== 2 || !stroke) return
+      if (event.button !== 2 || !stroke || !event.isTrusted) return
       const { path, moved, menuHeld } = stroke
       stroke = null
       clearHint()

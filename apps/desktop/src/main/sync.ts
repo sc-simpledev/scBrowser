@@ -106,7 +106,8 @@ export class SyncService {
   }
 
   status(): SyncStatus {
-    const config = this.config
+    // Once stopped the database may be closed, and nothing is left to show this to.
+    const config = this.stopped ? undefined : this.config
     return { folder: config?.folder ?? null, lastSync: config?.lastSync ?? null, error: this.error, running: this.running }
   }
 
@@ -150,13 +151,12 @@ export class SyncService {
         throw new Error("That passphrase doesn't match the one used on your other device.")
       }
     }
+    const sealed = await this.deps.vault.encrypt(key.toString('base64'))
+    // A sync still under way with the old settings finishes first: run() would hand back that one,
+    // and the new folder wouldn't get its first sync until the timer came round.
+    while (this.inFlight) await this.inFlight
     rmSync(this.deps.basePath, { force: true })
-    this.deps.kv.set(CONFIG_KEY, {
-      folder,
-      key: await this.deps.vault.encrypt(key.toString('base64')),
-      salt: salt.toString('base64'),
-      lastSync: null
-    } satisfies SyncConfig)
+    this.deps.kv.set(CONFIG_KEY, { folder, key: sealed, salt: salt.toString('base64'), lastSync: null } satisfies SyncConfig)
     return this.run()
   }
 
@@ -174,6 +174,7 @@ export class SyncService {
 
   run(): Promise<SyncStatus> {
     if (this.inFlight) return this.inFlight
+    if (this.stopped) return Promise.resolve(this.status())
     const config = this.config
     if (!config) return Promise.resolve(this.status())
     this.inFlight = this.runOnce(config).finally(() => {
@@ -206,15 +207,20 @@ export class SyncService {
       const temporary = `${path}.${process.pid}.tmp`
       await writeFile(temporary, seal(merged, key, Buffer.from(config.salt, 'base64')))
       await rename(temporary, path)
+      writeFileSync(this.deps.basePath, JSON.stringify(merged))
+      // Quitting while the file was written: the database may be closed by now, and the windows gone.
+      if (this.stopped) return this.status()
       // Only now that they're out of the folder do they open: a write that failed leaves them there
       // for the next run, which would otherwise open them a second time.
       if (arrived.length > 0) this.deps.openSent(arrived.map(([, tab]) => tab))
-      writeFileSync(this.deps.basePath, JSON.stringify(merged))
       // What was waiting to go is in the folder now.
       const sentNow = new Set(Object.keys(local.sent ?? {}))
       this.deps.kv.set(OUTBOX_KEY, Object.fromEntries(Object.entries(this.outbox).filter(([id]) => !sentNow.has(id))))
       this.deps.kv.set(DEVICES_KEY, merged.devices ?? {})
-      if (!this.stopped) this.deps.kv.set(CONFIG_KEY, { ...config, lastSync: Date.now() })
+      // Only if sync wasn't turned off, or pointed elsewhere, while the file was being written:
+      // writing the old settings back would turn it on again behind the person's back.
+      const now = this.config
+      if (now?.folder === config.folder && now.key === config.key) this.deps.kv.set(CONFIG_KEY, { ...now, lastSync: Date.now() })
       this.error = null
     } catch (error) {
       this.error = syncError(error)
@@ -278,8 +284,9 @@ export class SyncService {
     if (changed) onBookmarksChanged()
 
     if (settings.get().syncHistory) {
+      const cappedOut = this.cappedOut(merged)
       for (const url of Object.keys(local.history)) {
-        if (!Object.hasOwn(merged.history, url) && !this.cappedOut(url, merged)) history.delete(url)
+        if (!Object.hasOwn(merged.history, url) && !cappedOut(url)) history.delete(url)
       }
       history.applySynced(Object.entries(merged.history).map(([url, visit]) => ({ url, ...visit })))
     }
@@ -349,10 +356,15 @@ export class SyncService {
     )
   }
 
-  /** The merge also drops the oldest visits to stay small; those stay on this device. */
-  private cappedOut(url: string, merged: SyncData): boolean {
-    const oldest = Math.min(...Object.values(merged.history).map((visit) => visit.lastVisit))
-    return Object.keys(merged.history).length >= MAX_SYNCED_HISTORY && (this.deps.history.find(url)?.lastVisit ?? 0) < oldest
+  /**
+   * The merge also drops the oldest visits to stay small; those stay on this device. The oldest
+   * kept visit is worked out once, not once per address (thousands of them, each scanning all).
+   */
+  private cappedOut(merged: SyncData): (url: string) => boolean {
+    const visits = Object.values(merged.history)
+    if (visits.length < MAX_SYNCED_HISTORY) return () => false
+    const oldest = visits.reduce((min, visit) => Math.min(min, visit.lastVisit), Infinity)
+    return (url) => (this.deps.history.find(url)?.lastVisit ?? 0) < oldest
   }
 }
 

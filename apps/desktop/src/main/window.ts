@@ -328,7 +328,12 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       const saved = kv.get(SPLIT_PAIRS_KEY)
       kv.set(SPLIT_PAIRS_KEY, withPairSplitRatio(saved && typeof saved === 'object' ? (saved as Record<string, number>) : {}, a, b, ratio))
     },
-    siteWorkspace: (url) => settings.get().siteWorkspaces[siteOf(url) ?? ''] ?? null,
+    // Own keys only: a site called `constructor` mustn't find something on the object's prototype.
+    siteWorkspace: (url) => {
+      const site = siteOf(url)
+      const map = settings.get().siteWorkspaces
+      return site && Object.hasOwn(map, site) ? (map[site] ?? null) : null
+    },
     onActivate: (tab) => {
       // A preview belongs to the page it was opened from.
       preview.close()
@@ -350,6 +355,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       }
     },
     onPageLoaded: (contents) => void privacy.applyCosmetics(contents),
+    // Only the fact goes in the log: crash entries never hold addresses.
+    onUnresponsive: () => core.services.reporter.record('page', 'unresponsive'),
     onDomReady: (contents) => {
       // A page can finish loading while scTerra quits, after the database has closed.
       // Every page, as a site can be darkened from the padlock with Force dark pages off; the rest is cheap.
@@ -364,7 +371,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     },
     // Only sites already bookmarked, so this keeps no record of browsing.
     onFavicon: (contents, pageUrl, iconUrl) => {
-      if (!isPrivate && !window.isDestroyed() && core.needsIcon(pageUrl)) void fetchIcon(contents.session, iconUrl).then((icon) => core.storeIcon(pageUrl, icon))
+      if (!isPrivate && !window.isDestroyed() && core.needsIcon(pageUrl)) void fetchIcon(contents.session, iconUrl).then((icon) => core.storeIcon(pageUrl, icon)).catch(() => undefined)
     },
     onFound: (result) => send('find:result', result),
     onFullscreen: (fullscreen) => {
@@ -410,7 +417,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         void vpn.turnOn().then(() => notify(`VPN on for ${next.name}`)).catch(() => notify(`Couldn't turn the VPN on for ${next.name}`))
       } else if (!next.vpn && previous?.vpn && vpnByWorkspace && vpn.summary().enabled) {
         vpnByWorkspace = false
-        void vpn.setEnabled(false).then(() => notify('VPN off'))
+        void vpn.setEnabled(false).then(() => notify('VPN off')).catch(() => notify('Couldn’t turn the VPN off'))
       }
     }
   }, core.savedWorkspaces())
@@ -1472,7 +1479,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       blocked: active.blockedCount,
       blockedHosts: tabs.blockedHostsOf(active.id).slice(0, SITE_POPUP.maxBlockedRows),
       blockedOpen: siteBlockedOpen && active.blockedCount > 0,
-      font: siteFontOf(current.siteCss[site] ?? ''),
+      font: siteFontOf(Object.hasOwn(current.siteCss, site) ? (current.siteCss[site] ?? '') : ''),
       ai: !aiStore.disabledHosts().includes(host),
       forgetOnClose: current.forgetOnClose.includes(site),
       forgetOnTabsClose: current.forgetOnTabsClose.includes(site),
@@ -1480,7 +1487,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       url,
       qrOpen: siteQrOpen,
       workspaces: tabs.workspaceList().length > 1 ? tabs.workspaceList().map(({ id, name }) => ({ id, name })) : [],
-      workspace: current.siteWorkspaces[site] ?? null,
+      workspace: Object.hasOwn(current.siteWorkspaces, site) ? (current.siteWorkspaces[site] ?? null) : null,
       content: [
         ...SITE_CONTENT_BLOCKS.map(({ id, label, blocked, allowed }) => {
           const locked = id === 'drm' && !current.protectedContent
@@ -1614,7 +1621,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       const font = action.slice('font:'.length)
       if (isSiteFont(font)) {
         const { siteCss } = settings.get()
-        const css = withSiteFont(siteCss[state.site] ?? '', font)
+        const css = withSiteFont(Object.hasOwn(siteCss, state.site) ? (siteCss[state.site] ?? '') : '', font)
         const { [state.site]: _old, ...others } = siteCss
         settings.set({ siteCss: css ? { ...others, [state.site]: css } : others })
       }
@@ -1897,7 +1904,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     const id = choice.startsWith('login:') ? choice.slice(6) : ''
     if (!passwords.unlocked || !passwords.matches(target.origin).some((login) => login.id === id)) return
     const { username, password } = passwords.find(id)
-    void fillLogin(target.contents, username, password).then((filled) => {
+    void fillLogin(target.contents, target.origin, username, password).then((filled) => {
       if (!filled) notify('No sign-in form on this page')
     })
   }
@@ -1918,7 +1925,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     }
     if (contents.isDestroyed() || pageOrigin(contents) !== origin || !passwords.unlocked) return
     const { username, password } = passwords.find(logins[0]!.id)
-    await fillLogin(contents, username, password, true)
+    await fillLogin(contents, origin, username, password, true)
   }
   const openPasswordMenu = (x = tabs.page.x + tabs.page.width - 240, y = tabs.page.y) => {
     const { available, exists, unlocked } = passwords.state()
@@ -1939,7 +1946,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       const current = tabs.active && tabs.contentsFor(tabs.active.id)
       if (!current || !origin || originOf(current.getURL()) !== origin) return notify('This page has changed, so nothing was filled')
       const { username, password } = passwords.find(id)
-      void fillLogin(current, username, password).then(async (filled) => {
+      void fillLogin(current, origin, username, password).then(async (filled) => {
         // Not in the page itself: a frame from the same site, such as a sign-in box.
         for (const { frame, origin: frameOrigin } of filled ? [] : loginFrames(current).filter((one) => one.origin === origin)) {
           if (await fillLoginInFrame(frame, frameOrigin, username, password)) return
@@ -1987,7 +1994,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
 
   const openVpnMenu = (x: number, y: number) => {
     const { enabled, connections, activeId, groups, pings } = vpn.state()
-    const pick = (id: string) => void vpn.select(id).then(() => (vpn.summary().enabled ? undefined : vpn.setEnabled(true)))
+    const pick = (id: string) => void vpn.select(id).then(() => (vpn.summary().enabled ? undefined : vpn.setEnabled(true))).catch(() => notify('Couldn’t switch the VPN'))
     const row = (connection: (typeof connections)[number]) => ({
       label: `${connection.name}${pings[connection.id] ? `  ${pings[connection.id]} ms` : pings[connection.id] === null ? '  not working' : ''}`,
       type: 'radio' as const,

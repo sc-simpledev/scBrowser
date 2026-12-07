@@ -305,7 +305,7 @@ async function addMockAi() {
   await ai.getByRole('combobox', { name: 'Chat model for Mock AI' }).selectOption('mock-model')
 }
 
-test('the chat’s start lists open tabs to ask about, Summarise sends one, and a starter fills the box', async () => {
+test('the chat’s start lists open tabs to ask about, Summarise sends one, and a topic’s starter fills the box', async () => {
   test.setTimeout(60_000)
   h = await launch()
   site = await serveSite({ '/recipe': titled('Lemon chicken', '<p>Roast it for an hour at a high heat.</p>') })
@@ -317,7 +317,9 @@ test('the chat’s start lists open tabs to ask about, Summarise sends one, and 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('What can I help with?')
   const tabs = page.getByRole('region', { name: 'Ask about a tab' })
   await expect(tabs).toContainText('Lemon chicken')
-  await page.getByRole('region', { name: 'Start with' }).getByRole('button', { name: 'Plan my week' }).click()
+  // The topics under the box open a few starters each, as in the Claude app.
+  await page.getByRole('group', { name: 'Ways to start' }).getByRole('button', { name: 'Plan' }).click()
+  await page.getByRole('region', { name: 'Plan' }).getByRole('button', { name: 'Plan my week' }).click()
   await expect(page.getByRole('textbox', { name: 'Message the assistant' })).toHaveValue(/^Help me plan my week/)
   await page.getByRole('textbox', { name: 'Message the assistant' }).fill('')
   mock!.queue.push('It is about roasting a chicken.')

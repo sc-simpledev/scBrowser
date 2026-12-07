@@ -49,8 +49,13 @@ function parsedArguments(text: string): unknown {
 }
 
 function anthropicMessages(messages: UpstreamMessage[]) {
-  return messages.map(({ role, content, toolCalls, toolResults }) => {
-    const said = content ? [{ type: 'text' as const, text: content }] : []
+  // A model can end a turn with nothing to say, and apps send that turn back. Claude refuses an
+  // empty (or blank) assistant turn anywhere but last, so one kept would fail every later request
+  // in that chat on every route; the user turns either side of it are simply read as one.
+  const sendable = messages.filter(({ role, content, toolCalls }) => role !== 'assistant' || content.trim() || toolCalls?.length)
+  return sendable.map(({ role, content, toolCalls, toolResults }) => {
+    // A blank text block beside a tool call is refused too.
+    const said = content.trim() ? [{ type: 'text' as const, text: content }] : []
     if (toolCalls?.length) return { role, content: [...said, ...toolCalls.map((call) => ({ type: 'tool_use' as const, id: call.id, name: call.name, input: parsedArguments(call.arguments) }))] }
     if (toolResults?.length) return { role, content: [...toolResults.map((result) => ({ type: 'tool_result' as const, tool_use_id: result.id, content: result.content })), ...said] }
     return { role, content }
@@ -97,6 +102,21 @@ function anthropicUpstream(route: Route): Upstream {
 interface OpenAiChunk {
   choices?: { delta?: { content?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] }; finish_reason?: string | null }[]
   usage?: { prompt_tokens?: number; completion_tokens?: number } | null
+  error?: unknown
+}
+
+/** The stream's lines, including a last one with no newline after it (it may carry the usage). */
+async function* streamLines(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for await (const bytes of body) {
+    buffer += decoder.decode(bytes, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    yield* lines
+  }
+  buffer += decoder.decode()
+  if (buffer) yield buffer
 }
 
 /** For any provider that speaks the OpenAI chat format. */
@@ -124,31 +144,33 @@ function openAiUpstream(route: Route, fetchImpl: typeof fetch): Upstream {
       let outputTokens = 0
       let stopReason: string | null = null
       const calls = new Map<number, UpstreamToolCall>()
-      let buffer = ''
-      const decoder = new TextDecoder()
-      for await (const bytes of response.body) {
-        buffer += decoder.decode(bytes, { stream: true })
-        const lines = buffer.split('\n')
-        buffer = lines.pop() ?? ''
-        for (const line of lines) {
-          const data = line.trim().replace(/^data:\s*/, '')
-          if (!line.startsWith('data:') || data === '[DONE]') continue
-          const chunk = JSON.parse(data) as OpenAiChunk
-          const choice = chunk.choices?.[0]
-          if (choice?.delta?.content) yield { type: 'text', text: choice.delta.content }
-          for (const part of choice?.delta?.tool_calls ?? []) {
-            const index = part.index ?? calls.size
-            const call = calls.get(index) ?? { id: '', name: '', arguments: '' }
-            call.id ||= part.id ?? ''
-            call.name ||= part.function?.name ?? ''
-            call.arguments += part.function?.arguments ?? ''
-            calls.set(index, call)
-          }
-          if (choice?.finish_reason) stopReason = choice.finish_reason
-          if (chunk.usage) {
-            inputTokens = chunk.usage.prompt_tokens ?? 0
-            outputTokens = chunk.usage.completion_tokens ?? 0
-          }
+      for await (const line of streamLines(response.body)) {
+        const data = line.trim().replace(/^data:\s*/, '')
+        if (!line.startsWith('data:') || data === '[DONE]') continue
+        let chunk: OpenAiChunk
+        try {
+          chunk = JSON.parse(data) as OpenAiChunk
+        } catch {
+          // One garbled line (a gateway's keep-alive, a proxy's cut) shouldn't end a reply that's otherwise fine.
+          continue
+        }
+        // Gateways report a failure part-way through as a chunk of its own. Ending quietly would look
+        // like a finished, empty reply; throwing lets the router try another route if nothing was sent yet.
+        if (chunk.error) throw new Error(`Route ${route.id} sent an error in its stream`)
+        const choice = chunk.choices?.[0]
+        if (choice?.delta?.content) yield { type: 'text', text: choice.delta.content }
+        for (const part of choice?.delta?.tool_calls ?? []) {
+          const index = part.index ?? calls.size
+          const call = calls.get(index) ?? { id: '', name: '', arguments: '' }
+          call.id ||= part.id ?? ''
+          call.name ||= part.function?.name ?? ''
+          call.arguments += part.function?.arguments ?? ''
+          calls.set(index, call)
+        }
+        if (choice?.finish_reason) stopReason = choice.finish_reason
+        if (chunk.usage) {
+          inputTokens = chunk.usage.prompt_tokens ?? 0
+          outputTokens = chunk.usage.completion_tokens ?? 0
         }
       }
       for (const [index, call] of calls) if (call.name) yield { type: 'tool', call: { ...call, id: call.id || `call_${index}` } }

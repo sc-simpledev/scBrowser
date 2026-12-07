@@ -218,6 +218,31 @@ describe('budgets, notes and the language server tool', () => {
     expect(seen.at(-1)).toContain('a.ts:1:14: export const one = 1')
   })
 
+  it('asks before starting a language server that is a program in the project, and remembers "always" for the project', async () => {
+    const asked: string[] = []
+    const lsp = { available: () => ['.ts'], run: async () => (asked.push('run'), 'a.ts:1:14: export const one = 1'), problems: async () => (asked.push('problems'), ''), ownProgram: () => true }
+    const call = tool({ tool: 'lsp', action: 'definition', path: 'a.ts', line: 1, column: 14 })
+    // Turned down: nothing starts, even for a tool that only looks, in plan mode.
+    let replies = [call, 'Searched instead.']
+    const approvals: string[] = []
+    const coder = new Coder({ chat: async () => replies.shift() ?? 'Done.', lsp })
+    await coder.run('s', root, 'where is one?', 'plan', (event) => event.type === 'approval' && (approvals.push(event.summary), coder.answer(event.id, 'deny')))
+    expect(approvals).toEqual(["Start this project's language server?"])
+    expect(asked).toEqual([])
+    // Nor after an edit, once declined in this session.
+    replies = [tool({ tool: 'write', path: 'b.ts', content: 'export const b = 1\n' }), 'Wrote it.']
+    await coder.run('s', root, 'write b', 'edits', (event) => event.type === 'approval' && coder.answer(event.id, 'deny'))
+    expect(asked).toEqual([])
+    // Allowed for good, a new session doesn't ask again.
+    replies = [call, 'Found it.']
+    await coder.run('t', root, 'where is one?', 'plan', (event) => event.type === 'approval' && coder.answer(event.id, 'always'))
+    replies = [call, 'Found it again.']
+    approvals.length = 0
+    await coder.run('u', root, 'where is one?', 'plan', (event) => event.type === 'approval' && (approvals.push(event.summary), coder.answer(event.id, 'deny')))
+    expect(approvals).toEqual([])
+    expect(asked).toEqual(['run', 'run'])
+  })
+
   it.skipIf(posixOnly)('speaks to a real language server process', async () => {
     // A tiny stand-in server that answers initialize and definition the way the protocol says.
     const bin = join(root, 'node_modules', '.bin')
@@ -245,7 +270,41 @@ process.stdin.on('data', (chunk) => {
     const lsp = new CoderLsp()
     try {
       expect(lsp.available(root)).toContain('.ts')
+      // The project's own copy, which is the project's code running.
+      expect(lsp.ownProgram(root, 'a.ts')).toBe(true)
+      expect(lsp.ownProgram(root, 'a.py')).toBe(false)
       expect(await lsp.run(root, 'definition', 'a.ts', 1, 14)).toBe('a.ts:1:14: export const one = 1')
+      expect(await lsp.run(root, 'hover', 'a.ts', 1, 14)).toBe('const one: 1')
+    } finally {
+      lsp.dispose()
+    }
+  })
+
+  it.skipIf(posixOnly)('reads on past a header with no length, rather than stalling every answer after it', async () => {
+    const bin = join(root, 'node_modules', '.bin')
+    await mkdir(bin, { recursive: true })
+    const server = join(bin, 'typescript-language-server')
+    // Each answer comes after a stray header block that has no Content-Length.
+    await writeFile(
+      server,
+      `#!/usr/bin/env node
+let buffer = Buffer.alloc(0)
+const send = (message) => { const body = Buffer.from(JSON.stringify({ jsonrpc: '2.0', ...message })); process.stdout.write('X-Stray: 1\\r\\n\\r\\nContent-Length: ' + body.length + '\\r\\n\\r\\n'); process.stdout.write(body) }
+process.stdin.on('data', (chunk) => {
+  buffer = Buffer.concat([buffer, chunk])
+  for (;;) {
+    const end = buffer.indexOf('\\r\\n\\r\\n'); if (end === -1) return
+    const length = Number(/Content-Length: (\\d+)/.exec(buffer.subarray(0, end).toString())[1]); if (buffer.length < end + 4 + length) return
+    const message = JSON.parse(buffer.subarray(end + 4, end + 4 + length).toString()); buffer = buffer.subarray(end + 4 + length)
+    if (message.method === 'initialize') send({ id: message.id, result: { capabilities: {} } })
+    if (message.method === 'textDocument/hover') send({ id: message.id, result: { contents: 'const one: 1' } })
+  }
+})
+`
+    )
+    await chmod(server, 0o755)
+    const lsp = new CoderLsp()
+    try {
       expect(await lsp.run(root, 'hover', 'a.ts', 1, 14)).toBe('const one: 1')
     } finally {
       lsp.dispose()

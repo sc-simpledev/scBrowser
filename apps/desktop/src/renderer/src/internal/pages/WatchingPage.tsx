@@ -5,10 +5,10 @@ import { intervalLabel, wordChanges, WATCH_INTERVALS, type PageWatch, type Watch
 import { api } from '../api'
 import { PageActions } from '../PageHeader'
 import { EmptyState } from '../EmptyState'
+import { siteLabel } from '../../shared/urls'
 
 type Watch = Omit<PageWatch, 'lastText'>
 
-const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host.replace(/^www\./, '') : url)
 const when = (time: number) => {
   const minutes = Math.round((Date.now() - time) / 60_000)
   if (minutes < 1) return 'just now'
@@ -149,11 +149,11 @@ function WatchCard({ watch, reload, focused = false }: { watch: Watch; reload: (
           <div className="flex items-center gap-2">
             {watch.unseen && <span aria-label="Changed" className="size-1.5 shrink-0 rounded-full bg-accent" />}
             <a href={watch.url} className="truncate font-medium" onClick={() => void api().invoke('watch:seen', watch.id)}>
-              {watch.title || hostOf(watch.url)}
+              {watch.title || siteLabel(watch.url)}
             </a>
           </div>
           <div className="truncate text-xs text-text-faint">
-            {hostOf(watch.url)}
+            {siteLabel(watch.url)}
             {watch.selector && ' · one part of the page'}
             {' · '}
             {watch.changedAt ? `Changed ${when(watch.changedAt)}` : 'No changes yet'}

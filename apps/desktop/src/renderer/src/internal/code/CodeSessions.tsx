@@ -1,8 +1,9 @@
-import { Archive, ArchiveRestore, ChevronRight, LayoutGrid, Pencil, Pin, PinOff, Plus, Search, Settings, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Archive, ArchiveRestore, ChevronRight, LayoutGrid, Pencil, Pin, PinOff, Search, Settings, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cx, IconButton } from '@scbrowser/ui'
 import { isCodeChat, type ChatSummary } from '@scbrowser/shared'
 import { api } from '../api'
+import { NewRow } from '../pages/AssistantParts'
 
 const folderName = (path: string | undefined) => (path ? (path.split(/[\\/]/).filter(Boolean).at(-1) ?? path) : 'No folder')
 
@@ -114,7 +115,7 @@ function SessionRow({ chat, current, running, waiting, onFlag, onDelete }: { cha
  * Terra Code's sessions, as in Claude's Code tab: grouped by project, the ones that are working or
  * waiting for an answer marked, with search, pinning and an archive for ones done with.
  */
-export function CodeSessions({ chats, current, onDelete, onChanged, onBoard }: { chats: ChatSummary[]; current: string | null; onDelete: (id: string) => void; onChanged: () => void; /** Shows every session as a board. */ onBoard?: () => void }) {
+export function CodeSessions({ chats, current, onDelete, onChanged, onBoard, head }: { chats: ChatSummary[]; current: string | null; onDelete: (id: string) => void; onChanged: () => void; /** Shows every session as a board. */ onBoard?: () => void; /** The mode switch and the fold button, at the very top. */ head?: ReactNode }) {
   const { running, waiting } = useActivity()
   const [query, setQuery] = useState('')
   const [showArchived, setShowArchived] = useState(false)
@@ -145,13 +146,12 @@ export function CodeSessions({ chats, current, onDelete, onChanged, onBoard }: {
     })
 
   return (
-    <div className="flex w-60 shrink-0 flex-col gap-2 border-r border-border bg-bg p-3 text-sm">
-      <nav aria-label="Saved chats" className="flex min-h-0 flex-1 flex-col gap-2">
-        <div className="flex flex-col gap-0.5">
-          <button type="button" onClick={() => (location.href = 'sc://assistant/?mode=code')} className="flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-text transition-colors hover:bg-surface-hover">
-            <Plus aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-text-muted" />
-            New session
-          </button>
+    <div className="flex w-64 shrink-0 flex-col border-r border-border bg-bg text-sm">
+      {head}
+      <nav aria-label="Saved chats" className={cx('flex min-h-0 flex-1 flex-col gap-2 px-2.5', !head && 'pt-2.5')}>
+        <div className="flex flex-col gap-px">
+          <NewRow label="New session" onClick={() => (location.href = 'sc://assistant/?mode=code')} />
+          <span aria-hidden className="h-1.5" />
           <label className="flex h-8 items-center gap-2.5 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover focus-within:bg-surface-hover">
             <Search aria-hidden size={14} strokeWidth={1.75} className="shrink-0" />
             <input aria-label="Search sessions" value={query} placeholder="Search sessions" onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted" />
@@ -164,16 +164,16 @@ export function CodeSessions({ chats, current, onDelete, onChanged, onBoard }: {
           )}
         </div>
         <div className="sc-scroll-quiet flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-          {sessions.length === 0 && <p className="px-2 py-1.5 text-xs text-text-faint">{query ? 'No sessions match.' : 'Your Terra Code sessions will appear here.'}</p>}
+          {sessions.length === 0 && <p className="px-2 py-1.5 text-xs leading-relaxed text-text-faint">{query ? 'No sessions match.' : 'Your Terra Code sessions will appear here.'}</p>}
           {pinned.length > 0 && (
             <section aria-label="Pinned">
-              <h3 className="px-2 pb-1 text-2xs font-medium text-text-faint">Pinned</h3>
+              <h3 className="px-2 pt-2 pb-1 text-xs font-medium text-text-faint">Pinned</h3>
               <ul className="flex flex-col gap-px">{pinned.map(row)}</ul>
             </section>
           )}
           {groups.map(([folder, list]) => (
             <section key={folder} aria-label={folderName(folder)}>
-              <button type="button" aria-expanded={!folded.has(folder)} onClick={() => toggleGroup(folder)} title={folder || undefined} className="flex w-full items-center gap-1 px-2 pb-1 text-left text-2xs font-medium text-text-faint hover:text-text-muted">
+              <button type="button" aria-expanded={!folded.has(folder)} onClick={() => toggleGroup(folder)} title={folder || undefined} className="flex w-full items-center gap-1 px-2 pt-2 pb-1 text-left text-xs font-medium text-text-faint hover:text-text-muted">
                 <ChevronRight aria-hidden size={10} strokeWidth={2} className={cx('shrink-0 transition-transform', !folded.has(folder) && 'rotate-90')} />
                 <span className="min-w-0 flex-1 truncate">{folderName(folder)}</span>
                 {list.some((chat) => waiting.has(chat.id) || running.has(chat.id)) && folded.has(folder) && <span aria-hidden className="size-1.5 rounded-full bg-accent" />}
@@ -183,7 +183,7 @@ export function CodeSessions({ chats, current, onDelete, onChanged, onBoard }: {
           ))}
           {archived.length > 0 && (
             <section aria-label="Archived">
-              <button type="button" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)} className="flex w-full items-center gap-1 px-2 pb-1 text-left text-2xs font-medium text-text-faint hover:text-text-muted">
+              <button type="button" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)} className="flex w-full items-center gap-1 px-2 pt-2 pb-1 text-left text-xs font-medium text-text-faint hover:text-text-muted">
                 <ChevronRight aria-hidden size={10} strokeWidth={2} className={cx('shrink-0 transition-transform', showArchived && 'rotate-90')} />
                 Archived
                 <span className="tabular-nums">{archived.length}</span>
@@ -193,10 +193,12 @@ export function CodeSessions({ chats, current, onDelete, onChanged, onBoard }: {
           )}
         </div>
       </nav>
-      <a href="sc://settings/" className="flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-        <Settings aria-hidden size={14} strokeWidth={1.75} />
-        Settings
-      </a>
+      <div className="flex shrink-0 border-t border-border px-2.5 py-2">
+        <a href="sc://settings/" className="flex h-8 items-center gap-2.5 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
+          <Settings aria-hidden size={15} strokeWidth={1.75} />
+          Settings
+        </a>
+      </div>
     </div>
   )
 }

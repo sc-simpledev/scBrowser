@@ -30,6 +30,7 @@ import { TabSearch } from './TabSearch'
 import { WorkspaceEditor } from './WorkspaceEditor'
 import { SiteControls } from './SiteControls'
 import { LinkPreviewCard } from './LinkPreviewCard'
+import { ContextMenu } from './ContextMenu'
 
 type Payload = OverlayEvents['overlay:state']
 
@@ -48,7 +49,7 @@ export function OverlayApp() {
     return () => window.removeEventListener('pointermove', clear)
   }, [])
 
-  const { omnibox, tooltip, permission, palette, tabSearch, appLink, extensionsPopup, extensionFrame, accent, performance, toast, bookmarkEditor, auth, passwordPrompt, passwordSuggest, cleanup, workspaceEditor, linkPreview, siteControls, downloads } = state
+  const { omnibox, tooltip, permission, palette, tabSearch, appLink, extensionsPopup, extensionFrame, accent, performance, toast, bookmarkEditor, auth, passwordPrompt, passwordSuggest, cleanup, workspaceEditor, linkPreview, siteControls, downloads, menu } = state
 
   useEffect(() => {
     document.documentElement.dataset.accent = accent
@@ -114,7 +115,7 @@ export function OverlayApp() {
       {cleanup && <CleanupPopup cleanup={cleanup} x={cleanup.x - origin.x} y={cleanup.y - origin.y} />}
       {siteControls && <SiteControls state={siteControls} x={siteControls.x - origin.x} y={siteControls.y - origin.y} />}
       {workspaceEditor && <WorkspaceEditor key={workspaceEditor.id ?? 'new'} editor={workspaceEditor} x={workspaceEditor.x - origin.x} y={workspaceEditor.y - origin.y} />}
-      {tooltip && (tooltip.detail || tooltip.wrap || tooltip.placement === 'right') ? (
+      {menu ? null : tooltip && (tooltip.detail || tooltip.wrap || tooltip.placement === 'right') ? (
         <TooltipCard key={`${tooltip.label}:${tooltip.anchor.x}:${tooltip.anchor.y}`} tooltip={tooltip} origin={origin} />
       ) : tooltip && (
         <PlacedTooltip
@@ -125,6 +126,7 @@ export function OverlayApp() {
           shortcut={tooltip.shortcut}
         />
       )}
+      {menu && <ContextMenu key={menu.key} menu={menu} origin={origin} />}
     </>
   )
 }

@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
-import { extname, relative, resolve } from 'node:path'
+import { extname, isAbsolute, relative, resolve } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { commandEnv, findProgram, ToolError } from './coderTools'
 
@@ -81,7 +81,13 @@ class Server {
       const end = this.buffer.indexOf('\r\n\r\n')
       if (end === -1) return
       const length = Number(/Content-Length: *(\d+)/i.exec(this.buffer.subarray(0, end).toString('ascii'))?.[1] ?? NaN)
-      if (!Number.isFinite(length) || this.buffer.length < end + 4 + length) return
+      if (!Number.isFinite(length)) {
+        // A header without a length can never be read past: drop it, or every answer after it
+        // would wait here until its request timed out.
+        this.buffer = this.buffer.subarray(end + 4)
+        continue
+      }
+      if (this.buffer.length < end + 4 + length) return
       const body = this.buffer.subarray(end + 4, end + 4 + length).toString('utf8')
       this.buffer = this.buffer.subarray(end + 4 + length)
       let message: { id?: number; method?: string; params?: { uri?: string; diagnostics?: Diagnostic[] }; result?: unknown; error?: { message?: string } }
@@ -208,6 +214,14 @@ export class CoderLsp {
   /** The kinds of file this project has a server for, by extension, such as ['.ts', '.tsx'] . */
   available(root: string): string[] {
     return KINDS.filter((kind) => kind.programs.some((program) => findProgram(program.name, root))).flatMap((kind) => kind.extensions)
+  }
+
+  /** Whether the server for this file would be a program inside the project, such as its node_modules/.bin, rather than one the person installed. */
+  ownProgram(root: string, file: string): boolean {
+    const kind = KINDS.find((candidate) => candidate.extensions.includes(extname(file).toLowerCase()))
+    const path = kind?.programs.map((program) => findProgram(program.name, root)).find(Boolean)
+    const where = path ? relative(root, path) : '..'
+    return !where.startsWith('..') && !isAbsolute(where)
   }
 
   private server(root: string, file: string): Server {

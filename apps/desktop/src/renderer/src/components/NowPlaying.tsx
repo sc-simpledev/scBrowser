@@ -5,8 +5,8 @@ import { nowPlayingTab, PAUSED_SHOWN_MS, type TabState } from '@scbrowser/shared
 import { useApp } from '../state/app'
 import { useTabs } from '../state/tabs'
 import { Favicon } from './Favicon'
+import { siteLabel } from '../shared/urls'
 
-const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host.replace(/^www\./, '') : url)
 
 /** The tab Now playing is about: sound or video in a tab that isn't on screen. */
 function useNowPlaying(): TabState | null {
@@ -43,7 +43,7 @@ export function NowPlaying({ variant }: { variant: 'sidebar' | 'rail' | 'toolbar
   const compact = useApp((s) => s.compact)
   if (!tab) return null
   const playing = tab.media === 'playing'
-  const title = tab.title || hostOf(tab.url)
+  const title = tab.title || siteLabel(tab.url)
   const toggleLabel = `${playing ? 'Pause' : 'Play'} ${title}`
   const PlayPause = playing ? Pause : Play
 
@@ -77,7 +77,7 @@ export function NowPlaying({ variant }: { variant: 'sidebar' | 'rail' | 'toolbar
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-xs font-medium">{title}</span>
           <span className="truncate text-2xs text-text-faint">
-            {playing ? 'Playing' : 'Paused'} · {hostOf(tab.url)}
+            {playing ? 'Playing' : 'Paused'} · {siteLabel(tab.url)}
             {tab.mediaSpeed ? ` · ${tab.mediaSpeed}×` : ''}
           </span>
         </span>

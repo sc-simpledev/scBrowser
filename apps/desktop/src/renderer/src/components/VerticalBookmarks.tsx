@@ -1,9 +1,11 @@
 import { ChevronRight, Folder, FolderOpen, Globe } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { isNewTabUrl, type Bookmark, type BookmarkGroup } from '@scbrowser/shared'
 import { cx } from '@scbrowser/ui'
 import { useApp } from '../state/app'
 import { useActiveTab } from '../state/tabs'
+
+const FOLD_KEY = 'scb-side-bookmarks-folded'
 
 const byPosition = <T extends { position: number }>(items: T[]) => [...items].sort((a, b) => a.position - b.position)
 
@@ -30,8 +32,8 @@ function Tile({ bookmark, tabId, active }: { bookmark: Bookmark; tabId: number |
       onAuxClick={(e) => e.button === 1 && void window.scb.invoke('tabs:open-in-background', bookmark.url)}
       onContextMenu={() => void window.scb.invoke('bookmarks:context-menu', bookmark.id)}
       className={cx(
-        'grid h-10 min-w-0 place-items-center rounded-md border transition-colors',
-        active ? 'border-border-strong bg-surface-hover' : 'border-border bg-surface hover:bg-surface-hover'
+        'grid h-10 min-w-0 place-items-center rounded-lg transition-[background-color,box-shadow]',
+        active ? 'sc-frost' : 'bg-[var(--sc-frost-soft)] shadow-[0_0_0_1px_var(--sc-frost-edge)] hover:bg-[var(--sc-frost)]'
       )}
     >
       <Icon bookmark={bookmark} size={16} />
@@ -117,6 +119,17 @@ export function VerticalBookmarks({ rail = false, alone = false }: { rail?: bool
   const folders = byPosition(groups.filter((group) => group.parentId === null))
   const host = (url: string) => (URL.canParse(url) ? new URL(url).host : url)
   const activeHost = tab ? host(tab.url) : ''
+  // Folded or not is this window's own choice, kept for next time.
+  const [folded, setFoldedState] = useState(() => localStorage.getItem(FOLD_KEY) === '1')
+  const setFolded = (next: boolean) => {
+    setFoldedState(next)
+    localStorage.setItem(FOLD_KEY, next ? '1' : '0')
+  }
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => event.key === FOLD_KEY && setFoldedState(event.newValue === '1')
+    addEventListener('storage', onStorage)
+    return () => removeEventListener('storage', onStorage)
+  }, [])
 
   if (rail) {
     if (loose.length === 0) return null
@@ -139,18 +152,26 @@ export function VerticalBookmarks({ rail = false, alone = false }: { rail?: bool
   }
 
   return (
-    <nav aria-label="Bookmarks" className={cx('sc-scroll-quiet flex flex-col gap-1 overflow-y-auto', alone ? 'min-h-0 flex-1' : 'max-h-[45%] shrink-0 border-b border-border pb-1.5')}>
-      {bookmarks.length === 0 && groups.length === 0 && <p className="px-2 py-1 text-xs text-text-faint">Press Ctrl D to bookmark a page</p>}
-      {loose.length > 0 && (
-        <div className="grid shrink-0 grid-cols-4 gap-1.5 p-0.5">
+    <nav aria-label="Bookmarks" className={cx('sc-scroll-quiet flex flex-col gap-1 overflow-y-auto', alone ? 'min-h-0 flex-1' : 'max-h-[45%] shrink-0 border-b border-border pb-2')}>
+      {/* A heading that folds the section away, so bookmarks don't push the tabs down when they aren't wanted. */}
+      {!alone && (
+        <button type="button" aria-expanded={!folded} onClick={() => setFolded(!folded)} className="group flex h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-left text-xs font-medium text-text-faint transition-colors hover:text-text-muted">
+          <span className="min-w-0 flex-1 truncate">Bookmarks</span>
+          <ChevronRight aria-hidden size={12} strokeWidth={1.75} className={cx('shrink-0 opacity-0 transition-[transform,opacity] duration-(--sc-duration-fast) group-hover:opacity-100 group-focus-visible:opacity-100', !folded && 'rotate-90')} />
+        </button>
+      )}
+      {!folded && bookmarks.length === 0 && groups.length === 0 && <p className="px-2 py-1 text-xs text-text-faint">Press Ctrl D to bookmark a page</p>}
+      {!folded && loose.length > 0 && (
+        <div className="grid shrink-0 grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5 p-0.5">
           {loose.map((bookmark) => (
             <Tile key={bookmark.id} bookmark={bookmark} tabId={tab?.id} active={host(bookmark.url) === activeHost} />
           ))}
         </div>
       )}
-      {folders.map((group) => (
-        <FolderRow key={group.id} group={group} depth={0} groups={groups} bookmarks={bookmarks} tabId={tab?.id} />
-      ))}
+      {!folded &&
+        folders.map((group) => (
+          <FolderRow key={group.id} group={group} depth={0} groups={groups} bookmarks={bookmarks} tabId={tab?.id} />
+        ))}
     </nav>
   )
 }

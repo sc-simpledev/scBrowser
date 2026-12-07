@@ -354,10 +354,15 @@ export class PasswordVault {
     return this.leakStatus()
   }
 
-  /** Only logins for this exact site, so a lookalike or a subdomain never matches. */
+  /**
+   * Only logins for this exact site, so a lookalike or a subdomain never matches. Asked as pages load,
+   * so it doesn't count as use: otherwise browsing alone would keep the vault from ever locking itself.
+   * Filling, which reads the password, does.
+   */
   matches(origin: string): PasswordSummary[] {
     const site = sameSite(origin)
-    const logins = this.touch().logins
+    if (!this.contents) throw new Error('Unlock your passwords first.')
+    const logins = this.contents.logins
     const exact = logins.filter((login) => login.origin === origin)
     // `www.` and the bare name are one site, which matters for logins imported from other browsers.
     return [...exact, ...logins.filter((login) => login.origin !== origin && sameSite(login.origin) === site && !exact.some((other) => other.username === login.username))].map(summary)

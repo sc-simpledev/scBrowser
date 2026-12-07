@@ -241,7 +241,7 @@ function QuizMode({ cards, memory, progress, onClose }: { cards: QuizCard[]; mem
         {card ? (
           <>
             <div className="flex w-full max-w-140 flex-col gap-4 rounded-lg border border-border bg-surface px-7 py-8 shadow-1">
-              <div className="flex items-center gap-2 text-2xs font-medium tracking-wide text-link uppercase">
+              <div className="flex items-center gap-2 text-xs font-medium text-link">
                 Question
                 {progress[cardKey(card.question)] && isDue(progress[cardKey(card.question)], now) && <span className="rounded-sm bg-accent-soft px-1.5 py-0.5 tracking-normal normal-case">Due for review</span>}
               </div>
@@ -249,7 +249,7 @@ function QuizMode({ cards, memory, progress, onClose }: { cards: QuizCard[]; mem
               {shown && (
                 <>
                   <div className="border-t border-dashed border-border" />
-                  <div className="text-2xs font-medium tracking-wide text-text-faint uppercase">Answer</div>
+                  <div className="text-xs font-medium text-text-faint">Answer</div>
                   <p className="text-text-muted">{card.answer}</p>
                 </>
               )}

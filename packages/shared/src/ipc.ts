@@ -1,3 +1,4 @@
+import type { AdminRights } from './admin'
 import type { MemoryNote } from './memory'
 import type { AiState, AiStatus, AssistantMessage, AssistantEvent, AssistantPrompt, AssistantRequest, ChatSummary, ModelRef, ModelRole, ProviderProtocol, SavedChat, SavedTurn, Skill } from './ai'
 import type { ExtensionInfo, ExtensionPanelState, ExtensionSummary, ImportResult, ImportSource } from './containers'
@@ -45,6 +46,8 @@ export interface ChromeCommands {
   'tabs:back': (id: TabId) => void
   'tabs:forward': (id: TabId) => void
   'tabs:reload': (id: TabId) => void
+  /** Starts a stuck page again in a new process, keeping its place and history. */
+  'tabs:restart': (id: TabId) => void
   'tabs:stop': (id: TabId) => void
   'tabs:snapshot': () => TabsSnapshot
   'layout:page-rect': (rect: PageRect) => void
@@ -308,6 +311,8 @@ export interface OverlayCommands {
   'overlay:site-action': (action: SiteAction) => void
   'overlay:site-close': () => void
   'overlay:tooltip-clear': () => void
+  /** A row of the menu drawn in place of the system's, or null when it closed without one. */
+  'overlay:menu-pick': (key: number, id: number | null) => void
   /** The toast's button, such as Reopen after closing a tab. */
   'overlay:toast-action': () => void
   /** The buttons on a link preview, or a click on the page behind it. */
@@ -331,6 +336,7 @@ export const COMMAND_CHANNELS = [
   'tabs:back',
   'tabs:forward',
   'tabs:reload',
+  'tabs:restart',
   'tabs:stop',
   'tabs:snapshot',
   'layout:page-rect',
@@ -492,7 +498,7 @@ export const EVENT_CHANNELS = [
   'overlay:clear-tooltip'
 ] as const satisfies readonly EventChannel[]
 
-export const OVERLAY_COMMAND_CHANNELS = ['overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action'] as const satisfies readonly (keyof OverlayCommands)[]
+export const OVERLAY_COMMAND_CHANNELS = ['overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]
 export const OVERLAY_EVENT_CHANNELS = ['overlay:state'] as const satisfies readonly (keyof OverlayEvents)[]
 
 /** A typed `invoke`/`on` pair over a set of command and event channels. */
@@ -737,6 +743,10 @@ export interface InternalCommands {
   /** The release before this one, if there is one to go back to. */
   'updates:previous': () => string | null
   'updates:rollback': (version: string) => UpdateState
+  /** Remember admin rights (Linux): whether it's on. */
+  'admin:state': () => AdminRights
+  /** Turns it on (asking for the password once) or off. */
+  'admin:set': (on: boolean) => AdminRights
   /** Watched pages, without the text kept to compare against. */
   'watch:list': () => Omit<PageWatch, 'lastText'>[]
   'watch:check': (id: string) => void
@@ -1201,6 +1211,8 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'updates:seen',
   'updates:previous',
   'updates:rollback',
+  'admin:state',
+  'admin:set',
   'welcome:finish',
   'welcome:replay',
   'watch:list',

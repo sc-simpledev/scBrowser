@@ -101,6 +101,8 @@ interface TabManagerOptions {
   onTitle: (url: string, title: string) => void
   onFavicon: (contents: WebContents, pageUrl: string, iconUrl: string) => void
   onPageLoaded: (contents: WebContents) => void
+  /** A page stopped answering, which is noted in the crash log so a freeze can be told from a slow site. */
+  onUnresponsive?: (url: string) => void
   /** As soon as the page's document is ready, before its pictures have loaded. */
   onDomReady?: (contents: WebContents) => void
   onFound: (result: { active: number; total: number }) => void
@@ -150,6 +152,10 @@ const MAX_PREVIEWS = 150
 const ACTIVATING_INPUT = new Set(['mouseDown', 'mouseUp', 'rawKeyDown', 'keyDown', 'char', 'touchStart', 'touchEnd', 'gestureTap', 'gestureTapDown'])
 
 const PAGE_RADIUS = 0
+/** How long a page has to answer before Reload takes it for stuck and starts it again. */
+const ALIVE_MS = 2000
+/** An isolated world of its own for asking a page whether it's alive, which the page can't touch. */
+const ALIVE_WORLD = 1999
 /** Developer tools never squeeze the page below this, and have the same limit themselves. */
 const MIN_DOCKED = 240
 /** Unique across windows, as things like the assistant find tabs by id alone. */
@@ -214,6 +220,21 @@ export function unloadPage(contents: WebContents): void {
 /** Resolves once every page being put away (in this session, if one is given) has run its unload handlers, or run out of time. */
 export function pagesUnloaded(target?: Session): Promise<void> {
   return Promise.all([...unloading].filter(([, from]) => !target || from === target).map(([done]) => done)).then(() => undefined)
+}
+
+/** Whether the page's process answers within `ALIVE_MS`. A page still being made counts as alive. */
+export function isAlive(contents: WebContents, wait = ALIVE_MS): Promise<boolean> {
+  if (contents.isDestroyed() || contents.isCrashed()) return Promise.resolve(false)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), wait)
+  })
+  const answer = contents
+    .executeJavaScriptInIsolatedWorld(ALIVE_WORLD, [{ code: '1' }])
+    .then(() => true)
+    // Refused (a page between documents, say) isn't the same as stuck.
+    .catch(() => true)
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer))
 }
 
 export class TabManager {
@@ -316,8 +337,9 @@ export class TabManager {
   /** The workspace's tabs join the first one, so nothing disappears with it. */
   removeWorkspace(id: string): void {
     if (id === DEFAULT_WORKSPACE.id) return
-    if (this.workspaceId === id) this.switchWorkspace(DEFAULT_WORKSPACE.id)
+    // Its tabs move first, so switching finds them there rather than opening a new tab in an empty first workspace.
     for (const tab of this.tabs.values()) if (tab.state.workspace === id) tab.state.workspace = DEFAULT_WORKSPACE.id
+    if (this.workspaceId === id) this.switchWorkspace(DEFAULT_WORKSPACE.id)
     this.workspaces = this.workspaces.filter((w) => w.id !== id)
     this.emitChange()
   }
@@ -1154,18 +1176,55 @@ export class TabManager {
 
   reload(id: TabId, ignoreCache = false): void {
     // A sleeping tab has nothing to reload, so its menu's Reload wakes it instead.
-    const sleeping = this.tabs.get(id)
-    if (sleeping && !sleeping.view) {
-      this.wake(sleeping)
+    const tab = this.tabs.get(id)
+    if (tab && !tab.view) {
+      this.wake(tab)
       this.emitChange()
       return
     }
+    // A stuck page can't reload itself: its process is busy, so it's started again, as closing it and opening it again would.
+    if (tab?.state.unresponsive) return this.restart(id, true)
     this.personNavigated(id)
     const contents = this.contents(id)
-    const url = contents?.getURL() ?? ''
-    if (url.startsWith(ERROR_PAGE_URL)) void contents?.loadURL(effectiveUrl(url)).catch(() => undefined)
-    else if (ignoreCache) contents?.reloadIgnoringCache()
-    else contents?.reload()
+    if (!contents) return
+    const url = contents.getURL()
+    if (url.startsWith(ERROR_PAGE_URL)) return void contents.loadURL(effectiveUrl(url)).catch(() => undefined)
+    const again = () => (ignoreCache ? contents.reloadIgnoringCache() : contents.reload())
+    // Chromium only calls a page stuck once it ignores a click for a while, and never while it shows
+    // an alert, so Reload asks the page first. One that doesn't answer is started again instead.
+    void isAlive(contents).then((alive) => {
+      if (contents.isDestroyed() || this.contents(id) !== contents) return
+      if (alive) again()
+      else this.restart(id, true)
+    })
+  }
+
+  /**
+   * Starts a tab's page again in a new view and process, keeping where it was and its history: what
+   * closing a stuck tab and opening it again does, without losing its place. `stuck` (the page
+   * stopped answering) also ends its process, which won't let go of the page by asking.
+   */
+  restart(id: TabId, stuck = !!this.tabs.get(id)?.state.unresponsive): void {
+    const tab = this.tabs.get(id)
+    if (!tab?.view) return
+    const contents = tab.view.webContents
+    tab.saved = this.toSaved(tab)
+    // Only a stuck process is ended: a working one may be showing other tabs of the site too.
+    if (stuck && !contents.isDestroyed() && !contents.isCrashed()) {
+      contents.removeAllListeners('render-process-gone')
+      contents.forcefullyCrashRenderer()
+    }
+    this.destroyView(tab)
+    tab.state.unresponsive = false
+    tab.state.isLoading = false
+    // Waking loads `saved`, so the page comes back at the same entry with its history.
+    this.wake(tab)
+    if (this.activeId === id || this.split?.includes(id)) {
+      this.applyBounds()
+      tab.view?.setVisible(!this.hidingPages)
+      tab.view?.webContents.focus()
+    }
+    this.emitChange()
   }
 
   /** Leaves reader view for the original page. */
@@ -1920,10 +1979,19 @@ export class TabManager {
     contents.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
       if (isMainFrame && code !== ABORTED && code !== BLOCKED_BY_CLIENT && !isInternal(url)) void contents.loadURL(this.options.errorUrl(url, description)).catch(() => undefined)
     })
+    // Chromium's word that the page ignored input for a while, and that it's back.
+    contents.on('unresponsive', () => {
+      if (state.unresponsive) return
+      sync({ unresponsive: true })
+      this.options.onUnresponsive?.(state.url)
+    })
+    contents.on('responsive', () => {
+      if (state.unresponsive) sync({ unresponsive: false })
+    })
     contents.on('render-process-gone', (_e, { reason }) => {
       if (reason === 'clean-exit') return
       // A page that died sends no more news, and would keep its spinner and sound icon.
-      sync({ isLoading: false, audible: false, media: null })
+      sync({ isLoading: false, audible: false, media: null, unresponsive: false })
       void contents.loadURL(this.options.errorUrl(effectiveUrl(state.url), 'This page stopped working.')).catch(() => undefined)
     })
 

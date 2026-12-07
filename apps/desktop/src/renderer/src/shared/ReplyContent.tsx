@@ -5,6 +5,7 @@ import { BookmarkPlus, Brain, Check, ChevronRight, Copy, FileCode2, FileText, Me
 import { Button, cx, IconButton } from '@scbrowser/ui'
 import { QuestionCard } from './QuestionCard'
 import { splitRemember, conversationReports, formatTimestamp, isHttpUrl, languageOf, linkCitations, parseCitationHref, questionAnswerMessage, splitFiles, splitQuestion, splitReply, type CoderQuestion, type CoderQuestionAnswer, type BlockChange, type CitationSource, type CitationTarget, type FileChange, type Report, type ReportBlock } from '@scbrowser/shared'
+import { siteLabel } from './urls'
 
 /** Follows a citation to its page, or a time to its moment in the video. */
 export type OpenSource = (source: CitationSource, target: CitationTarget) => void
@@ -14,7 +15,6 @@ interface Citations {
   onOpenSource?: OpenSource
 }
 
-const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host.replace(/^www\./, '') : url)
 
 /** A small numbered chip after a claim, or a time in a video, that goes to where it came from. */
 function CitationChip({ href, label, sources, onOpenSource }: { href: string; label: string } & Required<Citations>) {
@@ -24,8 +24,8 @@ function CitationChip({ href, label, sources, onOpenSource }: { href: string; la
   if (!source) return <span>{label}</span>
   const isTime = parsed.target.seconds !== null
   const title = isTime
-    ? `Play from ${formatTimestamp(parsed.target.seconds!)} in ${source.title || hostOf(source.url)}`
-    : `${source.title || hostOf(source.url)}${parsed.target.quote ? `: “${parsed.target.quote}”` : ''}`
+    ? `Play from ${formatTimestamp(parsed.target.seconds!)} in ${source.title || siteLabel(source.url)}`
+    : `${source.title || siteLabel(source.url)}${parsed.target.quote ? `: “${parsed.target.quote}”` : ''}`
   return (
     <button type="button" title={title} aria-label={title} className={isTime ? 'sc-cite sc-cite-time' : 'sc-cite'} onClick={() => onOpenSource(source, parsed.target)}>
       {label}
@@ -356,11 +356,11 @@ export function ReportView({ report, sources, onOpenSource, onEdit, changes }: R
                 <li key={source.n} value={source.n}>
                   {onOpenSource ? (
                     <button type="button" title={source.url} onClick={() => onOpenSource(source, { quote: null, seconds: null })}>
-                      {source.title || hostOf(source.url)} <span className="source-url">{hostOf(source.url)}</span>
+                      {source.title || siteLabel(source.url)} <span className="source-url">{siteLabel(source.url)}</span>
                     </button>
                   ) : (
                     <span>
-                      {source.title || hostOf(source.url)} <span className="source-url">{source.url}</span>
+                      {source.title || siteLabel(source.url)} <span className="source-url">{source.url}</span>
                     </span>
                   )}
                 </li>
@@ -654,7 +654,7 @@ function SourceList({ sources, onOpenSource }: Required<Citations>) {
             className="flex h-6 max-w-64 items-center gap-1.5 rounded-sm border border-border px-1.5 text-2xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
           >
             <span className="font-medium text-text tabular-nums">{source.n}</span>
-            <span className="truncate">{source.title || hostOf(source.url)}</span>
+            <span className="truncate">{source.title || siteLabel(source.url)}</span>
           </button>
         </li>
       ))}

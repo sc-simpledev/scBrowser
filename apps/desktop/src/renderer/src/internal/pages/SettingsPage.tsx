@@ -19,6 +19,7 @@ import {
   fullToolbarOrder,
   isKeywordWord,
   isSearchKeyword,
+  type AdminRights,
   type CrashEntry,
   type DownloadRule,
   type ExtensionInfo,
@@ -123,6 +124,47 @@ function UpdatesSection({ settings, update }: { settings: Settings; update: Upda
       ) : (
         <Row label="Updates" hint="This copy can't update itself. Install a release to get updates." />
       )}
+    </Section>
+  )
+}
+
+/**
+ * Remember admin rights (Linux): the password is asked for once, then updates and whole-computer VPN
+ * go ahead without it. Off unless chosen, as any program run by this account could then do the same.
+ */
+function AdminRightsSection() {
+  const [rights, setRights] = useState<AdminRights | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  useEffect(() => void api().invoke('admin:state').then(setRights), [])
+  if (!rights) return null
+  const change = async (on: boolean) => {
+    setBusy(true)
+    setNote(on ? 'Waiting for your password…' : null)
+    const next = await api().invoke('admin:set', on)
+    setRights(next)
+    setNote(next.reason ?? null)
+    setBusy(false)
+  }
+  return (
+    <Section
+      title="Administrator rights"
+      description="Installing a .deb update and turning on whole-computer VPN (TUN) need an administrator’s password."
+      keywords="admin sudo root password pkexec polkit elevated permissions tun vpn deb"
+    >
+      <Row
+        label="Remember admin rights"
+        hint={
+          note ??
+          (rights.supported
+            ? rights.enabled
+              ? 'On. Updates install, and TUN starts, without asking for your password.'
+              : 'Asks for your password once, then not again for updates or TUN. Any program you run could then do those two things too, so keep it for a computer only you use.'
+            : rights.reason)
+        }
+      >
+        {rights.supported && <Switch label="Remember admin rights" checked={rights.enabled} disabled={busy} onChange={(on) => void change(on)} />}
+      </Row>
     </Section>
   )
 }
@@ -281,12 +323,12 @@ export function SettingsPage() {
       </div>
       {/* Settings, then the page: one heading that says where you are, and a line on what's here. */}
       <header className="-mb-2 flex flex-col gap-1">
-        <h1 className="text-2xs font-semibold tracking-[0.06em] text-text-faint uppercase">Settings</h1>
+        <h1 className="text-sm text-text-muted">Settings</h1>
         {filtering ? (
           <p className="text-sm text-text-muted">{changedOnly && words.length === 0 ? 'Every setting you’ve changed, from all the pages.' : 'Matches from every page.'}</p>
         ) : (
           <>
-            <h2 className="text-display leading-[1.1] font-semibold tracking-[-0.035em] max-[720px]:text-xl">{shown.title}</h2>
+            <h2 className="text-display leading-[1.15] font-semibold tracking-[-0.025em]">{shown.title}</h2>
             <p className="text-sm text-text-muted">{shown.description}</p>
           </>
         )}
@@ -1420,6 +1462,7 @@ function AboutPage({ settings, update }: { settings: Settings; update: Update })
   return (
     <>
       <UpdatesSection settings={settings} update={update} />
+      <AdminRightsSection />
       <WhatsNewSection />
       <BackupSection />
       <Section title="scTerra">

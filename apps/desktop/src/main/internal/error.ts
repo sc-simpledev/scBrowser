@@ -62,7 +62,11 @@ const body = `<main>
   document.getElementById('reason').textContent = words ?? reason
   document.getElementById('code').textContent = words ? code : ''
   document.getElementById('url').textContent = url
-  document.getElementById('retry').addEventListener('click', () => { if (/^https?:/i.test(url)) location.replace(url) })
+  document.getElementById('retry').addEventListener('click', () => {
+    if (/^https?:/i.test(url)) location.replace(url)
+    // A page can't open a file: address itself (Chromium refuses it), so the browser does, as Reload would.
+    else if (/^file:/i.test(url)) window.scbInternal.invoke('newtab:go', url)
+  })
   const http = params.get('http')
   if (http && /^http:/i.test(http)) {
     const button = document.getElementById('http')

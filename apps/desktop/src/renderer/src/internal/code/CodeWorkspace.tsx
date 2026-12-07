@@ -1707,6 +1707,12 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, onIniti
     if (!match) return false
     const [, name, rest = ''] = match
     const args = rest.trim()
+    // These start a run of their own. Sent while one is going, the session refuses it, and the refusal
+    // would mark the screen idle, with no Stop button, while the first run carries on.
+    if (working && ['init', 'review', 'fix-ci', 'security-review', 'pr-comments'].includes(name!)) {
+      note('Wait for Terra Code to finish, or stop it, first.', true)
+      return true
+    }
     switch (name) {
       case 'init':
         start(CODER_INIT_TASK, { shown: text })
@@ -2351,7 +2357,7 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, onIniti
   return (
     <div ref={rootRef} className="relative flex h-full min-w-0 flex-col">
       {paletteOpen && <CodePalette entries={paletteEntries} onClose={() => setPaletteOpen(false)} searchMessages={searchSessionMessages} onOpenMessage={openMessageHit} />}
-      <div className="@container relative z-40 flex h-11 shrink-0 items-center gap-1.5 border-b border-border px-3">
+      <div className="@container relative z-40 flex h-12 shrink-0 items-center gap-1.5 border-b border-border px-3">
         {leading}
         {controls}
       </div>
@@ -2400,8 +2406,8 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, onIniti
                 )}
                 {items.length === 0 && (
                   <div className="flex flex-col gap-6 pt-[10vh]">
-                    <div className="flex flex-col gap-1.5">
-                      <h2 className="text-xl font-semibold tracking-[-0.02em]">{status.folder ? `What should we do in ${folderName(status.folder)}?` : 'Pick a project to work on'}</h2>
+                    <div className="flex flex-col gap-2">
+                      <h2 className="text-display leading-[1.15] font-semibold tracking-[-0.025em]">{status.folder ? `What should we do in ${folderName(status.folder)}?` : 'Pick a project to work on'}</h2>
                       <p className="max-w-130 text-sm text-text-muted">
                         {status.folder ? 'Terra Code reads your files, edits them and runs commands such as tests. Type / for commands, @ to attach a file or tab, and ! to run a command yourself.' : 'Terra Code can only reach files inside the folder you choose, and asks before running anything.'}
                       </p>

@@ -35,7 +35,9 @@ const PICK_FIELDS = `
  * visible ones on the page. A site that asks for the name first gets just that. With `onlyEmpty`,
  * as when filling by itself on load, it leaves anything the person has already typed alone.
  */
-const fillCode = (username: string, password: string, onlyEmpty = false) => `(() => {
+const fillCode = (origin: string, username: string, password: string, onlyEmpty = false) => `(() => {
+  // Checked here as well as before sending: the page may have moved on to another site in between.
+  if (location.origin !== ${JSON.stringify(origin)}) return false
   ${PICK_FIELDS}
   const last = globalThis.scLoginField?.isConnected ? globalThis.scLoginField : null
   const scope = last?.form ?? document
@@ -176,11 +178,12 @@ export function loginFrames(contents: WebContents): { frame: WebFrameMain; origi
  */
 export function fillLoginInFrame(frame: WebFrameMain, origin: string, username: string, password: string): Promise<boolean> {
   if (frame.isDestroyed() || frame.detached || frame.origin !== origin) return Promise.resolve(false)
-  return frame.executeJavaScript(fillCode(username, password), true).then((filled) => filled === true).catch(() => false)
+  return frame.executeJavaScript(fillCode(origin, username, password), true).then((filled) => filled === true).catch(() => false)
 }
 
-export function fillLogin(contents: WebContents, username: string, password: string, onlyEmpty = false): Promise<boolean> {
-  return contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: fillCode(username, password, onlyEmpty) }], true).then((filled) => filled === true).catch(() => false)
+/** Fills a login into the page, only while it's still on `origin`, the site the login is saved for. */
+export function fillLogin(contents: WebContents, origin: string, username: string, password: string, onlyEmpty = false): Promise<boolean> {
+  return contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: fillCode(origin, username, password, onlyEmpty) }], true).then((filled) => filled === true).catch(() => false)
 }
 
 /**

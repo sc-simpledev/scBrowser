@@ -1,8 +1,9 @@
-import { Archive, ArchiveRestore, ChevronRight, Ellipsis, FolderClosed, MessageSquarePlus, Pencil, Search, Settings, Shapes, SquareTerminal, Star, StarOff, Trash2, X, type LucideIcon } from 'lucide-react'
+import { Archive, ArchiveRestore, ChevronRight, Ellipsis, FolderClosed, Pencil, Search, Settings, Shapes, SquareTerminal, Star, StarOff, Trash2, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cx, IconButton, MenuItem, MenuLabel, MenuPanel, MenuSeparator, useDismiss } from '@scbrowser/ui'
 import { calendarDaysBetween, isCodeChat, type ChatSummary, type ProjectSummary } from '@scbrowser/shared'
 import { api } from '../api'
+import { NewRow } from './AssistantParts'
 
 export type AssistantSection = 'projects' | 'artifacts'
 
@@ -185,7 +186,7 @@ function ChatRow({ chat, current, projects, find, onDelete, onChanged }: { chat:
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={label} className="flex flex-col">
-      <div className="px-2 pt-4 pb-1 text-2xs font-medium text-text-faint">{label}</div>
+      <div className="px-2 pt-4 pb-1 text-xs font-medium text-text-faint">{label}</div>
       <ul className="flex flex-col gap-px">{children}</ul>
     </div>
   )
@@ -204,6 +205,7 @@ export function ChatSidebar({
   onSection,
   onDelete,
   onChanged,
+  head,
   newHref = 'sc://assistant/'
 }: {
   chats: ChatSummary[]
@@ -214,6 +216,8 @@ export function ChatSidebar({
   onSection: (section: AssistantSection) => void
   onDelete: (id: string) => void
   onChanged: () => void
+  /** The mode switch and the fold button, at the very top. */
+  head?: ReactNode
   newHref?: string
 }) {
   const [searching, setSearching] = useState(false)
@@ -241,8 +245,10 @@ export function ChatSidebar({
 
   return (
     <div className="flex w-64 shrink-0 flex-col border-r border-border bg-bg text-sm">
-      <nav aria-label="Assistant" className="flex shrink-0 flex-col gap-px px-2.5 pt-2.5">
-        <NavRow icon={MessageSquarePlus} label="New chat" onClick={() => (location.href = newHref)} />
+      {head}
+      <nav aria-label="Assistant" className={cx('flex shrink-0 flex-col gap-px px-2.5', !head && 'pt-2.5')}>
+        <NewRow label="New chat" onClick={() => (location.href = newHref)} />
+        <span aria-hidden className="h-1.5" />
         <NavRow
           icon={Search}
           label="Search chats"
@@ -301,7 +307,7 @@ export function ChatSidebar({
         {/* Archived chats stay out of the way, a press away. */}
         {archived.length > 0 && (
           <div className="mt-3 border-t border-border pt-2">
-            <button type="button" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)} className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-2xs font-medium text-text-faint transition-colors hover:bg-surface-hover hover:text-text-muted">
+            <button type="button" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)} className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-xs font-medium text-text-faint transition-colors hover:bg-surface-hover hover:text-text-muted">
               <ChevronRight aria-hidden size={12} strokeWidth={2} className={cx('transition-transform duration-(--sc-duration-fast)', showArchived && 'rotate-90')} />
               Archived
               <span className="ml-auto font-normal tabular-nums">{archived.length}</span>
@@ -310,9 +316,9 @@ export function ChatSidebar({
           </div>
         )}
       </nav>
-      <div className="flex shrink-0 items-center gap-1 border-t border-border p-2.5">
-        <a href="sc://settings/" className="flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-          <Settings aria-hidden size={14} strokeWidth={1.75} className="shrink-0" />
+      <div className="flex shrink-0 items-center gap-1 border-t border-border px-2.5 py-2">
+        <a href="sc://settings/" className="flex h-8 min-w-0 items-center gap-2.5 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
+          <Settings aria-hidden size={15} strokeWidth={1.75} className="shrink-0" />
           Settings
         </a>
         {model && (

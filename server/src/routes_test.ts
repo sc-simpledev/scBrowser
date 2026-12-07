@@ -108,3 +108,56 @@ Deno.test('OpenAI-format routes send key, model and reasoning, and parse the str
   assertEquals(sent?.body.model, 'm1')
   assertEquals(sent?.body.reasoning_effort, 'high')
 })
+
+Deno.test('OpenAI-format routes skip a garbled line and read a last line with no newline', async () => {
+  const fake = (() => Promise.resolve(new Response(
+    'data: {"choices":[{"delta":{"content":"He"}}]}\n\ndata: {"choices":[{"delta":\n\ndata: {"choices":[{"delta":{"content":"y"},"finish_reason":"stop"}]}\n\ndata: {"choices":[],"usage":{"prompt_tokens":2,"completion_tokens":3}}'
+  ))) as typeof fetch
+  assertEquals(await collect(createRouteUpstream(route(1), fake)), [
+    { type: 'text', text: 'He' },
+    { type: 'text', text: 'y' },
+    { type: 'done', inputTokens: 2, outputTokens: 3, stopReason: 'stop' }
+  ])
+})
+
+Deno.test('an error sent inside an OpenAI-format stream fails the route, so the next one is tried', async () => {
+  const failing = (() => Promise.resolve(new Response('data: {"error":{"message":"overloaded","code":502}}\n\ndata: [DONE]\n\n'))) as typeof fetch
+  await assertRejects(() => collect(createRouteUpstream(route(1), failing)))
+  const router = createRouter([route(1), route(2)], (r) => (r.id === 1 ? createRouteUpstream(r, failing) : named('second')), () => 0)
+  assertEquals((await collect(router))[0], { type: 'text', text: 'second' })
+})
+
+Deno.test('Claude routes leave out a turn where the model said nothing, which Claude refuses anywhere but last', async () => {
+  let sent: { messages?: unknown } = {}
+  const events = [
+    { type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'claude', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 } } },
+    { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } },
+    { type: 'message_stop' }
+  ]
+  const real = globalThis.fetch
+  globalThis.fetch = ((_url: string, init: RequestInit) => {
+    sent = JSON.parse(init.body as string)
+    return Promise.resolve(new Response(events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } }))
+  }) as typeof fetch
+  try {
+    const upstream = createRouteUpstream({ ...route(1), format: 'anthropic', baseUrl: 'https://claude.test' })
+    const messages = [
+      { role: 'user' as const, content: 'Fix it' },
+      { role: 'assistant' as const, content: '' },
+      { role: 'user' as const, content: 'Well?' },
+      { role: 'assistant' as const, content: '\n\n', toolCalls: [{ id: 'c1', name: 'read', arguments: '{"path":"a"}' }] },
+      { role: 'user' as const, content: '', toolResults: [{ id: 'c1', content: 'text' }] }
+    ]
+    for await (const _ of upstream.stream({ ...request, messages }, new AbortController().signal)) {
+      // Only the request matters here.
+    }
+  } finally {
+    globalThis.fetch = real
+  }
+  assertEquals(sent.messages, [
+    { role: 'user', content: 'Fix it' },
+    { role: 'user', content: 'Well?' },
+    { role: 'assistant', content: [{ type: 'tool_use', id: 'c1', name: 'read', input: { path: 'a' } }] },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'c1', content: 'text' }] }
+  ])
+})

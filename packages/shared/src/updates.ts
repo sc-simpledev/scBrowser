@@ -22,7 +22,7 @@ export interface UpdateState {
   error: string | null
   /** False where this copy can't replace itself, such as a development build. */
   supported: boolean
-  /** A downloaded update goes in by itself when the browser closes. A .deb needs a password, so it doesn't. */
+  /** A downloaded update goes in by itself when the browser closes. A .deb needs a password, so it doesn't, unless admin rights are kept. */
   installsOnQuit: boolean
   /** This version, when it arrived by an update and its notes haven't been seen yet. */
   whatsNew: string | null
@@ -45,7 +45,13 @@ export const WHATS_NEW: ReleaseNotes[] = [
     version: '1.1.0',
     date: '2026-12-07',
     items: [
-      'A cleaner look across scTerra’s own pages: each opens with where it sits, its name and one line on what it’s for, with its buttons to the right of the name rather than scattered down the page.',
+      'A page that stops responding can start again where it was, with its history: a bar offers Restart page, Reload does the same, and the tab’s menu has Restart page for a page that only looks stuck. No more closing the tab and opening it again.',
+      'On Linux, Settings › About can remember admin rights: give your password once, and updates install and the whole-computer VPN starts without asking again. It’s off to begin with, and turning it off takes the rights away.',
+      'A calmer look across scTerra’s own pages, closer to the scFlow style: smaller page titles, labels in plain case, one list style for History, Bookmarks, Downloads, Archived tabs and Passwords, and a lighter sidebar. Each page opens with where it sits, its name and one line on what it’s for, with its buttons to the right of the name rather than scattered down the page.',
+      'The assistant looks and works more like the Claude desktop app. Chat and Code switch at the top of its sidebar. A new chat starts with a greeting and the box in the middle, with topics under it that open a few starters. The box has its own model picker. A saved chat’s title is a menu for starring, renaming, saving as Markdown, moving to a project and deleting. A button takes you back down to the newest reply.',
+      'Terra Code’s box holds its mode, model and effort, as the chat’s does, and its sidebar matches the chat’s.',
+      'On Windows and Linux, right-click menus, the tab menu and the More menu are drawn by scTerra, in the same look as the rest, with each row’s keys beside it and submenus that open from the keyboard. Use system menus in sc://flags brings back the system’s own.',
+      'The side tab list is lighter: the open tab and pinned sites sit on softly frosted tiles, and bookmarks in the sidebar fold away under their own heading.',
       'Links and teal words are a deeper teal that’s easier to read on light and dark, and text you select is highlighted in teal.',
       'The command palette shows its shortcuts as keys, and buttons you can’t use yet are lighter.',
       'Smaller tidy-ups: Use memory sits with the memory it controls on the AI page, History’s Recap with AI buttons sit together, and Site blocker loses a heading it repeated.',
@@ -53,7 +59,10 @@ export const WHATS_NEW: ReleaseNotes[] = [
       'Links in reader view can’t open scTerra’s own pages, as the article is the website’s own.',
       'Describing a page to History as from before a day now searches up to that day’s midnight, including days the clocks change.',
       'A Terra Code terminal that can’t start says so and finishes, rather than waiting for good, and closing one on Windows ends what it was running.',
-      'Quitting no longer leaves an update download, a page check, the privacy counts or the crash log working against the closed database.'
+      'Quitting no longer leaves an update download, a page check, the privacy counts, sync or the crash log working against the closed database.',
+      'Fixes: the site blocker also catches an address written with a dot at the end, an AI reply that fails partway says so rather than ending empty, Lock after for passwords counts from when you last used them rather than the last page you opened, Clear for all time clears every download, sync turned off during a sync stays off, Try again works for a file that couldn’t open, removing a workspace no longer opens a stray tab, and a page can’t draw a mouse gesture with made-up mouse moves.',
+      'More fixes: a chat with Claude no longer breaks for good after one empty reply (on the free AI service too). Terra Code passes an MCP tool’s own “name” setting on, checks for keys before every push including a repository’s first, asks before starting a language server that comes with the project, and asks before reading outside the folder however the command spells the path. A second Terra Code task started while one runs is refused with a note rather than hiding the Stop button. Agent mode can pick from a list and carries on after one failed step. A double press on the microphone no longer leaves a recording running. An edited message gets its own “Remember this?” offer. One extension’s bad side panel no longer breaks the extensions menu.',
+      'Safer admin rights and VPN: the admin helper copies an update so nothing else can change it once checked, and checks it before reading it. Setup, and the whole-computer VPN on Mac and Windows, check the VPN core and its settings where nothing else can swap them. Going back a version is no longer promised for when you close scTerra when it can only go in with your password. Saved passwords are only filled while the page is still on their site.'
     ]
   },
   {

@@ -53,6 +53,15 @@ describe('clearing history and downloads by time', () => {
     repo.clearFinishedSince(now - 86_400_000)
     expect(repo.list().map((download) => download.id).sort()).toEqual(['going', 'old', 'paused'])
   })
+
+  it('clears all of them for all time, not only the newest 500 the list shows', () => {
+    const database = db()
+    const repo = new DownloadsRepo(database)
+    const now = Date.now()
+    for (let i = 0; i < 520; i++) repo.save({ id: `d${i}`, url: 'https://example.com/', filename: 'f', path: `/tmp/d${i}`, receivedBytes: 1, totalBytes: 1, state: 'completed', startedAt: now - i * 1000 })
+    repo.clearFinishedSince(0)
+    expect(database.prepare('SELECT COUNT(*) AS n FROM downloads').get()).toEqual({ n: 0 })
+  })
 })
 
 describe('reader view styles', () => {
