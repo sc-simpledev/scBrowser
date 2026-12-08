@@ -91,7 +91,8 @@ describe('admin rights from a terminal', () => {
     expect(adminSwitchFromArgv(['scterra', 'code', '-p', '--admin-rights on'])).toBeNull()
   })
 
-  it('names the account that ran sudo, and pkexec’s caller when there is one', () => {
+  // The scripts are bash, run on Linux only.
+  it.skipIf(process.platform === 'win32')('names the account that ran sudo, and pkexec’s caller when there is one', () => {
     // Only the lines that work out who asked: the rest needs root.
     const callerOf = (script: string, env: Record<string, string>) => {
       const head = script.split('\n').filter((line) => /^(PATH|caller)=|^case "\$caller"/.test(line)).join('\n')
