@@ -126,8 +126,9 @@ test.describe('privacy and passwords', () => {
     await main((g) => g.scbActions.forgetSite())
     await expect.poll(cookies).toBe(0)
     await expect.poll(async () => (await settings()).forgetOnClose).toEqual(['127.0.0.1'])
-    const history = await main((g) => g.scbCore.services.history.list('', 50, 0).map((entry: { url: string }) => entry.url))
-    expect(history.filter((url: string) => url.includes('/store'))).toEqual([])
+    // The open tab reloads once the site is forgotten, which is a fresh visit: the old one was taken out, so the count starts again.
+    const history = await main((g) => g.scbCore.services.history.list('', 50, 0).filter((entry: { url: string }) => entry.url.includes('/store')).map((entry: { visitCount: number }) => entry.visitCount))
+    expect(history.every((count: number) => count === 1)).toBe(true)
     // The tab reloads, so the page sets its own data again; reading before that shows it was cleared.
     const page = await h.page('/store')
     await expect.poll(() => page.evaluate(() => localStorage.getItem('kept'))).toBe('yes')
