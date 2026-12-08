@@ -67,7 +67,10 @@ export interface DownloadInfo {
   openWhenDone?: boolean
 }
 
-export type DownloadAction = 'pause' | 'resume' | 'cancel' | 'open' | 'show' | 'remove' | 'open-when-done' | 'copy-image'
+export type DownloadAction = 'pause' | 'resume' | 'cancel' | 'open' | 'show' | 'remove' | 'open-when-done' | 'copy-image' | 'retry'
+
+/** A download that stopped and can be fetched again from its web address, into the same folder. */
+export const canRetryDownload = (info: Pick<DownloadInfo, 'state' | 'url'>) => (info.state === 'interrupted' || info.state === 'cancelled') && /^https?:\/\//i.test(info.url)
 
 /** Finished pictures, which the downloads panel shows small and can copy. */
 export const isPictureFile = (name: string) => /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(name)

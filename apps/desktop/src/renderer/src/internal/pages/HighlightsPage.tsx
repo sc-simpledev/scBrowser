@@ -1,5 +1,6 @@
 import { Copy, Download, Ellipsis, FileText, FolderPlus, Highlighter, X, Newspaper, StickyNote } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
+import { useSlashSearch } from '../useSlashSearch'
 import { Button, IconButton, Input, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
 import { highlightsMarkdown, MAX_NOTE_CHARS, type Highlight, type ProjectSummary } from '@scbrowser/shared'
 import { api } from '../api'
@@ -97,6 +98,8 @@ function PageMenu({ marks, projects, onStatus }: { marks: Highlight[]; projects:
 
 /** Words marked on pages, by page, with notes and a way to write them up. */
 export function HighlightsPage() {
+  const searchBox = useRef<HTMLInputElement>(null)
+  useSlashSearch(searchBox)
   const [highlights, setHighlights] = useState<Highlight[] | null>(null)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<string | null>(null)
@@ -123,7 +126,7 @@ export function HighlightsPage() {
       {highlights.length > 0 && (
         <>
       <div className="flex gap-2">
-        <Input aria-label="Search highlights" placeholder="Search highlights and notes" className="flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Input ref={searchBox} aria-label="Search highlights" placeholder="Search highlights and notes" className="flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
         <Button disabled={shown.length === 0} onClick={() => report(shown.map((highlight) => highlight.id))}>
           <FileText aria-hidden size={14} strokeWidth={1.75} />
           Write a report from {query ? 'these' : 'all'}

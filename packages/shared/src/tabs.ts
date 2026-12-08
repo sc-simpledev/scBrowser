@@ -366,11 +366,37 @@ export function nowPlayingTab<T extends Pick<TabState, 'id' | 'media' | 'mediaAt
 /** A paused player stays in Now playing this long, then leaves it until it plays again. */
 export const PAUSED_SHOWN_MS = 30 * 60_000
 
+/** One page as a Markdown link, `[Title](address)`, with what would break the link escaped. */
+export function markdownLink(title: string, url: string): string {
+  const text = title.replace(/\s+/g, ' ').trim().replace(/([\\[\]])/g, '\\$1') || url
+  // Brackets would end a Markdown link early, and encodeURIComponent leaves them be.
+  return `[${text}](${url.replace(/[ ()<>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)})`
+}
+
 /** Tabs' links to paste elsewhere: one address as it is, more as a Markdown list of titled links. */
 export function linksMarkdown(links: readonly { title: string; url: string }[]): string {
   if (links.length === 1) return links[0]!.url
-  const title = (text: string) => text.replace(/\s+/g, ' ').trim().replace(/([\\[\]])/g, '\\$1')
-  // Brackets would end a Markdown link early, and encodeURIComponent leaves them be.
-  const address = (url: string) => url.replace(/[ ()<>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
-  return links.map((link) => `- [${title(link.title)}](${address(link.url)})`).join('\n')
+  return links.map((link) => `- ${markdownLink(link.title, link.url)}`).join('\n')
+}
+
+/** Sites with this many ungrouped tabs or more get a group of their own from Group by site. */
+export const SITE_GROUP_MIN = 3
+
+/**
+ * Group by site, worked out on this computer: every site with `min` or more tabs that aren't
+ * pinned or already in a group, named after the site (without "www."), most tabs first. Groups
+ * the person made are left as they are.
+ */
+export function siteGroups(tabs: readonly { id: number; url: string; pinned: boolean; group: string | null }[], min = SITE_GROUP_MIN): { name: string; ids: number[] }[] {
+  const bySite = new Map<string, number[]>()
+  for (const tab of tabs) {
+    if (tab.pinned || tab.group || !/^https?:\/\//i.test(tab.url) || !URL.canParse(tab.url)) continue
+    const site = new URL(tab.url).hostname.replace(/^www\./, '')
+    if (!site) continue
+    bySite.set(site, [...(bySite.get(site) ?? []), tab.id])
+  }
+  return [...bySite]
+    .filter(([, ids]) => ids.length >= min)
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
+    .map(([name, ids]) => ({ name, ids }))
 }

@@ -106,7 +106,8 @@ export interface BrowserActions {
   hasHiddenParts: (url: string) => boolean
   showHiddenParts: () => void
   /** Asks first, then clears the site's cookies, storage, history and permissions. */
-  forgetSite: () => void
+  /** Asks, then forgets the showing tab's site, or the site of `url` (from History). */
+  forgetSite: (url?: string) => Promise<boolean>
   /** The page's address as a QR code, under the padlock, to take it to a phone. */
   showQr: () => void
   /** Letters on every link and button in view; typing them clicks it. */
@@ -136,6 +137,10 @@ export interface BrowserActions {
   popupsMenu: (x: number, y: number) => void
   /** Copies these tabs' links (or every tab's here) as a Markdown list. */
   copyTabLinks: (ids?: number[]) => void
+  /** Copies one tab's page as `[Title](address)`. */
+  copyMarkdownLink: (id: number) => void
+  /** Puts every site with three or more loose tabs into a group named after it, without AI. */
+  groupBySite: () => void
   closeDuplicates: () => void
   /** Projects a tab's page can be added to, newest first; none in private windows. */
   projectTargets: () => { id: string; name: string }[]

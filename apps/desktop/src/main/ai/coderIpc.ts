@@ -512,6 +512,10 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       coderOnly()
       return ai.coder.changes(text(sessionId, 64))
     },
+    'coder:patch': (sessionId) => {
+      coderOnly()
+      return ai.coder.patch(text(sessionId, 64))
+    },
     'coder:diff': (sessionId, path) => {
       coderOnly()
       return ai.coder.diff(text(sessionId, 64), text(path, 1024))
@@ -576,8 +580,8 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       const name = text(title, 200).replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 80) || 'Terra Code'
       // A page is built in the renderer with every piece of text escaped and a policy that blocks
       // scripts and requests, so opening it later runs nothing.
-      const html = format === 'html'
-      const result = await dialog.showSaveDialog(window as Electron.BrowserWindow, { title: 'Save this session', defaultPath: `${name}.${html ? 'html' : 'md'}`, filters: [html ? { name: 'Web page', extensions: ['html'] } : { name: 'Markdown', extensions: ['md'] }] })
+      const kind = format === 'html' ? { extension: 'html', name: 'Web page' } : format === 'patch' ? { extension: 'patch', name: 'Patch' } : { extension: 'md', name: 'Markdown' }
+      const result = await dialog.showSaveDialog(window as Electron.BrowserWindow, { title: format === 'patch' ? 'Save the changes as a patch' : 'Save this session', defaultPath: `${name}.${kind.extension}`, filters: [{ name: kind.name, extensions: [kind.extension] }] })
       if (result.canceled || !result.filePath) return false
       await writeFile(result.filePath, text(content, MAX_CODE_CHAT_CHARS * 2), 'utf8')
       return true

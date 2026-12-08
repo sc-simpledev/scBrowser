@@ -530,6 +530,8 @@ export interface InternalCommands {
   'settings:import': () => number | null
   'history:list': (query: string, limit: number, offset: number) => HistoryEntry[]
   'history:delete': (url: string) => void
+  /** Forget this address's whole site, after the same question the page menu asks. True once it's forgotten. */
+  'history:forget-site': (url: string) => boolean
   'history:clear': () => void
   /** Clear browsing data: how far back, and which kinds. */
   'data:clear': (range: ClearRange, kinds: ClearKind[]) => void
@@ -626,7 +628,7 @@ export interface InternalCommands {
   'ai:take-prompt': () => string | null
   'ai:open-source': (source: { tabId: number | null; url: string }, target: CitationTarget) => void
   /** Web pages open in this window, for picking which to research. */
-  'tabs:research-list': () => { id: number; title: string; url: string; isSleeping: boolean }[]
+  'tabs:research-list': () => { id: number; title: string; url: string; isSleeping: boolean; group: string | null }[]
   'extensions:list': () => ExtensionInfo[]
   'extensions:add': () => string | null
   'extensions:remove': (id: string) => void
@@ -820,7 +822,9 @@ export interface InternalCommands {
   /** A copy of the session to carry on in, saved as a chat of its own. Returns its id. */
   'coder:fork': (sessionId: string) => string | null
   /** Saves a session as Markdown where the person picks. */
-  'coder:export': (title: string, content: string, format?: 'md' | 'html') => boolean
+  'coder:export': (title: string, content: string, format?: 'md' | 'html' | 'patch') => boolean
+  /** Every change a session made, as one `git diff` patch. */
+  'coder:patch': (sessionId: string) => string
   'coder:models': () => CoderModelChoice[]
   /** Permissions, MCP servers, agents, skills, commands and hooks for the open folder. */
   'coder:setup': () => CoderSetup
@@ -1057,6 +1061,7 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'settings:import',
   'history:list',
   'history:delete',
+  'history:forget-site',
   'history:clear',
   'data:clear',
   'shortcuts:recording',
@@ -1325,6 +1330,7 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'coder:compact',
   'coder:fork',
   'coder:export',
+  'coder:patch',
   'coder:models',
   'coder:setup',
   'coder:set-rules',

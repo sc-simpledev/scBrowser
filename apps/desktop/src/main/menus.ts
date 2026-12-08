@@ -3,7 +3,7 @@ import { viewOrigin } from './themedMenus'
 import { isLocalPage, pageErrorsOf, pageErrorsTask, snippetTask } from './pageErrors'
 import { clipboard, Menu, MenuItem, nativeImage, type NativeImage, type BaseWindow, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import type { RewriteStyle } from '@scbrowser/ai'
-import { SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, appScheme, CONTAINERS, isVideoPage, MAX_MENTIONED_TABS, presetById, presetPrompt, videoReportPrompt, TRANSLATE_LANGUAGES, effectiveUrl, folderTree, isJavascriptUrl, summarisePromptFor, treeFolds, resolveOmniboxInput, DEFAULT_SEARCH_ENGINE, cleanUrl, highlightLink, isReaderUrl, type BarItem, type Bookmark, type BookmarkGroup, type TabId, type UpdateState } from '@scbrowser/shared'
+import { SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, appScheme, CONTAINERS, isVideoPage, MAX_MENTIONED_TABS, presetById, presetPrompt, videoReportPrompt, TRANSLATE_LANGUAGES, effectiveUrl, folderTree, isJavascriptUrl, summarisePromptFor, treeFolds, resolveOmniboxInput, DEFAULT_SEARCH_ENGINE, cleanUrl, highlightLink, markdownLink, isReaderUrl, type BarItem, type Bookmark, type BookmarkGroup, type TabId, type UpdateState } from '@scbrowser/shared'
 import type { BrowserActions } from './actions'
 import { listProfiles, openProfile } from './profiles'
 import type { BookmarksRepo } from './storage/bookmarks'
@@ -226,6 +226,7 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
       ...(isWeb(params.pageURL) ? [{ label: 'Ask AI about part of the page…', click: actions.askAboutRegion }] : []),
       { label: 'Bookmark this page', accelerator: keyFor('bookmark'), registerAccelerator: false, click: actions.toggleBookmark },
       { label: 'Copy page address', click: () => clipboard.writeText(params.pageURL) },
+      ...(/^(https?|file):/i.test(params.pageURL) ? [{ label: 'Copy as Markdown link', click: () => clipboard.writeText(markdownLink(contents.getTitle() || params.pageURL, params.pageURL)) }] : []),
       ...(cleanUrl(params.pageURL) !== params.pageURL ? [{ label: 'Copy clean page address', click: () => clipboard.writeText(cleanUrl(params.pageURL)) }] : []),
       ...(isWeb(params.pageURL) ? [{ label: 'QR code for this page', click: actions.showQr }] : [])
     ])
@@ -245,7 +246,7 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
           ...(actions.hasHiddenParts(params.pageURL) ? [{ label: 'Show hidden parts again', click: actions.showHiddenParts }] : []),
           { label: 'Change how it looks with AI…', click: actions.tweakSiteHelp },
           { type: 'separator' },
-          { label: 'Forget this site…', click: actions.forgetSite }
+          { label: 'Forget this site…', click: () => void actions.forgetSite() }
         ] }
       ])
     }
@@ -357,6 +358,7 @@ export function popupTabMenu(id: TabId, actions: BrowserActions, window: BaseWin
       ? [{ label: 'Add to group', submenu: tabs.groupNames().filter((name) => name !== tab?.group).map((name) => ({ label: name, click: () => tabs.setGroup([id], name) })) }]
       : []),
     ...(tab?.group ? [{ label: 'Remove from group', click: () => tabs.setGroup([id], null) }] : []),
+    { label: 'Group by site', click: actions.groupBySite },
     ...(tabs.groupNames().length > 0 ? [{ label: 'Remove all tab groups', click: () => tabs.clearGroups() }] : []),
     { type: 'separator' },
     {

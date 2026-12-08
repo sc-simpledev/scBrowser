@@ -41,6 +41,7 @@ import { VPN_INSTALLED_EVENT } from '../VpnInstall'
 import { announceSearching, openSettingsGroup, SETTINGS_GROUPS, useSettingsGroup, type SettingsGroupId } from '../settingsGroups'
 import { ChangedLately, ChipToggles, Group, JUMP_TO_SETTING, Row, RowSelect, Searchable, SearchProvider, searchWords, Section, type SettingJump } from '../settingsParts'
 import { ForgetOnClose, MiniAppsSection, PageTweaks } from './SiteSettings'
+import { useSlashSearch } from '../useSlashSearch'
 import { ClearDataPanel, GestureList, HomePageRow, KeyboardPage, SiteList, StartupPages } from './SettingsExtras'
 
 export { SETTINGS_GROUPS } from '../settingsGroups'
@@ -172,18 +173,7 @@ function AdminRightsSection() {
 
 function SearchBox({ query, setQuery }: { query: string; setQuery: (query: string) => void }) {
   const input = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    // "/" jumps to the search, as on many sites, unless someone is already typing somewhere.
-    const onKey = (event: KeyboardEvent) => {
-      const typing = event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName))
-      if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        event.preventDefault()
-        input.current?.focus()
-      }
-    }
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
-  }, [])
+  useSlashSearch(input)
   return (
     <div role="search" className="relative">
       <Search aria-hidden size={14} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-text-faint" />

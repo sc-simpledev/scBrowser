@@ -203,7 +203,7 @@ export const DOWNLOADS_POPUP = { width: 372, row: 60, header: 44, footer: 45, ma
 export const downloadsPopupHeight = (state: Pick<DownloadsPopupState, 'items'>) =>
   DOWNLOADS_POPUP.header + DOWNLOADS_POPUP.footer + (state.items.length === 0 ? DOWNLOADS_POPUP.empty : Math.min(state.items.length, DOWNLOADS_POPUP.maxRows) * DOWNLOADS_POPUP.row + 8)
 
-export const isDownloadAction = (value: unknown): value is DownloadAction => value === 'pause' || value === 'resume' || value === 'cancel' || value === 'open' || value === 'show' || value === 'remove' || value === 'open-when-done' || value === 'copy-image'
+export const isDownloadAction = (value: unknown): value is DownloadAction => value === 'pause' || value === 'resume' || value === 'cancel' || value === 'open' || value === 'show' || value === 'remove' || value === 'open-when-done' || value === 'copy-image' || value === 'retry'
 
 export interface WorkspaceEditorState {
   /** Null while creating one. */

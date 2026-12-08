@@ -229,6 +229,38 @@ export type AssistantEvent =
   | { streamId: string; type: 'error'; message: string; network?: boolean }
   /** Tokens one request of this reply used, and its cost where the price is known, for the status line. */
   | { streamId: string; type: 'usage'; inputTokens: number; outputTokens: number; cost: number | null }
+  /** The plan a Cowork reply keeps with its update_plan tool, shown as a checklist that ticks off. */
+  | { streamId: string; type: 'plan'; steps: PlanStep[] }
+
+/** One step of the plan a reply works through. */
+export interface PlanStep {
+  text: string
+  done: boolean
+}
+
+export const MAX_PLAN_STEPS = 12
+const MAX_PLAN_STEP_CHARS = 200
+
+/**
+ * A plan as a model sends it: a list of steps, each `{ text, done }` or plain text (not done yet).
+ * Blank steps are dropped and long ones cut; null if nothing usable is left.
+ */
+export function planSteps(value: unknown): PlanStep[] | null {
+  if (!Array.isArray(value)) return null
+  const steps = value.slice(0, MAX_PLAN_STEPS).flatMap((step: unknown): PlanStep[] => {
+    const raw = typeof step === 'string' ? { text: step, done: false } : step && typeof step === 'object' ? (step as Record<string, unknown>) : null
+    const text = raw && typeof raw.text === 'string' ? raw.text.replace(/\s+/g, ' ').trim().slice(0, MAX_PLAN_STEP_CHARS) : ''
+    return text ? [{ text, done: raw!.done === true }] : []
+  })
+  return steps.length ? steps : null
+}
+
+/** A saved plan, checked as strictly as it's written. */
+export const isPlan = (value: unknown): value is PlanStep[] =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.length <= MAX_PLAN_STEPS &&
+  value.every((step: unknown) => !!step && typeof step === 'object' && typeof (step as PlanStep).text === 'string' && (step as PlanStep).text.length <= MAX_PLAN_STEP_CHARS && typeof (step as PlanStep).done === 'boolean')
 
 export const TRANSLATE_LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Portuguese', 'Italian', 'Japanese', 'Korean', 'Chinese', 'Arabic', 'Hindi', 'Russian'] as const
 export type TranslateLanguage = (typeof TRANSLATE_LANGUAGES)[number]
@@ -250,6 +282,8 @@ export interface SavedTurn extends AssistantMessage {
   truncated?: boolean
   /** The pages this reply was given, to link its citations to. */
   sources?: CitationSource[]
+  /** The checklist a Cowork reply worked through, as it ended. */
+  plan?: PlanStep[]
 }
 
 export interface ChatSummary {

@@ -1,13 +1,14 @@
-import { ArrowUp, Check, FolderClosed, Pencil, Globe, Layers, LayoutTemplate, PanelLeft, Plus, Square, X } from 'lucide-react'
+import { ArrowUp, Check, FolderClosed, Pencil, Globe, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
-import { isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, type ChatPermission, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn } from '@scbrowser/shared'
+import { codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, type ChatPermission, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn } from '@scbrowser/shared'
 import { CopyReply, latestReport, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
 import { CUT_OFF, STOP_NOTES } from '../../shared/stopNotes'
 import { ReportPane, type QuizMemory, type SaveReport } from '../../shared/ReportPane'
 import { CodePane, type PreviewFile, type SaveFile } from '../../shared/CodePane'
 import { PresetChip, PresetGallery } from '../../shared/PresetGallery'
 import { PickedTabs, TabPicker, type PickableTab } from '../../shared/TabPicker'
+import { PlanCard } from '../../shared/PlanCard'
 import { newestFile } from '../../state/files'
 import { markFound } from '../../shared/markFound'
 import { api } from '../api'
@@ -30,9 +31,11 @@ interface Turn extends SavedTurn {
   network?: boolean
   /** Why the reply ended early, in words. */
   note?: string
+  /** Tokens this reply has used so far, for the plan's meter. Not saved. */
+  tokens?: number
 }
 
-const toSave = (turns: Turn[]) => turns.filter((t) => t.content && !t.error).map(({ role, content, sources }) => ({ role, content, ...(sources ? { sources } : {}) }))
+const toSave = (turns: Turn[]) => turns.filter((t) => t.content && !t.error).map(({ role, content, sources, plan }) => ({ role, content, ...(sources ? { sources } : {}), ...(plan ? { plan } : {}) }))
 
 /**
  * A /compact summary stands in for the first `upTo` messages sent, so it only holds while they're all
@@ -168,6 +171,8 @@ export function AssistantPage() {
   // Only made once it's first shown, then kept, so going to Chat and back doesn't lose a run in progress.
   const [codeOpened, setCodeOpened] = useState(view === 'code')
   const [codeTask, setCodeTask] = useState<string | null>(null)
+  // A chat handed over waits in Terra Code's box, to check the folder before it starts; /code starts at once.
+  const [codeSeedOnly, setCodeSeedOnly] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const takeCodeTask = useCallback(() => setCodeTask(null), [])
   const setView = useCallback((next: View) => {
@@ -330,6 +335,8 @@ export function AssistantPage() {
       }
       if (event.type === 'text') update((last) => ({ ...last, content: last.content + event.text }))
       if (event.type === 'step') update((last) => ({ ...last, steps: [...(last.steps ?? []), event.text] }))
+      if (event.type === 'plan') update((last) => ({ ...last, plan: event.steps }))
+      if (event.type === 'usage') update((last) => ({ ...last, tokens: (last.tokens ?? 0) + event.inputTokens + event.outputTokens }))
       if (event.type === 'approval') setApproval({ id: event.approvalId, text: event.text, reason: event.reason })
       if (event.type === 'context') update((last) => ({ ...last, pageTitle: event.title, truncated: event.truncated, source: event.source, ...(event.sources ? { sources: event.sources } : {}) }))
       if (event.type === 'error') {
@@ -474,6 +481,7 @@ export function AssistantPage() {
     const task = codeCommand(draft)
     if (task !== null) {
       setDraft('')
+      setCodeSeedOnly(false)
       setCodeTask(task || null)
       setView('code')
       return
@@ -570,7 +578,17 @@ export function AssistantPage() {
         />
         </div>
       )}
-      {picking && <TabPicker load={loadTabs} picked={research} onChange={setResearch} onClose={() => setPicking(false)} />}
+      {picking && (
+        <TabPicker
+          load={loadTabs}
+          picked={research}
+          onChange={setResearch}
+          onClose={() => {
+            setPicking(false)
+            focusBox()
+          }}
+        />
+      )}
       {notice && <p role="status" className="px-1 pb-1 text-xs text-text-muted">{notice}</p>}
       <div className="flex flex-col rounded-lg border border-border bg-field shadow-[0_1px_3px_oklch(0_0_0/0.05)] transition-[border-color,box-shadow] focus-within:border-border-strong focus-within:shadow-[0_2px_10px_oklch(0_0_0/0.07)]">
         {/* What goes with the message sits in the box, above the words, as attachments do in the Claude app. */}
@@ -586,7 +604,7 @@ export function AssistantPage() {
           rows={2}
           value={draft}
           aria-label="Message the assistant"
-          placeholder={preset ? `What should the ${preset.name.toLowerCase()} be about?` : 'Ask anything, or type /code to work on a project folder'}
+          placeholder={preset ? `What should the ${preset.name.toLowerCase()} be about?` : 'Ask anything. @ adds tabs, /code works on a project folder'}
           onChange={(e) => setDraft(e.target.value)}
           onPaste={pasteCleanly}
           onKeyDown={(e) => {
@@ -595,6 +613,13 @@ export function AssistantPage() {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
               submit()
+            }
+            // "@" starting a word picks tabs to go with the message, as @ mentions do in the side panel.
+            const caret = e.currentTarget.selectionStart
+            if (e.key === '@' && caret === e.currentTarget.selectionEnd && (caret === 0 || /\s/.test(draft[caret - 1] ?? ''))) {
+              e.preventDefault()
+              setGallery(false)
+              setPicking(true)
             }
             // ↑ in an empty box brings back the last message, to change and send again.
             if (e.key === 'ArrowUp' && !draft && !streamId) {
@@ -695,6 +720,7 @@ export function AssistantPage() {
             chat={codeChat}
             onChat={onCodeChat}
             initialTask={codeTask}
+            seedOnly={codeSeedOnly}
             onInitialTaskTaken={takeCodeTask}
             leading={unfold || undefined}
           />
@@ -781,6 +807,7 @@ export function AssistantPage() {
                     </div>
                   ) : (
                     <div key={index} data-turn={index} className="group/reply flex flex-col gap-1.5">
+                      {turn.plan && <PlanCard steps={turn.plan} working={streaming} tokens={turn.tokens} />}
                       {turn.steps && turn.steps.length > 0 && <ToolSteps steps={turn.steps} working={streaming && !turn.content} />}
                       {turn.content && (
                         <ReplyContent
@@ -843,6 +870,19 @@ export function AssistantPage() {
                               <CopyReply text={offered.text} />
                               <SaveNoteReply onSave={() => api().invoke('notes:save', noteMarkdown(offered.text, { question, page: null, date: new Date() }), question ?? turn.pageTitle ?? 'Answer')} />
                               {newest && status?.ready && !turn.error && <RetryReply onRetry={retry} />}
+                              {newest && !streamId && (
+                                <IconButton
+                                  size="sm"
+                                  label="Continue in Terra Code"
+                                  onClick={() => {
+                                    setCodeSeedOnly(true)
+                                    setCodeTask(codeHandoffTask(turnsRef.current, shownMessage))
+                                    setView('code')
+                                  }}
+                                >
+                                  <SquareTerminal size={12} strokeWidth={1.75} />
+                                </IconButton>
+                              )}
                             </div>
                           </>
                         )

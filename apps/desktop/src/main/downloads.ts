@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { rename } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { app, shell, type DownloadItem, type Session } from 'electron'
-import { downloadFolderFor, type DownloadAction, type DownloadInfo } from '@scbrowser/shared'
+import { canRetryDownload, downloadFolderFor, type DownloadAction, type DownloadInfo } from '@scbrowser/shared'
 import type { SettingsStore } from './settings'
 import type { DownloadsRepo } from './storage/downloads'
 
@@ -34,6 +34,12 @@ export function uniquePath(dir: string, filename: string, taken: (path: string) 
 
 export class DownloadManager {
   private readonly live = new Map<string, Live>()
+  /** Which session each download of this run came from, so Try again keeps its cookies and container. */
+  private readonly sessions = new Map<string, Session>()
+  /** The browser's own session, for downloads from an earlier run. */
+  private defaultSession: Session | null = null
+  /** Addresses being fetched again, with the folder to save into and the row they take over. */
+  private readonly retrying = new Map<string, { dir: string; replaces: string }>()
   /** Set as scTerra quits: downloads cut off by quitting report in after the database has closed. */
   private stopped = false
 
@@ -46,7 +52,8 @@ export class DownloadManager {
   ) {}
 
   attach(session: Session): void {
-    session.on('will-download', (_event, item, contents) => this.track(item, contents?.getURL() ?? ''))
+    this.defaultSession ??= session
+    session.on('will-download', (_event, item, contents) => this.track(item, contents?.getURL() ?? '', session))
   }
 
   list(): DownloadInfo[] {
@@ -63,6 +70,12 @@ export class DownloadManager {
     if (action === 'open' && info.state === 'completed') void shell.openPath(info.path)
     if (action === 'show') shell.showItemInFolder(info.path)
     if (action === 'remove' && !live) this.repo.remove(id)
+    if (action === 'retry' && !live && canRetryDownload(info)) {
+      const session = this.sessions.get(id) ?? this.defaultSession
+      if (!session) return
+      this.retrying.set(info.url, { dir: dirname(info.path), replaces: id })
+      session.downloadURL(info.url)
+    }
     if (action === 'open-when-done' && live) {
       live.info.openWhenDone = !live.info.openWhenDone
       this.events.changed?.()
@@ -94,16 +107,21 @@ export class DownloadManager {
     this.repo.clearFinishedSince(since)
   }
 
-  private track(item: DownloadItem, pageUrl: string): void {
+  private track(item: DownloadItem, pageUrl: string, session?: Session): void {
     const { downloadDir, askWhereToSave, downloadRules } = this.settings.get()
+    // Fetched again with Try again: it goes back to the folder it was going to, without asking.
+    const again = this.retrying.get(item.getURL())
+    this.retrying.delete(item.getURL())
     // A rule's folder wins, as long as it's still there.
-    const ruled = downloadFolderFor(downloadRules, item.getFilename(), item.getURL(), pageUrl)
+    const ruled = again && existsSync(again.dir) ? again.dir : downloadFolderFor(downloadRules, item.getFilename(), item.getURL(), pageUrl)
     const dir = (ruled && existsSync(ruled) ? ruled : null) || downloadDir || app.getPath('downloads')
     const running = new Set([...this.live.values()].map((l) => l.info.path))
     const path = uniquePath(dir, item.getFilename(), (p) => existsSync(p) || running.has(p))
     // With a dialog, Chromium asks the user and reports the chosen path through the item.
-    if (askWhereToSave) item.setSaveDialogOptions({ defaultPath: path })
+    if (askWhereToSave && !again) item.setSaveDialogOptions({ defaultPath: path })
     else item.setSavePath(path)
+    // The failed row makes way for the new try, so the list doesn't show the file twice.
+    if (again) this.repo.remove(again.replaces)
 
     const info: DownloadInfo = {
       id: randomUUID(),
@@ -117,6 +135,7 @@ export class DownloadManager {
     }
     const live: Live = { item, info, savedAt: 0, measuredBytes: 0, measuredAt: Date.now() }
     this.live.set(info.id, live)
+    if (session) this.sessions.set(info.id, session)
     this.update(live)
     this.events.started?.()
 

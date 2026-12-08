@@ -6,6 +6,7 @@ import {
   chatPermission,
   engineById,
   isCitationSource,
+  isPlan,
   isCitationTarget,
   isChatImage,
   isOmniboxScope,
@@ -119,7 +120,8 @@ export const isTurns = (value: unknown): value is SavedTurn[] =>
       (t.pageTitle === undefined || isShortString(t.pageTitle, 2048)) &&
       (t.source === undefined || ['page', 'transcript', 'pdf'].includes(t.source as string)) &&
       (t.truncated === undefined || typeof t.truncated === 'boolean') &&
-      (t.sources === undefined || (Array.isArray(t.sources) && t.sources.length <= MAX_MENTIONED_TABS + 1 && t.sources.every((source: unknown) => isCitationSource(source))))
+      (t.sources === undefined || (Array.isArray(t.sources) && t.sources.length <= MAX_MENTIONED_TABS + 1 && t.sources.every((source: unknown) => isCitationSource(source)))) &&
+      (t.plan === undefined || isPlan(t.plan))
   )
 
 const chatIdArg = (args: unknown[]): args is [string] => args.length === 1 && isShortString(args[0], 64)
@@ -480,6 +482,15 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
           {
             label: 'Snooze group',
             submenu: SNOOZE_CHOICES.filter((choice) => choice !== 'site' && snoozeUntil(choice, Date.now()) !== null).map((choice) => ({ label: SNOOZE_LABELS[choice], click: () => actions.snoozeGroup(name, choice) }))
+          },
+          {
+            // The assistant opens with the group's pages already going with the message, to ask about them together.
+            label: 'Ask about these tabs',
+            enabled: tabs.snapshot().tabs.some((tab) => tab.group === name && /^https?:/i.test(tab.url)),
+            click: () => {
+              const ids = tabs.snapshot().tabs.filter((tab) => tab.group === name && /^https?:/i.test(tab.url)).slice(0, MAX_MENTIONED_TABS).map((tab) => tab.id)
+              if (ids.length) tabs.create(`sc://assistant/?tabs=${ids.join(',')}`)
+            }
           },
           { label: 'Copy links', click: () => actions.copyTabLinks(tabs.snapshot().tabs.filter((tab) => tab.group === name).map((tab) => tab.id)) },
           { type: 'separator' },

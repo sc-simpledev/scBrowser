@@ -4,7 +4,7 @@ import { basename, isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { stat } from 'node:fs/promises'
 import { codeFromArgv, headlessFromArgv } from './codeArgs'
-import { adminRightsFromTerminal, adminSwitchFromArgv } from './adminRights'
+import { adminRightsFromTerminal, adminSwitchFromArgv, adminUserFromArgv } from './adminRights'
 import { xrayPath } from './vpn'
 import { runHeadless } from './headless'
 import { primeLoginPath } from './ai/coderTools'
@@ -166,7 +166,7 @@ const adminSwitch = adminSwitchFromArgv(process.argv)
 if (adminSwitch) {
   // `scterra --admin-rights on` from a terminal: no window, and a running scTerra isn't disturbed.
   app.commandLine.appendSwitch('ozone-platform', 'headless')
-  void adminRightsFromTerminal(adminSwitch === 'on', xrayPath(process.resourcesPath, app.getAppPath(), app.isPackaged), (line) => process.stdout.write(`${line}\n`)).then(
+  void adminRightsFromTerminal(adminSwitch === 'on', xrayPath(process.resourcesPath, app.getAppPath(), app.isPackaged), (line) => process.stdout.write(`${line}\n`), { root: process.getuid?.() === 0, user: adminUserFromArgv(process.argv), env: process.env }).then(
     (code) => app.exit(code),
     (error: unknown) => {
       process.stderr.write(`${error instanceof Error ? error.message : "The admin rights couldn't be changed."}\n`)

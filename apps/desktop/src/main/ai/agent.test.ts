@@ -37,6 +37,39 @@ describe('agent mode', () => {
     expect(getEventListeners(run.signal, 'abort')).toHaveLength(0)
   })
 
+  it('in Auto, clicks and moves on its own, but still asks before buying, and never fills a private field', async () => {
+    const elements = [
+      { ref: 1, tag: 'button', name: 'Next page', sensitive: false },
+      { ref: 2, tag: 'button', name: 'Buy now', sensitive: false },
+      { ref: 3, tag: 'input', type: 'password', name: 'Password', sensitive: true }
+    ]
+    const snapshot = { title: 'Shop', url: 'https://shop.example/', text: 'Items', elements }
+    const contents = {
+      isDestroyed: () => false,
+      getURL: () => 'https://shop.example/',
+      getTitle: () => 'Shop',
+      loadURL: async () => undefined,
+      executeJavaScriptInIsolatedWorld: async (_world: number, scripts: { code: string }[]) => (scripts[0]?.code.includes('__scbElements = elements') ? snapshot : true)
+    }
+    const replies = [
+      '{"action":"click","ref":1,"reason":"see more"}',
+      '{"action":"navigate","url":"https://other.example/","reason":"compare"}',
+      '{"action":"type","ref":3,"text":"hunter2","reason":"sign in"}',
+      '{"action":"click","ref":2,"reason":"get it"}',
+      '{"action":"done","summary":"Done."}'
+    ]
+    const agent = new Agent({ chat: async () => replies.shift()!, isSiteOff: () => false })
+    const events: { type: string; approvalId?: string; text?: string }[] = []
+    await agent.run('s', 'Look around the shop', contents as never, (event) => {
+      events.push(event)
+      if (event.type === 'approval') setTimeout(() => agent.answer(event.approvalId!, false), 1)
+    }, new AbortController().signal, { auto: true })
+    const asked = events.filter((event) => event.type === 'approval').map((event) => event.text)
+    expect(asked).toEqual(['Click "Buy now"'])
+    const steps = events.filter((event) => event.type === 'step').map((event) => event.text)
+    expect(steps).toEqual(['Click "Next page"', 'Went to https://other.example/', 'Skipped private field "Password"'])
+  })
+
   it('carries on when an entry fails in the page, rather than ending the whole run', async () => {
     const snapshot = { title: 'Shop', url: 'https://shop.example/', text: 'Pick a size', elements: [{ ref: 1, tag: 'input', type: 'file', name: 'Photo', sensitive: false }] }
     const contents = {

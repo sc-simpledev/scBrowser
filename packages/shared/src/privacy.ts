@@ -113,6 +113,8 @@ export const PALETTE_COMMANDS: PaletteCommand[] = [
   { id: 'go-home', label: 'Go to the home page', shortcut: 'Alt Home' },
   { id: 'close-duplicates', label: 'Close duplicate tabs' },
   { id: 'copy-tab-links', label: 'Copy links of all tabs' },
+  { id: 'copy-markdown-link', label: 'Copy this page as a Markdown link' },
+  { id: 'group-by-site', label: 'Group tabs by site' },
   { id: 'mute-site', label: 'Mute or unmute this site in every tab' },
   { id: 'move-tab-window', label: 'Move this tab to a new window' },
   { id: 'keyboard-shortcuts', label: 'Keyboard shortcuts' },

@@ -1,7 +1,8 @@
-import { ChevronRight, History, Search, Sparkles, X } from 'lucide-react'
+import { ChevronRight, Eraser, History, Search, Sparkles, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSlashSearch } from '../useSlashSearch'
 import { Button, cx, IconButton, Input } from '@scbrowser/ui'
-import type { HistoryEntry } from '@scbrowser/shared'
+import { siteOf, type HistoryEntry } from '@scbrowser/shared'
 import { api } from '../api'
 import { EmptyState, NoMatches } from '../EmptyState'
 import { ConfirmButton } from '../ConfirmButton'
@@ -44,6 +45,8 @@ export function foldBySite(visits: HistoryEntry[]): DayRow[] {
 }
 
 export function HistoryPage() {
+  const searchBox = useRef<HTMLInputElement>(null)
+  useSlashSearch(searchBox)
   const [query, setQuery] = useState('')
   const [entries, setEntries] = useState<HistoryEntry[]>([])
   const [asking, setAsking] = useState(false)
@@ -74,7 +77,7 @@ export function HistoryPage() {
         <div className="flex gap-2">
           <label className="relative min-w-0 flex-1">
             <Search aria-hidden size={15} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
-            <Input aria-label="Search history" placeholder="Search, or describe a page you remember" className={cx('h-9 w-full pl-9', describing && 'pr-28')} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <Input ref={searchBox} aria-label="Search history" placeholder="Search, or describe a page you remember" className={cx('h-9 w-full pl-9', describing && 'pr-28')} value={query} onChange={(e) => setQuery(e.target.value)} />
             {describing && (
               <Button
                 size="sm"
@@ -158,6 +161,7 @@ export function HistoryPage() {
               const last = timeLabel(row.entries[0]!.lastVisit)
               return (
                 <li key={key} className="flex flex-col first:rounded-t-[inherit] last:rounded-b-[inherit]">
+                  <div className="group flex items-center rounded-[inherit] transition-colors hover:bg-surface-hover">
                   <button
                     type="button"
                     aria-expanded={open}
@@ -167,7 +171,7 @@ export function HistoryPage() {
                       else next.add(key)
                       return next
                     })}
-                    className="flex min-h-11 items-center gap-3 rounded-[inherit] px-3 text-left transition-colors hover:bg-surface-hover"
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-[inherit] px-3 text-left"
                   >
                     <span className="w-16 shrink-0 text-xs text-text-faint tabular-nums">{last}</span>
                     <ChevronRight aria-hidden size={14} strokeWidth={2} className={cx('-mx-0.5 shrink-0 text-text-faint transition-transform', open && 'rotate-90')} />
@@ -176,6 +180,15 @@ export function HistoryPage() {
                     {/* The span of the visits, when there is one: the newest is already at the start of the row. */}
                     {first !== last && <span className="ml-auto min-w-0 max-w-60 truncate text-xs text-text-faint tabular-nums">from {first}</span>}
                   </button>
+                  {/* The page menu's Forget this site, for a site that isn't open: it asks first, the same way. */}
+                  {siteOf(row.entries[0]!.url) && (
+                    <span className={cx(ON_HOVER, 'pr-2')}>
+                      <IconButton size="sm" label={`Forget ${siteOf(row.entries[0]!.url)}…`} onClick={() => void api().invoke('history:forget-site', row.entries[0]!.url).then((forgotten) => forgotten && load())}>
+                        <Eraser size={13} strokeWidth={1.75} />
+                      </IconButton>
+                    </span>
+                  )}
+                  </div>
                   {open && (
                     <ul aria-label={`Pages on ${row.host}`} className="flex flex-col border-t border-border bg-bg/60 py-1 pl-[5.25rem]">
                       {row.entries.map((entry) => (

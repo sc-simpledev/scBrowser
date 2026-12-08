@@ -21,6 +21,8 @@ export interface Turn extends SavedTurn {
   network?: boolean
   /** Agent mode: what it has done so far. */
   steps?: string[]
+  /** Tokens this reply has used so far, for the plan's meter. Not saved. */
+  tokens?: number
   /** Why the reply ended early, in words. */
   note?: string
   /** A picture the person sent with this message. Kept for the conversation, not saved with the chat. */
@@ -272,10 +274,11 @@ function saveChat() {
   const { chatId, turns } = useAssistant.getState()
   const saved = turns
     .filter((turn) => turn.content && !turn.error)
-    .map(({ role, content, pageTitle, source, truncated, sources }) => ({
+    .map(({ role, content, pageTitle, source, truncated, sources, plan }) => ({
       role,
       content,
       ...(sources === undefined ? {} : { sources }),
+      ...(plan === undefined ? {} : { plan }),
       ...(pageTitle === undefined ? {} : { pageTitle }),
       ...(source === undefined ? {} : { source }),
       ...(truncated === undefined ? {} : { truncated })
@@ -298,11 +301,13 @@ function onEvent(event: AssistantEvent) {
     useAssistant.setState({ turns: update({ error: event.message, network: !!event.network }), streamId: null, approval: null })
   } else if (event.type === 'step') {
     useAssistant.setState({ turns: update({ steps: [...(last.steps ?? []), event.text] }) })
+  } else if (event.type === 'plan') {
+    useAssistant.setState({ turns: update({ plan: event.steps }) })
   } else if (event.type === 'approval') {
     useAssistant.setState({ approval: { id: event.approvalId, text: event.text, reason: event.reason } })
   } else if (event.type === 'usage') {
     const { usage } = useAssistant.getState()
-    useAssistant.setState({ usage: { input: usage.input + event.inputTokens, output: usage.output + event.outputTokens, cost: usage.cost === null || event.cost === null ? null : usage.cost + event.cost, context: event.inputTokens + event.outputTokens } })
+    useAssistant.setState({ turns: update({ tokens: (last.tokens ?? 0) + event.inputTokens + event.outputTokens }), usage: { input: usage.input + event.inputTokens, output: usage.output + event.outputTokens, cost: usage.cost === null || event.cost === null ? null : usage.cost + event.cost, context: event.inputTokens + event.outputTokens } })
   } else {
     const note = event.stopReason ? STOP_NOTES[event.stopReason] : undefined
     // A continued reply joins the one it carried on, and a report asked for again replaces the unreadable one.

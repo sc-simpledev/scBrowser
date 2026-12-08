@@ -51,6 +51,8 @@ import {
   acceptHunk,
   CODER_MAX_STEPS,
   fileHunks,
+  unifiedPatch,
+  binaryPatch,
   isRiskyCommand,
   isSafeCommand,
   rejectHunk,
@@ -557,6 +559,24 @@ export class Coder {
       files.push({ path: shown(session.folder, full), status, added, removed })
     }
     return files.sort((a, b) => a.path.localeCompare(b.path))
+  }
+
+  /** Every change the session made, as one `git diff` patch to paste or `git apply` elsewhere. */
+  async patch(sessionId: string): Promise<string> {
+    const session = await this.loaded(sessionId)
+    if (!session) return ''
+    const parts: string[] = []
+    for (const [full, before] of session.originals) {
+      // Paths in a patch use forward slashes, whatever the system.
+      const path = shown(session.folder, full).replaceAll('\\', '/')
+      if (session.opaque.has(full)) {
+        parts.push(binaryPatch(path))
+        continue
+      }
+      const after = await readFile(full, 'utf8').catch(() => null)
+      if (after !== before) parts.push(unifiedPatch(path, before, after))
+    }
+    return parts.sort((a, b) => a.localeCompare(b)).join('')
   }
 
   /** A diff of one changed file against how it was before the session. */

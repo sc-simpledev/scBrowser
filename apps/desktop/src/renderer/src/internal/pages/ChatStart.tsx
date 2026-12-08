@@ -1,4 +1,4 @@
-import { ArrowUpRight, CalendarDays, Code2, GraduationCap, LayoutTemplate, PenLine, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Code2, GraduationCap, LayoutTemplate, ListChecks, PenLine, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { cx, IconButton } from '@scbrowser/ui'
 import type { PickableTab } from '../../shared/TabPicker'
@@ -11,7 +11,7 @@ export function greeting(hour = new Date().getHours()): string {
   return 'Good evening'
 }
 
-type Topic = 'write' | 'learn' | 'plan' | 'code'
+type Topic = 'do' | 'write' | 'learn' | 'plan' | 'code'
 
 /** Starters, each a sentence to finish rather than a question sent for you. `code` ones can switch to Terra Code instead. */
 interface Idea {
@@ -21,6 +21,19 @@ interface Idea {
 }
 
 const TOPICS: { id: Topic; label: string; icon: LucideIcon; ideas?: Idea[] }[] = [
+  {
+    // Jobs in the browser, which the chat's tools carry out with a plan, asking as the mode under the box says.
+    id: 'do',
+    label: 'Get it done',
+    icon: ListChecks,
+    ideas: [
+      { label: 'Tidy my tabs', text: 'Look through my open tabs, group them by topic, and tell me which look finished with' },
+      { label: 'Compare my open tabs', text: 'Compare what my open tabs are about in a table, by ' },
+      { label: 'Find and open the best pages', text: 'Find the three best pages about this and open them in tabs: ' },
+      { label: 'Save tabs to read later', text: 'Add the tabs I have open about this to my reading list: ' },
+      { label: 'Plan a trip into a document', text: 'Plan a trip into a document I can keep, with links: ' }
+    ]
+  },
   {
     id: 'write',
     label: 'Write',

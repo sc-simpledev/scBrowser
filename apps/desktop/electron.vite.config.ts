@@ -41,9 +41,13 @@ const copyOcrFiles = (): Plugin => ({
 
 // Everything (including workspace packages) is listed under devDependencies, so
 // electron-vite bundles it rather than leaving it as a runtime `require`.
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   main: {
     plugins: [copyExtensionPreloads()],
+    // A release is a production build: the extension libraries otherwise print a "Cannot find module"
+    // at every start on the way to the copy beside the bundle, and tell the Web Store's update
+    // server they're a development copy.
+    ...(command === 'build' ? { define: { 'process.env.NODE_ENV': JSON.stringify('production') } } : {}),
     build: {
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/main/index.ts') }
@@ -80,4 +84,4 @@ export default defineConfig({
       }
     }
   }
-})
+}))

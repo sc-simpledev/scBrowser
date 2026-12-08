@@ -802,6 +802,24 @@ function ReviewScreen({ session, files, busy, focus, onChange, onClose, onSendCo
   const [review, setReview] = useState<CoderReview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  /** What became of a copied or saved patch. */
+  const [patchNote, setPatchNote] = useState<string | null>(null)
+  /** Every change, as `git diff` writes it, to paste into a chat or `git apply` in another copy. */
+  const sharePatch = async (how: 'copy' | 'save') => {
+    setPatchNote(null)
+    try {
+      const patch = await api().invoke('coder:patch', session)
+      if (!patch) return setPatchNote('There are no changes to put in a patch.')
+      const count = files.length
+      if (how === 'copy') {
+        await navigator.clipboard.writeText(patch)
+        return setPatchNote(`Copied the changes to ${count} ${count === 1 ? 'file' : 'files'} as a patch.`)
+      }
+      if (await api().invoke('coder:export', `Terra Code changes ${new Date().toISOString().slice(0, 10)}`, patch, 'patch')) setPatchNote('Saved the patch. Apply it elsewhere with git apply.')
+    } catch (failure) {
+      setError(cleanError(failure instanceof Error ? failure.message : String(failure)))
+    }
+  }
   // Two columns, before and after, remembered between reviews.
   const [split, setSplitState] = useState(() => {
     try {
@@ -929,6 +947,23 @@ function ReviewScreen({ session, files, busy, focus, onChange, onClose, onSendCo
             {path}
           </span>
           <Segmented label="Diff layout" size="sm" fill={false} value={split} options={[[false, 'Unified'], [true, 'Side by side']]} onChange={setSplit} />
+          <Menu
+            label="More for these changes"
+            align="end"
+            width="w-64"
+            trigger={(props) => (
+              <IconButton {...props} size="sm" label="More for these changes">
+                <MoreHorizontal size={14} strokeWidth={1.75} />
+              </IconButton>
+            )}
+          >
+            {(close) => (
+              <>
+                <MenuItem icon={<Copy size={14} strokeWidth={1.75} />} label="Copy as a patch" hint="Every changed file, as git diff writes it" onClick={() => (close(), void sharePatch('copy'))} />
+                <MenuItem icon={<Download size={14} strokeWidth={1.75} />} label="Save as a patch…" hint="To git apply in another copy" onClick={() => (close(), void sharePatch('save'))} />
+              </>
+            )}
+          </Menu>
           <span aria-hidden className="mx-1 h-4 w-px bg-border" />
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => decide(null, 'reject')}>
             Put back file
@@ -940,6 +975,11 @@ function ReviewScreen({ session, files, busy, focus, onChange, onClose, onSendCo
         <div className="sc-scroll-quiet flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
           {busy && <p className="text-xs text-text-muted">Terra Code is still working. Stop it to keep or put back changes.</p>}
           {error && <p className="text-xs text-danger">{error}</p>}
+          {patchNote && (
+            <p role="status" className="text-xs text-text-muted">
+              {patchNote}
+            </p>
+          )}
           {review?.binary && <p className="text-sm text-text-muted">This file isn’t text, so there’s nothing to show. You can still keep it or put it back.</p>}
           {review?.hunks.map((hunk) => {
             const rows = split ? <SplitRows rows={hunk.rows} startLine={hunk.line} /> : <DiffRows rows={hunk.rows} startLine={hunk.line} path={review.path} comments={comments} onComment={addComment} onRemove={removeComment} />
@@ -1112,6 +1152,8 @@ export interface CodeWorkspaceProps {
   onChat?: (id: string | null) => void
   /** A task to start with as soon as everything is ready, such as one typed as /code in the assistant. */
   initialTask?: string | null
+  /** The handed task waits in the box to be read and sent, rather than starting by itself. */
+  seedOnly?: boolean
   onInitialTaskTaken?: () => void
   /** Drawn at the start of the bar, such as the assistant's Chat and Code switch. */
   leading?: ReactNode
@@ -1235,7 +1277,7 @@ function ContextCard({ breakdown }: { breakdown: CoderContextBreakdown }) {
 }
 
 /** Terra Code (beta): a model works on files in one folder, and asks before changing anything. */
-export function CodeWorkspace({ chat = null, onChat, initialTask = null, onInitialTaskTaken, leading, onShowSessions, name = null, sessions = [], onShowBoard }: CodeWorkspaceProps) {
+export function CodeWorkspace({ chat = null, onChat, initialTask = null, seedOnly = false, onInitialTaskTaken, leading, onShowSessions, name = null, sessions = [], onShowBoard }: CodeWorkspaceProps) {
   /** Whether the setup card is on the empty screen; the starters wait until it's done with. */
   const [setupShown, setSetupShown] = useState<boolean | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -1984,14 +2026,14 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, onIniti
       if (initialTask) onInitialTaskTaken?.()
       setCliTask(null)
     }
-    if (status.folder && status.ready && !working) {
+    if (status.folder && status.ready && !working && !(initialTask && seedOnly)) {
       taken()
       start(handed)
-    } else if (!status.folder || !status.ready) {
+    } else if (!status.folder || !status.ready || (initialTask && seedOnly)) {
       taken()
       setSeed({ text: handed, at: Date.now() })
     }
-  }, [handed, initialTask, status, working, start, onInitialTaskTaken])
+  }, [handed, initialTask, seedOnly, status, working, start, onInitialTaskTaken])
 
   const retry = () => {
     if (!lastTask.current || working) return

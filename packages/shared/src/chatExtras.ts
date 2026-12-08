@@ -79,3 +79,25 @@ export function noteMarkdown(answer: string, { question, page, date }: { questio
   lines.push(answer.trim(), '')
   return lines.join('\n')
 }
+
+const HANDOFF_GOAL_CHARS = 1500
+const HANDOFF_REPLY_CHARS = 3000
+
+/**
+ * What "Continue in Terra Code" hands over from a chat that turned out to be programming: what the
+ * person asked first and last, the newest reply, and the plan with what's done ticked, all short
+ * enough to read in the box before it goes. Saved messages pass through `shown` first, so attached
+ * pages and preset wording stay out.
+ */
+export function codeHandoffTask(turns: (AssistantMessage & { plan?: { text: string; done: boolean }[] })[], shown: (content: string) => string = (content) => content): string {
+  const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text)
+  const asked = turns.filter((turn) => turn.role === 'user').map((turn) => shown(turn.content).trim()).filter(Boolean)
+  const replies = turns.filter((turn) => turn.role === 'assistant' && turn.content.trim())
+  const reply = replies.at(-1)
+  const plan = turns.findLast((turn) => turn.plan?.length)?.plan
+  const parts = ['Carry on with this, which started in a chat.', `What I asked: ${cut(asked[0] ?? '', HANDOFF_GOAL_CHARS)}`]
+  if (asked.length > 1) parts.push(`Most recently: ${cut(asked.at(-1)!, HANDOFF_GOAL_CHARS)}`)
+  if (plan) parts.push(`The plan so far:\n${plan.map((step) => `- [${step.done ? 'x' : ' '}] ${step.text}`).join('\n')}`)
+  if (reply) parts.push(`The assistant's last reply:\n${cut(splitRemember(reply.content).text.trim(), HANDOFF_REPLY_CHARS)}`)
+  return parts.join('\n\n')
+}

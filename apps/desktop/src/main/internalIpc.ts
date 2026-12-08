@@ -71,12 +71,12 @@ import { checkLinks, MAX_LINKS_CHECKED } from './linkCheck'
 import { endTask, taskList } from './tasks'
 
 const CHANNEL = 'internal:call'
-const ACTIONS: DownloadAction[] = ['pause', 'resume', 'cancel', 'open', 'show', 'remove', 'open-when-done']
+const ACTIONS: DownloadAction[] = ['pause', 'resume', 'cancel', 'open', 'show', 'remove', 'open-when-done', 'retry']
 
 interface InternalServices {
   window: BaseWindow
   tabs: TabManager
-  actions: Pick<BrowserActions, 'toggleAssistant' | 'togglePalette' | 'askAssistant'>
+  actions: Pick<BrowserActions, 'toggleAssistant' | 'togglePalette' | 'askAssistant' | 'forgetSite'>
   settings: SettingsStore
   history: HistoryRepo
   bookmarks: BookmarksRepo
@@ -268,6 +268,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
     // SQLite reads a negative limit as no limit at all.
     'history:list': (query, limit, offset) => history.list(text(query, 1024), Math.min(Math.max(int(limit), 0), 500), Math.max(int(offset), 0)),
     'history:delete': (url) => history.delete(text(url)),
+    'history:forget-site': (url) => actions.forgetSite(text(url, 2048)),
     'history:clear': () => history.clear(),
     'data:clear': async (range, kinds) => {
       if (!isClearRange(range) || !Array.isArray(kinds) || kinds.length === 0 || !kinds.every(isClearKind)) throw new Error('Pick what to clear.')
@@ -837,7 +838,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
       tabs
         .snapshot()
         .tabs.filter((tab) => /^(https?|file):/i.test(tab.url))
-        .map(({ id, title, url, isSleeping }) => ({ id, title, url, isSleeping })),
+        .map(({ id, title, url, isSleeping, group }) => ({ id, title, url, isSleeping, group })),
     'ai:open-source': (source, target) => {
       if (!isCitationSource(source) || !isCitationTarget(target)) throw new Error('Invalid source')
       core.openSource(source, target)

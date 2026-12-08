@@ -1,5 +1,6 @@
 import { AlarmClock, Archive, CalendarClock, Layers, RotateCcw, X, Columns2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
+import { useSlashSearch } from '../useSlashSearch'
 import { Button, cx, IconButton, Input, Select } from '@scbrowser/ui'
 import { ARCHIVE_CHOICES, MAX_ROUTINES, routineLabel, type ArchivedTab, type ClosedGroup, type Routine, type Settings, type SnoozedTab } from '@scbrowser/shared'
 import { api } from '../api'
@@ -175,6 +176,8 @@ function SavedTabSets() {
 
 /** Tabs closed after going unused, or by hand, to bring back. */
 export function ArchivePage() {
+  const searchBox = useRef<HTMLInputElement>(null)
+  useSlashSearch(searchBox)
   const [tabs, setTabs] = useState<ArchivedTab[]>([])
   const [query, setQuery] = useState('')
   const [after, setAfter] = useState<Settings['archiveAfterDays'] | null>(null)
@@ -282,7 +285,7 @@ export function ArchivePage() {
       )}
       {tabs.length > 0 && (
         <div className="flex gap-2">
-          <Input aria-label="Search archived tabs" placeholder="Search archived tabs" className="flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <Input ref={searchBox} aria-label="Search archived tabs" placeholder="Search archived tabs" className="flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
           <ConfirmButton confirmLabel="Clear the archive?" onConfirm={() => void api().invoke('archive:clear').then(load)}>
             Clear all
           </ConfirmButton>

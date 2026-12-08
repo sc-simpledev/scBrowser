@@ -1,7 +1,7 @@
-import { ArrowDownToLine, Download, File, FolderOpen, Pause, Pencil, Play, Sparkles, SquareArrowOutUpRight, X } from 'lucide-react'
+import { ArrowDownToLine, Download, File, FolderOpen, Pause, Pencil, Play, RotateCw, Sparkles, SquareArrowOutUpRight, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Button, cx, IconButton, Input } from '@scbrowser/ui'
-import { downloadLine, type DownloadAction, type DownloadInfo } from '@scbrowser/shared'
+import { canRetryDownload, downloadLine, type DownloadAction, type DownloadInfo } from '@scbrowser/shared'
 import { LIST, ROW } from '../lists'
 import { api } from '../api'
 import { PageActions } from '../PageHeader'
@@ -161,6 +161,12 @@ export function DownloadsPage() {
                   {d.state === 'completed' && (
                     <Button size="sm" onClick={() => act(d.id, 'open')}>
                       Open
+                    </Button>
+                  )}
+                  {canRetryDownload(d) && (
+                    <Button size="sm" onClick={() => act(d.id, 'retry')}>
+                      <RotateCw aria-hidden size={12} strokeWidth={2} />
+                      Try again
                     </Button>
                   )}
                   {!running(d) && (

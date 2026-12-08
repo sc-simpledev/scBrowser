@@ -1,5 +1,6 @@
 import { Bookmark as BookmarkIcon, ChevronRight, Ellipsis, FileDown, FileUp, Folder, FolderInput, FolderPlus, Globe, Pencil, Search, Sparkles, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, useRef, type ReactNode } from 'react'
+import { useSlashSearch } from '../useSlashSearch'
 import { Button, cx, IconButton, Input, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
 import { duplicateBookmarks, folderTree, type Bookmark, type BookmarkGroup, type LinkCheck } from '@scbrowser/shared'
 import { api } from '../api'
@@ -302,6 +303,8 @@ function Heading({ children }: { children: ReactNode }) {
 }
 
 export function BookmarksPage() {
+  const searchBox = useRef<HTMLInputElement>(null)
+  useSlashSearch(searchBox)
   const [bookmarks, setBookmarks] = useState<Bookmark[] | null>(null)
   const [groups, setGroups] = useState<BookmarkGroup[]>([])
   const [query, setQuery] = useState('')
@@ -366,7 +369,7 @@ export function BookmarksPage() {
         <div className="flex items-center gap-2">
           <label className="relative min-w-0 flex-1">
             <Search aria-hidden size={15} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
-            <Input type="search" aria-label="Search bookmarks" placeholder="Search bookmarks" className="h-9 w-full pl-9" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQuery('')} />
+            <Input type="search" ref={searchBox} aria-label="Search bookmarks" placeholder="Search bookmarks" className="h-9 w-full pl-9" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQuery('')} />
           </label>
           <PageActions>
             <Button className="h-9 shrink-0" onClick={() => setCreating(true)}>

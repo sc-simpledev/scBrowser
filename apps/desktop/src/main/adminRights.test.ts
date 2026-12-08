@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { adminSwitchFromArgv, HELPER_FEED, HELPER_PATH, HELPER_SCRIPT, HELPER_TUN, helperArgs, LISTED_DEB_SUMS, REMOVE_SCRIPT, SETUP_SCRIPT, TAKE_COPY } from './adminRights'
+import { adminSwitchFromArgv, adminUserFromArgv, rootCaller, HELPER_FEED, HELPER_PATH, HELPER_SCRIPT, HELPER_TUN, helperArgs, LISTED_DEB_SUMS, REMOVE_SCRIPT, SETUP_SCRIPT, TAKE_COPY } from './adminRights'
 
 const bash = (script: string, args: string[] = [], env: Record<string, string> = {}, input = '') =>
   spawnSync('bash', ['-c', script, 'test', ...args], { env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...env }, input, encoding: 'utf8' })
@@ -89,6 +89,25 @@ describe('admin rights from a terminal', () => {
     expect(adminSwitchFromArgv(['scterra', '--admin-rights', 'maybe'])).toBeNull()
     expect(adminSwitchFromArgv(['scterra', '--admin-rights'])).toBeNull()
     expect(adminSwitchFromArgv(['scterra', 'code', '-p', '--admin-rights on'])).toBeNull()
+  })
+
+  it('from a root terminal, takes the account from --user, or from how root was reached, and never root', async () => {
+    expect(adminUserFromArgv(['scterra', '--no-sandbox', '--admin-rights', 'on', '--user', 'alex'])).toBe('alex')
+    expect(adminUserFromArgv(['scterra', '--user=alex'])).toBe('alex')
+    expect(adminUserFromArgv(['scterra', '--admin-rights', 'on'])).toBeNull()
+    const uidOf = async (name: string) => ({ alex: 1000, root: 0 })[name] ?? null
+    expect(await rootCaller('alex', {}, uidOf)).toBe(1000)
+    // A name given wins over how root was reached.
+    expect(await rootCaller('alex', { SUDO_UID: '1001' }, uidOf)).toBe(1000)
+    expect(await rootCaller('root', {}, uidOf)).toBeNull()
+    expect(await rootCaller('nobody-here', {}, uidOf)).toBeNull()
+    // Nothing odd reaches `id`.
+    expect(await rootCaller('alex; rm -rf /', {}, uidOf)).toBeNull()
+    expect(await rootCaller('-u', {}, uidOf)).toBeNull()
+    expect(await rootCaller(null, { SUDO_UID: '1000' }, uidOf)).toBe(1000)
+    expect(await rootCaller(null, { PKEXEC_UID: '1002', SUDO_UID: '1000' }, uidOf)).toBe(1002)
+    expect(await rootCaller(null, { SUDO_UID: '0' }, uidOf)).toBeNull()
+    expect(await rootCaller(null, {}, uidOf)).toBeNull()
   })
 
   // The scripts are bash, run on Linux only.

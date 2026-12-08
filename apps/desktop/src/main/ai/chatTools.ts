@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import type { ToolOutput, ToolSpec, ToolUse } from '@scbrowser/ai'
-import { alwaysAsks, needsApproval, type AssistantEvent, type ChatPermission, type ChatToolKind } from '@scbrowser/shared'
+import { alwaysAsks, MAX_PLAN_STEPS, needsApproval, planSteps, type AssistantEvent, type ChatPermission, type ChatToolKind } from '@scbrowser/shared'
 import type { CoderMcpHost, McpTool } from './coder'
 
 /** Rounds of tool calls in one reply, before the model has to answer with what it has. */
@@ -92,8 +92,22 @@ export const ACT_ON_PAGE_TOOL: ToolSpec = {
   parameters: object({ tabId: TAB_ID, task: { type: 'string', description: 'What to do on the page, in full, and what to report back' } }, ['task'])
 }
 
+export const PLAN_TOOL: ToolSpec = {
+  name: 'update_plan',
+  description: `Shows the person your plan for a job of several steps, as a checklist beside your reply. Call it before starting, then again with every step whenever one is done (done: true) or the plan changes. At most ${MAX_PLAN_STEPS} steps, each a short line.`,
+  parameters: object({
+    steps: {
+      type: 'array',
+      minItems: 1,
+      maxItems: MAX_PLAN_STEPS,
+      items: object({ text: { type: 'string', description: 'The step, in a few words' }, done: { type: 'boolean', description: 'True once it is done' } })
+    }
+  })
+}
+
 /** The tools that work with the person's window, and what each one does. */
 const BROWSER_TOOLS: [ToolSpec, ChatToolKind][] = [
+  [PLAN_TOOL, 'read'],
   [LIST_TABS_TOOL, 'read'],
   [OPEN_TAB_TOOL, 'arrange'],
   [SWITCH_TAB_TOOL, 'arrange'],
@@ -123,7 +137,7 @@ export const CHAT_TOOLS_PROMPT = `You also have tools: web_search and read_url f
 
 const BROWSER_PROMPT = `In the person's browser window: list_tabs shows their tabs with ids; open_tab, switch_to_tab, group_tabs, add_bookmark and add_to_reading_list arrange things; close_tabs closes tabs; act_on_page clicks and types in a tab for them. Take tab ids from list_tabs, and call it again after changing tabs.
 
-For a job of several steps, first say your plan in a line or two, then carry it out with the tools, and end by saying plainly what you did and anything you couldn't do.`
+For a job of three or more steps, first show your plan with update_plan, then carry it out with the tools, calling update_plan again as each step is done, and end by saying plainly what you did and anything you couldn't do. For a quick question or a single action, skip the plan.`
 
 /** What the model is told about its tools, the browser's ones when it has them, and the mode the person picked. */
 export function chatToolsPrompt(permission: ChatPermission, browser: boolean): string {
@@ -378,6 +392,13 @@ export class ChatTools {
           return { url, title }
         }
 
+        if (use.name === PLAN_TOOL.name) {
+          const steps = planSteps(input.steps)
+          if (!steps) return done('Give steps: a list of { text, done }.')
+          context.emit({ streamId: context.streamId, type: 'plan', steps })
+          const left = steps.filter((one) => !one.done).length
+          return done(left ? `The plan is showing, ${left} of ${steps.length} to go. Call update_plan again as steps are done.` : 'The plan is showing, every step done.')
+        }
         if (use.name === LIST_TABS_TOOL.name) {
           step('Looked at your tabs')
           if (tabs.length === 0) return done('No tabs the assistant may see are open in this window.')
@@ -458,11 +479,12 @@ export class ChatTools {
       const tool = mcp.find((candidate) => candidate.spec.name === use.name)
       if (!tool || !this.host.mcp) return done(`There's no tool called ${use.name}.`)
       const short = use.name.split('__')[2] ?? use.name
-      // Terra Code's rules for this folder hold here too: refused is refused, and "always" needs no asking.
+      // Terra Code's rules for this folder hold here too: refused is refused, and "always" needs no
+      // asking, except for what always asks (a message sent, a thing bought), which an "always" doesn't cover.
       const rule = this.host.mcpRule?.(use.name) ?? null
       if (rule === 'deny') return done('A rule the person set in Terra Code blocks that tool.')
-      if (!tool.readOnly && rule !== 'allow') {
-        const detail = `${short} ${JSON.stringify(input)}`
+      const detail = `${short} ${JSON.stringify(input)}`
+      if (!tool.readOnly && (rule !== 'allow' || alwaysAsks(detail))) {
         // A yes lasts for the reply, except for what always asks: each message sent or thing bought is its own question.
         const yes = (allowed.has(use.name) && !alwaysAsks(detail)) || (await allow('change', detail, `Use ${short} from ${tool.server}?`, JSON.stringify(input).slice(0, 400)))
         if (!yes) return declined(`${short} from ${tool.server}`)

@@ -123,9 +123,13 @@ export interface BrowserWindowHandle {
  * out) skips will-quit but still closes the database on quit, and a timer firing after that would
  * read a closed database (the 0.9.2 and 1.0.0 release runs both stopped on this).
  */
+const quitStops: (() => void)[] = []
 function onQuitting(stop: () => void): void {
-  app.on('will-quit', stop)
-  app.on('quit', stop)
+  // One pair of listeners for them all: a pair each went past Node's limit of ten and warned at every start.
+  if (quitStops.push(stop) > 1) return
+  const stopAll = () => quitStops.forEach((each) => each())
+  app.on('will-quit', stopAll)
+  app.on('quit', stopAll)
 }
 
 export interface WindowOptions {

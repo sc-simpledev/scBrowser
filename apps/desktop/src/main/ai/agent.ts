@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import { AGENT_PROMPT, neutralise, parseAgentAction, type AgentAction } from '@scbrowser/ai'
-import { belongsToSite, siteOf, type AssistantEvent, type AssistantMessage } from '@scbrowser/shared'
+import { alwaysAsks, belongsToSite, siteOf, type AssistantEvent, type AssistantMessage } from '@scbrowser/shared'
 
 const WORLD = 1003
 const MAX_STEPS = 20
@@ -97,7 +97,8 @@ export const AGENT_PLAN_PROMPT = `You are scAI, about to operate a web browser t
 
 /**
  * Works towards a goal in one tab. Looking and scrolling happen freely; every click, entry
- * and navigation waits for the person's approval, and private fields are never touched.
+ * and navigation waits for the person's approval (unless the chat is in Auto), and private fields
+ * are never touched.
  */
 export class Agent {
   private readonly pending = new Map<string, (allow: boolean) => void>()
@@ -125,7 +126,14 @@ export class Agent {
     })
   }
 
-  async run(streamId: string, goal: string, contents: WebContents, emit: (event: AssistantEvent) => void, signal: AbortSignal): Promise<void> {
+  /**
+   * `auto` is the chat's Auto mode: clicks, entries and moves between pages go ahead without asking,
+   * except where what's done or the page itself touches passwords, payments, buying or sending
+   * something to someone (`alwaysAsks`). Private fields are never filled, in any mode.
+   */
+  async run(streamId: string, goal: string, contents: WebContents, emit: (event: AssistantEvent) => void, signal: AbortSignal, { auto = false }: { auto?: boolean } = {}): Promise<void> {
+    const ask = (text: string, reason: string) =>
+      auto && !alwaysAsks(`${text} ${reason} ${contents.getTitle()} ${contents.getURL()}`) ? Promise.resolve(!signal.aborted) : this.approve(streamId, text, reason, emit, signal)
     const see = () => contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: SNAPSHOT }]) as Promise<Snapshot>
     // A script that throws in the page (a file field refuses text) or a page part-way through
     // loading is a step that didn't work, for the model to hear, not the end of the whole run.
@@ -140,7 +148,7 @@ export class Agent {
     if (this.deps.planFirst?.()) {
       const plan = (await this.deps.chat(messages, AGENT_PLAN_PROMPT, signal)).trim().slice(0, 2000)
       if (signal.aborted) return
-      const approved = await this.approve(streamId, 'Carry out this plan?', plan || 'No plan came back.', emit, signal)
+      const approved = await ask('Carry out this plan?', plan || 'No plan came back.')
       if (!approved) {
         emit({ streamId, type: 'text', text: 'Stopped: the plan wasn’t approved. Say what to change, and I’ll plan again.' })
         return
@@ -174,7 +182,7 @@ export class Agent {
         // Pages on the site the plan started on (or its subdomains) count as reading.
         const target = siteOf(action.url)
         const reading = planSite !== null && target !== null && belongsToSite(target, planSite)
-        const allowed = reading || (await this.approve(streamId, `Go to ${action.url}`, action.reason, emit, signal))
+        const allowed = reading || (await ask(`Go to ${action.url}`, action.reason))
         if (allowed) {
           await contents.loadURL(action.url).catch(() => undefined)
           emit({ streamId, type: 'step', text: `Went to ${action.url}` })
@@ -191,7 +199,7 @@ export class Agent {
         } else {
           const label = element.name || element.tag
           const text = action.action === 'click' ? `Click "${label}"` : `Enter "${action.text}" into "${label}"`
-          const allowed = await this.approve(streamId, text, action.reason, emit, signal)
+          const allowed = await ask(text, action.reason)
           if (allowed && (await act(action))) {
             emit({ streamId, type: 'step', text })
             result = 'Done.'

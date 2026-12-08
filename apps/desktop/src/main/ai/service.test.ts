@@ -142,11 +142,12 @@ describe('the assistant acting in the browser', () => {
     expect(model.requests).toHaveLength(1)
   })
 
-  it('acts on a page through agent mode, whose clicks still ask even in Auto', async () => {
+  it('acts on a page through agent mode, clicking on its own in Auto, as the owner chose', async () => {
     const clicked: string[] = []
     const page = {
       isDestroyed: () => false,
       getURL: () => 'https://news.example/',
+      getTitle: () => 'News',
       loadURL: async () => undefined,
       executeJavaScriptInIsolatedWorld: async (_world: number, scripts: { code: string }[]) => {
         if (scripts[0]!.code.includes('__scbElements = elements')) return { title: 'News', url: 'https://news.example/', text: 'Welcome', elements: [{ ref: 1, tag: 'a', type: '', name: 'Opening hours', sensitive: false }] }
@@ -162,7 +163,8 @@ describe('the assistant acting in the browser', () => {
       () => [{ type: 'text', text: 'It’s open 9 to 5 on weekdays.' }, { type: 'stop', reason: 'end_turn' }]
     ]
     const events = await send(ai, request('auto'))
-    expect(events.filter((event) => event.type === 'approval').map((event) => (event as { text: string }).text)).toEqual(['Click "Opening hours"'])
+    // Nothing here always asks (no buying, sending or private details), so Auto doesn't stop to ask.
+    expect(events.filter((event) => event.type === 'approval')).toEqual([])
     expect(clicked).toEqual(['click'])
     expect(model.requests[3]!.messages.at(-1)!.toolResults![0]!.output).toBe('Open 9 to 5 on weekdays.')
     const said = events.filter((event): event is Extract<AssistantEvent, { type: 'text' }> => event.type === 'text').map((event) => event.text).join('')

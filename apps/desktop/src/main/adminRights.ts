@@ -240,9 +240,9 @@ interface Run {
 }
 
 /** Runs a program, handing it `input`, and gives back how it ended. Nothing goes through a shell. */
-export function run(command: string, args: string[], input = '', timeoutMs = 30_000): Promise<Run> {
+export function run(command: string, args: string[], input = '', timeoutMs = 30_000, env?: Record<string, string>): Promise<Run> {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] })
+    const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'], ...(env ? { env: { ...process.env, ...env } } : {}) })
     let stdout = ''
     let stderr = ''
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs)
@@ -332,13 +332,54 @@ export function adminSwitchFromArgv(argv: string[]): 'on' | 'off' | null {
   return null
 }
 
+/** `--user name` or `--user=name`: whose rights a root terminal remembers. */
+export function adminUserFromArgv(argv: string[]): string | null {
+  for (const [index, arg] of argv.entries()) {
+    const value = arg === '--user' ? argv[index + 1] : arg.startsWith('--user=') ? arg.slice('--user='.length) : undefined
+    if (value !== undefined) return value
+  }
+  return null
+}
+
+/** A Linux account name as useradd allows it, so nothing else reaches `id`. */
+const ACCOUNT = /^[a-z_][a-z0-9_.-]{0,31}\$?$/i
+
+/**
+ * Whose rights a root terminal sets up: the account named with --user, else the one that became root
+ * through sudo or pkexec (a root terminal opened from the menu usually says). Never root itself.
+ */
+export async function rootCaller(user: string | null, env: Record<string, string | undefined>, uidOf: (name: string) => Promise<number | null> = accountUid): Promise<number | null> {
+  if (user !== null) {
+    if (!ACCOUNT.test(user)) return null
+    const uid = await uidOf(user)
+    return uid !== null && uid > 0 ? uid : null
+  }
+  for (const value of [env.PKEXEC_UID, env.SUDO_UID]) if (value && /^\d+$/.test(value) && Number(value) > 0) return Number(value)
+  return null
+}
+
+async function accountUid(name: string): Promise<number | null> {
+  const { code, stdout } = await run('id', ['-u', '--', name], '', 5000)
+  return code === 0 && /^\d+$/.test(stdout.trim()) ? Number(stdout.trim()) : null
+}
+
+export interface TerminalCaller {
+  /** Running as root already, as in a root terminal: no sudo to go through. */
+  root: boolean
+  /** From --user, for a root terminal. */
+  user: string | null
+  env: Record<string, string | undefined>
+}
+
 /**
  * The Remember admin rights switch, from a terminal: sudo asks for the password there rather than a
- * polkit window, and the rule names the account that ran sudo. Prints what happened and gives the
- * exit code.
+ * polkit window, and the rule names the account that ran sudo. From a root terminal it runs the same
+ * scripts itself, for the account named with --user. Prints what happened and gives the exit code.
  */
-export async function adminRightsFromTerminal(on: boolean, corePath: string, print: (line: string) => void): Promise<number> {
+export async function adminRightsFromTerminal(on: boolean, corePath: string, print: (line: string) => void, caller: TerminalCaller = { root: process.getuid?.() === 0, user: null, env: process.env }): Promise<number> {
   if (!isSupported()) return (print(UNSUPPORTED), 1)
+  if (caller.root) return asRoot(on, corePath, print, caller)
+  if (caller.user !== null) return (print('--user is for a root terminal. From your own account, leave it out: the rights are for whoever runs it.'), 1)
   if (!onPath('sudo')) return (print('This computer has no sudo to ask for the password with.'), 1)
   const ready = await helperReady()
   if (on === ready) return (print(on ? 'Admin rights are already remembered for this account.' : 'Admin rights aren’t remembered for this account, so there was nothing to take away.'), 0)
@@ -363,6 +404,37 @@ export async function adminRightsFromTerminal(on: boolean, corePath: string, pri
   }
   if (!(await helperReady())) return (print("The helper was put in place, but sudo won't run it without a password. sudo's own settings may say otherwise."), 1)
   print('Admin rights are remembered for this account: updates install and the whole-computer VPN starts without asking. Turn it off in Settings › About, or with --admin-rights off.')
+  return 0
+}
+
+/** From a root terminal: the scripts run straight away, for the account given, with no password asked. */
+async function asRoot(on: boolean, corePath: string, print: (line: string) => void, caller: TerminalCaller): Promise<number> {
+  const uid = await rootCaller(caller.user, caller.env)
+  if (uid === null) {
+    print(caller.user === null ? 'As root, say whose rights to remember: add --user and your own account name, as in scterra --no-sandbox --admin-rights on --user yourname.' : `There's no account called “${caller.user}” on this computer (root itself can't have them).`)
+    return 1
+  }
+  const who = caller.user ?? `account ${uid}`
+  const remembered = () => existsSync(`/etc/sudoers.d/scterra-${uid}`) && existsSync(HELPER_PATH)
+  if (on === remembered()) return (print(on ? `Admin rights are already remembered for ${who}.` : `Admin rights aren’t remembered for ${who}, so there was nothing to take away.`), 0)
+  // The scripts name the account from PKEXEC_UID, as when pkexec runs them.
+  const env = { PKEXEC_UID: String(uid) }
+  if (!on) {
+    const { code } = await run('/bin/bash', ['-c', REMOVE_SCRIPT, 'scterra-admin'], '', 60_000, env)
+    if (code !== 0 || remembered()) return (print(SETUP_REASONS[code ?? -1] ?? "The rights couldn't be taken away."), 1)
+    return (print(`Admin rights are no longer remembered for ${who}. scTerra asks for the password again.`), 0)
+  }
+  const folder = await mkdtemp(join(tmpdir(), 'scterra-admin-'))
+  try {
+    const copy = join(folder, 'xray')
+    const hash = await copyCore(corePath, copy)
+    const { code } = await run('/bin/bash', ['-c', SETUP_SCRIPT, 'scterra-admin', copy, hash], `${Buffer.from(HELPER_SCRIPT).toString('base64')}\n`, 300_000, env)
+    if (code !== 0) return (print(SETUP_REASONS[code ?? -1] ?? "The helper couldn't be set up."), 1)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+  if (!remembered()) return (print("The helper couldn't be set up."), 1)
+  print(`Admin rights are remembered for ${who}: updates install and the whole-computer VPN starts without asking. Turn it off in Settings › About, or with --admin-rights off.`)
   return 0
 }
 

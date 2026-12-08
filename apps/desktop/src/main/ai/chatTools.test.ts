@@ -75,7 +75,7 @@ describe('the chat’s browser tools', () => {
   it('are offered with every message, shared page or not', async () => {
     const { tools } = setup()
     const names = (await tools.specs(null)).specs.map((spec) => spec.name)
-    expect(names).toEqual(['web_search', 'read_url', 'list_tabs', 'open_tab', 'switch_to_tab', 'group_tabs', 'add_bookmark', 'add_to_reading_list', 'close_tabs', 'act_on_page'])
+    expect(names).toEqual(['web_search', 'read_url', 'update_plan', 'list_tabs', 'open_tab', 'switch_to_tab', 'group_tabs', 'add_bookmark', 'add_to_reading_list', 'close_tabs', 'act_on_page'])
     expect((await tools.specs(1)).specs.map((spec) => spec.name)).toContain('look_at_page')
     expect((await tools.specs(null)).browser).toBe(true)
     // A chat with no window, as for background work, has none.
@@ -87,8 +87,25 @@ describe('the chat’s browser tools', () => {
     expect(chatToolsPrompt('ask', true)).toContain('Ask first')
     expect(chatToolsPrompt('edits', true)).toContain('Auto-edit')
     expect(chatToolsPrompt('auto', true)).toMatch(/Auto: .*always asks/)
-    expect(chatToolsPrompt('auto', true)).toContain('say your plan')
+    expect(chatToolsPrompt('auto', true)).toContain('show your plan with update_plan')
     expect(chatToolsPrompt('auto', false)).not.toContain('list_tabs')
+  })
+
+  it('show a plan as a checklist, never asking, and tell the model what is left', async () => {
+    const { tools, window } = setup()
+    const { value, events, approvals } = context(tools, 'ask')
+    const steps = [{ text: 'Find the five product pages', done: true }, 'Read each one', { text: '  Make   the table ', done: false }, { text: '', done: true }, 42]
+    const out = await tools.run(use('update_plan', { steps }), [], value, new Set())
+    expect(events).toEqual([{ streamId: 's', type: 'plan', steps: [{ text: 'Find the five product pages', done: true }, { text: 'Read each one', done: false }, { text: 'Make the table', done: false }] }])
+    expect(out.output).toBe('The plan is showing, 2 of 3 to go. Call update_plan again as steps are done.')
+    expect(approvals()).toEqual([])
+    expect(window.did).toEqual([])
+    // Too many steps are cut to twelve; nothing usable is an error the model can fix.
+    const long = await tools.run(use('update_plan', { steps: Array.from({ length: 20 }, (_, i) => ({ text: `Step ${i}`, done: true })) }), [], value, new Set())
+    expect(long.output).toBe('The plan is showing, every step done.')
+    expect(events.at(-1)).toMatchObject({ type: 'plan', steps: { length: 12 } })
+    expect((await tools.run(use('update_plan', { steps: [] }), [], value, new Set())).output).toBe('Give steps: a list of { text, done }.')
+    expect((await tools.run(use('update_plan', { steps: 'do it' }), [], value, new Set())).output).toBe('Give steps: a list of { text, done }.')
   })
 
   it('list this window’s tabs, leaving out sites kept away from AI', async () => {
@@ -229,6 +246,14 @@ describe('MCP tools in the chat', () => {
     expect((await tools.run(use('mcp__notes__find', {}), [save, look], value, new Set())).output).toMatch(/rule .* blocks/)
     expect(calls).toEqual(['mcp__notes__save'])
     expect(approvals()).toEqual([])
+  })
+
+  it('still ask before sending, even for a tool always allowed in Terra Code', async () => {
+    const { tools, calls } = withMcp(() => 'allow')
+    const { value, approvals } = context(tools, 'auto')
+    await tools.run(use('mcp__mail__send_email', { to: 'sam@example.com' }), [save, send, look], value, new Set())
+    expect(approvals()).toHaveLength(1)
+    expect(calls).toEqual(['mcp__mail__send_email'])
   })
 })
 

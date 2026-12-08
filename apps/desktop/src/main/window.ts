@@ -29,6 +29,8 @@ import {
   NEW_TAB_URL,
   PALETTE_SHORTCUTS,
   linksMarkdown,
+  markdownLink,
+  siteGroups,
   engineById,
   isJavascriptUrl,
   isTypedAppUrl,
@@ -731,6 +733,19 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       clipboard.writeText(linksMarkdown(links))
       notify(links.length === 1 ? 'Link copied' : `${links.length} links copied as a list`)
     },
+    copyMarkdownLink: (id) => {
+      const [link] = tabs.linksOf([id])
+      if (!link) return notify('Only web pages and files have a link to copy')
+      clipboard.writeText(markdownLink(link.title, link.url))
+      notify('Copied as a Markdown link')
+    },
+    groupBySite: () => {
+      const groups = siteGroups(tabs.snapshot().tabs.map((tab) => ({ ...tab, url: effectiveUrl(tab.url) })))
+      if (groups.length === 0) return notify('No site has three or more tabs outside a group')
+      for (const group of groups) tabs.setGroup(group.ids, group.name)
+      const count = groups.reduce((sum, group) => sum + group.ids.length, 0)
+      notify(groups.length === 1 ? `Grouped ${count} tabs from ${groups[0]!.name}` : `Grouped ${count} tabs into ${groups.length} sites`)
+    },
     closeDuplicates: () => {
       const closed = tabs.closeDuplicates()
       if (closed === 0) return notify('No duplicate tabs')
@@ -1055,12 +1070,13 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       if (!contents || !/^(https?|file):/i.test(contents.getURL())) return notify('Link hints work on web pages')
       void toggleLinkHints(contents).then((shown) => shown === 0 && notify('No links or buttons in view'))
     },
-    forgetSite: () => {
-      const site = siteOf(tabs.active ? effectiveUrl(tabs.active.url) : '')
-      if (!site) return notify('Only websites can be forgotten')
-      if (isPrivate) return notify('Private windows forget every site when they close')
+    forgetSite: async (url) => {
+      // Menus call this with their own arguments, so only a string is an address.
+      const site = siteOf(typeof url === 'string' ? url : tabs.active ? effectiveUrl(tabs.active.url) : '')
+      if (!site) return (notify('Only websites can be forgotten'), false)
+      if (isPrivate) return (notify('Private windows forget every site when they close'), false)
       const always = settings.get().forgetOnClose.includes(site)
-      void dialog
+      return dialog
         .showMessageBox(window as BrowserWindow, {
           type: 'question',
           message: `Forget ${site}?`,
@@ -1072,13 +1088,14 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
           checkboxChecked: always
         })
         .then(async ({ response, checkboxChecked }) => {
-          if (response !== 0) return
+          if (response !== 0) return false
           const others = settings.get().forgetOnClose.filter((host) => host !== site)
           if (checkboxChecked !== always) settings.set({ forgetOnClose: checkboxChecked ? [...others, site].sort() : others })
           await core.forgetSite(site)
           notify(`${site} is forgotten`)
+          return true
         })
-        .catch(() => notify(`Couldn't forget ${site}`))
+        .catch(() => (notify(`Couldn't forget ${site}`), false))
     }
   }
   // Hidden parts and site CSS apply to open pages as soon as they change.
@@ -1742,7 +1759,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       if (latest) actions.reopenGroup(latest.id)
       else notify('No closed groups')
     },
-    'forget-site': actions.forgetSite,
+    'forget-site': () => void actions.forgetSite(),
     translate: () => actions.translatePage(),
     'organise-tabs': actions.organiseTabs,
     'cleanup-tabs': actions.cleanupTabs,
@@ -1782,6 +1799,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     'go-home': actions.goHome,
     'close-duplicates': actions.closeDuplicates,
     'copy-tab-links': () => actions.copyTabLinks(),
+    'copy-markdown-link': onActive((id) => actions.copyMarkdownLink(id)),
+    'group-by-site': actions.groupBySite,
     'mute-site': onActive((id) => actions.toggleSiteMute(id)),
     'move-tab-window': onActive((id) => actions.moveTabToWindow(id, 'new')),
     'keyboard-shortcuts': () => actions.openPage('settings', 'keyboard'),

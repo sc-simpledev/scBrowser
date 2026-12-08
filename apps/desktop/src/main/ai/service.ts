@@ -362,7 +362,7 @@ export class AiService {
     await this.agent.run(context.streamId, task, contents, (event) => {
       if (event.type === 'text') said.push(event.text)
       else if (event.type === 'step' || event.type === 'approval') context.emit(event)
-    }, context.signal)
+    }, context.signal, { auto: context.permission === 'auto' })
     return said.join('\n').trim() || 'The agent stopped without saying what it did.'
   }
 

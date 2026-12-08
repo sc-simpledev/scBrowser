@@ -1,7 +1,7 @@
-import { ArrowDownToLine, Copy, File, FolderOpen, Pause, Play, SquareArrowOutUpRight, X } from 'lucide-react'
+import { ArrowDownToLine, Copy, File, FolderOpen, Pause, Play, RotateCw, SquareArrowOutUpRight, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cx } from '@scbrowser/ui'
-import { DOWNLOADS_POPUP, downloadLine, downloadsPopupHeight, isPictureFile, type DownloadAction, type DownloadInfo, type DownloadsPopupState } from '@scbrowser/shared'
+import { canRetryDownload, DOWNLOADS_POPUP, downloadLine, downloadsPopupHeight, isPictureFile, type DownloadAction, type DownloadInfo, type DownloadsPopupState } from '@scbrowser/shared'
 
 const act = (id: string, action: DownloadAction) => void window.scbOverlay.invoke('overlay:downloads-action', id, action)
 const close = () => void window.scbOverlay.invoke('overlay:downloads-close')
@@ -89,6 +89,11 @@ function Row({ download, preview, armed }: { download: DownloadInfo; preview?: s
         {done && (
           <button type="button" aria-label={`Show ${download.filename} in its folder`} title="Show in folder" onClick={() => act(download.id, 'show')} className={cx(SMALL, 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}>
             <FolderOpen size={14} strokeWidth={1.75} />
+          </button>
+        )}
+        {canRetryDownload(download) && (
+          <button type="button" aria-label={`Try ${download.filename} again`} title="Try again" onClick={() => act(download.id, 'retry')} className={SMALL}>
+            <RotateCw size={14} strokeWidth={1.75} />
           </button>
         )}
         {download.state === 'interrupted' && (
