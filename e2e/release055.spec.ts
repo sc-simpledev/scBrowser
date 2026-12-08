@@ -110,7 +110,7 @@ test('a report fills in as it is written, and a cut-off reply carries on as one'
   await ask('Study notes')
   await expect(log().getByText('The reply hit its length limit.')).toBeVisible()
   await expect(pane().locator('.quiz > li')).toHaveCount(0)
-  await log().getByRole('button', { name: 'Continue' }).click()
+  await log().getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(pane().locator('.quiz > li')).toHaveCount(2)
   await expect(log().getByRole('button', { name: 'Open report' })).toHaveCount(1)
   await expect(log().getByText('Continue')).toHaveCount(0)
