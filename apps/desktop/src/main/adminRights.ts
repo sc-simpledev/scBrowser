@@ -145,12 +145,13 @@ esac
 
 /**
  * Run once through pkexec, as root, with the helper on stdin. pkexec says who asked (PKEXEC_UID),
- * so the rule names that account and no other. Every folder above the helper has to be root's
+ * so the rule names that account and no other; `--admin-rights on` in a terminal runs it through
+ * sudo instead, which says so in SUDO_UID. Every folder above the helper has to be root's
  * alone, or someone else could put their own program where sudo will look.
  */
 export const SETUP_SCRIPT = `
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
-caller=\${PKEXEC_UID:-}
+caller=\${PKEXEC_UID:-\${SUDO_UID:-}}
 case "$caller" in ''|0|*[!0-9]*) exit 30 ;; esac
 source=$1 hash=$2
 for tool in sudo visudo setpriv ip curl openssl dpkg-deb; do command -v $tool >/dev/null 2>&1 || exit 31; done
@@ -199,7 +200,7 @@ export function tunDeviceOpen(): boolean {
 /** Taking it away when the helper can't be run any more (someone changed sudo): through pkexec, as root. */
 export const REMOVE_SCRIPT = `
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
-caller=\${PKEXEC_UID:-}
+caller=\${PKEXEC_UID:-\${SUDO_UID:-}}
 case "$caller" in ''|0|*[!0-9]*) exit 30 ;; esac
 rm -f "/etc/sudoers.d/scterra-$caller"
 ls /etc/sudoers.d/scterra-* >/dev/null 2>&1 || rm -rf ${HELPER_DIR}
@@ -320,4 +321,52 @@ export function installDebOnExit(path: string): void {
   const child = spawn('sudo', helperArgs('update', path), { detached: true, stdio: 'ignore' })
   child.on('error', () => undefined)
   child.unref()
+}
+
+/** `--admin-rights on` or `--admin-rights=off` on the command line, if it's there. */
+export function adminSwitchFromArgv(argv: string[]): 'on' | 'off' | null {
+  for (const [index, arg] of argv.entries()) {
+    const value = arg === '--admin-rights' ? argv[index + 1] : arg.startsWith('--admin-rights=') ? arg.slice('--admin-rights='.length) : undefined
+    if (value === 'on' || value === 'off') return value
+  }
+  return null
+}
+
+/**
+ * The Remember admin rights switch, from a terminal: sudo asks for the password there rather than a
+ * polkit window, and the rule names the account that ran sudo. Prints what happened and gives the
+ * exit code.
+ */
+export async function adminRightsFromTerminal(on: boolean, corePath: string, print: (line: string) => void): Promise<number> {
+  if (!isSupported()) return (print(UNSUPPORTED), 1)
+  if (!onPath('sudo')) return (print('This computer has no sudo to ask for the password with.'), 1)
+  const ready = await helperReady()
+  if (on === ready) return (print(on ? 'Admin rights are already remembered for this account.' : 'Admin rights aren’t remembered for this account, so there was nothing to take away.'), 0)
+  if (!on) {
+    // The helper takes itself away with no password; sudo asks only if that fails.
+    const removed = await run('sudo', helperArgs('remove'), '', 10_000)
+    if (removed.code !== 0 || (await helperReady())) {
+      const { code } = await run('sudo', ['/bin/bash', '-c', REMOVE_SCRIPT, 'scterra-admin'], '', 300_000)
+      if (code !== 0) return (print(TERMINAL_REASONS[code ?? -1] ?? SETUP_REASONS[code ?? -1] ?? "The rights couldn't be taken away."), 1)
+    }
+    return (await helperReady()) ? (print("The rights are still there. sudo's own settings may say otherwise."), 1) : (print('Admin rights are no longer remembered. scTerra asks for the password again.'), 0)
+  }
+  const folder = await mkdtemp(join(tmpdir(), 'scterra-admin-'))
+  try {
+    const copy = join(folder, 'xray')
+    const hash = await copyCore(corePath, copy)
+    // sudo asks on the terminal itself, so the helper can still come in on stdin.
+    const { code } = await run('sudo', ['/bin/bash', '-c', SETUP_SCRIPT, 'scterra-admin', copy, hash], `${Buffer.from(HELPER_SCRIPT).toString('base64')}\n`, 300_000)
+    if (code !== 0) return (print(TERMINAL_REASONS[code ?? -1] ?? SETUP_REASONS[code ?? -1] ?? "The helper couldn't be set up."), 1)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+  if (!(await helperReady())) return (print("The helper was put in place, but sudo won't run it without a password. sudo's own settings may say otherwise."), 1)
+  print('Admin rights are remembered for this account: updates install and the whole-computer VPN starts without asking. Turn it off in Settings › About, or with --admin-rights off.')
+  return 0
+}
+
+/** What sudo's own exit codes mean, where pkexec's would differ. */
+const TERMINAL_REASONS: Record<number, string> = {
+  1: "sudo didn't run it: the password was wrong, or this account can't use sudo. Nothing changed."
 }

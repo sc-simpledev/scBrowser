@@ -1,0 +1,180 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ChatEvent, ChatRequest, ToolUse } from '@scbrowser/ai'
+import type { AssistantEvent, AssistantRequest, ChatPermission } from '@scbrowser/shared'
+
+/** What the fake model says, request by request, and every request it was sent. */
+const model = vi.hoisted(() => ({ turns: [] as ((request: ChatRequest) => ChatEvent[])[], requests: [] as ChatRequest[], searched: [] as string[] }))
+
+vi.mock('electron', () => ({}))
+// PDFs are read in a utility process, which only Electron has.
+vi.mock('./pdfText', () => ({ parsePdf: async () => null, readPdf: async () => null }))
+// Searches stay on this computer: the fake records what was asked.
+vi.mock('./webSearch', () => ({ webContext: async (query: string) => (model.searched.push(query), []), readResult: async () => null }))
+vi.mock('@scbrowser/ai', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@scbrowser/ai')>()),
+  createProvider: () => ({
+    listModels: async () => [],
+    async *chat(request: ChatRequest): AsyncGenerator<ChatEvent> {
+      model.requests.push({ ...request, messages: [...request.messages] })
+      // A loop that never ends fails the test instead of hanging it.
+      if (model.requests.length > 30) throw new Error('The model was asked too many times.')
+      if (request.signal?.aborted) throw new DOMException('Stopped', 'AbortError')
+      const turn = model.turns.shift() ?? (() => [{ type: 'text', text: 'Done.' }, { type: 'stop', reason: 'end_turn' }] as ChatEvent[])
+      for (const event of turn(request)) yield event
+    }
+  })
+}))
+
+const { AiService } = await import('./service')
+const { MAX_CHAT_TOOL_ROUNDS, ROUND_LIMIT_NOTE, LAST_ROUND_NOTE } = await import('./chatTools')
+
+let dir = ''
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'chat-service-'))
+  model.turns = []
+  model.requests = []
+  model.searched = []
+})
+afterEach(() => rm(dir, { recursive: true, force: true }))
+
+let calls = 0
+const call = (name: string, input: unknown): ChatEvent[] => [
+  { type: 'tool', use: { id: `call-${++calls}`, name, input } satisfies ToolUse },
+  { type: 'stop', reason: 'tool_use' }
+]
+
+function service(mcp?: { name: string; readOnly: boolean; calls: string[] }, page?: unknown) {
+  const tabs = [{ id: 1, title: 'News', url: 'https://news.example/', active: true, group: null, pinned: false }]
+  const store = {
+    roles: () => ({ chat: { providerId: 'p', model: 'm' } }),
+    provider: () => ({ id: 'p', name: 'Fake', protocol: 'openai', baseUrl: 'http://127.0.0.1:9/v1', models: [], firstParty: false }),
+    secret: async () => ({ apiKey: '', headers: {} }),
+    disabledHosts: () => [],
+    addUsage: () => undefined,
+    memory: () => []
+  }
+  const ai = new AiService(store as never, () => undefined, () => null, {
+    dir,
+    keep: () => false,
+    ...(mcp
+      ? {
+          mcp: {
+            tools: async () => [{ server: 'notes', readOnly: mcp.readOnly, spec: { name: mcp.name, description: '', parameters: {} } }],
+            call: async (_folder: string, name: string) => (mcp.calls.push(name), { ok: true, output: 'Saved.', images: [] })
+          }
+        }
+      : {}),
+    chatBrowser: {
+      tabs: () => tabs,
+      open: (url: string) => (tabs.push({ id: 2, title: '', url, active: false, group: null, pinned: false }), 2),
+      activate: () => undefined,
+      close: () => undefined,
+      group: () => undefined,
+      bookmark: () => true,
+      readLater: () => true,
+      page: async () => page as never
+    }
+  })
+  return { ai, tabs }
+}
+
+const request = (permission?: unknown): AssistantRequest => ({ messages: [{ role: 'user', content: 'Open a.example and tell me my tabs.' }], tabId: null, includePage: false, extraTabIds: [], selection: null, ...(permission === undefined ? {} : { permission: permission as ChatPermission }) })
+
+/** Sends one message, answering every approval yes, and gives back what was shown. */
+async function send(ai: InstanceType<typeof AiService>, body: AssistantRequest, onApproval?: (event: Extract<AssistantEvent, { type: 'approval' }>) => void): Promise<AssistantEvent[]> {
+  const events: AssistantEvent[] = []
+  await ai.send('stream', body, (event) => {
+    events.push(event)
+    if (event.type === 'approval') (onApproval ?? ((asked) => setTimeout(() => ai.answerApproval(asked.approvalId, true), 1)))(event)
+  })
+  return events
+}
+
+describe('the assistant acting in the browser', () => {
+  for (const [permission, approvals] of [[undefined, 1], ['ask', 1], ['edits', 0], ['auto', 0], ['everything', 1]] as const) {
+    it(`opens a tab and lists the tabs, asking ${approvals ? 'first' : 'nothing'} in ${permission ?? 'the default'} mode`, async () => {
+      const { ai, tabs } = service()
+      model.turns = [() => call('open_tab', { url: 'https://a.example/' }), () => call('list_tabs', {}), () => [{ type: 'text', text: 'Opened it.' }, { type: 'stop', reason: 'end_turn' }]]
+      const events = await send(ai, request(permission))
+      expect(events.filter((event) => event.type === 'approval')).toHaveLength(approvals)
+      expect(tabs.map((tab) => tab.url)).toEqual(['https://news.example/', 'https://a.example/'])
+      const listed = model.requests[2]!.messages.at(-1)!.toolResults![0]!
+      expect(listed.output).toContain('- id 2 | (no title) | https://a.example/')
+      expect(model.requests[0]!.tools!.map((tool) => tool.name)).toContain('act_on_page')
+      expect(model.requests[0]!.system).toContain(permission === 'auto' ? 'The person chose Auto:' : permission === 'edits' ? 'The person chose Auto-edit' : 'The person chose Ask first')
+      expect(events.at(-1)).toEqual({ streamId: 'stream', type: 'done', stopReason: 'end_turn' })
+    })
+  }
+
+  it('ends with a plain message once every round of tools is used, rather than going on or stopping silently', async () => {
+    const { ai } = service()
+    model.turns = Array.from({ length: 40 }, (_, round) => () => call('web_search', { query: `round ${round}` }))
+    const events = await send(ai, request('auto'))
+    expect(model.requests).toHaveLength(MAX_CHAT_TOOL_ROUNDS + 1)
+    // The last round with tools tells the model so; the round after offers none of them.
+    expect(model.requests[MAX_CHAT_TOOL_ROUNDS]!.messages.at(-1)!.content).toBe(LAST_ROUND_NOTE)
+    expect(model.requests[MAX_CHAT_TOOL_ROUNDS]!.tools!.map((tool) => tool.name)).not.toContain('web_search')
+    expect(model.searched).toHaveLength(MAX_CHAT_TOOL_ROUNDS)
+    const said = events.filter((event): event is Extract<AssistantEvent, { type: 'text' }> => event.type === 'text').map((event) => event.text).join('')
+    expect(said).toBe(ROUND_LIMIT_NOTE)
+    expect(events.at(-1)).toMatchObject({ type: 'done' })
+  })
+
+  it('stops cleanly when stopped while asking: nothing else runs and no question is left waiting', async () => {
+    const saved: string[] = []
+    const { ai } = service({ name: 'mcp__notes__save', readOnly: false, calls: saved })
+    model.turns = [() => [{ type: 'tool', use: { id: 'a', name: 'mcp__notes__save', input: { text: 'hi' } } }, { type: 'tool', use: { id: 'b', name: 'web_search', input: { query: 'after' } } }, { type: 'stop', reason: 'tool_use' }]]
+    let asked = ''
+    const events = await send(ai, request('ask'), (event) => {
+      asked = event.approvalId
+      setTimeout(() => ai.cancel('stream'), 1)
+    })
+    expect(events.map((event) => event.type)).toEqual(['approval', 'done'])
+    expect(events.at(-1)).toMatchObject({ stopReason: 'cancelled' })
+    expect(model.searched).toEqual([])
+    expect(saved).toEqual([])
+    // A late answer to the card finds nothing waiting.
+    ai.answerApproval(asked, true)
+    expect(saved).toEqual([])
+    expect(model.requests).toHaveLength(1)
+  })
+
+  it('acts on a page through agent mode, whose clicks still ask even in Auto', async () => {
+    const clicked: string[] = []
+    const page = {
+      isDestroyed: () => false,
+      getURL: () => 'https://news.example/',
+      loadURL: async () => undefined,
+      executeJavaScriptInIsolatedWorld: async (_world: number, scripts: { code: string }[]) => {
+        if (scripts[0]!.code.includes('__scbElements = elements')) return { title: 'News', url: 'https://news.example/', text: 'Welcome', elements: [{ ref: 1, tag: 'a', type: '', name: 'Opening hours', sensitive: false }] }
+        clicked.push(scripts[0]!.code.includes('"action":"click"') ? 'click' : 'other')
+        return true
+      }
+    }
+    const { ai } = service(undefined, page)
+    model.turns = [
+      () => call('act_on_page', { task: 'Find the opening hours' }),
+      () => [{ type: 'text', text: '{"action":"click","ref":1,"reason":"The hours are behind this link"}' }],
+      () => [{ type: 'text', text: '{"action":"done","summary":"Open 9 to 5 on weekdays."}' }],
+      () => [{ type: 'text', text: 'It’s open 9 to 5 on weekdays.' }, { type: 'stop', reason: 'end_turn' }]
+    ]
+    const events = await send(ai, request('auto'))
+    expect(events.filter((event) => event.type === 'approval').map((event) => (event as { text: string }).text)).toEqual(['Click "Opening hours"'])
+    expect(clicked).toEqual(['click'])
+    expect(model.requests[3]!.messages.at(-1)!.toolResults![0]!.output).toBe('Open 9 to 5 on weekdays.')
+    const said = events.filter((event): event is Extract<AssistantEvent, { type: 'text' }> => event.type === 'text').map((event) => event.text).join('')
+    expect(said).toBe('It’s open 9 to 5 on weekdays.')
+    expect(events.filter((event) => event.type === 'step').map((event) => (event as { text: string }).text)).toEqual(['Acting on “News”', 'Click "Opening hours"'])
+  })
+
+  it('tells the model when a tool’s arguments came back unreadable, so it can send them again', async () => {
+    const { ai, tabs } = service()
+    model.turns = [() => call('open_tab', null), () => call('open_tab', { url: 'https://a.example/' })]
+    await send(ai, request('auto'))
+    expect(model.requests[1]!.messages.at(-1)!.toolResults![0]!.output).toMatch(/arguments for open_tab couldn't be read/)
+    expect(tabs).toHaveLength(2)
+  })
+})

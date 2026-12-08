@@ -1,7 +1,7 @@
 import { session, type WebContents } from 'electron'
 import { Agent } from './agent'
 import { AiError, ASK_TOOL, ASK_TOOL_PROMPT, type ChatEffort, type ChatMessage, createProvider, type ToolOutput, historyQueryPrompt, MAX_PAGE_CHARS, parseHistoryQuery, REPORT_TOOL, REPORT_TOOL_PROMPT, SYSTEM_PROMPT, trimPage, withContext, WORKSPACE_PROMPT, type FetchLike, type HistoryQuery, type PageContext, type Provider, type ToolUse } from '@scbrowser/ai'
-import { CHAT_COMPACT_PROMPT, estimateCost, REMEMBER_INSTRUCTIONS, localDay, memoryPrompt, replyStylePrompt, effectiveUrl, QUESTION_FENCE, QUESTION_INSTRUCTIONS, MAX_MENTIONED_TABS, type AssistantEvent, type AssistantMessage, type AssistantRequest, type CoderCloudModel, type CoderModelChoice, type CoderStatus, type CoderStyle, type ModelRef, type ReplyStyle } from '@scbrowser/shared'
+import { chatPermission, ruleCovers, CHAT_COMPACT_PROMPT, estimateCost, REMEMBER_INSTRUCTIONS, localDay, memoryPrompt, replyStylePrompt, effectiveUrl, QUESTION_FENCE, QUESTION_INSTRUCTIONS, MAX_MENTIONED_TABS, type AssistantEvent, type AssistantMessage, type AssistantRequest, type CoderCloudModel, type CoderModelChoice, type CoderStatus, type CoderStyle, type ModelRef, type ReplyStyle } from '@scbrowser/shared'
 import { extractContext, UnreadablePdfError } from './pageText'
 import { readResult, webContext } from './webSearch'
 import { Coder, git, type CoderBrowserHost, type CoderGithubHost, type CoderMcpHost } from './coder'
@@ -9,7 +9,7 @@ import { parsePdf } from './pdfText'
 import { devContainerAvailable, sandboxAvailable, type SandboxMode } from './coderTools'
 import type { CoderTrust } from './coderTrust'
 import { reportCallText } from './reportCall'
-import { CHAT_TOOLS_PROMPT, ChatTools, MAX_CHAT_TOOL_ROUNDS } from './chatTools'
+import { chatToolsPrompt, ChatTools, LAST_ROUND_NOTE, MAX_CHAT_TOOL_ROUNDS, ROUND_LIMIT_NOTE, type ChatBrowserHost, type ChatToolContext } from './chatTools'
 import { CoderLsp } from './coderLsp'
 import { CoderCheckpoints, CoderSnapshots } from './coderStorage'
 import { join } from 'node:path'
@@ -82,7 +82,31 @@ export class AiService {
       const page = await readResult({ url, title: url })
       return page ? `${page.title}\n${page.url}\n\n${page.text}` : "That page couldn't be read as text."
     }
-    this.chatTools = coderHome ? new ChatTools({ mcp: coderHome.mcp, folder: () => coderHome.folder?.() || homedir(), webSearch: searchWeb, readUrl, screenshot: (tabId) => this.screenshot(tabId), ...(coderHome.history ? { history: coderHome.history, historyAllowed: coderHome.historyAllowed } : {}) }) : null
+    const chatFolder = () => coderHome?.folder?.() || homedir()
+    const trust = coderHome?.trust
+    const browser = coderHome?.chatBrowser
+    this.chatTools = coderHome
+      ? new ChatTools({
+          mcp: coderHome.mcp,
+          folder: chatFolder,
+          webSearch: searchWeb,
+          readUrl,
+          screenshot: (tabId) => this.screenshot(tabId),
+          isSiteOff: (url) => this.siteOff(url),
+          ...(coderHome.history ? { history: coderHome.history, historyAllowed: coderHome.historyAllowed } : {}),
+          ...(browser ? { browser, actOnPage: (tabId: number, task: string, context: ChatToolContext) => this.actOnPage(browser, tabId, task, context) } : {}),
+          // The rules Terra Code keeps for the folder the chat's MCP servers come from.
+          ...(trust
+            ? {
+                mcpRule: (name: string) => {
+                  const rules = trust.rules(chatFolder())
+                  if (rules.deny.some((rule) => ruleCovers(rule, name))) return 'deny' as const
+                  return rules.allow.some((rule) => ruleCovers(rule, name)) ? ('allow' as const) : null
+                }
+              }
+            : {})
+        })
+      : null
     this.coder = new Coder({
       chat: (messages, system, signal, options) => this.collect(this.coderRef(options?.model), system, messages, signal, MAX_OUTPUT_TOKENS, options?.onText, undefined, options),
       native: {
@@ -327,6 +351,21 @@ export class AiService {
     if (!this.chatTools?.answer(approvalId, allow)) this.agent.answer(approvalId, allow)
   }
 
+  /**
+   * Agent mode on a tab, for the chat's act_on_page. Its steps and the approvals it asks for show in
+   * the chat as they happen; what it says at the end goes back to the model as the tool's result.
+   */
+  private async actOnPage(browser: ChatBrowserHost, tabId: number, task: string, context: ChatToolContext): Promise<string> {
+    const contents = await browser.page(tabId)
+    if (!contents || contents.isDestroyed()) return "That tab couldn't be opened to work in. It may have closed."
+    const said: string[] = []
+    await this.agent.run(context.streamId, task, contents, (event) => {
+      if (event.type === 'text') said.push(event.text)
+      else if (event.type === 'step' || event.type === 'approval') context.emit(event)
+    }, context.signal)
+    return said.join('\n').trim() || 'The agent stopped without saying what it did.'
+  }
+
   async runAgent(streamId: string, goal: string, tabId: number, emit: (event: AssistantEvent) => void): Promise<void> {
     const controller = new AbortController()
     this.running.set(streamId, controller)
@@ -348,7 +387,7 @@ export class AiService {
   }
 
   /** `files` is set by the main process, for sc://assistant only, never by what the page sends. */
-  async send(streamId: string, request: AssistantRequest, emit: (event: AssistantEvent) => void, { files = false, project = null }: { files?: boolean; /** The project's own words, added after the usual instructions. */ project?: string | null } = {}): Promise<void> {
+  async send(streamId: string, request: AssistantRequest, emit: (event: AssistantEvent) => void, { files = false, project = null, chatTab = null }: { files?: boolean; /** The project's own words, added after the usual instructions. */ project?: string | null; /** The tab the chat is in, which its tools leave open. */ chatTab?: number | null } = {}): Promise<void> {
     const controller = new AbortController()
     this.running.set(streamId, controller)
     try {
@@ -370,7 +409,9 @@ export class AiService {
       // The hosted server takes tools only once its Worker with tool support is deployed.
       const hosted = !!this.store.provider(chat.providerId)?.hosted
       const sharedTab = request.includePage && request.tabId !== null && this.contentsFor(request.tabId) && !this.siteOff(this.contentsFor(request.tabId)!.getURL()) ? request.tabId : null
-      const extra = this.chatTools && (!hosted || HOSTED_NATIVE_TOOLS) ? await this.chatTools.specs(sharedTab) : { specs: [], mcp: [] }
+      const extra = this.chatTools && (!hosted || HOSTED_NATIVE_TOOLS) ? await this.chatTools.specs(sharedTab) : { specs: [], mcp: [], browser: false }
+      // Anything missing or unknown is the safest mode, whoever sent it.
+      const permission = chatPermission(request.permission)
       const allowed = new Set<string>()
       let wrote = false
       for (let round = 0; ; round++) {
@@ -397,7 +438,7 @@ export class AiService {
           try {
             const stream = provider.chat({
               model: chat.model,
-              system: withTool ? `${system}\n\n${REPORT_TOOL_PROMPT}\n\n${ASK_TOOL_PROMPT}${tools.length > 2 ? `\n\n${CHAT_TOOLS_PROMPT}` : ''}` : `${system}\n\n${QUESTION_INSTRUCTIONS}`,
+              system: withTool ? `${system}\n\n${REPORT_TOOL_PROMPT}\n\n${ASK_TOOL_PROMPT}${tools.length > 2 ? `\n\n${chatToolsPrompt(permission, extra.browser)}` : ''}` : `${system}\n\n${QUESTION_INSTRUCTIONS}`,
               messages: convo,
               maxTokens: MAX_OUTPUT_TOKENS,
               signal: controller.signal,
@@ -445,17 +486,21 @@ export class AiService {
           }
         }
         const work = uses.filter((use) => use.name !== REPORT_TOOL.name && use.name !== ASK_TOOL.name)
-        if (work.length === 0 || asked || !this.chatTools || controller.signal.aborted) break
-        convo.push({ role: 'assistant', content: said, toolUses: uses, ...(blocks ? { blocks } : {}) })
-        const results: ToolOutput[] = []
-        for (const use of uses) {
-          if (use.name === REPORT_TOOL.name || use.name === ASK_TOOL.name) results.push({ id: use.id, tool: use.name, output: 'Shown to the person.' })
-          else results.push(await this.chatTools.run(use, extra.mcp, { streamId, tabId: sharedTab, emit, signal: controller.signal }, allowed))
+        if (asked || !this.chatTools || controller.signal.aborted) break
+        // Every round of tools is used up. Calls made anyway don't run, and a reply with nothing more to say isn't left blank.
+        if (!offerExtra && (work.length > 0 || !said.trim())) {
+          emit({ streamId, type: 'text', text: `${wrote ? '\n\n' : ''}${ROUND_LIMIT_NOTE}` })
+          break
         }
-        convo.push({ role: 'user', content: '', toolResults: results })
+        if (work.length === 0) break
+        convo.push({ role: 'assistant', content: said, toolUses: uses, ...(blocks ? { blocks } : {}) })
+        const ran = await this.chatTools.runAll(work, extra.mcp, { streamId, tabId: sharedTab, emit, signal: controller.signal, permission, chatTabId: chatTab }, allowed)
+        if (controller.signal.aborted) break
+        const results: ToolOutput[] = uses.map((use) => (use.name === REPORT_TOOL.name || use.name === ASK_TOOL.name ? { id: use.id, tool: use.name, output: 'Shown to the person.' } : ran.shift()!))
+        convo.push({ role: 'user', content: round === MAX_CHAT_TOOL_ROUNDS - 1 ? LAST_ROUND_NOTE : '', toolResults: results })
       }
       // Ending on the tool call is an ordinary ending here, as the report is the reply.
-      emit({ streamId, type: 'done', stopReason: stopReason === 'tool_use' || stopReason === 'tool_calls' ? null : stopReason })
+      emit({ streamId, type: 'done', stopReason: controller.signal.aborted ? 'cancelled' : stopReason === 'tool_use' || stopReason === 'tool_calls' ? null : stopReason })
     } catch (error) {
       if (controller.signal.aborted) emit({ streamId, type: 'done', stopReason: 'cancelled' })
       else emit({ streamId, type: 'error', ...errorDetails(error) })
@@ -530,4 +575,6 @@ export interface CoderHome {
   /** Browsing history for the chat's search_history tool (titles and addresses only). */
   history?: (words: string[], days: number) => { title: string; url: string; lastVisit: number; visitCount: number }[]
   historyAllowed?: () => boolean
+  /** The window's tabs, bookmarks and reading list, for the chat's browser tools. */
+  chatBrowser?: ChatBrowserHost
 }

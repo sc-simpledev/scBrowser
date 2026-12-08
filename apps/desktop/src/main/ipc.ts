@@ -3,6 +3,7 @@ import { tweakSite } from './ai/siteTweak'
 import { TAB_GROUP_COLOURS, TAB_GROUP_COLOUR_NAMES, type TabGroupColour, MAX_TWEAK_REQUEST, READER_CHOICES, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, type ReaderStyle } from '@scbrowser/shared'
 import { keyFor } from './shortcuts'
 import {
+  chatPermission,
   engineById,
   isCitationSource,
   isCitationTarget,
@@ -91,7 +92,7 @@ export const isAssistantRequest = (value: unknown): value is AssistantRequest =>
       (m.images === undefined || (m.role === 'user' && Array.isArray(m.images) && m.images.every(isChatImage)))
   )
   const pictures = value.messages.reduce((count: number, m: Record<string, unknown>) => count + (Array.isArray(m.images) ? m.images.length : 0), 0)
-  return (
+  const valid =
     messagesOk &&
     pictures <= MAX_CHAT_IMAGES &&
     (value.tabId === null || isId(value.tabId)) &&
@@ -102,7 +103,9 @@ export const isAssistantRequest = (value: unknown): value is AssistantRequest =>
     (value.webSearch === undefined || typeof value.webSearch === 'boolean') &&
     (value.projectId === undefined || isShortString(value.projectId, 64)) &&
     (value.selection === null || isShortString(value.selection, MAX_CONVERSATION_CHARS))
-  )
+  // A permission it doesn't know, from an older page or anything else, is read as Ask first.
+  if (valid) value.permission = chatPermission(value.permission)
+  return valid
 }
 
 export const isTurns = (value: unknown): value is SavedTurn[] =>

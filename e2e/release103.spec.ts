@@ -314,7 +314,7 @@ test('the chat’s start lists open tabs to ask about, Summarise sends one, and 
   await main((g) => g.scbTabs.create())
   await go(h, 'sc://assistant')
   const page = await h.page('sc://assistant')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('What can I help with?')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Good (morning|afternoon|evening)$/)
   const tabs = page.getByRole('region', { name: 'Ask about a tab' })
   await expect(tabs).toContainText('Lemon chicken')
   // The topics under the box open a few starters each, as in the Claude app.

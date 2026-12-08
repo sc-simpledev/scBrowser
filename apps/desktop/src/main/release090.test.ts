@@ -45,7 +45,7 @@ describe('kept brief questions', () => {
   it('keeps nothing unless asked to, as before', async () => {
     const briefs = service()
     const issue = await briefs.run(briefs.save(null, input).id)
-    expect(await briefs.ask(issue.id, 'Who made it?')).toBe('Answer 1 [1].')
+    expect((await briefs.ask(issue.id, 'Who made it?')).answer).toBe('Answer 1 [1].')
     expect(briefs.issues()[0]!.questions).toBeUndefined()
   })
 

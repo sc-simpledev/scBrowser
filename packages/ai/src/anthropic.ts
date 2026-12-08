@@ -46,6 +46,15 @@ export function toAnthropicMessages(messages: ChatMessage[]) {
   })
 }
 
+/** A tool call's arguments, or null if they can't be read: the SDK parses them when first asked, and throws on ones that aren't JSON. */
+function toolInput(block: { input: unknown }): unknown {
+  try {
+    return block.input
+  } catch {
+    return null
+  }
+}
+
 /**
  * A reply that thought, as blocks to send back next time, or null when there's nothing to keep or
  * it holds something this can't replay faithfully (such as a fallback's boundary).
@@ -57,7 +66,7 @@ export function replayBlocks(content: Anthropic.Beta.BetaContentBlock[]): Anthro
     if (block.type === 'thinking') out.push({ type: 'thinking', thinking: block.thinking, signature: block.signature })
     else if (block.type === 'redacted_thinking') out.push({ type: 'redacted_thinking', data: block.data })
     else if (block.type === 'text') out.push({ type: 'text', text: block.text })
-    else if (block.type === 'tool_use') out.push({ type: 'tool_use', id: block.id, name: block.name, input: block.input ?? {} })
+    else if (block.type === 'tool_use') out.push({ type: 'tool_use', id: block.id, name: block.name, input: toolInput(block) ?? {} })
     else return null
   }
   return out
@@ -100,10 +109,16 @@ export function createAnthropicProvider({ config, secret, fetch }: ProviderOptio
         },
         { signal }
       )
+      const calls = new Map<number, { id: string; name: string; json: string }>()
+      // Thinking has to go back with the calls it led to, which only the SDK's own record can do.
+      let thought = false
       try {
-        const calls = new Map<number, string>()
+        // Blocks that arrived in full. A stream that breaks off leaves the last one without its stop.
+        const finished = new Set<number>()
         for await (const event of stream) {
-          if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') calls.set(event.index, event.content_block.name)
+          if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') calls.set(event.index, { id: event.content_block.id, name: event.content_block.name, json: '' })
+          if (event.type === 'content_block_start' && (event.content_block.type === 'thinking' || event.content_block.type === 'redacted_thinking')) thought = true
+          if (event.type === 'content_block_stop') finished.add(event.index)
           if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
             yield { type: 'text', text: event.delta.text }
           }
@@ -111,18 +126,41 @@ export function createAnthropicProvider({ config, secret, fetch }: ProviderOptio
             yield { type: 'reasoning', text: event.delta.thinking }
           }
           if (event.type === 'content_block_delta' && event.delta.type === 'input_json_delta' && calls.has(event.index) && event.delta.partial_json) {
-            yield { type: 'tool-delta', index: event.index, name: calls.get(event.index)!, text: event.delta.partial_json }
+            const call = calls.get(event.index)!
+            call.json += event.delta.partial_json
+            yield { type: 'tool-delta', index: event.index, name: call.name, text: event.delta.partial_json }
           }
         }
         const message = await stream.finalMessage()
         const replay = replayBlocks(message.content)
         if (replay) yield { type: 'blocks', blocks: replay }
-        for (const block of message.content) if (block.type === 'tool_use') yield { type: 'tool', use: { id: block.id, name: block.name, input: block.input } }
+        // The SDK fills in what it can of arguments that were cut off, which would run a call with
+        // half its fields (some of a list of edits, a command without its options). Unreadable
+        // arguments are null instead, as the OpenAI format gives, so the model is told to send it again.
+        const last = message.content.length - 1
+        const cut = (index: number) => !finished.has(index) || (message.stop_reason === 'max_tokens' && index === last)
+        for (const [index, block] of message.content.entries()) if (block.type === 'tool_use') yield { type: 'tool', use: { id: block.id, name: block.name, input: cut(index) ? null : toolInput(block) } }
         yield { type: 'usage', inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens }
         yield { type: 'stop', reason: message.stop_reason }
       } catch (error) {
+        // The SDK gives up on the whole reply when a call's arguments aren't JSON. What came before
+        // has been shown already, so the calls go back with arguments it couldn't read, and the
+        // model is told to send them again, as with the OpenAI format.
+        if (!thought && calls.size > 0 && error instanceof Anthropic.AnthropicError && /Unable to parse tool parameter JSON/i.test(error.message) && !signal?.aborted) {
+          for (const call of calls.values()) yield { type: 'tool', use: { id: call.id, name: call.name, input: parsedJson(call.json) } }
+          yield { type: 'stop', reason: 'tool_use' }
+          return
+        }
         throw toAiError(error, config.name)
       }
     }
+  }
+}
+
+function parsedJson(text: string): unknown {
+  try {
+    return JSON.parse(text || '{}')
+  } catch {
+    return null
   }
 }

@@ -141,6 +141,14 @@ describe('the checklist', () => {
 
 describe('the screen', () => {
   const sid = { sessionId: 's' }
+  it('leaves no approval waiting once a run stops or fails', () => {
+    const asked = applyEvent(emptyState(), { ...sid, type: 'approval', id: 'a', kind: 'command', summary: 'Run npm test', detail: 'npm test' })
+    for (const end of [{ ...sid, type: 'done' as const, reason: 'stopped' as const }, { ...sid, type: 'error' as const, message: 'Failed' }]) {
+      const item = applyEvent(asked, end).items.find((one) => one.kind === 'approval')
+      expect(item).toMatchObject({ answer: 'deny' })
+    }
+  })
+
   it('keeps reasoning in the conversation once the step moves on', () => {
     let state = applyEvent(emptyState(), { ...sid, type: 'reasoning', text: 'Thinking about' })
     expect(state.reasoning).toBe('Thinking about')
@@ -169,5 +177,21 @@ describe('the screen', () => {
   it('counts what a session did', () => {
     const tool = (tool: 'run' | 'read' | 'edit' | 'todo', ok: boolean) => ({ kind: 'tool' as const, id: `${tool}${ok}`, tool, summary: '', ok, output: '' })
     expect(sessionStats([{ kind: 'task', text: 'x' }, tool('run', true), tool('read', true), tool('edit', false), tool('todo', true)])).toEqual({ messages: 1, tools: 3, commands: 1, reads: 1, edits: 1, failed: 1 })
+  })
+})
+
+describe('calls that can’t run', () => {
+  it('say when a tool doesn’t exist, rather than asking for its fields again', async () => {
+    const { coder, seen } = nativeModel((messages) =>
+      messages.length === 1
+        ? { text: '', uses: [{ id: 'u1', name: 'make_coffee', input: {} }, { id: 'u2', name: 'write', input: null }] }
+        : { text: 'Done.' }
+    )
+    const { emit } = collect(coder)
+    await coder.run('s', root, 'make me a coffee', 'ask', emit)
+    const results = seen[1]!.messages.at(-1)!.toolResults!
+    expect(results.map((result) => result.id)).toEqual(['u1', 'u2'])
+    expect(results[0]!.output).toBe("There's no tool called make_coffee, so nothing ran. Use one of the tools you were given.")
+    expect(results[1]!.output).toMatch(/^These arguments could not be used/)
   })
 })

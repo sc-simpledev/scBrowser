@@ -202,7 +202,8 @@ test('the report gallery opens over the conversation, and a preset is not named 
   await ask('Hello')
   await expect(log().getByText('Short answer.')).toBeVisible()
   const height = (await log().boundingBox())!.height
-  await page.getByRole('button', { name: 'Report', exact: true }).click()
+  await page.getByRole('button', { name: 'Add to the message' }).click()
+  await page.getByRole('menuitem', { name: /^Report/ }).click()
   const gallery = page.getByRole('dialog', { name: 'Report presets' })
   await expect(gallery).toBeVisible()
   expect((await log().boundingBox())!.height).toBe(height)

@@ -168,6 +168,38 @@
   color: var(--sc-text);
 }
 
+/* A brief on its own screen: set as an article, a size up again, with headings that lead each part. */
+.sc-brief-reader .sc-prose {
+  gap: calc(var(--sc-space) * 4);
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.sc-brief-reader .sc-prose h1,
+.sc-brief-reader .sc-prose h2 {
+  margin-top: calc(var(--sc-space) * 3);
+  padding-top: calc(var(--sc-space) * 4);
+  border-top: 1px solid var(--sc-border);
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+.sc-brief-reader .sc-prose > :first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sc-brief-reader .sc-prose h3 {
+  margin-top: calc(var(--sc-space) * 2);
+  font-size: 16px;
+}
+
+.sc-brief-reader .sc-prose ul,
+.sc-brief-reader .sc-prose ol {
+  gap: calc(var(--sc-space) * 3);
+}
+
 /* Words a search found, marked for a moment where it lands (shared/markFound.ts). */
 ::highlight(sc-found) {
   background-color: color-mix(in oklch, var(--sc-group-yellow) 40%, transparent);

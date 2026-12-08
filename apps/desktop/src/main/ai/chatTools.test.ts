@@ -1,0 +1,320 @@
+import { describe, expect, it } from 'vitest'
+import type { ToolUse } from '@scbrowser/ai'
+import type { AssistantEvent, ChatPermission } from '@scbrowser/shared'
+import { ChatTools, chatToolsPrompt, MAX_CHAT_CALLS_PER_TURN, trimToolOutput, type ChatBrowserHost, type ChatTab, type ChatToolContext, type ChatToolHost } from './chatTools'
+import type { McpTool } from './coder'
+
+/** A window standing in for the real one: its tabs, and a record of what was done to it. */
+function fakeWindow(tabs: ChatTab[] = defaultTabs()) {
+  const did: string[] = []
+  const host: ChatBrowserHost = {
+    tabs: () => tabs,
+    open: (url, background) => {
+      const id = 100 + tabs.length
+      tabs.push({ id, title: '', url, active: false, group: null, pinned: false })
+      did.push(`open ${url}${background ? ' (background)' : ''}`)
+      return id
+    },
+    activate: (id) => did.push(`switch ${id}`),
+    close: (id) => {
+      did.push(`close ${id}`)
+      tabs.splice(tabs.findIndex((tab) => tab.id === id), 1)
+    },
+    group: (ids, name) => did.push(`group ${ids.join(',')} as ${name}`),
+    bookmark: (url) => (did.push(`bookmark ${url}`), true),
+    readLater: (url) => (did.push(`read later ${url}`), true),
+    page: async () => undefined
+  }
+  return { host, did, tabs }
+}
+
+const defaultTabs = (): ChatTab[] => [
+  { id: 1, title: 'News', url: 'https://news.example/', active: true, group: null, pinned: false },
+  { id: 2, title: 'Docs', url: 'https://docs.example/start', active: false, group: 'Work', pinned: false },
+  { id: 3, title: 'Settings', url: 'sc://settings', active: false, group: null, pinned: false },
+  { id: 4, title: 'Private site', url: 'https://secret.example/', active: false, group: null, pinned: false }
+]
+
+function setup(extra: Partial<ChatToolHost> = {}, window = fakeWindow()) {
+  const acted: [number, string][] = []
+  const tools = new ChatTools({
+    folder: () => '/tmp',
+    webSearch: async (query) => `results for ${query}`,
+    readUrl: async () => 'page',
+    screenshot: async () => null,
+    browser: window.host,
+    isSiteOff: (url) => url.startsWith('https://secret.example'),
+    actOnPage: async (tabId, task) => (acted.push([tabId, task]), 'Done: filled it in.'),
+    ...extra
+  })
+  return { tools, window, acted }
+}
+
+/** A reply's context that answers every approval as told, and keeps what was shown. */
+function context(tools: ChatTools, permission: ChatPermission | undefined, answer = true, more: Partial<ChatToolContext> = {}) {
+  const events: AssistantEvent[] = []
+  const controller = new AbortController()
+  const value: ChatToolContext = {
+    streamId: 's',
+    tabId: null,
+    signal: controller.signal,
+    ...(permission ? { permission } : {}),
+    emit: (event) => {
+      events.push(event)
+      if (event.type === 'approval') setTimeout(() => tools.answer(event.approvalId, answer), 1)
+    },
+    ...more
+  }
+  return { value, events, controller, approvals: () => events.filter((event) => event.type === 'approval') }
+}
+
+let next = 0
+const use = (name: string, input: unknown): ToolUse => ({ id: `call-${++next}`, name, input })
+
+describe('the chat’s browser tools', () => {
+  it('are offered with every message, shared page or not', async () => {
+    const { tools } = setup()
+    const names = (await tools.specs(null)).specs.map((spec) => spec.name)
+    expect(names).toEqual(['web_search', 'read_url', 'list_tabs', 'open_tab', 'switch_to_tab', 'group_tabs', 'add_bookmark', 'add_to_reading_list', 'close_tabs', 'act_on_page'])
+    expect((await tools.specs(1)).specs.map((spec) => spec.name)).toContain('look_at_page')
+    expect((await tools.specs(null)).browser).toBe(true)
+    // A chat with no window, as for background work, has none.
+    const bare = new ChatTools({ folder: () => '/tmp', webSearch: async () => '', readUrl: async () => '', screenshot: async () => null })
+    expect(await bare.specs(null)).toMatchObject({ browser: false, specs: [{ name: 'web_search' }, { name: 'read_url' }] })
+  })
+
+  it('tell the model the mode it is in', () => {
+    expect(chatToolsPrompt('ask', true)).toContain('Ask first')
+    expect(chatToolsPrompt('edits', true)).toContain('Auto-edit')
+    expect(chatToolsPrompt('auto', true)).toMatch(/Auto: .*always asks/)
+    expect(chatToolsPrompt('auto', true)).toContain('say your plan')
+    expect(chatToolsPrompt('auto', false)).not.toContain('list_tabs')
+  })
+
+  it('list this window’s tabs, leaving out sites kept away from AI', async () => {
+    const { tools } = setup()
+    const { value } = context(tools, 'ask')
+    const out = await tools.run(use('list_tabs', {}), [], value, new Set())
+    expect(out.output).toBe(['- id 1 | News | https://news.example/ | showing', '- id 2 | Docs | https://docs.example/start | group: Work', '- id 3 | Settings | sc://settings'].join('\n'))
+  })
+
+  it('refuse addresses that aren’t plain web pages, and touch nothing', async () => {
+    const { tools, window } = setup()
+    const { value, approvals } = context(tools, 'auto')
+    for (const url of ['javascript:alert(1)', 'file:///etc/passwd', 'sc://settings', 'data:text/html,hi', 'https://me:hunter2@bank.example/', 'bank.example', '', 42, null]) {
+      for (const name of ['open_tab', 'add_bookmark', 'add_to_reading_list']) {
+        const out = await tools.run(use(name, { url, title: 'x' }), [], value, new Set())
+        expect(out.output, `${name} ${String(url)}`).toMatch(/http or https address/)
+      }
+    }
+    expect(window.did).toEqual([])
+    expect(approvals()).toEqual([])
+  })
+
+  it('refuse tab ids that aren’t open in this window', async () => {
+    const { tools, window } = setup()
+    const { value } = context(tools, 'auto')
+    const run = async (name: string, input: unknown) => (await tools.run(use(name, input), [], value, new Set())).output
+    expect(await run('switch_to_tab', { id: 99 })).toMatch(/No open tab has the id 99/)
+    expect(await run('switch_to_tab', { id: 'two' })).toMatch(/No open tab has the id "two"/)
+    expect(await run('switch_to_tab', {})).toMatch(/No open tab/)
+    // A tab on an AI-off site isn't there for the model.
+    expect(await run('switch_to_tab', { id: 4 })).toMatch(/No open tab has the id 4/)
+    expect(await run('group_tabs', { ids: [], name: 'x' })).toMatch(/Give ids/)
+    expect(await run('group_tabs', { ids: 2, name: 'x' })).toMatch(/Give ids/)
+    expect(await run('group_tabs', { ids: [1, 99, 1.5], name: 'x' })).toMatch(/No open tab has the id 99, 1.5/)
+    expect(await run('group_tabs', { ids: [1, 2], name: '  ' })).toMatch(/name/)
+    expect(await run('close_tabs', { ids: [7] })).toMatch(/No open tab has the id 7/)
+    expect(await run('close_tabs', { ids: Array.from({ length: 51 }, (_, i) => i) })).toMatch(/at most 50/)
+    expect(await run('act_on_page', { tabId: 42, task: 'Look' })).toMatch(/No open tab has the id 42/)
+    expect(await run('act_on_page', { tabId: 1 })).toMatch(/Give the task/)
+    expect(await run('act_on_page', { tabId: 3, task: 'Turn on the VPN' })).toMatch(/Only web pages/)
+    expect(window.did).toEqual([])
+    // Ids written as text still count.
+    expect(await run('switch_to_tab', { id: '2' })).toBe('Tab 2 is showing now.')
+    expect(window.did).toEqual(['switch 2'])
+  })
+
+  it('never close the chat’s own tab, or every tab in the window', async () => {
+    const { tools, window } = setup()
+    const { value } = context(tools, 'auto', true, { chatTabId: 3 })
+    expect((await tools.run(use('close_tabs', { ids: [2, 3] }), [], value, new Set())).output).toMatch(/tab this chat is in/)
+    expect(window.did).toEqual([])
+    const small = setup({}, fakeWindow(defaultTabs().slice(0, 2)))
+    expect((await small.tools.run(use('close_tabs', { ids: [1, 2] }), [], { ...value, chatTabId: null }, new Set())).output).toMatch(/every tab/)
+    expect(small.window.did).toEqual([])
+    expect((await tools.run(use('close_tabs', { ids: [2] }), [], value, new Set())).output).toBe('Closed tab 2. They can be reopened from recently closed.')
+    expect(window.did).toEqual(['close 2'])
+  })
+
+  it('ask according to the mode the person picked', async () => {
+    const asked = async (permission: ChatPermission | undefined) => {
+      const { tools, acted } = setup()
+      const { value, approvals } = context(tools, permission)
+      await tools.run(use('list_tabs', {}), [], value, new Set())
+      await tools.run(use('open_tab', { url: 'https://a.example/' }), [], value, new Set())
+      await tools.run(use('add_bookmark', { url: 'https://a.example/', title: 'A' }), [], value, new Set())
+      await tools.run(use('close_tabs', { ids: [3] }), [], value, new Set())
+      await tools.run(use('act_on_page', { task: 'Find the opening hours' }), [], value, new Set())
+      await tools.run(use('act_on_page', { tabId: 2, task: 'Buy the cheapest plan' }), [], value, new Set())
+      expect(acted).toEqual([[1, 'Find the opening hours'], [2, 'Buy the cheapest plan']])
+      return approvals().map((event) => (event as { text: string }).text)
+    }
+    expect(await asked(undefined)).toEqual(['Open a.example?', 'Bookmark “A”?', 'Close 1 tab?', 'Act on “News”?', 'Act on “Docs”?'])
+    expect(await asked('ask')).toEqual(['Open a.example?', 'Bookmark “A”?', 'Close 1 tab?', 'Act on “News”?', 'Act on “Docs”?'])
+    expect(await asked('edits')).toEqual(['Close 1 tab?', 'Act on “News”?', 'Act on “Docs”?'])
+    // Buying asks even in Auto.
+    expect(await asked('auto')).toEqual(['Act on “Docs”?'])
+  })
+
+  it('leave the window alone when the person says no', async () => {
+    const { tools, window, acted } = setup()
+    const { value, events } = context(tools, 'ask', false)
+    expect((await tools.run(use('close_tabs', { ids: [1, 2] }), [], value, new Set())).output).toMatch(/declined/)
+    expect((await tools.run(use('act_on_page', { task: 'Click next' }), [], value, new Set())).output).toMatch(/declined/)
+    expect(window.did).toEqual([])
+    expect(acted).toEqual([])
+    expect(events.filter((event) => event.type === 'step').map((event) => (event as { text: string }).text)).toEqual(['Declined: closing 2 tabs', 'Declined: acting on “News”'])
+  })
+
+  it('arrange tabs, bookmarks and the reading list when allowed', async () => {
+    const { tools, window } = setup()
+    const { value } = context(tools, 'edits')
+    const run = async (name: string, input: unknown) => (await tools.run(use(name, input), [], value, new Set())).output
+    expect(await run('open_tab', { url: 'https://a.example/x', background: true })).toBe('Opened https://a.example/x in tab 104, in the background.')
+    expect(await run('group_tabs', { ids: [1, 2], name: ' Reading ' })).toBe('Grouped 2 tabs as “Reading”.')
+    expect(await run('add_bookmark', { url: 'https://a.example/x', title: '' })).toBe('Bookmarked https://a.example/x.')
+    expect(await run('add_to_reading_list', { url: 'https://b.example/', title: 'B' })).toBe('Added https://b.example/ to the reading list.')
+    expect(window.did).toEqual(['open https://a.example/x (background)', 'group 1,2 as Reading', 'bookmark https://a.example/x', 'read later https://b.example/'])
+  })
+})
+
+describe('MCP tools in the chat', () => {
+  const save: McpTool = { server: 'notes', readOnly: false, spec: { name: 'mcp__notes__save', description: '', parameters: {} } }
+  const send: McpTool = { server: 'mail', readOnly: false, spec: { name: 'mcp__mail__send_email', description: '', parameters: {} } }
+  const look: McpTool = { server: 'notes', readOnly: true, spec: { name: 'mcp__notes__find', description: '', parameters: {} } }
+
+  function withMcp(rule: (name: string) => 'allow' | 'deny' | null = () => null) {
+    const calls: string[] = []
+    return {
+      calls,
+      ...setup({ mcp: { tools: async () => [save, send, look], call: async (_folder, name) => (calls.push(name), { ok: true, output: 'OK', images: [] }) }, mcpRule: rule })
+    }
+  }
+
+  it('follow the mode, except that sending asks every time', async () => {
+    const { tools, calls } = withMcp()
+    const { value, approvals } = context(tools, 'auto')
+    const allowed = new Set<string>()
+    await tools.run(use('mcp__notes__save', { text: 'Ideas' }), [save, send, look], value, allowed)
+    await tools.run(use('mcp__mail__send_email', { to: 'sam@example.com' }), [save, send, look], value, allowed)
+    await tools.run(use('mcp__mail__send_email', { to: 'alex@example.com' }), [save, send, look], value, allowed)
+    expect(calls).toEqual(['mcp__notes__save', 'mcp__mail__send_email', 'mcp__mail__send_email'])
+    expect(approvals()).toHaveLength(2)
+  })
+
+  it('keep a few of a result’s pictures, and say how many were left out', async () => {
+    const shot = 'data:image/png;base64,AAAA'
+    const { tools } = setup({ mcp: { tools: async () => [look], call: async () => ({ ok: true, output: 'Six screenshots.', images: Array(6).fill(shot) }) } })
+    const { value } = context(tools, 'ask')
+    const out = await tools.run(use('mcp__notes__find', {}), [look], value, new Set())
+    expect(out.images).toHaveLength(4)
+    expect(out.output).toBe('Six screenshots.\n\n(2 more pictures were left out.)')
+  })
+
+  it('keep the rules set in Terra Code: refused stays refused, and always allowed needs no asking', async () => {
+    const { tools, calls } = withMcp((name) => (name === 'mcp__notes__save' ? 'allow' : name === 'mcp__notes__find' ? 'deny' : null))
+    const { value, approvals } = context(tools, 'ask')
+    expect((await tools.run(use('mcp__notes__save', {}), [save, look], value, new Set())).output).toBe('OK')
+    expect((await tools.run(use('mcp__notes__find', {}), [save, look], value, new Set())).output).toMatch(/rule .* blocks/)
+    expect(calls).toEqual(['mcp__notes__save'])
+    expect(approvals()).toEqual([])
+  })
+})
+
+describe('a turn of tool calls', () => {
+  it('runs reads side by side, keeps the order, and lets a change finish before what follows it', async () => {
+    let running = 0
+    let most = 0
+    const window = fakeWindow()
+    const { tools } = setup(
+      {
+        webSearch: async (query) => {
+          running++
+          most = Math.max(most, running)
+          await new Promise((resolve) => setTimeout(resolve, 20))
+          running--
+          return `results for ${query}`
+        }
+      },
+      window
+    )
+    const { value } = context(tools, 'auto')
+    const turn = [use('web_search', { query: 'a' }), use('web_search', { query: 'b' }), use('open_tab', { url: 'https://c.example/' }), use('list_tabs', {})]
+    const results = await tools.runAll(turn, [], value, new Set())
+    expect(most).toBe(2)
+    expect(results.map((result) => result.id)).toEqual(turn.map((call) => call.id))
+    expect(results[0]!.output).toBe('results for a')
+    expect(results[3]!.output).toContain('https://c.example/')
+  })
+
+  it('answers every call, past the limit too', async () => {
+    const { tools } = setup()
+    const { value } = context(tools, 'auto')
+    const turn = Array.from({ length: MAX_CHAT_CALLS_PER_TURN + 3 }, (_, i) => use('web_search', { query: `q${i}` }))
+    const results = await tools.runAll(turn, [], value, new Set())
+    expect(results.map((result) => result.id)).toEqual(turn.map((call) => call.id))
+    expect(results.at(-1)!.output).toMatch(/^Skipped: only 12 tools run per turn/)
+    expect(results[MAX_CHAT_CALLS_PER_TURN - 1]!.output).toBe(`results for q${MAX_CHAT_CALLS_PER_TURN - 1}`)
+  })
+
+  it('tells the model when its arguments couldn’t be read, a tool doesn’t exist, or one failed', async () => {
+    const searched: string[] = []
+    const { tools } = setup({
+      webSearch: async (query) => (searched.push(query), 'results'),
+      readUrl: async () => {
+        throw new Error('The server hung up')
+      }
+    })
+    const { value } = context(tools, 'auto')
+    expect((await tools.run(use('web_search', null), [], value, new Set())).output).toMatch(/arguments for web_search couldn't be read/)
+    expect((await tools.run(use('web_search', '{"query": "cats'), [], value, new Set())).output).toMatch(/couldn't be read/)
+    expect(searched).toEqual([])
+    expect((await tools.run(use('make_coffee', {}), [], value, new Set())).output).toBe("There's no tool called make_coffee.")
+    expect((await tools.run(use('read_url', { url: 'https://a.example/' }), [], value, new Set())).output).toBe('It failed: The server hung up')
+  })
+
+  it('cuts a long result with a note saying so', async () => {
+    const { tools } = setup({ readUrl: async () => 'x'.repeat(30_000) })
+    const { value } = context(tools, 'auto')
+    const out = (await tools.run(use('read_url', { url: 'https://a.example/' }), [], value, new Set())).output
+    expect(out.length).toBeLessThan(24_200)
+    expect(out).toMatch(/\(Cut here: 6,000 more characters were left out/)
+    expect(trimToolOutput('short')).toBe('short')
+  })
+
+  it('stops cleanly when the reply is stopped while it asks', async () => {
+    const searched: string[] = []
+    const { tools, window } = setup({ webSearch: async (query) => (searched.push(query), 'results') })
+    const events: AssistantEvent[] = []
+    const controller = new AbortController()
+    const value: ChatToolContext = {
+      streamId: 's',
+      tabId: null,
+      signal: controller.signal,
+      permission: 'ask',
+      emit: (event) => {
+        events.push(event)
+        // The person presses stop instead of answering.
+        if (event.type === 'approval') setTimeout(() => controller.abort(), 1)
+      }
+    }
+    const turn = [use('close_tabs', { ids: [2] }), use('web_search', { query: 'after' })]
+    const results = await tools.runAll(turn, [], value, new Set())
+    expect(results.map((result) => result.output)).toEqual(['Not run: the reply was stopped.', 'Not run: the reply was stopped.'])
+    expect(tools.waiting).toBe(0)
+    expect(searched).toEqual([])
+    expect(window.did).toEqual([])
+    expect(events.map((event) => event.type)).toEqual(['approval'])
+  })
+})

@@ -94,6 +94,8 @@ export function createOpenAiProvider({ config, secret, fetch }: ProviderOptions)
 
       let stopReason: string | null = null
       const calls = new Map<number, { id: string; name: string; args: string }>()
+      /** Where a gateway's call number now leads, once it has been used for a second call. */
+      const moved = new Map<number, number>()
       for await (const event of readServerEvents(response.body)) {
         if (event === '[DONE]') break
         let chunk: ChatChunk
@@ -113,7 +115,12 @@ export function createOpenAiProvider({ config, secret, fetch }: ProviderOptions)
         if (typeof thought === 'string' && thought) yield { type: 'reasoning', text: thought }
         if (choice?.delta?.content) yield { type: 'text', text: choice.delta.content }
         for (const part of choice?.delta?.tool_calls ?? []) {
-          const index = part.index ?? calls.size
+          const given = part.index ?? calls.size
+          // Some gateways number every call 0. A different id there is the next call, not more of the
+          // last one, whose arguments would otherwise run together into JSON that can't be read.
+          const current = calls.get(moved.get(given) ?? given)
+          if (part.id && current?.id && current.id !== part.id) moved.set(given, Math.max(...calls.keys()) + 1)
+          const index = moved.get(given) ?? given
           const call = calls.get(index) ?? { id: '', name: '', args: '' }
           call.id ||= part.id ?? ''
           call.name ||= part.function?.name ?? ''

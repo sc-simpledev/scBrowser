@@ -352,15 +352,17 @@ test('brief questions are kept with the brief when asked to', async () => {
   await expect(briefs).toContainText('Something happened')
 
   await page.getByRole('switch', { name: 'Keep my questions' }).click()
-  const ask = briefs.getByRole('textbox', { name: 'Ask about this brief' })
-  if (!(await ask.isVisible())) await briefs.getByRole('button', { name: /Latest AI news/ }).first().click()
+  // The brief opens on its own screen, with its chat beside it.
+  await briefs.getByRole('button', { name: /Latest AI news/ }).first().click()
+  const chat = page.getByRole('complementary', { name: 'Ask about this brief' })
+  const ask = chat.getByRole('textbox', { name: 'Ask about this brief' })
   mock!.queue.push('It happened at noon.')
   await ask.fill('When did it happen?')
   await ask.press('Enter')
-  await expect(briefs).toContainText('It happened at noon.')
+  await expect(chat).toContainText('It happened at noon.')
+  // Kept, it's there when the brief is read again.
   await page.reload()
-  const again = page.getByRole('region', { name: 'Your briefs' })
-  if (!(await again.getByText('When did it happen?').isVisible())) await again.getByRole('button', { name: /Latest AI news/ }).first().click()
+  const again = page.getByRole('complementary', { name: 'Ask about this brief' })
   await expect(again.getByText('When did it happen?')).toBeVisible()
   await expect(again).toContainText('It happened at noon.')
   search.server.close()

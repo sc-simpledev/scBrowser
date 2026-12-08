@@ -110,12 +110,16 @@ export function applyEvent(state: CodeState, event: CoderEvent): CodeState {
       return { ...next, items: [...next.items.filter((item) => !(item.kind === 'note' && item.text.startsWith('Summarising'))), { kind: 'note', text: `Summarised the conversation so far to make room (about ${shortTokens(event.before)} down to ${shortTokens(event.after)}).`, error: false }] }
     case 'done': {
       const note = DONE_NOTES[event.reason]
-      return { ...next, ...ended(next), working: false, streaming: '', agents: stopAgents(next.agents), items: note ? [...next.items, { kind: 'note', text: note, error: false }] : next.items }
+      const items = settleAsks(next.items)
+      return { ...next, ...ended(next), working: false, streaming: '', agents: stopAgents(next.agents), items: note ? [...items, { kind: 'note', text: note, error: false }] : items }
     }
     case 'error':
-      return { ...next, ...ended(next), working: false, streaming: '', agents: stopAgents(next.agents), items: [...next.items, { kind: 'note', text: event.message, error: true, network: event.network }] }
+      return { ...next, ...ended(next), working: false, streaming: '', agents: stopAgents(next.agents), items: [...settleAsks(next.items), { kind: 'note', text: event.message, error: true, network: event.network }] }
   }
 }
+
+/** A run that ended can't leave a question waiting: one nobody answered wasn't done, so it reads as declined. */
+const settleAsks = (items: Item[]): Item[] => items.map((item) => (item.kind === 'approval' && item.answer === null ? { ...item, answer: 'deny' as const } : item))
 
 /** A run that ended can't leave a helper looking busy. */
 const stopAgents = (runs: CoderAgentRun[]) => runs.map((run) => (run.state === 'running' ? { ...run, state: 'failed' as const, endedAt: Date.now(), report: run.report ?? 'Stopped.' } : run))

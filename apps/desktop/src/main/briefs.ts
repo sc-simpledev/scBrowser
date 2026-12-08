@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { withContext, type PageContext } from '@scbrowser/ai'
 import {
+  BRIEF_ASK_PAGES,
   BRIEF_ASK_PROMPT,
   BRIEF_PAGES,
   BRIEF_TOKENS,
@@ -17,6 +18,7 @@ import {
   followsNote,
   MAX_BRIEF_FOLLOWS,
   readingBriefPrompt,
+  splitBriefEdit,
   SOURCE_TOPICS,
   HOSTED_BRIEFS_PER_DAY,
   localDay,
@@ -25,9 +27,11 @@ import {
   MAX_BRIEF_TEXT,
   MAX_ISSUES_PER_SCHEDULE,
   nextBriefRun,
+  type BriefAskOptions,
   type BriefInput,
   type BriefIssue,
   type BriefPrefs,
+  type BriefReply,
   type BriefSchedule,
   type BriefState,
   type BriefSummary,
@@ -246,26 +250,60 @@ export class BriefService {
     return true
   }
 
-  /** Answers a question about a brief already written, from the brief and its sources. Kept with it only if the person chose that. */
-  async ask(issueId: string, question: string): Promise<string> {
+  /**
+   * Answers in a brief's chat: from the brief and its sources, with a web search too when asked, or
+   * by rewriting the brief when that's what was asked for. Questions are kept only if the person
+   * chose that; a rewrite is kept, with the brief before it for Undo.
+   */
+  async ask(issueId: string, question: string, options: BriefAskOptions = {}): Promise<BriefReply> {
     const issue = this.issues().find((candidate) => candidate.id === issueId)
     const asked = question.trim().slice(0, MAX_BRIEF_QUESTION)
     if (!issue) throw new Error('That brief no longer exists.')
     if (!asked) throw new Error('Ask a question first.')
     if (this.deps.hosted() === null) throw new Error('Choose a model in AI settings first.')
-    const answer = (await this.deps.write(BRIEF_ASK_PROMPT, briefQuestion(issue, asked), 4_000)).trim()
-    if (answer && this.prefs().keepQuestions) {
+    let numbered: (PageContext & { id: number })[] = []
+    if (options.web) {
+      // Numbered after the brief's own sources, so its citations still mean what they did.
+      const first = Math.max(0, ...issue.sources.map((source) => source.n)) + 1
+      // A short question is about the brief's subject, which the search needs to know.
+      const query = asked.split(/\s+/).length < 5 ? `${issue.title} ${asked}` : asked
+      const pages = await this.deps.search(query, { recency: 'w', read: BRIEF_ASK_PAGES, sites: [] }).catch(() => [])
+      numbered = pages.map((page, index) => ({ ...page, id: first + index }))
+    }
+    const found: CitationSource[] = numbered.map((page) => ({ n: page.id, tabId: null, title: page.title.slice(0, 300), url: page.url, kind: 'page' }))
+    const [message] = withContext([{ role: 'user', content: briefQuestion(issue, asked) }], numbered, null)
+    // Room for the whole brief again, in case it's rewritten.
+    const reply = (await this.deps.write(BRIEF_ASK_PROMPT, message!.content, Math.max(4_000, BRIEF_TOKENS[issue.length]))).trim()
+    const { answer, revised } = splitBriefEdit(reply)
+    const keep = answer !== '' && this.prefs().keepQuestions
+    if (revised || keep) {
       // Read again now, as the brief may have changed or gone while the answer was written.
       this.saveIssues(
         this.issues().map((candidate) => {
           if (candidate.id !== issueId) return candidate
-          // The time names it for Forget, so no two share one.
-          const askedAt = Math.max(this.now(), (candidate.questions?.at(-1)?.askedAt ?? 0) + 1)
-          return { ...candidate, questions: [...(candidate.questions ?? []), { question: asked, answer, askedAt }].slice(-MAX_KEPT_QUESTIONS) }
+          let next = candidate
+          if (revised) {
+            const sources = [...candidate.sources, ...found.filter((source) => !candidate.sources.some((other) => other.n === source.n))]
+            next = { ...next, previousText: candidate.text, text: revised.slice(0, MAX_BRIEF_TEXT), sources }
+          }
+          if (keep) {
+            // The time names it for Forget, so no two share one.
+            const askedAt = Math.max(this.now(), (candidate.questions?.at(-1)?.askedAt ?? 0) + 1)
+            const kept = { question: asked, answer, askedAt, ...(found.length ? { sources: found } : {}) }
+            next = { ...next, questions: [...(candidate.questions ?? []), kept].slice(-MAX_KEPT_QUESTIONS) }
+          }
+          return next
         })
       )
     }
-    return answer
+    return { answer, sources: found, edited: revised !== null }
+  }
+
+  /** Puts a brief back as it was before the last change asked for in its chat. */
+  undoEdit(issueId: string): void {
+    const issues = this.issues()
+    if (!issues.some((issue) => issue.id === issueId && issue.previousText !== undefined)) return
+    this.saveIssues(issues.map(({ previousText, ...issue }) => (issue.id === issueId && previousText !== undefined ? { ...issue, text: previousText } : previousText === undefined ? issue : { ...issue, previousText })))
   }
 
   /** Runs every brief whose time has come. */

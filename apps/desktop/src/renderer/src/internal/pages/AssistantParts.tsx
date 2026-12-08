@@ -1,7 +1,7 @@
-import { ArrowDown, Check, ChevronDown, ChevronRight, Download, FolderClosed, MessageSquare, PanelLeft, Pencil, Plug, Settings2, SquareTerminal, Star, StarOff, Trash2, Wrench } from 'lucide-react'
+import { ArrowDown, Check, ChevronDown, ChevronRight, Download, FolderClosed, MessageSquare, PanelLeft, Pencil, Plug, Plus, Settings2, Shield, SquareTerminal, Star, StarOff, Trash2, Wrench } from 'lucide-react'
 import { Fragment, useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { Button, cx, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
-import type { AiState, ChatSummary, ProjectSummary } from '@scbrowser/shared'
+import { CHAT_PERMISSIONS, type AiState, type ChatPermission, type ChatSummary, type ProjectSummary } from '@scbrowser/shared'
 import { Thinking } from '../../shared/ReplyContent'
 import { api } from '../api'
 import { isComposing } from '../../shared/composing'
@@ -46,17 +46,53 @@ export function SidebarHead({ view, onView, onHide }: { view: View; onView: (vie
   )
 }
 
-/** The first row of a sidebar, set apart as Claude's is: a filled round mark and the words. */
+/** The first row of a sidebar, as Claude's "New" is: a plain plus and the words, in the rows' own line. */
 export function NewRow({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="group flex h-9 w-full shrink-0 items-center gap-2.5 rounded-md px-1.5 text-left font-medium text-text transition-colors hover:bg-surface-hover">
-      <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-text text-surface transition-transform group-active:scale-95">
-        <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
-          <path d="M8 3v10M3 8h10" />
-        </svg>
-      </span>
+    <button type="button" onClick={onClick} className="flex h-8 w-full shrink-0 items-center gap-2.5 rounded-md px-2 text-left font-medium text-text transition-colors hover:bg-surface-hover active:bg-surface-active">
+      <Plus aria-hidden size={15} strokeWidth={2} className="shrink-0" />
       {label}
     </button>
+  )
+}
+
+/** A quiet word-and-chevron button in the box's foot, as Claude's desktop app has for its model and mode. */
+export const footClass = 'flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text aria-expanded:bg-surface-hover aria-expanded:text-text'
+
+/** What the assistant may do in the browser without asking first, as Claude's mode picker is: one press, three choices. */
+export function PermissionPicker({ permission, onChange }: { permission: ChatPermission; onChange: (next: ChatPermission) => void }) {
+  const chosen = CHAT_PERMISSIONS.find((option) => option.id === permission) ?? CHAT_PERMISSIONS[0]!
+  return (
+    <Menu
+      label="What the assistant may do"
+      placement="above"
+      width="w-80"
+      trigger={(props) => (
+        <button type="button" {...props} aria-label={`Permissions: ${chosen.label}`} title={chosen.hint} className={footClass}>
+          <Shield aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+          {chosen.label}
+          <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
+          <MenuLabel>What it may do in your browser without asking</MenuLabel>
+          {CHAT_PERMISSIONS.map((option) => (
+            <MenuItem
+              key={option.id}
+              label={option.label}
+              hint={option.hint}
+              checked={option.id === chosen.id}
+              onClick={() => {
+                close()
+                onChange(option.id)
+              }}
+            />
+          ))}
+        </>
+      )}
+    </Menu>
   )
 }
 
@@ -94,9 +130,9 @@ export function ModelPicker({ model, onChanged }: { model: string | null | undef
       width="w-64"
       onOpenChange={(open) => open && load()}
       trigger={(props) => (
-        <button type="button" {...props} title="The model chats use" className="flex h-7 min-w-0 items-center gap-1 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-          <span className="truncate">{model ?? 'Choose a model'}</span>
-          <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+        <button type="button" {...props} title="The model chats use" className={footClass}>
+          <span className="max-w-44 truncate">{model ?? 'Choose a model'}</span>
+          <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
         </button>
       )}
     >

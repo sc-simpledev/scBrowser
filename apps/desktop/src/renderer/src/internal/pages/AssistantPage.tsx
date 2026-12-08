@@ -1,7 +1,7 @@
-import { ArrowUp, FolderClosed, Pencil, Globe, Layers, LayoutTemplate, PanelLeft, Square } from 'lucide-react'
+import { ArrowUp, Check, FolderClosed, Pencil, Globe, Layers, LayoutTemplate, PanelLeft, Plus, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Button, Chip, cx, IconButton } from '@scbrowser/ui'
-import { isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn } from '@scbrowser/shared'
+import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
+import { isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, type ChatPermission, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn } from '@scbrowser/shared'
 import { CopyReply, latestReport, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
 import { CUT_OFF, STOP_NOTES } from '../../shared/stopNotes'
 import { ReportPane, type QuizMemory, type SaveReport } from '../../shared/ReportPane'
@@ -16,7 +16,7 @@ import { CodeSessions } from '../code/CodeSessions'
 import { SessionsBoard } from '../code/SessionsBoard'
 import { AiNetworkHelp } from '../../shared/AiNetworkHelp'
 import { ChatStart, greeting } from './ChatStart'
-import { AiCaveat, ApprovalCard, ChatTitle, ModelPicker, ScrollToEnd, SidebarHead, ToolSteps, ViewSwitch, type View } from './AssistantParts'
+import { AiCaveat, ApprovalCard, ChatTitle, ModelPicker, PermissionPicker, ScrollToEnd, SidebarHead, ToolSteps, ViewSwitch, type View } from './AssistantParts'
 import { ChatSidebar, type AssistantSection } from './ChatSidebar'
 import { ProjectsView } from './ProjectsView'
 import { ArtifactsView } from './ArtifactsView'
@@ -190,6 +190,20 @@ export function AssistantPage() {
   const [researchTabs, setResearchTabs] = useState<PickableTab[]>([])
   const [picking, setPicking] = useState(false)
   const researchRef = useRef<number[]>([])
+  // What the assistant may do in the browser without asking: kept between chats, as Claude keeps its mode.
+  const [permission, setPermissionState] = useState<ChatPermission>('ask')
+  const permissionRef = useRef<ChatPermission>('ask')
+  const setPermission = (next: ChatPermission) => {
+    permissionRef.current = next
+    setPermissionState(next)
+    void api().invoke('settings:set', { assistantPermission: next })
+  }
+  useEffect(() => {
+    void api().invoke('settings:get').then((settings) => {
+      permissionRef.current = settings.assistantPermission
+      setPermissionState(settings.assistantPermission)
+    })
+  }, [])
   const [webSearch, setWebSearchState] = useState(false)
   const webSearchRef = useRef(false)
   const setWebSearch = (on: boolean) => {
@@ -235,6 +249,7 @@ export function AssistantPage() {
       extraTabIds: researchRef.current,
       selection: null,
       webSearch: webSearchRef.current,
+      permission: permissionRef.current,
       ...(projectRef.current ? { projectId: projectRef.current } : {})
     })
   }, [setTurns, setStreamId])
@@ -493,7 +508,6 @@ export function AssistantPage() {
       current={section ? null : chatId.current}
       projects={projects}
       section={section}
-      model={status?.ready ? (status.model ?? undefined) : undefined}
       onSection={(next) => showSection(section === next && !openProject ? null : next)}
       onDelete={deleteChat}
       onChanged={() => {
@@ -593,26 +607,63 @@ export function AssistantPage() {
           }}
           className="max-h-60 min-h-16 w-full resize-none bg-transparent px-4 pt-3.5 text-sm leading-relaxed text-text outline-none [field-sizing:content] placeholder:text-text-faint"
         />
-        {/* The same footer as Terra Code's box: toggles as chips, the model, and Send or Stop. */}
-        <div className="flex items-center gap-1.5 px-2.5 pb-2.5">
-          <Chip on={gallery || !!preset} onClick={() => setGallery(!gallery)}>
-            <LayoutTemplate aria-hidden size={12} strokeWidth={1.75} />
-            Report
-          </Chip>
-          <Chip
-            on={picking || research.length > 0}
-            onClick={() => {
-              setPicking(!picking)
-              setGallery(false)
-            }}
+        {/* As Claude's box: a + for what can go with the message, then what it may do; the model and Send at the end. */}
+        <div className="flex items-center gap-0.5 px-2.5 pb-2.5">
+          <Menu
+            label="Add to the message"
+            placement="above"
+            width="w-72"
+            trigger={(props) => (
+              <IconButton {...props} label="Add to the message" className="size-7">
+                <Plus size={15} strokeWidth={1.75} />
+              </IconButton>
+            )}
           >
-            <Layers aria-hidden size={12} strokeWidth={1.75} />
-            {research.length > 0 ? `${research.length} ${research.length === 1 ? 'tab' : 'tabs'}` : 'Tabs'}
-          </Chip>
-          <Chip on={webSearch} title={webSearch ? 'Searches DuckDuckGo for each message and sends the top results to the model' : 'Search the web for each message'} onClick={() => setWebSearch(!webSearch)}>
-            <Globe aria-hidden size={12} strokeWidth={1.75} />
-            Web
-          </Chip>
+            {(close) => (
+              <>
+                <MenuItem
+                  icon={<LayoutTemplate size={14} strokeWidth={1.75} />}
+                  label="Report"
+                  hint="A layout to fill in: a brief, a SWOT, study notes…"
+                  onClick={() => {
+                    close()
+                    setPicking(false)
+                    setGallery(true)
+                  }}
+                />
+                <MenuItem
+                  icon={<Layers size={14} strokeWidth={1.75} />}
+                  label="Tabs"
+                  hint="Open tabs to ask about, or research together"
+                  onClick={() => {
+                    close()
+                    setGallery(false)
+                    setPicking(true)
+                  }}
+                />
+                <MenuSeparator />
+                <MenuItem
+                  icon={<Globe size={14} strokeWidth={1.75} />}
+                  label="Web search"
+                  hint="Searches the web for each message and cites what it found"
+                  trailing={webSearch ? <Check aria-label="On" size={14} strokeWidth={2} className="shrink-0 text-text" /> : undefined}
+                  onClick={() => {
+                    close()
+                    setWebSearch(!webSearch)
+                  }}
+                />
+              </>
+            )}
+          </Menu>
+          <PermissionPicker permission={permission} onChange={setPermission} />
+          {/* What's switched on shows in the foot, a press from off, as Claude's Research does. */}
+          {webSearch && (
+            <Chip on size="sm" title="Searches the web for each message. Press to turn it off." onClick={() => setWebSearch(false)} className="ml-1">
+              <Globe aria-hidden size={12} strokeWidth={1.75} />
+              Web search
+              <X aria-hidden size={11} strokeWidth={2} className="text-text-faint" />
+            </Chip>
+          )}
           <span className="min-w-0 flex-1" />
           <ModelPicker model={status?.model} onChanged={refreshStatus} />
           {streamId ? (
@@ -673,19 +724,17 @@ export function AssistantPage() {
           <div className="sc-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto">
             {/* Up from the middle, so what's under the box has room without pushing it off screen. */}
             <div className="my-auto flex flex-col pt-6 pb-[12vh]">
-              <div className="mx-auto flex w-full max-w-180 flex-col items-center gap-3 px-8 pb-6 text-center">
-                <span aria-hidden className="grid size-9 place-items-center rounded-lg border border-border bg-surface text-text shadow-[0_1px_2px_oklch(0_0_0/0.05)]">
-                  <svg viewBox="0 0 24 24" className="size-4.5" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
-                  </svg>
-                </span>
-                <h1 className="text-display leading-[1.15] font-semibold tracking-[-0.025em]">{greeting()}. What can I help with?</h1>
+              {/* The mark and the greeting on one line, light and large, as Claude's home has. */}
+              <div className="mx-auto flex w-full max-w-180 items-center justify-center gap-3 px-8 pb-7">
+                <svg aria-hidden viewBox="0 0 24 24" className="size-7 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
+                </svg>
+                <h1 className="text-[32px] leading-[1.15] font-normal tracking-[-0.03em] text-text">{greeting()}</h1>
               </div>
               {composer}
               {status?.ready && !gallery && !picking && (
                 <div className="mx-auto flex w-full max-w-180 flex-col px-8">
                   <ChatStart
-                    chats={chats}
                     loadTabs={loadTabs}
                     picked={research}
                     onReport={() => setGallery(true)}

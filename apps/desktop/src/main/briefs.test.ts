@@ -204,12 +204,39 @@ describe('brief service', () => {
     const { id } = briefs.save(null, input())
     const issue = await briefs.run(id)
     deps.write.mockResolvedValueOnce(' It was the first one [1]. ')
-    expect(await briefs.ask(issue.id, 'Which mattered most?')).toBe('It was the first one [1].')
+    expect(await briefs.ask(issue.id, 'Which mattered most?')).toEqual({ answer: 'It was the first one [1].', sources: [], edited: false })
     const [, user] = deps.write.mock.calls.at(-1)!
     expect(user).toContain('Big news today [1].')
     expect(user).toContain('Question: Which mattered most?')
+    // No search unless it was asked for.
+    expect(deps.search).toHaveBeenCalledTimes(1)
     await expect(briefs.ask('gone', 'Hello?')).rejects.toThrow('no longer exists')
     await expect(briefs.ask(issue.id, '   ')).rejects.toThrow('Ask a question')
+  })
+
+  it('searches the web when asked, numbering what it found after the brief’s own sources', async () => {
+    const { briefs, deps } = service()
+    const { id } = briefs.save(null, input())
+    const issue = await briefs.run(id)
+    const own = issue.sources.length
+    deps.write.mockResolvedValueOnce(`More came out since [${own + 1}].`)
+    const reply = await briefs.ask(issue.id, 'Anything newer?', { web: true })
+    // A short question takes the brief's name with it to the search.
+    expect(deps.search.mock.calls.at(-1)![0]).toBe(`${issue.title} Anything newer?`)
+    expect(reply.sources[0]!.n).toBe(own + 1)
+    expect(deps.write.mock.calls.at(-1)![1]).toContain(`<page id="${own + 1}"`)
+  })
+
+  it('rewrites the brief when asked, and Undo puts it back', async () => {
+    const { briefs, deps } = service()
+    const { id } = briefs.save(null, input())
+    const issue = await briefs.run(id)
+    deps.write.mockResolvedValueOnce('Made it shorter.\n<revised-brief>\n- Big news [1].\n</revised-brief>')
+    expect(await briefs.ask(issue.id, 'Make it shorter')).toEqual({ answer: 'Made it shorter.', sources: [], edited: true })
+    expect(briefs.issues()[0]!.text).toBe('- Big news [1].')
+    briefs.undoEdit(issue.id)
+    expect(briefs.issues()[0]!.text).toBe(issue.text)
+    expect(briefs.issues()[0]!.previousText).toBeUndefined()
   })
 
   it('checks sites a page sends', () => {

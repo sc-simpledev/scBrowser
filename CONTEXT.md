@@ -8,7 +8,8 @@ This file was reorganised on 2026-12-06: it used to carry long notes for every v
 
 ## Where things stand (2026-12-08)
 
-- **Latest:** 1.1.0: the sc:// pages redone to theme.html's last ("quieter") pass (26px titles, plain-case labels, one list style, theme.html's cards with a title and a hairline, link teal, teal selection, key caps), the assistant and Terra Code laid out like the Claude desktop app, scTerra's own menus in place of the system's (Windows and Linux), a frosted side tab list, stuck pages that restart in place, Remember admin rights on Linux, and four bug scans. A Cowork mode is brainstormed in SUGGESTIONS 231 to 246, not built. See "Release history" for its run.
+- **Latest:** 1.1.1: Cowork in the chat (browser tools, and a permission picker under the box: Ask first, Auto-edit, Auto), the assistant's start and box closer to Claude's (a + menu, a light greeting, no duplicate recents), briefs on a screen of their own with a chat that can search the web and edit the brief, a calmer Terra Code start, and `scterra --admin-rights on|off` from a terminal on Linux.
+- **Before that:** 1.1.0: the sc:// pages redone to theme.html's last ("quieter") pass (26px titles, plain-case labels, one list style, theme.html's cards with a title and a hairline, link teal, teal selection, key caps), the assistant and Terra Code laid out like the Claude desktop app, scTerra's own menus in place of the system's (Windows and Linux), a frosted side tab list, stuck pages that restart in place, Remember admin rights on Linux, and four bug scans. A Cowork mode is brainstormed in SUGGESTIONS 231 to 246, not built. See "Release history" for its run.
 - **Built:** a full browser (tabs down the side or across the top, groups, split view, workspaces, containers, private windows, installed sites, extensions with side panels, DRM), an AI assistant (side panel and sc://assistant with reports, projects, artifacts, briefs, agent mode), Terra Code (a coding agent like Claude Code, with git, GitHub, cloud and SSH runs), a VPN with a bundled Xray core, a password vault, folder sync, a focus timer and site blocker, and custom installers. Plan.md has the checklist.
 - **On hold until the owner says otherwise:** code signing (Authenticode, Apple), store distribution and extra update channels. Widevine VMP signing is separate and is done.
 - **Hardly checked by a person:** macOS (never run by a person), most of Windows, and almost everything AI against a real model (tests use a mock). See "Not yet checked by a person".
@@ -51,7 +52,7 @@ cd apps/desktop && npx electron-builder --linux AppImage deb
 ```
 
 ```bash
-SCB_E2E_EXECUTABLE="$PWD/apps/desktop/release/1.1.0/linux-unpacked/scterra" npx playwright test --timeout 20000
+SCB_E2E_EXECUTABLE="$PWD/apps/desktop/release/1.1.1/linux-unpacked/scterra" npx playwright test --timeout 20000
 ```
 
 The packaged app takes `--smoke-test` (a throwaway profile; passes once the interface and first tab load, exit 0 or 1 within a minute). For the AppImage outside a desktop: `--appimage-extract-and-run --no-sandbox`.
@@ -229,6 +230,9 @@ If Google starts refusing again, in order: look for a second cause first (Mise's
 - Cloud runs commit a trigger workflow on a `scterra-cloud/<id>` branch and send the model key as a sealed repo secret; SSH server runs send a git bundle and keep the key off disk and off the command line. Tests stand in with `SCB_GITHUB_API`, `SCB_GH_CLI_TOKEN` and `SCB_SSH`.
 - Web search posts to DuckDuckGo's HTML page (lite as fallback) without cookies; `SCB_SEARCH_URL` replaces it in tests.
 
+- **Cowork in the chat (1.1.1):** the chat's tools in `main/ai/chatTools.ts` include browser actions (tabs, bookmarks, reading list, acting on a page). Each has a kind (`read`, `arrange`, `change`), and `needsApproval(kind, permission, detail)` in `shared/ai.ts` decides whether it asks, from the permission picked under the box (`assistantPermission` setting, sent as `permission` with each message; anything unknown reads as `ask`). Passwords, payments, buying and sending to other people always ask (`alwaysAsks`). Approvals show as `ApprovalCard` in the conversation.
+- **Briefs reader (1.1.1):** opening a brief shows `BriefReader.tsx` in place of the list, named in the address's fragment (`sc://briefs/#<id>`) so Back closes it; a plain sc://briefs with an unread brief opens the newest one. Its chat (`briefs:ask` with `{ web }`) numbers web pages after the brief's own sources; a reply holding `<revised-brief>` replaces the brief's text and keeps the old one in `previousText` for `briefs:undo-edit` (one step).
+
 ### VPN
 
 - The Xray core is pinned (26.10.31) and fetched by `fetch-xray.mjs`, with wintun 0.14.1 on Windows. Xray refuses VLESS and Trojan without TLS to public addresses, and most free public nodes are dead on any given day, so free lists mostly show Not working, accurately.
@@ -250,6 +254,7 @@ If Google starts refusing again, in order: look for a second cause first (Mise's
 - What it trades: any program running as that person can also call the helper, so it can install the genuine latest scTerra or start the VPN without a password. The hint in Settings says so; the owner chose to offer it, off by default.
 - The .deb's after-remove (`build/after-remove.tpl`) deletes the helper and sudoers files on remove or purge, not on upgrade. Containers have `/dev/net/tun` at 0600, so TUN falls back to pkexec there (helper exit 16).
 - Not built for Mac (a privileged helper needs Apple signing, on hold) or Windows (it would need a service). Settings says so on those.
+- **From a terminal (1.1.1):** `scterra --admin-rights on|off` (or `=on`) runs the same setup or removal through sudo instead of pkexec, prints what happened and exits, with no window (`adminRightsFromTerminal`, handled first in `index.ts`). The scripts read the account from `PKEXEC_UID`, else `SUDO_UID`, and refuse root (exit 30). For the AppImage: `./scTerra-1.1.1.AppImage --admin-rights on`.
 
 ### Website
 
@@ -283,12 +288,17 @@ The sixth scan (the browser's own UI, overlay and menus) fixed five in the main 
 - **Bookmark editor:** its overlay area is a fixed 248 px, so with Ctrl D (no address field) about 68 px under it takes clicks; an error message may overflow it.
 - **Overlay:** no error boundary, so a render error would blank every popup (none found that throws). The extension panel keeps its drag width after a resize, the find bar doesn't stop on a tab switch, and the stuck-page bar forgets Wait after one.
 
+The Cowork work (1.1.1) fixed nine tool-calling faults with tests (a model that never stops calling tools, Stop during an approval, unreadable or cut-off arguments, Anthropic arguments that aren't JSON, OpenAI gateways that number every call 0, several calls in one turn, unknown tool names in Terra Code, and replies stopped when their page closes). It left these:
+- **Decisions for the owner:** in Auto, `act_on_page` still asks before every click (the architecture rule for agent mode); a Terra Code "always allow" rule wins over always-ask (an always-allowed `send_email` won't ask); `assistantPermission` is per device, not synced.
+- Terra Code's explore helper runs every call in a reply at once, with no cap. In the Anthropic recovery path (arguments that aren't JSON), that request's tokens aren't counted. The always-ask words are English only. In an installed-site window, `open_tab` reports the wrong tab id. `list_tabs` sends tab titles and addresses with no Settings switch, unlike `search_history`.
+
 ## Flags
 
 `BROWSER_FLAGS` in `packages/shared/src/containers.ts` lists them, kept in `flags.json`. The ones marked `fun` become `data-flag-<id>` on each page's root (`renderer/src/shared/funFlags.ts` and `.css`), so most are only CSS. They take effect after a restart and must never take clicks. New profiles start with `aurora` (`seedNewProfileFlags`); tests start plain unless `SCB_E2E_NEW_PROFILE_FLAGS`.
 
 ## Test pitfalls
 
+- Since 1.1.1 the chat box's Report, Tabs and Web search are items of its + menu (`button 'Add to the message'`, then `menuitem /^Report/`), and a brief opens on its own screen: its chat is `complementary 'Ask about this brief'`, and `button 'All briefs'` goes back to the list.
 - On sc://assistant, a saved chat's title (a menu above the messages, since 1.1.0) repeats its first message, and when it appears depends on timing: look for a message inside `getByRole('log', { name: 'Conversation' })`, not on the whole page (`aifiles.spec.ts` failed on CI for this).
 - The release runs `pnpm test` on macOS as well, where only CI's Linux and Windows jobs ran it before. A test that stands in for a system tool must work there: a Mac has `shasum` and no `sha256sum` (the first 1.1.0 tag failed on `tun.test.ts` for this). Unit tests can't run on a Mac from here; `macos.yml` runs them by hand, at ten times the minutes.
 - The owner may have whole-computer VPN on while you work: then the system proxy is set and `HTTP_PROXY` is in the environment (`ProxyType` in `kioslaverc` shows it). Check before blaming the code, and never turn it off for them. `e2e/app.ts` passes `--no-proxy-server`.

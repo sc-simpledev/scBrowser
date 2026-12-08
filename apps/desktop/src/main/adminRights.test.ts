@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { HELPER_FEED, HELPER_PATH, HELPER_SCRIPT, HELPER_TUN, helperArgs, LISTED_DEB_SUMS, REMOVE_SCRIPT, SETUP_SCRIPT, TAKE_COPY } from './adminRights'
+import { adminSwitchFromArgv, HELPER_FEED, HELPER_PATH, HELPER_SCRIPT, HELPER_TUN, helperArgs, LISTED_DEB_SUMS, REMOVE_SCRIPT, SETUP_SCRIPT, TAKE_COPY } from './adminRights'
 
 const bash = (script: string, args: string[] = [], env: Record<string, string> = {}, input = '') =>
   spawnSync('bash', ['-c', script, 'test', ...args], { env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...env }, input, encoding: 'utf8' })
@@ -73,11 +73,37 @@ describe.skipIf(process.platform === 'win32')('the admin helper', () => {
   })
 
   it('sets up a rule for the account pkexec names, checked by visudo, and asks sudo never to prompt', () => {
-    expect(SETUP_SCRIPT).toContain('caller=${PKEXEC_UID:-}')
+    expect(SETUP_SCRIPT).toContain('caller=${PKEXEC_UID:-${SUDO_UID:-}}')
     expect(SETUP_SCRIPT).toContain(`NOPASSWD: ${HELPER_PATH}`)
     expect(SETUP_SCRIPT).toContain('visudo -cqf')
     expect(SETUP_SCRIPT).toContain('install -m 440 -o root -g root "$work/rule" "/etc/sudoers.d/scterra-$caller"')
     expect(bash(SETUP_SCRIPT, ['/nowhere', 'x']).status).toBe(30)
     expect(helperArgs('check')).toEqual(['-n', HELPER_PATH, 'check'])
+  })
+})
+
+describe('admin rights from a terminal', () => {
+  it('reads --admin-rights on and off, in either spelling, and nothing else', () => {
+    expect(adminSwitchFromArgv(['scterra', '--admin-rights', 'on'])).toBe('on')
+    expect(adminSwitchFromArgv(['scterra', '--no-sandbox', '--admin-rights=off'])).toBe('off')
+    expect(adminSwitchFromArgv(['scterra', '--admin-rights', 'maybe'])).toBeNull()
+    expect(adminSwitchFromArgv(['scterra', '--admin-rights'])).toBeNull()
+    expect(adminSwitchFromArgv(['scterra', 'code', '-p', '--admin-rights on'])).toBeNull()
+  })
+
+  it('names the account that ran sudo, and pkexec’s caller when there is one', () => {
+    // Only the lines that work out who asked: the rest needs root.
+    const callerOf = (script: string, env: Record<string, string>) => {
+      const head = script.split('\n').filter((line) => /^(PATH|caller)=|^case "\$caller"/.test(line)).join('\n')
+      const result = spawnSync('/bin/bash', ['-c', `${head}\necho "$caller"`], { env: { PATH: '/usr/bin:/bin', ...env }, encoding: 'utf8' })
+      return { code: result.status, caller: result.stdout.trim() }
+    }
+    for (const script of [SETUP_SCRIPT, REMOVE_SCRIPT]) {
+      expect(callerOf(script, { SUDO_UID: '1000' })).toEqual({ code: 0, caller: '1000' })
+      expect(callerOf(script, { PKEXEC_UID: '1001', SUDO_UID: '1000' })).toEqual({ code: 0, caller: '1001' })
+      // Root itself, or nobody said: it stops rather than write a rule for root.
+      expect(callerOf(script, { SUDO_UID: '0' }).code).toBe(30)
+      expect(callerOf(script, {}).code).toBe(30)
+    }
   })
 })

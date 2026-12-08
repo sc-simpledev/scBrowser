@@ -148,7 +148,8 @@ test('an edit that does not match says so and leaves the file alone', async () =
 })
 
 test('a report preset sends its layout, reads back as the topic, and its report shows the new blocks', async () => {
-  await panel().getByRole('button', { name: 'Report', exact: true }).click()
+  await panel().getByRole('button', { name: 'Add to the message' }).click()
+  await panel().getByRole('menuitem', { name: /^Report/ }).click()
   await page.getByRole('dialog', { name: 'Report presets' }).getByRole('button', { name: /SWOT analysis/ }).click()
   await expect(panel().getByText('SWOT analysis report')).toBeVisible()
   const report = {

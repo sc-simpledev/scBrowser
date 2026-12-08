@@ -557,21 +557,32 @@ export function registerInternalIpc(services: InternalServices): () => void {
       const sender = caller
       // Tabs picked for research may be asleep, and a page has to be loaded to be read.
       await Promise.all(request.extraTabIds.map((id) => (tabs.contentsFor(id) ? undefined : tabs.wakeInBackground(id))))
+      const id = text(streamId, 64)
+      // A page closed or reloaded while a tool waits for its yes can't answer, so the reply stops.
+      const stop = () => ai.cancel(id)
+      sender?.once('destroyed', stop)
+      sender?.once('did-navigate', stop)
       void ai.send(
-        text(streamId, 64),
+        id,
         request,
         (event) => {
           if (sender && !sender.isDestroyed()) sender.send('ai:event', event)
         },
         {
           files: !!sender && sender.getURL().startsWith('sc://assistant'),
+          // Its own tab, which the chat's close_tabs leaves open.
+          chatTab: sender ? tabs.tabIdFor(sender) : null,
           // A chat in a project carries its instructions and files.
           project: request.projectId ? (() => {
             const found = core.projects.get(request.projectId)
             return found ? projectPrompt(found) : null
           })() : null
         }
-      )
+      ).finally(() => {
+        if (!sender || sender.isDestroyed()) return
+        sender.off('destroyed', stop)
+        sender.off('did-navigate', stop)
+      })
     },
     'ai:cancel': (streamId) => ai.cancel(text(streamId, 64)),
     'ai:agent-answer': (approvalId, allow) => {
@@ -983,7 +994,11 @@ export function registerInternalIpc(services: InternalServices): () => void {
       return briefs().state()
     },
     'briefs:issue': (id) => core.briefs?.issues().find((issue) => issue.id === text(id, 64)) ?? null,
-    'briefs:ask': (id, question) => briefs().ask(text(id, 64), text(question, MAX_BRIEF_QUESTION)),
+    'briefs:ask': (id, question, options) => briefs().ask(text(id, 64), text(question, MAX_BRIEF_QUESTION), { web: (options as { web?: unknown } | undefined)?.web === true }),
+    'briefs:undo-edit': (id) => {
+      briefs().undoEdit(text(id, 64))
+      return briefs().state()
+    },
     'briefs:forget-question': (id, askedAt) => {
       briefs().forgetQuestion(text(id, 64), int(askedAt))
       return briefs().state()

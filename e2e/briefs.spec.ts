@@ -92,9 +92,14 @@ test('a brief is set up, written from a web search, and shown on the toolbar, th
   h = await launch(profile, [], { SCB_SEARCH_URL: site.url('/search') })
   await expect.poll(() => main((g) => g.scbTabs.active?.url ?? '')).toContain('sc://briefs')
   const reopened = await h.page('sc://briefs')
+  // It opens on a screen of its own, set as an article, with its sources and a chat beside it.
   const card = reopened.getByRole('article', { name: 'Latest AI news' })
-  await expect(card.getByRole('button', { name: /Latest AI news/ })).toHaveAttribute('aria-expanded', 'true')
+  await expect(card.getByRole('heading', { name: 'Latest AI news', level: 1 })).toBeVisible()
   await expect(card.getByRole('heading', { name: 'Sources' })).toBeVisible()
+  await expect(reopened.getByRole('complementary', { name: 'Ask about this brief' })).toBeVisible()
+  // All briefs goes back to the list.
+  await reopened.getByRole('button', { name: 'All briefs' }).click()
+  await expect(reopened.getByRole('region', { name: 'Your briefs' })).toContainText('Latest AI news')
   // Reading it clears the toolbar.
   await expect(h.chrome.getByRole('button', { name: 'New brief', exact: true })).toHaveCount(0)
 

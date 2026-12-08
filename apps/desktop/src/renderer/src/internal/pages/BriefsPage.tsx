@@ -1,11 +1,9 @@
-import { ArrowUp, BellPlus, Bot, CalendarClock, ChevronRight, Clock, Download, FileDown, FileText, Headphones, StickyNote, Newspaper, Pencil, Play, Plus, Square, Trash2, Volume2, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Button, cx, IconButton, Input, menuKeys, Notice, Segmented, Select, Spinner, Switch } from '@scbrowser/ui'
+import { BellPlus, Bot, CalendarClock, ChevronRight, Clock, Headphones, Newspaper, Pencil, Play, Plus, Square, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Button, cx, IconButton, Input, Notice, Segmented, Select, Spinner, Switch } from '@scbrowser/ui'
 import {
   BRIEF_FREQUENCIES,
   BRIEF_SOURCES,
-  cleanFollow,
-  MAX_BRIEF_FOLLOW,
   SOURCE_LABELS,
   SOURCE_TOPICS,
   BRIEF_IDEAS,
@@ -13,7 +11,6 @@ import {
   briefPreview,
   briefSites,
   briefTitle,
-  MAX_BRIEF_QUESTION,
   speechText,
   FREQUENCY_LABELS,
   HOSTED_BRIEFS_PER_DAY,
@@ -32,55 +29,17 @@ import { api } from '../api'
 import { Card } from '../Card'
 import { PageHeader } from '../PageHeader'
 import { EmptyState } from '../EmptyState'
-import { CopyReply, ReplyMarkdown, type OpenSource } from '../../shared/ReplyContent'
 import { useSpeak } from '../../shared/speak'
 import { siteLabel } from '../../shared/urls'
+import { BriefReader } from './BriefReader'
+import { cleanError, clock, dayLabel, fragmentId, listedSources, Monogram, readMinutes, whenLabel } from './briefParts'
 import { isComposing } from '../../shared/composing'
-
-const openLink = (href: string) => void api().invoke('browser:open', href)
-const openSource: OpenSource = (source, target) => void api().invoke('ai:open-source', { tabId: source.tabId, url: source.url }, target)
-const cleanError = (error: unknown) => (error instanceof Error ? error.message.replace(/^.*Error: /, '') : "Something went wrong.")
 
 const LENGTH_HINTS: Record<BriefLength, string> = {
   short: 'A few bullet points. About a minute to read.',
   medium: 'The main stories with a little detail. About two minutes.',
   long: 'Each story explained, with what to watch next. Five minutes or so.'
 }
-
-function dayLabel(time: number): string {
-  const day = new Date(time)
-  const today = new Date()
-  const start = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const days = Math.round((start(day) - start(today)) / 86_400_000)
-  if (days === 0) return 'Today'
-  if (days === -1) return 'Yesterday'
-  if (days === 1) return 'Tomorrow'
-  return day.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
-}
-/** A steady hue for a name, so each brief keeps its colour. */
-const hueOf = (name: string) => {
-  let hash = 0
-  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-  return [200, 155, 38, 285, 0, 240, 95, 330][hash % 8]!
-}
-const hueStyle = (name: string) => ({ '--hue': hueOf(name) }) as CSSProperties
-const readMinutes = (text: string) => Math.max(1, Math.round(text.split(/\s+/).length / 220))
-
-/** A rounded square with the brief's first letter, in its own colour. */
-function Monogram({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' }) {
-  return (
-    <span aria-hidden style={hueStyle(name)} className={cx('sc-hued grid shrink-0 place-items-center rounded-md bg-[var(--hued-soft)] font-semibold text-[var(--hued)]', size === 'md' ? 'size-9 text-md' : 'size-7 text-xs')}>
-      {name.trim().charAt(0).toUpperCase() || '·'}
-    </span>
-  )
-}
-
-const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-const whenLabel = (time: number) => `${dayLabel(time)} at ${clock(time)}`
-
-/** Reads the address's fragment, which names a brief to show. */
-const fragmentId = () => decodeURIComponent(location.hash.slice(1)) || null
-
 
 function Label({ text, children }: { text: string; children: ReactNode }) {
   return (
@@ -304,328 +263,34 @@ function ScheduleCard({ schedule, running, onEdit, update, onStarted }: { schedu
   )
 }
 
-/**
- * A question about one brief, answered under it. Asking again replaces the answer, unless "Keep my
- * questions" is on: then each one stays with the brief, to read again later.
- */
-function AskBrief({ issue, keep, onKept }: { issue: BriefIssue; keep: boolean; onKept: (state: BriefState) => void }) {
-  const [question, setQuestion] = useState('')
-  const [asked, setAsked] = useState<string | null>(null)
-  const [answer, setAnswer] = useState<string | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  const busy = asked !== null && answer === null && problem === null
-  const kept = issue.questions ?? []
-  return (
-    <div className="flex flex-col gap-2.5">
-      {kept.map((entry) => (
-        <div key={entry.askedAt} className="group/kept flex flex-col gap-1.5">
-          <div className="flex items-start justify-end gap-1">
-            <IconButton
-              size="sm"
-              label="Forget this question"
-              className="opacity-0 transition-opacity group-hover/kept:opacity-100 focus-visible:opacity-100"
-              onClick={() => void api().invoke('briefs:forget-question', issue.id, entry.askedAt).then(onKept)}
-            >
-              <X size={12} strokeWidth={2} />
-            </IconButton>
-            <p className="rounded-lg bg-surface-hover px-3 py-1.5 text-sm">{entry.question}</p>
-          </div>
-          <div className="select-text">
-            <ReplyMarkdown text={entry.answer} onOpenLink={openLink} sources={issue.sources} onOpenSource={openSource} />
-          </div>
-        </div>
-      ))}
-      <form
-        aria-label={`Ask about ${issue.title}`}
-        className="flex items-center gap-2 rounded-lg border border-border bg-field py-1 pr-1 pl-3 transition-colors focus-within:border-border-strong"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const text = question.trim()
-          if (!text || busy) return
-          setAsked(text)
-          setAnswer(null)
-          setProblem(null)
-          setQuestion('')
-          api()
-            .invoke('briefs:ask', issue.id, text)
-            .then(async (reply) => {
-              if (!reply) return setProblem('The AI sent back nothing. Try again.')
-              if (!keep) return setAnswer(reply)
-              // Kept with the brief: it shows in the list above once the brief is read again.
-              onKept(await api().invoke('briefs:state'))
-              setAsked(null)
-            })
-            .catch((error: unknown) => setProblem(cleanError(error)))
-        }}
-      >
-        <input
-          aria-label="Ask about this brief"
-          className="h-8 min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-faint"
-          maxLength={MAX_BRIEF_QUESTION}
-          placeholder="Ask a follow-up about this brief"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-        />
-        <Button type="submit" variant="primary" aria-label="Ask" className="size-8 shrink-0 px-0" disabled={!question.trim() || busy}>
-          <ArrowUp aria-hidden size={15} strokeWidth={2} />
-        </Button>
-      </form>
-      {asked && <p className="self-end rounded-lg bg-surface-hover px-3 py-1.5 text-sm">{asked}</p>}
-      {busy && (
-        <p role="status" className="flex items-center gap-2 text-xs text-text-faint">
-          <Spinner inverse label="Writing" />
-          Thinking…
-        </p>
-      )}
-      {answer && (
-        <div className="select-text">
-          <ReplyMarkdown text={answer} onOpenLink={openLink} sources={issue.sources} onOpenSource={openSource} />
-        </div>
-      )}
-      {problem && (
-        <p role="alert" className="text-xs text-danger">
-          {problem}
-        </p>
-      )}
-    </div>
-  )
-}
-
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-
-/**
- * A brief as a page to print: the text as it's drawn here (no scripts, images or raw HTML ever
- * reach it), with its sources, under a policy that blocks every request.
- */
-function briefHtml(issue: BriefIssue, prose: HTMLElement, sources: BriefIssue['sources']): string {
-  const list = sources.map((source) => `<li>${escapeHtml(source.title || siteLabel(source.url))} <span class="host">${escapeHtml(source.url)}</span></li>`).join('')
-  const when = new Date(issue.createdAt).toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${escapeHtml(issue.title)}</title><style>
-body{font:15px/1.65 system-ui,sans-serif;color:#111;max-width:680px;margin:0 auto}
-h1{font-size:26px;letter-spacing:-.02em;margin:0 0 4px}.meta{color:#6b6b6b;font-size:12px;margin-bottom:24px}
-h2,h3{font-size:17px;margin:22px 0 6px}ul,ol{padding-left:22px}li{margin:4px 0}li::marker{color:#2fa3a8}
-button{all:unset}.sc-cite{display:inline-block;min-width:14px;padding:0 4px;border-radius:4px;background:#e6f4f5;color:#1b7479;font-size:10px;text-align:center;vertical-align:2px}
-.sources{border-top:1px solid #e4e4e4;margin-top:28px;padding-top:12px;font-size:12px}.sources h2{font-size:12px;color:#555;margin:0 0 6px}.host{color:#8a8a8a}
-</style></head><body><h1>${escapeHtml(issue.title)}</h1><div class="meta">${escapeHtml(when)} · AI Brief from scTerra</div>${prose.innerHTML}${list ? `<div class="sources"><h2>Sources</h2><ol>${list}</ol></div>` : ''}</body></html>`
-}
-
-/** A brief as Markdown, with its sources as a numbered list. */
-const briefMarkdown = (issue: BriefIssue, sources: BriefIssue['sources']) =>
-  `# ${issue.title}\n\n${issue.text}\n${sources.length ? `\n## Sources\n\n${sources.map((source) => `${source.n}. [${source.title || siteLabel(source.url)}](${source.url})`).join('\n')}\n` : ''}`
-
-/** Save as PDF or Markdown, or add to the new tab's notes. */
-function SaveMenu({ issue, sources, prose, onDone }: { issue: BriefIssue; sources: BriefIssue['sources']; prose: () => HTMLElement | null; onDone: (message: string) => void }) {
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [open])
-  const run = (call: () => Promise<unknown>, success: (result: unknown) => string | null) => {
-    setOpen(false)
-    call()
-      .then((result) => {
-        const message = success(result)
-        if (message) onDone(message)
-      })
-      .catch((error: unknown) => onDone(cleanError(error)))
-  }
-  const item = 'flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors hover:bg-surface-hover'
-  return (
-    <div ref={root} className="relative">
-      <Button variant="ghost" size="sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Download aria-hidden size={13} strokeWidth={1.75} />
-        Save
-      </Button>
-      {open && (
-        <div role="menu" onKeyDown={menuKeys} aria-label="Save this brief" className="absolute top-8 left-0 z-10 flex w-52 flex-col rounded-lg border border-border bg-surface p-1 shadow-2">
-          <button
-            type="button"
-            role="menuitem"
-            className={item}
-            onClick={() => {
-              const element = prose()
-              if (element) run(() => api().invoke('report:save', issue.title, 'pdf', briefHtml(issue, element, sources)), (saved) => (saved ? 'Saved as a PDF' : null))
-            }}
-          >
-            <FileText aria-hidden size={14} strokeWidth={1.75} className="text-text-faint" />
-            Save as PDF
-          </button>
-          <button type="button" role="menuitem" className={item} onClick={() => run(() => api().invoke('report:save', issue.title, 'md', briefMarkdown(issue, sources)), (saved) => (saved ? 'Saved as Markdown' : null))}>
-            <FileDown aria-hidden size={14} strokeWidth={1.75} className="text-text-faint" />
-            Save as Markdown
-          </button>
-          <button type="button" role="menuitem" className={item} onClick={() => run(() => api().invoke('briefs:to-notes', issue.id), (message) => String(message))}>
-            <StickyNote aria-hidden size={14} strokeWidth={1.75} className="text-text-faint" />
-            Add to new tab notes
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** Follows a story from this brief, starting from any words selected in it. */
-function FollowForm({ initial, onFollow, onCancel }: { initial: string; onFollow: (story: string) => Promise<void>; onCancel: () => void }) {
-  const [story, setStory] = useState(initial)
-  const [problem, setProblem] = useState<string | null>(null)
-  const ref = useRef<HTMLInputElement>(null)
-  useEffect(() => ref.current?.focus(), [])
-  return (
-    <form
-      aria-label="Follow a story"
-      className="flex flex-col gap-2 rounded-lg border border-border p-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (story.trim()) onFollow(story).catch((error: unknown) => setProblem(cleanError(error)))
-      }}
-    >
-      <span className="text-xs text-text-muted">Each brief after this starts with what's new on it.</span>
-      <div className="flex gap-2">
-        <Input ref={ref} aria-label="Story to follow" className="min-w-0 flex-1" maxLength={MAX_BRIEF_FOLLOW} placeholder="For example: the chip export rules" value={story} onChange={(e) => setStory(e.target.value)} />
-        <Button variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary" disabled={!story.trim()}>
-          Follow
-        </Button>
-      </div>
-      {problem && (
-        <p role="alert" className="text-xs text-danger">
-          {problem}
-        </p>
-      )}
-    </form>
-  )
-}
-
-function IssueCard({ issue, open, onToggle, onDelete, canFollow, onFollow, icons, keepQuestions, onState }: { issue: BriefIssue; open: boolean; onToggle: () => void; onDelete: () => void; canFollow: boolean; onFollow: (story: string) => Promise<void>; icons: Record<string, string>; keepQuestions: boolean; onState: (state: BriefState) => void }) {
-  const speech = useSpeak(issue.id)
-  const preview = briefPreview(issue.text)
-  const sources = issue.sources.filter((source) => !/duckduckgo\.com$/.test(siteLabel(source.url)) && /^https?:/i.test(source.url))
+/** A brief in the list: its name, when, and the start of it. Pressed, it opens on a screen of its own. */
+function IssueCard({ issue, onOpen }: { issue: BriefIssue; onOpen: () => void }) {
+  const sources = listedSources(issue.sources)
   const meta = [clock(issue.createdAt), LENGTH_LABELS[issue.length], `${readMinutes(issue.text)} min read`, ...(sources.length ? [`${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`] : [])]
-  const proseRef = useRef<HTMLDivElement>(null)
-  const [following, setFollowing] = useState<string | null>(null)
-  const [note, setNote] = useState<string | null>(null)
-  useEffect(() => {
-    if (!note) return
-    const timer = setTimeout(() => setNote(null), 4000)
-    return () => clearTimeout(timer)
-  }, [note])
   // Briefs already read fold to their title line, so today's unread ones stand out.
-  const folded = !open && !issue.unseen
+  const folded = !issue.unseen
   return (
-    <article id={issue.id} aria-label={issue.title} data-read={folded || undefined} className={cx('flex scroll-mt-6 flex-col rounded-lg border bg-surface transition-colors', open ? 'border-border-strong' : 'border-border hover:border-border-strong')}>
-      <button type="button" aria-expanded={open} onClick={onToggle} className={cx('flex gap-3.5 rounded-lg text-left', folded ? 'items-center px-5 py-2.5' : 'items-start px-5 py-4')}>
-        <Monogram name={issue.title} size={folded ? 'sm' : 'md'} />
-        <div className={cx('flex min-w-0 flex-1', folded ? 'items-baseline gap-2.5' : 'flex-col gap-0.5')}>
-          <div className="flex min-w-0 items-center gap-2">
-            <h3 className={cx('truncate tracking-[-0.01em]', open ? 'text-lg font-semibold' : folded ? 'text-sm font-medium text-text-muted' : 'text-md font-semibold')}>{issue.title}</h3>
-            {issue.unseen && (
-              <span aria-label="New" className="shrink-0 rounded-sm bg-accent-soft px-1.5 py-px text-2xs font-medium text-link">
-                New
-              </span>
-            )}
-          </div>
-          <div className={cx('text-xs text-text-faint', folded && 'shrink-0')}>{folded ? clock(issue.createdAt) : meta.join(' · ')}</div>
-          {!open && !folded && <p className="mt-1.5 line-clamp-2 text-text-muted">{preview}</p>}
-        </div>
-        <ChevronRight aria-hidden size={15} strokeWidth={2} className={cx('shrink-0 text-text-faint transition-transform', !folded && 'mt-1', open && 'rotate-90')} />
-      </button>
-      {open && (
-        <div className="flex flex-col gap-5 px-4 pb-5 sm:pr-6 sm:pl-[4.125rem]">
-          <div className="flex flex-wrap items-center gap-1 border-y border-border py-1.5">
-            <Button variant="ghost" size="sm" aria-pressed={speech.speaking} onClick={() => speech.toggle(`${issue.title}. ${speechText(issue.text)}`)}>
-              {speech.speaking ? <Square aria-hidden size={11} strokeWidth={2} /> : <Volume2 aria-hidden size={13} strokeWidth={1.75} />}
-              {speech.speaking ? 'Stop' : 'Listen'}
-            </Button>
-            <CopyReply text={issue.text} />
-            <SaveMenu issue={issue} sources={sources} prose={() => proseRef.current} onDone={setNote} />
-            {canFollow && (
-              <Button
-                variant="ghost" size="sm"
-                aria-expanded={following !== null}
-                onClick={() => {
-                  const selected = window.getSelection()
-                  const inside = selected && proseRef.current?.contains(selected.anchorNode) ? selected.toString() : ''
-                  setFollowing(following === null ? cleanFollow(inside) : null)
-                }}
-              >
-                <BellPlus aria-hidden size={13} strokeWidth={1.75} />
-                Follow a story
-              </Button>
-            )}
-            <span className="flex-1" />
-            {note && (
-              <span role="status" className="text-xs text-text-muted">
-                {note}
-              </span>
-            )}
-            <IconButton size="sm" label="Delete this brief" onClick={onDelete}>
-              <Trash2 size={12} strokeWidth={1.75} />
-            </IconButton>
-          </div>
-          {following !== null && (
-            <FollowForm
-              initial={following}
-              onCancel={() => setFollowing(null)}
-              onFollow={async (story) => {
-                await onFollow(story)
-                setFollowing(null)
-                setNote(`Following “${cleanFollow(story)}”`)
-              }}
-            />
+    <button
+      type="button"
+      id={issue.id}
+      onClick={onOpen}
+      className={cx('group flex w-full scroll-mt-6 gap-3.5 rounded-lg border border-border bg-surface text-left transition-colors hover:border-border-strong hover:bg-surface-hover', folded ? 'items-center px-5 py-2.5' : 'items-start px-5 py-4')}
+    >
+      <Monogram name={issue.title} size={folded ? 'sm' : 'md'} />
+      <span className={cx('flex min-w-0 flex-1', folded ? 'items-baseline gap-2.5' : 'flex-col gap-0.5')}>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={cx('truncate tracking-[-0.01em]', folded ? 'text-sm font-medium text-text-muted group-hover:text-text' : 'text-md font-semibold')}>{issue.title}</span>
+          {issue.unseen && (
+            <span aria-label="New" className="shrink-0 rounded-sm bg-accent-soft px-1.5 py-px text-2xs font-medium text-link">
+              New
+            </span>
           )}
-          {speech.problem && (
-            <p role="alert" className="text-xs text-danger">
-              {speech.problem}
-            </p>
-          )}
-          <div ref={proseRef} className="sc-brief-prose select-text">
-            <ReplyMarkdown text={issue.text} onOpenLink={openLink} sources={issue.sources} onOpenSource={openSource} />
-          </div>
-          {sources.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <h4 className="text-xs font-medium text-text-muted">Sources</h4>
-              <ol className="grid grid-cols-2 gap-2 max-[560px]:grid-cols-1">
-                {sources.map((source) => {
-                  const host = siteLabel(source.url)
-                  const icon = icons[host]
-                  return (
-                    <li key={source.n} className="min-w-0">
-                      <button
-                        type="button"
-                        title={source.url}
-                        className="flex w-full items-center gap-2.5 rounded-md border border-border px-2.5 py-2 text-left transition-colors hover:bg-surface-hover"
-                        onClick={() => openSource(source, { quote: null, seconds: null })}
-                      >
-                        <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-accent-soft text-2xs font-medium text-link tabular-nums">{source.n}</span>
-                        <span className="flex min-w-0 flex-col">
-                          <span className="truncate text-xs font-medium">{source.title || host}</span>
-                          <span className="flex min-w-0 items-center gap-1 text-2xs text-text-faint">
-                            {icon && <img src={icon} alt="" className="size-3 shrink-0 rounded-[2px]" />}
-                            <span className="truncate">{host}</span>
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ol>
-            </div>
-          )}
-          <AskBrief issue={issue} keep={keepQuestions} onKept={onState} />
-        </div>
-      )}
-    </article>
+        </span>
+        <span className={cx('text-xs text-text-faint', folded && 'shrink-0')}>{folded ? clock(issue.createdAt) : meta.join(' · ')}</span>
+        {!folded && <span className="mt-1.5 line-clamp-2 text-text-muted">{briefPreview(issue.text)}</span>}
+      </span>
+      <ChevronRight aria-hidden size={15} strokeWidth={2} className={cx('shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5', !folded && 'mt-1')} />
+    </button>
   )
 }
 
@@ -690,7 +355,9 @@ export function BriefsPage() {
     const wanted = new URLSearchParams(location.search).get('new')
     return wanted === null ? null : { id: null, input: blankInput(wanted.slice(0, MAX_BRIEF_TOPIC)) }
   })
-  const [openIds, setOpenIds] = useState<Set<string>>(new Set())
+  // The brief open on its own screen, named in the address's fragment so Back closes it.
+  const [reading, setReading] = useState<string | null>(null)
+  const pushed = useRef(false)
   const [icons, setIcons] = useState<Record<string, string>>({})
   const picked = useRef(false)
 
@@ -717,23 +384,54 @@ export function BriefsPage() {
     return () => clearInterval(timer)
   }, [busy, load])
 
-  const show = useCallback((id: string) => {
-    setOpenIds((current) => new Set(current).add(id))
+  /** Opens a brief on its screen. Stepping from one to the next doesn't pile up Back steps. */
+  const read = useCallback((id: string) => {
+    setReading(id)
     void api().invoke('briefs:seen', id)
+    history[pushed.current ? 'replaceState' : 'pushState'](null, '', `${location.pathname}${location.search}#${encodeURIComponent(id)}`)
+    pushed.current = true
   }, [])
+  const closeReader = useCallback(() => {
+    const id = reading
+    if (pushed.current) history.back()
+    else history.replaceState(null, '', location.pathname + location.search)
+    pushed.current = false
+    setReading(null)
+    // Back where it was in the list.
+    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'center' }))
+  }, [reading])
 
-  // Opens the brief named in the address, or else the newest unread one.
+  // Opens the brief named in the address, or else the newest unread one, as a morning paper does.
   useEffect(() => {
-    if (!state) return
-    const wanted = fragmentId()
-    const target = (wanted && state.issues.find((issue) => issue.id === wanted)) || (!picked.current ? state.issues.find((issue) => issue.unseen) : undefined)
-    if (target && !openIds.has(target.id)) {
-      show(target.id)
-      requestAnimationFrame(() => document.getElementById(target.id)?.scrollIntoView({ block: 'start' }))
-    }
+    if (!state || picked.current) return
     picked.current = true
+    const wanted = fragmentId()
+    if (wanted && state.issues.some((issue) => issue.id === wanted)) {
+      setReading(wanted)
+      void api().invoke('briefs:seen', wanted)
+      return
+    }
     if (wanted) history.replaceState(null, '', location.pathname + location.search)
-  }, [state, openIds, show])
+    const fresh = state.issues.find((issue) => issue.unseen)
+    if (fresh) read(fresh.id)
+  }, [state, read])
+
+  // Back and Forward, and a brief named by a notification while the page is open.
+  useEffect(() => {
+    const follow = () => {
+      pushed.current = false
+      const wanted = fragmentId()
+      setReading(wanted)
+      if (wanted) void api().invoke('briefs:seen', wanted)
+      load()
+    }
+    window.addEventListener('popstate', follow)
+    window.addEventListener('hashchange', follow)
+    return () => {
+      window.removeEventListener('popstate', follow)
+      window.removeEventListener('hashchange', follow)
+    }
+  }, [load])
 
   // Icons saved for bookmarked sites, so sources show them without contacting anyone.
   const hostList = [...new Set((state?.issues ?? []).flatMap((issue) => issue.sources.map((source) => siteLabel(source.url))))].slice(0, 50).join(' ')
@@ -742,19 +440,9 @@ export function BriefsPage() {
     void api().invoke('site-icons:for', hostList.split(' ')).then(setIcons).catch(() => undefined)
   }, [hostList])
 
-  useEffect(() => {
-    const onHash = () => load()
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
-  }, [load])
-
   if (!state) return null
   const unseen = state.issues.filter((issue) => issue.unseen).length
   const todays = state.issues.filter((issue) => dayLabel(issue.createdAt) === 'Today')
-  const openBrief = (id: string) => {
-    show(id)
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
-  }
   const save = async (input: BriefInput) => {
     setState(await api().invoke('briefs:save', form?.id ?? null, input))
     setForm(null)
@@ -766,6 +454,28 @@ export function BriefsPage() {
     unseen > 0 ? `${unseen} new ${unseen === 1 ? 'brief' : 'briefs'}` : state.issues.length > 0 ? "You're all caught up" : null,
     nextUp ? `Next: ${nextUp.title}, ${whenLabel(nextUp.nextRunAt).replace(/^(Today|Tomorrow|Yesterday)/, (c) => c.toLowerCase())}` : null
   ].filter(Boolean)
+
+  const open = reading ? state.issues.find((issue) => issue.id === reading) : undefined
+  if (open) {
+    const schedule = state.schedules.find((candidate) => candidate.id === open.scheduleId)
+    return (
+      <BriefReader
+        issue={open}
+        list={state.issues}
+        canFollow={schedule !== undefined && (schedule.source ?? 'web') === 'web'}
+        icons={icons}
+        keepQuestions={state.prefs.keepQuestions}
+        onState={setState}
+        onOpen={read}
+        onClose={closeReader}
+        onDelete={() => {
+          closeReader()
+          void update(api().invoke('briefs:delete-issue', open.id))
+        }}
+        onFollow={async (story) => setState(await api().invoke('briefs:follow', open.scheduleId, story))}
+      />
+    )
+  }
 
   return (
     <>
@@ -807,7 +517,7 @@ export function BriefsPage() {
 
       {form && <BriefForm key={form.id ?? 'new'} initial={form.input} editing={form.id !== null} onSave={save} onCancel={() => setForm(null)} />}
 
-      {todays.length >= 2 && <Edition issues={todays} onOpen={openBrief} />}
+      {todays.length >= 2 && <Edition issues={todays} onOpen={read} />}
 
       <section aria-label="Your briefs" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
@@ -833,24 +543,7 @@ export function BriefsPage() {
             <div key={day} className="flex flex-col gap-2.5">
               <h3 className="pt-1 text-xs font-medium text-text-faint">{day}</h3>
               {issues.map((issue) => (
-                <IssueCard
-                  key={issue.id}
-                  issue={issue}
-                  open={openIds.has(issue.id)}
-                  onToggle={() => {
-                    if (openIds.has(issue.id)) {
-                      const next = new Set(openIds)
-                      next.delete(issue.id)
-                      setOpenIds(next)
-                    } else show(issue.id)
-                  }}
-                  onDelete={() => void update(api().invoke('briefs:delete-issue', issue.id))}
-                  canFollow={(state.schedules.find((schedule) => schedule.id === issue.scheduleId)?.source ?? 'web') === 'web' && state.schedules.some((schedule) => schedule.id === issue.scheduleId)}
-                  onFollow={async (story) => setState(await api().invoke('briefs:follow', issue.scheduleId, story))}
-                  keepQuestions={state.prefs.keepQuestions}
-                  onState={setState}
-                  icons={icons}
-                />
+                <IssueCard key={issue.id} issue={issue} onOpen={() => read(issue.id)} />
               ))}
             </div>
           ))

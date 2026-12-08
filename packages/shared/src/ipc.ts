@@ -13,7 +13,7 @@ import type { Settings } from './settings'
 import type { SidebarSiteState } from './sidebarSites'
 import type { CitationTarget } from './citations'
 import type { PageWatch, WatchInterval, WatchTarget } from './watch'
-import type { BriefInput, BriefIssue, BriefPrefs, BriefState, BriefSummary } from './briefs'
+import type { BriefAskOptions, BriefInput, BriefIssue, BriefPrefs, BriefReply, BriefState, BriefSummary } from './briefs'
 import type { SnoozedTab } from './snooze'
 import type { StudyPrefs, StudySound, StudyState, StudySubject, StudySummary } from './study'
 import type { PrivacyWeek } from './privacy'
@@ -1011,8 +1011,10 @@ export interface InternalCommands {
   'briefs:prefs': (prefs: Partial<BriefPrefs>) => BriefState
   /** One brief in full, or null if it's gone. */
   'briefs:issue': (id: string) => BriefIssue | null
-  /** A question about a brief, answered from it and its sources. Nothing is saved. */
-  'briefs:ask': (id: string, question: string) => string
+  /** A question about a brief, answered from it, its sources and a web search when asked; or a change to it, made. */
+  'briefs:ask': (id: string, question: string, options?: BriefAskOptions) => BriefReply
+  /** Puts a brief back as it was before the last change asked for in its chat. */
+  'briefs:undo-edit': (id: string) => BriefState
   /** Forgets one kept follow-up question, named by when it was asked. */
   'briefs:forget-question': (id: string, askedAt: number) => BriefState
   /** Follows a story in a web brief. */
@@ -1385,6 +1387,7 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'briefs:prefs',
   'briefs:issue',
   'briefs:ask',
+  'briefs:undo-edit',
   'briefs:forget-question',
   'briefs:follow',
   'briefs:unfollow',

@@ -1,7 +1,6 @@
-import { ArrowUpRight, CalendarDays, Code2, GraduationCap, Layers, LayoutTemplate, MessageSquare, PenLine, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Code2, GraduationCap, LayoutTemplate, PenLine, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { cx, IconButton } from '@scbrowser/ui'
-import { calendarDaysBetween, isCodeChat, type ChatSummary } from '@scbrowser/shared'
 import type { PickableTab } from '../../shared/TabPicker'
 import { siteLabel } from '../../shared/urls'
 
@@ -12,12 +11,7 @@ export function greeting(hour = new Date().getHours()): string {
   return 'Good evening'
 }
 
-const when = (time: number) => {
-  const days = calendarDaysBetween(time, Date.now())
-  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-}
-
-type Topic = 'tabs' | 'write' | 'learn' | 'plan' | 'code'
+type Topic = 'write' | 'learn' | 'plan' | 'code'
 
 /** Starters, each a sentence to finish rather than a question sent for you. `code` ones can switch to Terra Code instead. */
 interface Idea {
@@ -27,7 +21,6 @@ interface Idea {
 }
 
 const TOPICS: { id: Topic; label: string; icon: LucideIcon; ideas?: Idea[] }[] = [
-  { id: 'tabs', label: 'Your tabs', icon: Layers },
   {
     id: 'write',
     label: 'Write',
@@ -73,7 +66,7 @@ const TOPICS: { id: Topic; label: string; icon: LucideIcon; ideas?: Idea[] }[] =
   }
 ]
 
-const rowClass = 'group flex min-h-10 w-full items-center gap-3 px-3 text-left transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none'
+const rowClass = 'group flex min-h-9 w-full items-center gap-3 px-3 text-left transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none'
 
 function Panel({ title, action, onClose, children }: { title: string; action?: ReactNode; onClose?: () => void; children: ReactNode }) {
   return (
@@ -94,10 +87,10 @@ function Panel({ title, action, onClose, children }: { title: string; action?: R
 
 /**
  * What the chat shows under its box before a conversation starts, as the Claude app does: a row of
- * topics, each opening a few starters, and below them the open tabs to ask about and recent chats.
+ * topics, each opening a few starters, and below them the open tabs to ask about. Recent chats are
+ * the sidebar's, so they aren't listed twice.
  */
 export function ChatStart({
-  chats,
   loadTabs,
   picked,
   onAskTab,
@@ -106,7 +99,6 @@ export function ChatStart({
   onCode,
   onResearch
 }: {
-  chats: ChatSummary[]
   loadTabs: () => Promise<PickableTab[]>
   /** Tabs already going with the message, which aren't offered again. */
   picked: number[]
@@ -120,14 +112,12 @@ export function ChatStart({
   const [open, setOpen] = useState<PickableTab[]>([])
   const [topic, setTopic] = useState<Topic | null>(null)
   useEffect(() => void loadTabs().then(setOpen), [loadTabs])
-  const tabs = open.filter((tab) => /^https?:/i.test(tab.url) && !picked.includes(tab.id)).slice(-5).reverse()
-  const recent = chats.filter((chat) => !isCodeChat(chat.id) && !chat.archived).slice(0, 4)
+  const tabs = open.filter((tab) => /^https?:/i.test(tab.url) && !picked.includes(tab.id)).slice(-4).reverse()
   const chosen = TOPICS.find((one) => one.id === topic)
 
-  const tabList = (onClose?: () => void) => (
+  const tabList = () => (
     <Panel
       title="Ask about a tab"
-      onClose={onClose}
       action={
         tabs.length > 1 && (
           <button type="button" onClick={onResearch} className="h-6 shrink-0 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
@@ -136,16 +126,16 @@ export function ChatStart({
         )
       }
     >
-      {tabs.length === 0 && <li className="px-3 py-2.5 text-xs text-text-faint">Open a web page in a tab and it shows here.</li>}
       {tabs.map((tab) => (
         <li key={tab.id} className="relative">
           <button type="button" className={rowClass} title="Add it to your message" onClick={() => onAskTab(tab, false)}>
             <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-sm bg-surface-active text-2xs font-semibold text-text-muted uppercase">
               {(tab.title || siteLabel(tab.url)).trim().charAt(0)}
             </span>
-            <span className="flex min-w-0 flex-1 flex-col py-1.5 leading-tight">
+            {/* One line a tab: the title, then where it's from, quieter. */}
+            <span className="flex min-w-0 flex-1 items-baseline gap-2">
               <span className="truncate text-sm">{tab.title || siteLabel(tab.url)}</span>
-              <span className="truncate text-2xs text-text-faint">{siteLabel(tab.url)}</span>
+              <span className="shrink-0 truncate text-2xs text-text-faint max-[560px]:hidden">{siteLabel(tab.url)}</span>
             </span>
             {/* Room for the button over the row's end. */}
             <span aria-hidden className="w-18 shrink-0" />
@@ -177,9 +167,7 @@ export function ChatStart({
           </button>
         ))}
       </div>
-      {chosen?.id === 'tabs' ? (
-        tabList(() => setTopic(null))
-      ) : chosen?.ideas ? (
+      {chosen?.ideas ? (
         <Panel title={chosen.label} onClose={() => setTopic(null)}>
           {chosen.ideas.map((idea) => (
             <li key={idea.label}>
@@ -200,24 +188,7 @@ export function ChatStart({
           ))}
         </Panel>
       ) : (
-        (tabs.length > 0 || recent.length > 0) && (
-          <div className={cx('grid gap-4', tabs.length > 0 && recent.length > 0 && 'grid-cols-2 max-[760px]:grid-cols-1')}>
-            {tabs.length > 0 && tabList()}
-            {recent.length > 0 && (
-              <Panel title="Recent chats">
-                {recent.map((chat) => (
-                  <li key={chat.id}>
-                    <a href={`sc://assistant/?chat=${encodeURIComponent(chat.id)}`} className={rowClass}>
-                      <MessageSquare aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" />
-                      <span className="min-w-0 flex-1 truncate text-sm">{chat.name ?? chat.title}</span>
-                      <span className="shrink-0 text-2xs text-text-faint tabular-nums">{when(chat.updatedAt)}</span>
-                    </a>
-                  </li>
-                ))}
-              </Panel>
-            )}
-          </div>
-        )
+        tabs.length > 0 && tabList()
       )}
     </div>
   )
@@ -226,5 +197,5 @@ export function ChatStart({
 const chipClass = (on: boolean) =>
   cx(
     'flex h-8 items-center gap-1.5 rounded-md border px-3 text-sm whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring',
-    on ? 'border-border-strong bg-surface-active text-text' : 'border-border bg-surface text-text hover:border-border-strong hover:bg-surface-hover'
+    on ? 'border-border-strong bg-surface-active text-text' : 'border-border bg-surface text-text-muted hover:border-border-strong hover:bg-surface-hover hover:text-text'
   )

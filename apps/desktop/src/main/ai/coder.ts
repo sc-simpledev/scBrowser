@@ -9,6 +9,7 @@ import {
   CHANGING_TOOLS,
   closeToolTurns,
   CODER_BAD_BLOCK,
+  badToolCall,
   CODER_BAD_TOOL,
   CODER_COMPACT_PROMPT,
   CODER_EXPLORE_NATIVE_PROMPT,
@@ -1013,7 +1014,7 @@ export class Coder {
           const one = steps[i]!
           const call = one.call
           if (!call) {
-            answerStep(one, one.use?.name ?? 'error', { output: CODER_BAD_TOOL })
+            answerStep(one, one.use?.name ?? 'error', { output: one.use ? badToolCall(one.use) : CODER_BAD_TOOL })
             continue
           }
           if (i >= MAX_CALLS_PER_REPLY) {
@@ -1280,7 +1281,7 @@ export class Coder {
           continue
         }
         if (call) onStep(describeCall(call))
-        const output = !call ? CODER_BAD_TOOL : !fits(call.tool === 'mcp' ? call.name : call.tool) ? `${def.name} can't use ${call.tool === 'mcp' ? call.name : call.tool}.` : (await this.use(sessionId, root, call, mode, session, project, signal, emit, { name: def.name, run })).output
+        const output = !call ? (use ? badToolCall(use) : CODER_BAD_TOOL) : !fits(call.tool === 'mcp' ? call.name : call.tool) ? `${def.name} can't use ${call.tool === 'mcp' ? call.name : call.tool}.` : (await this.use(sessionId, root, call, mode, session, project, signal, emit, { name: def.name, run })).output
         results.push({ id: use?.id ?? '', tool: call?.tool ?? 'error', output })
       }
       messages.push(native ? { role: 'user', content: '', toolResults: results } : { role: 'user', content: results.map(({ tool, output }) => toolResult(tool, output)).join('\n') })

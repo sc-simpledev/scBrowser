@@ -155,6 +155,61 @@ export interface AssistantRequest {
   webSearch?: boolean
   /** The project the chat is in: its instructions and files go with the message. */
   projectId?: string
+  /** How much the assistant may do in the browser without asking. Missing means 'ask'. */
+  permission?: ChatPermission
+}
+
+/** How much the assistant may do in the browser without asking, picked under its box as in Claude. */
+export type ChatPermission = 'ask' | 'edits' | 'auto'
+
+export const CHAT_PERMISSIONS: { id: ChatPermission; label: string; hint: string }[] = [
+  { id: 'ask', label: 'Ask first', hint: 'Asks before anything that changes something.' },
+  { id: 'edits', label: 'Auto-edit', hint: 'Opens, arranges and saves things on its own. Asks before anything that sends, submits, buys, deletes or closes.' },
+  { id: 'auto', label: 'Auto', hint: 'Does everything on its own, except passwords, payments, buying and sending things to other people, which always ask.' }
+]
+
+export const isChatPermission = (value: unknown): value is ChatPermission => CHAT_PERMISSIONS.some((choice) => choice.id === value)
+
+/** A permission as it was sent, with anything unknown read as the safest. */
+export const chatPermission = (value: unknown): ChatPermission => (isChatPermission(value) ? value : 'ask')
+
+/**
+ * What a chat tool does, for deciding whether it asks: `read` only looks; `arrange` opens, moves
+ * or saves things in the browser; `change` closes, deletes, sends, submits or acts on a page.
+ */
+export type ChatToolKind = 'read' | 'arrange' | 'change'
+
+/**
+ * Passwords and payment details, buying, and sending something to another person. Agent mode
+ * marks these "(asks you)" in its plan and never fills private fields, so the chat asks before
+ * them in every mode too. Matched loosely on purpose: a needless question costs a click.
+ */
+const ALWAYS_ASK = [
+  /\b(pass ?words?|pass ?codes?|pass ?phrases?|pin (codes?|numbers?)|one time (pass ?)?codes?|otp|2fa|two factor|verification codes?|log ?ins?|logging in|sign ?ins?|signing in|credentials?|api keys?|secret keys?|ssn|social security)\b/,
+  /\b(card (numbers?|details)|credit cards?|debit cards?|cvv|cvc|security codes?|iban|bank (details|accounts?)|payments?|pay|paying|paid|checkout|billing)\b/,
+  /\b(buy|buying|bought|purchases?|purchasing|purchased|(?<!in )orders?|ordering|ordered|subscribe|subscribing|book(ing)? (a|an|the|my|our|this|that|\d)|reserve|reservations?)\b/,
+  /\b(send|sending|sent|e ?mails?|emailing|messages?|messaging|dms?|reply|replying|replies|post(ing)? (a|an|it|this|that|my|our|to|on|in)|publish|publishing|tweets?|comments?|commenting|submit|submitting|invites?|inviting)\b/
+]
+
+/** Whether what a tool would do touches the always-ask list, whatever the mode. */
+export function alwaysAsks(detail: string): boolean {
+  // Tool names and arguments come as send_email or sendEmail, which plain word matching would miss.
+  const words = detail
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_\-./:@"{}[\],]+/g, ' ')
+    .toLowerCase()
+  return ALWAYS_ASK.some((pattern) => pattern.test(words))
+}
+
+/**
+ * The one rule for whether a chat tool asks first. Reading never asks. Anything on the always-ask
+ * list asks in every mode. Otherwise arranging asks only in Ask first, and changes ask unless the
+ * mode is Auto. `detail` is what the tool would do, in words: a task, or a tool's name and input.
+ */
+export function needsApproval(kind: ChatToolKind, permission: ChatPermission, detail = ''): boolean {
+  if (kind === 'read') return false
+  if (alwaysAsks(detail)) return true
+  return kind === 'arrange' ? permission === 'ask' : permission !== 'auto'
 }
 
 /** Shared with the one page budget, so more tabs means less of each. */

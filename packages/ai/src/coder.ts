@@ -781,6 +781,13 @@ export const CODER_NATIVE_NUDGE = '(Your last reply called no tool, so nothing r
 export const CODER_NATIVE_VERIFY_NUDGE = "(You changed files but ran nothing to check them, and this project has checks. Call run now for the relevant test, type check, lint or build, and fix what you broke. If there's really nothing useful to run for this change, reply with exactly DONE.)"
 export const CODER_BAD_TOOL = 'These arguments could not be used, so nothing ran. Send all the required fields. If a write was cut off for being long, write a smaller file and add to it with edit.'
 
+/**
+ * What a native call that can't run is told. A name that isn't a tool at all gets said so: told to
+ * send its fields again, a model tends to repeat the same call until the run gives up.
+ */
+export const badToolCall = ({ name }: Pick<ToolUse, 'name'>): string =>
+  MCP_NAME.test(name) || toolNamed(name) ? CODER_BAD_TOOL : `There's no tool called ${name.slice(0, 64)}, so nothing ran. Use one of the tools you were given.`
+
 /** Native tool turns as the text protocol, for going on with a model that turns out not to support them. */
 export function flattenToolTurns(messages: ChatMessage[]): ChatMessage[] {
   return messages.map(({ role, content, images, toolUses, toolResults }) => {

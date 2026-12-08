@@ -1,6 +1,6 @@
 import { PASSWORD_LOCK_CHOICES } from './passwords'
 import { isBypassHost, type VpnMethod, type VpnScope } from './vpn'
-import { TRANSLATE_LANGUAGES, type TranslateLanguage } from './ai'
+import { isChatPermission, TRANSLATE_LANGUAGES, type ChatPermission, type TranslateLanguage } from './ai'
 import { CONTAINERS, isToolbarOrder, TOOLBAR_ITEMS, TOOLBAR_SLOTS, type ToolbarItemId, type ToolbarSlot } from './containers'
 import { DEFAULT_BLOCKER, isBlockerConfig, type BlockerConfig } from './blocker'
 import { DEFAULT_NEW_TAB, isNewTabConfig, type NewTabConfig } from './newtab'
@@ -250,6 +250,8 @@ export interface Settings {
   memorySuggestions: boolean
   /** The assistant may look through browsing history by itself (titles and addresses only) when a question is about it. */
   assistantHistory: boolean
+  /** The permission picker under the assistant's box: how much it may do in the browser without asking. */
+  assistantPermission: ChatPermission
   /** A microphone button in the assistant, sending speech to the chosen model's transcription. */
   voiceInput: boolean
   /** Agent mode shows its plan first; once it's approved, steps that only read run without asking. */
@@ -471,6 +473,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notesFolder: '',
   memorySuggestions: true,
   assistantHistory: true,
+  assistantPermission: 'ask',
   voiceInput: true,
   agentPlanFirst: false,
   vpnAutoFastest: false,
@@ -630,6 +633,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   notesFolder: (v) => typeof v === 'string' && v.length <= 4096,
   memorySuggestions: (v) => typeof v === 'boolean',
   assistantHistory: (v) => typeof v === 'boolean',
+  assistantPermission: isChatPermission,
   voiceInput: (v) => typeof v === 'boolean',
   agentPlanFirst: (v) => typeof v === 'boolean',
   vpnAutoFastest: (v) => typeof v === 'boolean',

@@ -1,7 +1,6 @@
 import {
   ArrowDown,
   ArrowLeft,
-  ArrowUp,
   BookOpen,
   Braces,
   FlaskConical,
@@ -37,8 +36,6 @@ import {
   Brain,
   LayoutGrid,
   Keyboard,
-  Columns2,
-  Pin,
   RotateCcw,
   FileCode,
   Move,
@@ -2406,10 +2403,11 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, onIniti
                 )}
                 {items.length === 0 && (
                   <div className="flex flex-col gap-6 pt-[10vh]">
+                    {/* Light and large, as the chat's greeting and Claude's home are. */}
                     <div className="flex flex-col gap-2">
-                      <h2 className="text-display leading-[1.15] font-semibold tracking-[-0.025em]">{status.folder ? `What should we do in ${folderName(status.folder)}?` : 'Pick a project to work on'}</h2>
+                      <h2 className="text-[28px] leading-[1.2] font-normal tracking-[-0.03em]">{status.folder ? `What should we do in ${folderName(status.folder)}?` : 'Pick a project to work on'}</h2>
                       <p className="max-w-130 text-sm text-text-muted">
-                        {status.folder ? 'Terra Code reads your files, edits them and runs commands such as tests. Type / for commands, @ to attach a file or tab, and ! to run a command yourself.' : 'Terra Code can only reach files inside the folder you choose, and asks before running anything.'}
+                        {status.folder ? 'Type / for commands, @ for a file or tab, and ! to run a command yourself.' : 'Terra Code can only reach files inside the folder you choose, and asks before running anything.'}
                       </p>
                     </div>
                     {!status.folder && (
@@ -2470,12 +2468,12 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, onIniti
                       )
                     )}
                     {status.folder && status.ready && setupShown === false && (
-                      <div className="grid grid-cols-2 gap-2 max-[640px]:grid-cols-1">
+                      // One row of quiet starters, as the chat's are, rather than a grid of cards.
+                      <div role="group" aria-label="Ways to start" className="flex flex-wrap gap-1.5">
                         {STARTERS.map((starter) => (
-                          <button key={starter.label} type="button" onClick={() => send({ text: starter.task, images: [], mentions: [] })} className="group flex h-11 min-w-0 items-center gap-2.5 rounded-lg border border-border px-3 text-left transition-colors hover:border-border-strong hover:bg-surface-hover">
-                            <starter.icon aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint transition-colors group-hover:text-text-muted" />
-                            <span className="min-w-0 flex-1 truncate text-sm">{starter.label}</span>
-                            <ArrowUp aria-hidden size={13} strokeWidth={1.75} className="shrink-0 rotate-45 text-text-faint opacity-0 transition-opacity group-hover:opacity-100" />
+                          <button key={starter.label} type="button" title={starter.task.startsWith('/') ? undefined : starter.task} onClick={() => send({ text: starter.task, images: [], mentions: [] })} className="flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-sm whitespace-nowrap text-text-muted transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring">
+                            <starter.icon aria-hidden size={14} strokeWidth={1.75} className="shrink-0" />
+                            {starter.label}
                           </button>
                         ))}
                       </div>

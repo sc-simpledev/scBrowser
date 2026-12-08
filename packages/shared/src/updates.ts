@@ -42,6 +42,18 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.1.1',
+    date: '2026-12-08',
+    items: [
+      'The assistant can do things in your browser, not only talk about it: list, open, switch to, group and close tabs, add bookmarks and reading list items, and act on a page. A picker under the box says how much it may do without asking, as in Claude: Ask first, Auto-edit (opens, arranges and saves on its own) or Auto. Passwords, payments, buying and sending things to other people always ask.',
+      'The assistant looks more like Claude’s: a light greeting with the mark beside it, a + in the box for a report layout, tabs and web search, and the model beside Send. Web search shows in the box while it’s on. The sidebar starts with a plain New chat, its empty list is one quiet line, and recent chats aren’t listed twice on the start screen.',
+      'Briefs open on a screen of their own, set like an article with their sources at the foot and the next brief a press away. A chat beside each one answers questions about it, searches the web for more when asked, and changes the brief when you ask (shorter, a part added, a different tone), with Undo.',
+      'Terra Code’s start is calmer: a lighter heading, a shorter line, and its starters as one row.',
+      'On Linux, admin rights can be turned on or off from a terminal: scterra --admin-rights on (or off) asks for your password through sudo and says what it did.',
+      'Tool calls hold up better: a tool call cut off or sent back malformed by a model is caught and answered, rather than ending the reply.'
+    ]
+  },
+  {
     version: '1.1.0',
     date: '2026-12-08',
     items: [

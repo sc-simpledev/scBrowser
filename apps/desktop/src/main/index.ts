@@ -4,6 +4,8 @@ import { basename, isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { stat } from 'node:fs/promises'
 import { codeFromArgv, headlessFromArgv } from './codeArgs'
+import { adminRightsFromTerminal, adminSwitchFromArgv } from './adminRights'
+import { xrayPath } from './vpn'
 import { runHeadless } from './headless'
 import { primeLoginPath } from './ai/coderTools'
 import { app, Menu, net } from 'electron'
@@ -160,7 +162,18 @@ function reportSender(): Send | null {
 const isCrash = (reason: string) => reason !== 'clean-exit' && reason !== 'killed'
 
 const headless = headlessFromArgv(process.argv, process.cwd(), app.isPackaged ? 1 : 2)
-if (headless) {
+const adminSwitch = adminSwitchFromArgv(process.argv)
+if (adminSwitch) {
+  // `scterra --admin-rights on` from a terminal: no window, and a running scTerra isn't disturbed.
+  app.commandLine.appendSwitch('ozone-platform', 'headless')
+  void adminRightsFromTerminal(adminSwitch === 'on', xrayPath(process.resourcesPath, app.getAppPath(), app.isPackaged), (line) => process.stdout.write(`${line}\n`)).then(
+    (code) => app.exit(code),
+    (error: unknown) => {
+      process.stderr.write(`${error instanceof Error ? error.message : "The admin rights couldn't be changed."}\n`)
+      app.exit(1)
+    }
+  )
+} else if (headless) {
   // No window, so no display is needed either, as on a server.
   if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) app.commandLine.appendSwitch('ozone-platform', 'headless')
   void runHeadless(headless).then(

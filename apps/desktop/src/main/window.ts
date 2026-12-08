@@ -1145,7 +1145,32 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       // Pages on sites the person keeps away from AI aren't listed.
       history: (words, days) => history.searchTerms(words, days > 0 ? Date.now() - days * 86_400_000 : null, null, 40).filter((entry) => !(URL.canParse(entry.url) && aiStore.disabledHosts().includes(new URL(entry.url).host))).slice(0, 25),
       historyAllowed: () => settings.get().assistantHistory && !isPrivate,
-      agentPlanFirst: () => settings.get().agentPlanFirst
+      agentPlanFirst: () => settings.get().agentPlanFirst,
+      // The chat's browser tools reach this window only, so a chat in one window acts on that window.
+      chatBrowser: {
+        tabs: () => {
+          const { tabs: shown, activeId } = tabs.snapshot()
+          return shown.map((tab) => ({ id: tab.id, title: tab.title, url: effectiveUrl(tab.url), active: tab.id === activeId, group: tab.group, pinned: tab.pinned }))
+        },
+        open: (url, background) => tabs.create(url, { activate: !background, afterId: tabs.active?.id }),
+        activate: (id) => tabs.activate(id),
+        close: (id) => tabs.close(id),
+        group: (ids, name) => tabs.setGroup(ids, name),
+        bookmark: (url, title) => {
+          if (bookmarks.has(url)) return false
+          bookmarks.toggle(url, title)
+          publishBookmarks()
+          return true
+        },
+        readLater: (url, title) => {
+          const list = core.readingList
+          if (!list) return null
+          if (list.has(url)) return false
+          list.add(url, title)
+          return true
+        },
+        page: (id) => tabs.wakeInBackground(id)
+      }
     },
     () => (settings.get().aiMemory ? (settings.get().memorySuggestions ? 'suggest' : true) : false),
     () => settings.get().replyStyle
