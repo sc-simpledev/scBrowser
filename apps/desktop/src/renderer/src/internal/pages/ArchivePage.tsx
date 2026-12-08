@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, cx, IconButton, Input, Select } from '@scbrowser/ui'
 import { ARCHIVE_CHOICES, MAX_ROUTINES, routineLabel, type ArchivedTab, type ClosedGroup, type Routine, type Settings, type SnoozedTab } from '@scbrowser/shared'
 import { api } from '../api'
+import { Card } from '../Card'
 import { EmptyState, NoMatches } from '../EmptyState'
 import { ConfirmButton } from '../ConfirmButton'
 import { LIST, LIST_LABEL, ON_HOVER, ROW } from '../lists'
@@ -93,12 +94,18 @@ function SavedTabSets() {
     void api().invoke('workspaces:list').then(setWorkspaces)
   }, [])
   useEffect(load, [load])
-  const saveRoutines = (next: Routine[]) => {
-    setRoutines(next)
-    void api().invoke('settings:set', { routines: next })
-  }
+  // From the saved list, not this page's copy: a timetable may have run since the page loaded (and
+  // marked itself done for today), or changed in another tab, and the old copy would undo that.
+  const saveRoutines = (change: (current: Routine[]) => Routine[]) =>
+    void api()
+      .invoke('settings:get')
+      .then((settings) => {
+        const next = change(settings.routines)
+        setRoutines(next)
+        return api().invoke('settings:set', { routines: next })
+      })
   return (
-    <section aria-label="Saved tab sets" className="flex flex-col gap-3 rounded-lg bg-surface p-4 shadow-1">
+    <Card title="Tab sets" label="Saved tab sets" description="The open tabs, saved to open together again, by hand or at set times." bodyClassName="flex flex-col gap-3">
       <form
         className="flex items-center gap-2"
         onSubmit={(e) => {
@@ -114,7 +121,7 @@ function SavedTabSets() {
         </Button>
       </form>
       {sets.length > 0 && (
-        <ul className="flex flex-col">
+        <ul className="-mx-1.5 flex flex-col">
           {sets.map((set) => {
             const routine = routines.find((one) => one.setId === set.id) ?? null
             const where = routine?.workspace ? workspaces.find((one) => one.id === routine.workspace)?.name : null
@@ -148,11 +155,11 @@ function SavedTabSets() {
                     workspaces={workspaces}
                     onClose={() => setEditing(null)}
                     onRemove={() => {
-                      saveRoutines(routines.filter((one) => one.setId !== set.id))
+                      saveRoutines((current) => current.filter((one) => one.setId !== set.id))
                       setEditing(null)
                     }}
                     onSave={(chosen) => {
-                      saveRoutines([...routines.filter((one) => one.setId !== set.id), { setId: set.id, ...chosen, lastRun: routine?.lastRun ?? null }].slice(-MAX_ROUTINES))
+                      saveRoutines((current) => [...current.filter((one) => one.setId !== set.id), { setId: set.id, ...chosen, lastRun: current.find((one) => one.setId === set.id)?.lastRun ?? null }].slice(-MAX_ROUTINES))
                       setEditing(null)
                     }}
                   />
@@ -162,7 +169,7 @@ function SavedTabSets() {
           })}
         </ul>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -196,11 +203,11 @@ export function ArchivePage() {
   return (
     <>
       <SavedTabSets />
-      <section aria-label="Archive options" className="flex flex-col gap-2 rounded-lg bg-surface p-4 shadow-1">
-        <div className="flex items-center justify-between gap-4">
+      <Card label="Archive options" flush>
+        <div className="flex min-h-13 items-center justify-between gap-6 px-5 py-2.5">
           <div className="min-w-0 flex-1">
             <div>Archive unused tabs</div>
-            <div className="text-xs text-text-faint">Closes tabs you haven't looked at in a while and keeps them here. Pinned tabs, tabs playing sound and scTerra's own pages always stay.</div>
+            <div className="text-xs text-text-muted">Closes tabs you haven't looked at in a while and keeps them here. Pinned tabs, tabs playing sound and scTerra's own pages always stay.</div>
           </div>
           {after !== null && (
             <Select
@@ -221,7 +228,7 @@ export function ArchivePage() {
             </Select>
           )}
         </div>
-      </section>
+      </Card>
       {snoozed.length > 0 && (
         <section aria-label="Snoozed tabs" className="flex flex-col gap-2">
           <h2 className={LIST_LABEL}>Snoozed tabs</h2>

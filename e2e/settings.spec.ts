@@ -14,16 +14,16 @@ test('settings show one page at a time, picked from the sidebar or the address',
   const page = await h.page('sc://settings')
   const nav = page.getByRole('navigation')
   // General comes first, with how scTerra starts.
-  await expect(page.getByRole('heading', { name: 'General', level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'General', level: 1 })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Search engine' })).toHaveCount(0)
   await nav.getByRole('link', { name: 'Privacy and security' }).click()
-  await expect(page.getByRole('heading', { name: 'Privacy and security', level: 2 })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'General', level: 2 })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Privacy and security', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'General', level: 1 })).toHaveCount(0)
   await expect(nav.getByRole('link', { name: 'Privacy and security' })).toHaveAttribute('aria-current', 'page')
   expect(page.url()).toContain('#privacy')
   // A menu that opens a part of Settings goes straight to it, in the same tab.
   await h.app.evaluate(() => (globalThis as never as { scbActions: { openPage: (page: string, part: string) => void } }).scbActions.openPage('settings', 'data'))
-  await expect(page.getByRole('heading', { name: 'Your data', level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your data', level: 1 })).toBeVisible()
 })
 
 test('search finds settings on every page, by name, description or a related word', async () => {
@@ -50,8 +50,8 @@ test('search finds settings on every page, by name, description or a related wor
   await expect(page.getByRole('status')).toContainText('No settings match')
   await search.press('Escape')
   await expect(search).toHaveValue('')
-  await expect(page.getByRole('heading', { name: 'About', level: 2 })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Appearance', level: 2 })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Appearance', level: 1 })).toHaveCount(0)
 })
 
 test('toolbar buttons and address bar suggestions are toggled in one row each', async () => {

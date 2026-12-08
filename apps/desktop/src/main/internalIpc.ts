@@ -649,9 +649,11 @@ export function registerInternalIpc(services: InternalServices): () => void {
       return Date.now()
     },
     'newtab:background': () => readBackground(),
-    'newtab:top-sites': (limit) => history.top(Math.min(int(limit), 24)).filter((entry) => isHttpUrl(entry.url)),
+    'newtab:top-sites': (limit) => history.top(Math.min(Math.max(int(limit), 0), 24)).filter((entry) => isHttpUrl(entry.url)),
     'newtab:suggest': async (query) => {
       const input = text(query, 1024)
+      // Read before waiting on the search engine: another page's call in the meantime changes `caller`.
+      const activeTabId = caller ? tabs.tabIdFor(caller) : null
       const { searchEngine, searchSuggestions, suggestionSources, addressCalculator, searchKeywords } = settings.get()
       const engine = engineById(searchEngine)
       const phrases = searchSuggestions ? await fetchSearchSuggestions(input, engine).catch(() => []) : []
@@ -660,7 +662,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
         history: history.search(input),
         bookmarks: bookmarks.list(),
         tabs: tabs.snapshot().tabs,
-        activeTabId: caller ? tabs.tabIdFor(caller) : null,
+        activeTabId,
         searchSuggestions: phrases,
         engine,
         assistantReady: !!aiStore.roles().chat,

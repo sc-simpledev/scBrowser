@@ -3,10 +3,12 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Button, cx, IconButton, Input, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
 import { duplicateBookmarks, folderTree, type Bookmark, type BookmarkGroup, type LinkCheck } from '@scbrowser/shared'
 import { api } from '../api'
+import { Card } from '../Card'
 import { PageActions } from '../PageHeader'
 import { EmptyState, NoMatches } from '../EmptyState'
 import { ConfirmButton } from '../ConfirmButton'
 import { LIST, ON_HOVER, ROW } from '../lists'
+import { isComposing } from '../../shared/composing'
 
 /** An address without the parts everyone knows: the scheme, "www." and a lone trailing slash. */
 const shortAddress = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
@@ -152,7 +154,7 @@ function NameField({ value, label, onDone }: { value: string; label: string; onD
       onFocus={(e) => e.currentTarget.select()}
       onBlur={(e) => onDone(e.currentTarget.value.trim() || null)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Enter' && !isComposing(e)) e.currentTarget.blur()
         if (e.key === 'Escape') {
           e.currentTarget.value = ''
           e.currentTarget.blur()
@@ -444,7 +446,7 @@ export function BookmarksPage() {
               })
           }}
         >
-          <Input autoFocus aria-label="New folder name" placeholder="Folder name" className="h-9 min-w-0 flex-1" value={newFolder} onChange={(e) => setNewFolder(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setCreating(false)} />
+          <Input autoFocus aria-label="New folder name" placeholder="Folder name" maxLength={80} className="h-9 min-w-0 flex-1" value={newFolder} onChange={(e) => setNewFolder(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setCreating(false)} />
           <Button type="submit" variant="primary" className="h-9" disabled={!newFolder.trim()}>
             Add folder
           </Button>
@@ -525,19 +527,20 @@ function TidyUp({ bookmarks, onClose, reload }: { bookmarks: Bookmark[]; onClose
     </li>
   )
   return (
-    <section aria-label="Tidy up bookmarks" className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-medium">Tidy up</h2>
-          <p className="text-xs text-text-faint">Nothing is removed until you press Remove.</p>
-        </div>
+    <Card
+      title="Tidy up"
+      label="Tidy up bookmarks"
+      description="Nothing is removed until you press Remove."
+      flush
+      actions={
         <IconButton size="sm" label="Close tidy up" onClick={onClose}>
           <X size={13} strokeWidth={1.75} />
         </IconButton>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm">Saved more than once</h3>
+      }
+    >
+      <div className="flex flex-col gap-1.5 px-5 py-4">
+        <div className="flex min-h-7 items-center justify-between gap-3">
+          <h3 className="font-medium">Saved more than once</h3>
           {extra.length > 1 && (
             <ConfirmButton variant="ghost" confirmLabel={`Remove ${extra.length}?`} onConfirm={() => remove(extra.map((bookmark) => bookmark.id))}>
               Remove all {extra.length} copies
@@ -546,9 +549,9 @@ function TidyUp({ bookmarks, onClose, reload }: { bookmarks: Bookmark[]; onClose
         </div>
         {extra.length === 0 ? <p className="text-xs text-text-muted">No duplicates.</p> : <ul>{extra.map((bookmark) => row(bookmark, 'A copy; the first one stays'))}</ul>}
       </div>
-      <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm">Pages that are gone</h3>
+      <div className="flex flex-col gap-1.5 px-5 py-4">
+        <div className="flex min-h-7 items-center justify-between gap-3">
+          <h3 className="font-medium">Pages that are gone</h3>
           {checks === null ? (
             <Button size="sm" disabled={checking} onClick={check}>
               {checking ? 'Checking…' : `Check ${bookmarks.length} links`}
@@ -569,6 +572,6 @@ function TidyUp({ bookmarks, onClose, reload }: { bookmarks: Bookmark[]; onClose
           <ul aria-label="Pages that are gone">{dead.map((bookmark) => row(bookmark, (checks.find((one) => one.url === bookmark.url)?.status ?? 0) ? `Answered ${checks.find((one) => one.url === bookmark.url)!.status}` : 'The site no longer exists'))}</ul>
         )}
       </div>
-    </section>
+    </Card>
   )
 }

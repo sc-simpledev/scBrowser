@@ -96,7 +96,7 @@ describe('reading digest and highlights export', () => {
         { id: '1', url: 'https://a.example/', title: 'Page A', text: 'First  words', note: 'Mine', createdAt: 1 },
         { id: '2', url: 'https://a.example/', title: 'Page A', text: 'Second', note: '', createdAt: 2 }
       ],
-      Date.UTC(2026, 10, 8)
+      new Date(2026, 10, 8, 12).getTime()
     )
     expect(markdown).toContain('## [Page A](<https://a.example/>)')
     expect(markdown).toContain('> First words\n\nMine')

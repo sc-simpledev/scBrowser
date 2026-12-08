@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Button, cx } from '@scbrowser/ui'
 import type { CoderQuestion, CoderQuestionAnswer } from '@scbrowser/shared'
 import { Choice, ChoiceList, ChoiceMark } from './ChoiceList'
+import { isComposing } from './composing'
 
 export interface QuestionCardProps {
   questions: CoderQuestion[]
@@ -114,7 +115,7 @@ export function QuestionCard({ questions, answers, onAnswer, asker = 'A question
               setOther((current) => current.map((text, index) => (index === tab ? value : text)))
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey && has(tab)) {
+              if (event.key === 'Enter' && !event.shiftKey && !isComposing(event) && has(tab)) {
                 event.preventDefault()
                 next()
               }

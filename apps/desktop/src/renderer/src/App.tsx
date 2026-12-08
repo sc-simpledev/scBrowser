@@ -98,6 +98,8 @@ function HidingToolbar({ bookmarks }: { bookmarks: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const hovering = useRef(false)
+  /** One of scTerra's menus is open, such as the More menu: it takes the keys and the pointer, and the toolbar stays under it. */
+  const menuOpen = useRef(false)
   const show = () => {
     if (timer.current) clearTimeout(timer.current)
     timer.current = null
@@ -106,8 +108,8 @@ function HidingToolbar({ bookmarks }: { bookmarks: boolean }) {
   const hideSoon = () => {
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => {
-      // Under the pointer, or typing an address, it stays.
-      if (hovering.current || (box.current?.contains(document.activeElement) && document.hasFocus())) return
+      // Under the pointer or a menu, or typing an address, it stays.
+      if (menuOpen.current || hovering.current || (box.current?.contains(document.activeElement) && document.hasFocus())) return
       setShown(false)
     }, TOOLBAR_HIDE_DELAY_MS)
   }
@@ -118,10 +120,15 @@ function HidingToolbar({ bookmarks }: { bookmarks: boolean }) {
   }, [])
   useEffect(() => {
     // Clicking into the page takes focus from the browser's own view (a popup from the toolbar does too, with the pointer still on it).
-    const away = () => !hovering.current && setShown(false)
+    const away = () => !hovering.current && !menuOpen.current && setShown(false)
     window.addEventListener('blur', away)
+    const offMenu = window.scb.on('ui:menu-open', (open) => {
+      menuOpen.current = open
+      if (!open) hideSoon()
+    })
     return () => {
       window.removeEventListener('blur', away)
+      offMenu()
       if (timer.current) clearTimeout(timer.current)
       void window.scb.invoke('window:controls', true)
     }

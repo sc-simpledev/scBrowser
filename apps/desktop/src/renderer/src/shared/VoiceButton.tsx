@@ -60,16 +60,19 @@ export function VoiceButton({ onText, onError }: { onText: (text: string) => voi
   const recorder = useRef<MediaRecorder | null>(null)
   const starting = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const gone = useRef(false)
   useEffect(() => {
     void window.scb.invoke('ai:voice').then(setVoice, () => setVoice(null))
   }, [])
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    gone.current = false
+    return () => {
+      // Closed mid-recording: what was said is dropped, not sent to the speech service.
+      gone.current = true
       if (timer.current) clearTimeout(timer.current)
       recorder.current?.stream.getTracks().forEach((track) => track.stop())
-    },
-    []
-  )
+    }
+  }, [])
   if (!voice) return null
   const start = async () => {
     // A second press while the microphone opens would start a recording nothing can stop.
@@ -77,11 +80,14 @@ export function VoiceButton({ onText, onError }: { onText: (text: string) => voi
     starting.current = true
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      // Gone while the microphone opened: let it go, rather than record with no button to stop it.
+      if (gone.current) return void stream.getTracks().forEach((track) => track.stop())
       const chunks: Blob[] = []
       const made = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' })
       made.ondataavailable = (event) => event.data.size > 0 && chunks.push(event.data)
       made.onstop = () => {
         stream.getTracks().forEach((track) => track.stop())
+        if (gone.current) return
         setState('working')
         void toWav(new Blob(chunks, { type: 'audio/webm' }))
           .then((wav) => window.scb.invoke('ai:transcribe', wav))

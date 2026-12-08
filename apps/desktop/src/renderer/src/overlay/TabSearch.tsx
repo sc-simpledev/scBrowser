@@ -1,5 +1,5 @@
 import { Archive, AlarmClock, History, Pin, Search, TextSearch, Volume2, VolumeX, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { cx } from '@scbrowser/ui'
 import { matchPutAway, matchTabs, MIN_TAB_TEXT_QUERY, PALETTE_POPUP, type PutAwayTab, type TabSearchRow, type TabTextMatch } from '@scbrowser/shared'
 import { Favicon } from '../components/Favicon'
@@ -37,6 +37,7 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
   const [selected, setSelected] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  const listId = useId()
   const byKeyboard = useRef(false)
   const found = useMemo(() => matchTabs(query, rows), [query, rows])
   const textMatches = useTextMatches(query)
@@ -86,6 +87,9 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
         ref={inputRef}
         role="combobox"
         aria-expanded
+        // The keys stay here, so a screen reader is told which row the arrows are on.
+        aria-controls={listId}
+        aria-activedescendant={items.length > 0 ? `${listId}-${current}` : undefined}
         aria-label="Search tabs"
         placeholder="Search tabs and the words in them"
         spellCheck={false}
@@ -106,7 +110,7 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
         }}
         className="h-11 shrink-0 border-b border-border bg-transparent pr-3 pl-10 text-md text-text outline-none placeholder:text-text-faint"
       />
-      <ul ref={listRef} role="listbox" aria-label="Tabs" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-1">
+      <ul ref={listRef} id={listId} role="listbox" aria-label="Tabs" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-1">
         {items.length === 0 && (
           <li className="px-2.5 py-2 text-text-muted">{query.trim().length >= MIN_TAB_TEXT_QUERY ? 'No tab has those words.' : 'No matching tabs.'}</li>
         )}
@@ -123,6 +127,7 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
                 )}
                 <div
                   role="option"
+                  id={`${listId}-${index}`}
                   data-item={index}
                   aria-selected={index === current}
                   aria-label={`${away.title}, ${AWAY_WORDS[away.kind].toLowerCase()}`}
@@ -158,6 +163,7 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
               )}
               <div
                 role="option"
+                id={`${listId}-${index}`}
                 data-item={index}
                 aria-selected={index === current}
                 style={{ minHeight: ROW_HEIGHT }}
@@ -195,6 +201,8 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
                   <button
                     type="button"
                     aria-label={`Close ${row.title}`}
+                    // The keys stay in the search box: the row, and this button with it, is about to go.
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => {
                       e.stopPropagation()
                       void window.scbOverlay.invoke('overlay:tab-search-remove', row.id)

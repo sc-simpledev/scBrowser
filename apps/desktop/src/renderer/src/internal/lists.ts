@@ -17,3 +17,9 @@ export const ON_HOVER = 'relative flex shrink-0 items-center gap-0.5 opacity-0 g
 
 /** A list's heading, in theme.html's small capitals. */
 export const LIST_LABEL = 'text-sm font-semibold text-text'
+
+/** A row in a `Card`: lined up with the card's title. */
+export const CARD_ROW = ROW.replace(' px-3 ', ' px-5 ')
+
+/** The rows of a list in a `Card`, which draws the box itself. */
+export const CARD_LIST = 'flex flex-col divide-y divide-border'

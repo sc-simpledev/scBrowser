@@ -4,6 +4,7 @@ import { cx, IconButton, Menu, MenuItem, MenuLabel, MenuPanel, MenuSeparator, ty
 import { CODER_BUILTIN_COMMANDS, CODER_EFFORTS, CODER_MAX_IMAGES, CODER_MAX_MENTIONS, type CoderEffort, type CoderExtension, type CoderMention, type CoderMode, type CoderModelChoice } from '@scbrowser/shared'
 import { api } from '../api'
 import { shortTokens, type ContextUse } from './codeState'
+import { isComposing } from '../../shared/composing'
 
 export const MODES: { id: CoderMode; label: string; hint: string }[] = [
   { id: 'plan', label: 'Plan', hint: 'It looks around and writes a plan. Nothing changes.' },
@@ -522,6 +523,8 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
           }}
           onBlur={() => setKeysOpen(false)}
           onKeyDown={(e) => {
+            // Enter and the arrows pick from a Japanese, Chinese or Korean input method while it composes.
+            if (isComposing(e)) return
             if (keysOpen) setKeysOpen(false)
             // ? on an empty box shows the keys, as in Claude Code.
             if (e.key === '?' && draft === '' && !keysOpen) {

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Button, Switch } from '@scbrowser/ui'
 import { api } from './api'
 import { ConfirmButton } from './ConfirmButton'
+import { Card } from './Card'
 
 /** Fired on the page after "Remove VPN" or "Install VPN", so the sidebar can follow without a reload. */
 export const VPN_INSTALLED_EVENT = 'sc-vpn-installed'
@@ -32,10 +33,10 @@ export function useVpnInstalled(): boolean | null {
 export function VpnRemoved({ onInstalled }: { onInstalled: () => void }) {
   const [busy, setBusy] = useState(false)
   return (
-    <section aria-label="VPN removed" className="flex flex-col items-start gap-3 rounded-lg bg-surface p-4 shadow-1">
+    <section aria-label="VPN removed" className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface px-5 py-4">
       <Globe aria-hidden size={20} strokeWidth={1.5} className="text-text-faint" />
       <div className="flex flex-col gap-1">
-        <h2 className="font-medium">The VPN is removed</h2>
+        <h2 className="text-md font-semibold">The VPN is removed</h2>
         <p className="text-sm text-text-muted">Its button, menu rows and Xray core are switched off, and nothing goes through it. Install it again to bring it all back, with any connections you kept.</p>
       </div>
       <Button
@@ -59,20 +60,20 @@ export function VpnRemoved({ onInstalled }: { onInstalled: () => void }) {
 export function RemoveVpn({ onRemoved }: { onRemoved: () => void }) {
   const [forget, setForget] = useState(false)
   return (
-    <section aria-label="Remove VPN" className="flex flex-col gap-3 rounded-lg bg-surface p-3 shadow-1">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <Card label="Remove VPN" flush>
+      <div className="flex min-h-13 flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-2.5">
         <div className="min-w-0 flex-1">
           <div>Remove VPN</div>
-          <div className="text-xs text-text-faint">Turns it off, stops Xray, and hides the VPN button, menu rows and this page’s settings. Install VPN brings it back.</div>
+          <div className="text-xs text-text-muted">Turns it off, stops Xray, and hides the VPN button, menu rows and this page’s settings. Install VPN brings it back.</div>
         </div>
         <ConfirmButton confirmLabel="Remove the VPN?" onConfirm={() => void setVpnInstalled(false, forget).then(onRemoved)}>
           Remove VPN
         </ConfirmButton>
       </div>
-      <label className="flex items-center justify-between gap-3 text-xs text-text-muted">
+      <label className="flex min-h-11 items-center justify-between gap-6 px-5 py-2 text-text-muted">
         Also delete my saved connections
         <Switch label="Also delete my saved connections" checked={forget} onChange={setForget} />
       </label>
-    </section>
+    </Card>
   )
 }

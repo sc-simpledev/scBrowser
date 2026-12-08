@@ -2,6 +2,7 @@ import { RotateCcw } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { cx, IconButton, Select } from '@scbrowser/ui'
 import { isChangedSetting, type Settings } from '@scbrowser/shared'
+import { Card } from './Card'
 import { ConfirmButton } from './ConfirmButton'
 
 /** Fired when a search result's name is clicked: Settings leaves the search and shows it on its page. */
@@ -89,15 +90,9 @@ export function Group({ id, title, titled = true, children }: { id: string; titl
 
 export function Section({ title, description, keywords = '', children }: { title: string; description?: ReactNode; keywords?: string; children: ReactNode }) {
   return (
-    <section aria-label={title} data-settings-section className="flex flex-col gap-1.5">
-      <div className="px-1 pb-0.5">
-        <h3 className="text-sm font-semibold">{title}</h3>
-        {description && <p className="text-xs text-text-faint">{description}</p>}
-      </div>
-      <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
-        <Around text={`${title} ${keywords}`}>{children}</Around>
-      </div>
-    </section>
+    <Card data-settings-section title={title} description={description} flush>
+      <Around text={`${title} ${keywords}`}>{children}</Around>
+    </Card>
   )
 }
 
@@ -122,7 +117,7 @@ export function Row({ label, hint, keywords = '', tone, setting, children }: { l
   const jumps = !!scope && (words.length > 0 || changedOnly)
   return (
     // Wraps rather than squeezing the words, so a wide control drops under them in a narrow window.
-    <div data-setting data-setting-label={label} className="flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-2 px-3 py-2 first:rounded-t-[inherit] last:rounded-b-[inherit] [&>*:last-child:not(:first-child)]:shrink-0">
+    <div data-setting data-setting-label={label} className="flex min-h-13 flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-2.5 first:rounded-t-[inherit] last:rounded-b-[inherit] [&>*:last-child:not(:first-child)]:shrink-0">
       <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
         <div className={cx(tone === 'danger' && 'text-danger')} role={tone === 'danger' ? 'alert' : undefined}>
           {jumps ? (

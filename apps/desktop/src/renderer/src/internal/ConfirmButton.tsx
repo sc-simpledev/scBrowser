@@ -1,10 +1,10 @@
 import { useEffect, useState, type ComponentProps } from 'react'
-import { Button } from '@scbrowser/ui'
+import { Button, cx } from '@scbrowser/ui'
 
 const CONFIRM_MS = 4000
 
 /** For what can't be undone: the first press asks, and the second does it. It forgets after a few seconds. */
-export function ConfirmButton({ onConfirm, confirmLabel = 'Are you sure?', children, ...rest }: Omit<ComponentProps<typeof Button>, 'onClick'> & { onConfirm: () => void; confirmLabel?: string }) {
+export function ConfirmButton({ onConfirm, confirmLabel = 'Are you sure?', className, children, ...rest }: Omit<ComponentProps<typeof Button>, 'onClick'> & { onConfirm: () => void; confirmLabel?: string }) {
   const [asking, setAsking] = useState(false)
   useEffect(() => {
     if (!asking) return
@@ -15,7 +15,9 @@ export function ConfirmButton({ onConfirm, confirmLabel = 'Are you sure?', child
     <Button
       {...rest}
       aria-live="polite"
-      className={asking ? 'text-danger' : undefined}
+      data-asking={asking ? '' : undefined}
+      // The caller's own classes (its size, its colour) stay, and while it asks it is red over any colour of theirs.
+      className={cx(className, 'data-asking:text-danger!')}
       onBlur={() => setAsking(false)}
       onClick={() => {
         if (asking) onConfirm()

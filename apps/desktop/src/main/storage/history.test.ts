@@ -23,6 +23,13 @@ describe('HistoryRepo', () => {
     ])
   })
 
+  it('gives no top sites, rather than every one, for a negative count', () => {
+    history.recordVisit('https://a.example/', 'A', NOW)
+    history.recordVisit('https://b.example/', 'B', NOW)
+    expect(history.top(-1)).toEqual([])
+    expect(history.top(1)).toHaveLength(1)
+  })
+
   it('ignores internal and non-web URLs', () => {
     history.recordVisit('sc://newtab/')
     history.recordVisit('file:///etc/passwd')
@@ -43,6 +50,18 @@ describe('HistoryRepo', () => {
       'https://docs.dev/about-github',
       'https://blog.dev/github-tips'
     ])
+  })
+
+  it('finds titles beyond ASCII whatever their case, as typed or in lower case', () => {
+    history.recordVisit('https://news.example.ru/', 'Москва новости', NOW)
+    history.recordVisit('https://example.de/about', 'Über uns', NOW - DAY)
+    history.recordVisit('https://example.org/', 'Plain page', NOW - 2 * DAY)
+    for (const typed of ['москва', 'Москва', 'МОСКВА']) expect(history.list(typed, 10, 0).map((e) => e.url)).toEqual(['https://news.example.ru/'])
+    for (const typed of ['über', 'Über']) expect(history.search(typed, 8, NOW).map((e) => e.url)).toEqual(['https://example.de/about'])
+    expect(history.searchTerms(['ÜBER'], null, null).map((e) => e.url)).toEqual(['https://example.de/about'])
+    // Plain ASCII searches still ignore case, and the wildcards stay literal on the folded path too.
+    expect(history.list('PLAIN', 10, 0).map((e) => e.url)).toEqual(['https://example.org/'])
+    expect(history.list('über%', 10, 0)).toEqual([])
   })
 
   it('treats LIKE wildcards in the query literally', () => {

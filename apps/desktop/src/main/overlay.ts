@@ -82,6 +82,8 @@ export class Overlay {
   private readonly channels: string[] = []
   /** Kept for tearing down: by then the view's own may be gone. */
   private readonly routed: Electron.WebContents
+  /** The browser's own controls, the window's page, told when a menu opens and closes over them. */
+  private readonly chromeUi: Electron.WebContents | undefined
 
   constructor(
     private readonly window: BaseWindow,
@@ -298,23 +300,41 @@ export class Overlay {
     window.on('resize', this.closeMenuOnResize)
     // The browser's own controls are the window's page; the overlay's popups sit wherever it's been put.
     const own = (window as BaseWindow & { webContents?: Electron.WebContents }).webContents
+    this.chromeUi = own
     if (own) trackPresses(window, own, () => ({ x: 0, y: 0 }))
     trackPresses(window, contents, () => this.view.getBounds())
     // A crashed overlay shouldn't take popups down for the rest of the session.
     reloadAfterCrash(contents)
+    // A menu covers the whole window and only its page can close it: with the page gone it would be
+    // an invisible sheet over everything, and whoever opened it would wait for an answer forever.
+    contents.on('render-process-gone', () => this.closeMenu())
+    // The page that comes back (or one that finished loading after a popup was asked for) starts
+    // empty, so it's told what's open.
+    contents.on('did-finish-load', () => this.render())
 
     if (process.env.ELECTRON_RENDERER_URL) void contents.loadURL(`${process.env.ELECTRON_RENDERER_URL}/overlay.html`)
     else void contents.loadFile(join(__dirname, '../renderer/overlay.html'))
   }
 
-  /** Covers the window while it's open, as the system's menus take the next click wherever it lands. */
+  /**
+   * Covers the window while it's open, as the system's menus take the next click wherever it lands.
+   * It goes over everything, including an extension's popup or a link preview, whose pages are views
+   * kept above this one: opened on them, it would otherwise be drawn underneath.
+   */
   openMenu(menu: { x: number; y: number; rows: MenuRow[] }, onPick: (id: number | null) => void): void {
     this.closeMenu()
     const { width, height } = this.window.getContentBounds()
     this.menu = { ...menu, area: { x: 0, y: 0, width, height }, key: ++this.menuKey }
     this.menuPick = onPick
     this.render()
+    if (this.above || this.previewView) this.raise()
+    // Before it takes the keys, so the blur that follows reads as the menu's.
+    this.tellChromeUi(true)
     this.view.webContents.focus()
+  }
+
+  get menuOpen(): boolean {
+    return this.menu !== null
   }
 
   /** Closes the menu, running the row picked, if any. */
@@ -324,7 +344,14 @@ export class Overlay {
     this.menu = null
     this.menuPick = null
     this.render()
+    // The views it went over go back on top.
+    if (this.above || this.previewView) this.raise()
+    this.tellChromeUi(false)
     pick?.(id)
+  }
+
+  private tellChromeUi(menuOpen: boolean): void {
+    if (this.chromeUi && !this.chromeUi.isDestroyed()) this.chromeUi.send('ui:menu-open', menuOpen)
   }
 
   openBookmarkEditor(editor: BookmarkEditorState): void {
@@ -478,9 +505,13 @@ export class Overlay {
 
   /** Re-stacks the overlay on top; call after adding tab views. */
   raise(): void {
-    this.window.contentView.addChildView(this.view)
-    if (this.above) this.window.contentView.addChildView(this.above)
-    if (this.previewView) this.window.contentView.addChildView(this.previewView)
+    if (this.destroyed) return
+    const { contentView } = this.window
+    contentView.addChildView(this.view)
+    if (this.above) contentView.addChildView(this.above)
+    if (this.previewView) contentView.addChildView(this.previewView)
+    // An open menu stays over them all.
+    if (this.menu && (this.above || this.previewView)) contentView.addChildView(this.view)
   }
 
   setLinkPreview(state: LinkPreviewState | null, view: WebContentsView | null): void {
@@ -588,10 +619,12 @@ export class Overlay {
   }
 
   destroy(): void {
+    // First, so closing an open menu below draws nothing: this runs once the window has gone, and
+    // asking a closed window its size throws, which would cut its `closed` handler short.
+    this.destroyed = true
     this.closeMenu()
     setMenuHost(this.window, null)
     this.window.off('resize', this.closeMenuOnResize)
-    this.destroyed = true
     clearTimeout(this.toastTimer)
     unroute(this.routed)
     if (!this.view.webContents.isDestroyed()) this.view.webContents.close()

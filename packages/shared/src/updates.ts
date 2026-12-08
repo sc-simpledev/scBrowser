@@ -43,11 +43,12 @@ export interface ReleaseNotes {
 export const WHATS_NEW: ReleaseNotes[] = [
   {
     version: '1.1.0',
-    date: '2026-12-07',
+    date: '2026-12-08',
     items: [
       'A page that stops responding can start again where it was, with its history: a bar offers Restart page, Reload does the same, and the tab’s menu has Restart page for a page that only looks stuck. No more closing the tab and opening it again.',
       'On Linux, Settings › About can remember admin rights: give your password once, and updates install and the whole-computer VPN starts without asking again. It’s off to begin with, and turning it off takes the rights away.',
       'A calmer look across scTerra’s own pages, closer to the scFlow style: smaller page titles, labels in plain case, one list style for History, Bookmarks, Downloads, Archived tabs and Passwords, and a lighter sidebar. Each page opens with where it sits, its name and one line on what it’s for, with its buttons to the right of the name rather than scattered down the page.',
+      'Settings, AI, Passwords, VPN, Site blocker, AI Briefs, Flags and Task Manager group their options in cards, each with its name and a line on what it holds. Settings’ search sits beside the page’s name, the open page is marked in teal in the sidebar, and the password options are switches like the rest of Settings.',
       'The assistant looks and works more like the Claude desktop app. Chat and Code switch at the top of its sidebar. A new chat starts with a greeting and the box in the middle, with topics under it that open a few starters. The box has its own model picker. A saved chat’s title is a menu for starring, renaming, saving as Markdown, moving to a project and deleting. A button takes you back down to the newest reply.',
       'Terra Code’s box holds its mode, model and effort, as the chat’s does, and its sidebar matches the chat’s.',
       'On Windows and Linux, right-click menus, the tab menu and the More menu are drawn by scTerra, in the same look as the rest, with each row’s keys beside it and submenus that open from the keyboard. Use system menus in sc://flags brings back the system’s own.',

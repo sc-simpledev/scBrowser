@@ -21,6 +21,7 @@ import { ChatSidebar, type AssistantSection } from './ChatSidebar'
 import { ProjectsView } from './ProjectsView'
 import { ArtifactsView } from './ArtifactsView'
 import { pasteCleanly } from '../../shared/pasteCleanly'
+import { isComposing } from '../../shared/composing'
 
 interface Turn extends SavedTurn {
   /** Tools it used for this reply, in words: searches, pages read, MCP tools. */
@@ -575,6 +576,8 @@ export function AssistantPage() {
           onChange={(e) => setDraft(e.target.value)}
           onPaste={pasteCleanly}
           onKeyDown={(e) => {
+            // Enter that picks the words from a Japanese, Chinese or Korean input method isn't sending.
+            if (isComposing(e)) return
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
               submit()

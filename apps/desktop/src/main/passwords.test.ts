@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { generatePassword, originOf, parsePasswordCsv, passwordCsv } from '@scbrowser/shared'
+import { generatePassword, originOf, parsePasswordCsv, passwordCsv, passwordStrength } from '@scbrowser/shared'
 import { PasswordVault } from './passwords'
 import { migrate } from './storage/database'
 import { KeyValueRepo } from './storage/kv'
@@ -80,6 +80,12 @@ describe('PasswordVault without a master password', () => {
     vault.saveEntry({ url: 'https://c.example', username: 'c', password: 'T7#kq9!vLm2@xPz4', note: '' })
     const list = vault.list()
     expect(list.map(({ weak, reused }) => [weak, reused])).toEqual([[true, true], [true, true], [false, false]])
+  })
+
+  it('counts a common password with digits or symbols around it as very weak', () => {
+    for (const password of ['password1', 'Password123!', '123qwerty', 'letmein2024']) expect(passwordStrength(password), password).toBe(0)
+    // A long passphrase that only contains a common word is still judged on its length.
+    expect(passwordStrength('my password is long and plain')).toBeGreaterThan(1)
   })
 })
 

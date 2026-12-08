@@ -1,5 +1,5 @@
 import { ChevronRight, History, Search, Sparkles, X } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, cx, IconButton, Input } from '@scbrowser/ui'
 import type { HistoryEntry } from '@scbrowser/shared'
 import { api } from '../api'
@@ -48,6 +48,10 @@ export function HistoryPage() {
   const [entries, setEntries] = useState<HistoryEntry[]>([])
   const [asking, setAsking] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const searched = useRef(query)
+  useEffect(() => {
+    searched.current = query
+  }, [query])
 
   const load = useCallback(() => {
     void api().invoke('history:list', query, PAGE_SIZE, 0).then(setEntries)
@@ -60,7 +64,8 @@ export function HistoryPage() {
   const folding = !query.trim()
   // Two words or more read as a description, which the AI can search by.
   const describing = query.trim().split(/\s+/).length >= 2
-  const remove = (url: string) => void api().invoke('history:delete', url).then(load)
+  // Takes out just that row, so a list the AI found stays as it is.
+  const remove = (url: string) => void api().invoke('history:delete', url).then(() => setEntries((current) => current.filter((entry) => entry.url !== url)))
 
   return (
     <>
@@ -77,12 +82,17 @@ export function HistoryPage() {
                 className="absolute top-1/2 right-1 -translate-y-1/2"
                 title="Finds pages from a description, sending the model your words and dates, never your history"
                 onClick={() => {
+                  const asked = query
                   setAsking(true)
                   setNote(null)
                   void api()
-                    .invoke('history:ask', query)
+                    // The service takes up to 500 characters and turns down more.
+                    .invoke('history:ask', asked.slice(0, 500))
+                    .catch(() => null)
                     .then((found) => {
                       setAsking(false)
+                      // The search changed while the model thought: what it found is for words no longer there.
+                      if (searched.current !== asked) return
                       if (found) setEntries(found)
                       else setNote("Couldn't search with AI. Check AI settings.")
                     })

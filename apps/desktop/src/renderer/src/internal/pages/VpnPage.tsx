@@ -3,9 +3,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, cx, IconButton, Input, Select, Switch } from '@scbrowser/ui'
 import {
   CONTAINERS, STARTING_VPN_NOTE, type TunCheck, byPing, parseBypassList, type Settings, type VpnAddResult, type VpnConnection, type VpnGroup, type VpnMethod, type VpnPingProgress, type VpnPings, type VpnScope, type VpnState } from '@scbrowser/shared'
+import { Card } from '../Card'
 import { api } from '../api'
 import { RemoveVpn, VpnRemoved } from '../VpnInstall'
 import { Choice, ChoiceList } from '../../shared/ChoiceList'
+import { isComposing } from '../../shared/composing'
 
 /** Subscriptions can hold thousands, and the fastest are what matter. */
 const VISIBLE_ROWS = 100
@@ -66,11 +68,16 @@ function ConnectionList({ title, group, connections, state, pings, progress, sta
   const fastest = shown[0] && pings[shown[0].id] ? shown[0] : null
 
   return (
-    <section aria-label={title} className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="min-w-0 flex-1 truncate font-semibold">
-          {title} <span className="font-normal text-text-faint">{connections.length}</span>
-        </h2>
+    <Card
+      label={title}
+      title={
+        <>
+          {title} <span className="font-normal text-text-faint tabular-nums">{connections.length}</span>
+        </>
+      }
+      bodyClassName="flex flex-col gap-2 pt-2"
+      actions={
+        <div className="flex flex-wrap items-center justify-end gap-1">
         {fastest && <Button variant="ghost" onClick={() => select(fastest.id)}>Use fastest</Button>}
         {connections.some((c) => pings[c.id] === null) && (
           <Button variant="ghost" aria-pressed={hideDead} onClick={() => setHideDead(!hideDead)}>
@@ -96,7 +103,9 @@ function ConnectionList({ title, group, connections, state, pings, progress, sta
             Delete group
           </Button>
         )}
-      </div>
+        </div>
+      }
+    >
       {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
       {connections.length > 10 && <Input aria-label={`Find in ${title}`} placeholder="Find by name or address" value={filter} onChange={(e) => setFilter(e.target.value)} />}
       <ul>
@@ -105,7 +114,7 @@ function ConnectionList({ title, group, connections, state, pings, progress, sta
         ))}
       </ul>
       {shown.length > VISIBLE_ROWS && <p className="text-xs text-text-faint">Showing the first {VISIBLE_ROWS}. Ping to bring the fastest to the top, or search.</p>}
-    </section>
+    </Card>
   )
 }
 
@@ -142,15 +151,14 @@ function RouteChoice({ state, setState, reload }: { state: VpnState; setState: (
     void api().invoke('vpn:set-route', scope, method).then(reload)
   }
   return (
-    <section aria-label="What the VPN covers" className="flex flex-col gap-1.5">
-      <h2 className="px-1 text-sm font-medium text-text">What it covers</h2>
-      <ChoiceList label="What it covers">
+    <Card title="What it covers" label="What the VPN covers" description="Just scTerra unless you choose more. Each wider choice says what it costs." flush>
+      <ChoiceList label="What it covers" className="rounded-none border-0">
         <Choice label="Just scTerra" note="Your other apps keep their normal connection." checked={state.scope === 'browser'} onSelect={() => set('browser', state.method)} />
         <Choice label="This whole computer" note="Other apps go through the connection too." checked={state.scope === 'computer'} onSelect={() => set('computer', state.method)} />
       </ChoiceList>
       {state.scope === 'computer' && (
-        <div className="mt-1.5 ml-6 flex flex-col gap-1.5">
-          <h3 className="px-1 text-xs font-medium text-text-muted">How other apps go through it</h3>
+        <div className="flex flex-col gap-2 px-5 pt-3 pb-4">
+          <h3 className="text-xs font-medium text-text-muted">How other apps go through it</h3>
           <ChoiceList label="How other apps go through it">
             <Choice label="System proxy" note={state.unavailable.proxy ?? 'Needs no password. Apps that ignore the system proxy, and most command-line tools, stay on your normal connection.'} checked={state.method === 'proxy'} disabled={!!state.unavailable.proxy} onSelect={() => set('computer', 'proxy')} />
             <Choice label="TUN" note={state.unavailable.tun ?? 'Catches every app through a virtual network device. Asks for your password each time it connects, and pings go through the connection while it’s on.'} checked={state.method === 'tun'} disabled={!!state.unavailable.tun} onSelect={() => set('computer', 'tun')} />
@@ -158,7 +166,7 @@ function RouteChoice({ state, setState, reload }: { state: VpnState; setState: (
           {state.tunCheck && <TunCheckNote check={state.tunCheck} />}
         </div>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -178,31 +186,29 @@ function Conveniences({ usesTun, computerWide }: { usesTun: boolean; computerWid
     void api().invoke('settings:set', patch)
   }
   return (
-    <section aria-label="Convenience" className="flex flex-col gap-1.5">
-      <h2 className="px-1 text-sm font-medium text-text">Convenience</h2>
-      <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
-      <div className="flex items-center justify-between gap-4 px-3 py-2.5">
+    <Card title="Convenience" description="Saved as you change them." flush>
+      <div className="flex items-center justify-between gap-4 px-5 py-3">
         <div className="min-w-0">
           <div>Connect when scTerra starts</div>
           <div className="text-xs text-text-faint">Pages wait until it’s connected, and stay blocked if it can’t.{usesTun && ' With TUN, this asks for your password at every start.'}</div>
         </div>
         <Switch label="Connect when scTerra starts" checked={settings.vpnAutoConnect} onChange={(vpnAutoConnect) => change({ vpnAutoConnect })} />
       </div>
-      <div className="flex items-center justify-between gap-4 px-3 py-2.5">
+      <div className="flex items-center justify-between gap-4 px-5 py-3">
         <div className="min-w-0">
           <div>Pick the fastest when turning on</div>
           <div className="text-xs text-text-faint">Pings the first 300 connections in the same group, and uses the quickest that works.</div>
         </div>
         <Switch label="Pick the fastest when turning on" checked={settings.vpnAutoFastest} onChange={(vpnAutoFastest) => change({ vpnAutoFastest })} />
       </div>
-      <div className="flex items-center justify-between gap-4 px-3 py-2.5">
+      <div className="flex items-center justify-between gap-4 px-5 py-3">
         <div className="min-w-0">
           <div>Move to another server if this one dies</div>
           <div className="text-xs text-text-faint">Checks every 30 seconds, and only moves within the same group.</div>
         </div>
         <Switch label="Move to another server if this one dies" checked={settings.vpnFailover} onChange={(vpnFailover) => change({ vpnFailover })} />
       </div>
-      <label className="flex flex-col gap-1.5 px-3 py-3">
+      <label className="flex flex-col gap-1.5 px-5 py-3">
         <span>Sites that skip the VPN</span>
         <textarea
           aria-label="Sites that skip the VPN"
@@ -222,7 +228,7 @@ function Conveniences({ usesTun, computerWide }: { usesTun: boolean; computerWid
           Subdomains are included. These sites see your real address{computerWide ? '. This only applies inside scTerra, not to other apps' : ''}{usesTun ? ', though with TUN they still go through the connection' : ''}.
         </span>
       </label>
-      <div role="group" aria-label="Containers" className="flex flex-col gap-1.5 px-3 py-3">
+      <div role="group" aria-label="Containers" className="flex flex-col gap-1.5 px-5 py-3">
         <span>Containers that use the VPN</span>
         <div className="flex flex-wrap gap-1.5">
           {CONTAINERS.map((container) => {
@@ -245,8 +251,7 @@ function Conveniences({ usesTun, computerWide }: { usesTun: boolean; computerWid
           {computerWide ? 'With the whole computer covered, every container goes through the connection.' : 'Turn one off to send its tabs directly, with your real address, like a bank in its own container.'}
         </span>
       </div>
-      </div>
-    </section>
+    </Card>
   )
 }
 
@@ -254,7 +259,7 @@ function Conveniences({ usesTun, computerWide }: { usesTun: boolean; computerWid
 function StartingVpn({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   return (
-    <section aria-label="Starting VPN connection" className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
+    <section aria-label="Starting VPN connection" className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-5 py-4">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="font-medium">No VPN of your own yet?</div>
@@ -348,7 +353,7 @@ export function VpnPage() {
 
   return (
     <>
-      <section aria-label="Status" className="flex items-center justify-between gap-4 rounded-lg border border-border bg-surface p-3">
+      <section aria-label="Status" className="flex items-center justify-between gap-4 rounded-lg border border-border bg-surface px-5 py-4">
         <div className="min-w-0">
           <div className="font-medium">{state.enabled ? 'Connected' : state.connecting ? (usesTun ? 'Waiting for your password…' : 'Connecting…') : 'Off'}</div>
           <div className="text-xs text-text-muted">{active ? active.name : 'Paste a connection below to get started'}. {ROUTE_NOTES[state.scope === 'browser' ? 'browser' : state.method]}</div>
@@ -359,9 +364,7 @@ export function VpnPage() {
 
       {state.connections.length === 0 && <StartingVpn onDone={reload} />}
 
-      <section aria-label="Add connections" className="flex flex-col gap-1.5">
-        <h2 className="px-1 text-sm font-medium text-text">Add connections</h2>
-        <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
+      <Card title="Add connections" description="Links from a VPN provider, or a subscription that keeps a group up to date." bodyClassName="flex flex-col gap-2">
         <textarea
           aria-label="Connection links"
           rows={3}
@@ -445,11 +448,10 @@ export function VpnPage() {
         </details>
         {note && <p role="status" className="text-xs text-text-muted">{note}</p>}
         {state.connections.length > 0 && <p className="text-xs text-text-faint">Whoever runs a server can see your unencrypted traffic and which sites you visit, so avoid signing in to anything on free servers.</p>}
-        </div>
-      </section>
+      </Card>
 
       {progress.running && (
-        <section aria-label="Pinging" className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3">
+        <section aria-label="Pinging" className="flex items-center gap-3 rounded-lg border border-border bg-surface px-5 py-4">
           <div role="status" aria-label="Ping progress" className="min-w-0 flex-1 text-xs text-text-muted tabular-nums">
             Pinging {progress.done} of {progress.total}
           </div>
@@ -492,7 +494,7 @@ export function VpnPage() {
       <RouteChoice state={state} setState={setState} reload={reload} />
       <Conveniences usesTun={usesTun} computerWide={state.scope === 'computer'} />
 
-      <section aria-label="Ping" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3">
+      <section aria-label="Ping" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-5 py-4">
         <div className="min-w-0">
           <div>Ping time limit</div>
           <div className="text-xs text-text-faint">Each ping loads a small page through the connection. Past this limit, it counts as not working and the next one starts.</div>
@@ -509,7 +511,7 @@ export function VpnPage() {
             onChange={(e) => setPingTimeout(e.target.value)}
             onBlur={savePingTimeout}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') savePingTimeout()
+              if (e.key === 'Enter' && !isComposing(e)) savePingTimeout()
             }}
           />
           ms

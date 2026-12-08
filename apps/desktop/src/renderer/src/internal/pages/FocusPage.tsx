@@ -54,15 +54,15 @@ function SubjectDot({ hue, className }: { hue: number; className?: string }) {
   return <span aria-hidden style={hueStyle(hue)} className={cx('sc-hued size-2 shrink-0 rounded-full', hue < 0 ? 'bg-border-strong' : 'bg-[var(--hued)]', className)} />
 }
 
-/** A card in the scSpace style: thin border, 10 px corners, an optional heading with a line under it. */
+/** A card as `Card` draws one (theme.html's): thin border, an optional heading with a hairline under it. */
 function Panel({ title, detail, action, children, className, label }: { title?: string; detail?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; label?: string }) {
   return (
     <section aria-label={label ?? title} className={cx('flex min-w-0 flex-col rounded-lg bg-surface shadow-1', className)}>
       {title && (
-        <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
+        <div className="mb-4 flex items-start justify-between gap-3 border-b border-border px-5 pt-4 pb-3.5">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 className="text-md font-semibold tracking-[-0.01em]">{title}</h2>
-            {detail && <div className="text-xs text-text-faint">{detail}</div>}
+            <h2 className="text-md leading-snug font-semibold tracking-[-0.005em]">{title}</h2>
+            {detail && <div className="text-xs text-text-muted">{detail}</div>}
           </div>
           {action}
         </div>

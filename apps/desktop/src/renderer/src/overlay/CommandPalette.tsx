@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { cx, Keys } from '@scbrowser/ui'
 import { comboLabel, matchPalette, PALETTE_POPUP, shortcutLabel } from '@scbrowser/shared'
 import { isComposing } from '../shared/composing'
@@ -11,6 +11,7 @@ export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: numb
   const [selected, setSelected] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  const listId = useId()
   const byKeyboard = useRef(false)
   const commands = useMemo(() => matchPalette(query, { recent, skills, hidden }), [query, recent, skills, hidden])
 
@@ -44,6 +45,9 @@ export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: numb
         ref={inputRef}
         role="combobox"
         aria-expanded
+        // The keys stay here, so a screen reader is told which command the arrows are on.
+        aria-controls={listId}
+        aria-activedescendant={commands.length > 0 ? `${listId}-${selected}` : undefined}
         aria-label="Type a command"
         placeholder="Type a command"
         spellCheck={false}
@@ -66,7 +70,7 @@ export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: numb
         }}
         className="h-11 shrink-0 border-b border-border bg-transparent pr-3 pl-10 text-md text-text outline-none placeholder:text-text-faint"
       />
-      <ul ref={listRef} role="listbox" aria-label="Commands" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-1">
+      <ul ref={listRef} id={listId} role="listbox" aria-label="Commands" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-1">
         {commands.length === 0 && <li className="px-2.5 py-2 text-text-muted">No matching commands.</li>}
         {commands.map((command, index) => (
           <Fragment key={command.id}>
@@ -77,6 +81,7 @@ export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: numb
           )}
           <li
             role="option"
+            id={`${listId}-${index}`}
             data-item={index}
             aria-selected={index === selected}
             style={{ height: ROW_HEIGHT }}

@@ -1,4 +1,4 @@
-import { AppWindow, ArrowDown, ArrowUp, Bot, Calculator, Check, TextSearch, Pause, Play, Columns2, Command, Globe, History, LayoutGrid, MessageCircle, Newspaper, Pin, Plus, Search, Settings2, Sparkles, Square, Star, Volume2, X, type LucideIcon } from 'lucide-react'
+import { AppWindow, ArrowDown, ArrowUp, Bot, Calculator, Check, ChevronRight, TextSearch, Pause, Play, Columns2, Command, Globe, History, LayoutGrid, MessageCircle, Newspaper, Pin, Plus, Search, Settings2, Sparkles, Square, Star, Volume2, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Button, cx, IconButton, Input, menuKeys, Select, Switch } from '@scbrowser/ui'
 import { isComposing } from '../../shared/composing'
@@ -51,12 +51,27 @@ const openNewTab = (url: string) => void api().invoke('browser:open', url)
 
 type Update = (patch: Partial<NewTabConfig>) => void
 
-function Card({ title, children }: { title?: string; children: ReactNode }) {
+/** A widget's card, headed as theme.html's are: its name, and a link to the page it comes from on the right. */
+function Card({ title, more, children }: { title?: string; more?: { label: string; page: string }; children: ReactNode }) {
   return (
-    <section aria-label={title} className="sc-glass flex flex-col gap-2 rounded-lg p-3.5 text-text shadow-1">
-      {title && <h2 className="text-xs font-medium text-text-faint">{title}</h2>}
+    <section aria-label={title} className="sc-glass flex flex-col gap-3 rounded-lg px-4 pt-3.5 pb-4 text-text shadow-1">
+      {title && (
+        <div className="flex min-h-5 items-center justify-between gap-3">
+          <h2 className="truncate text-sm font-semibold tracking-[-0.005em]">{title}</h2>
+          {more && <MoreLink {...more} />}
+        </div>
+      )}
       {children}
     </section>
+  )
+}
+
+function MoreLink({ label, page }: { label: string; page: string }) {
+  return (
+    <button type="button" className="-mr-1 flex shrink-0 items-center gap-0.5 rounded-sm px-1 text-xs text-text-muted transition-colors hover:text-text" onClick={() => openNewTab(page)}>
+      {label}
+      <ChevronRight aria-hidden size={12} strokeWidth={2} />
+    </button>
   )
 }
 
@@ -268,13 +283,21 @@ function QuickAiWidget({ keepChats }: { keepChats: boolean }) {
     setAnswer('')
     setError(null)
     setQuestion('')
-    void api().invoke('ai:send', id, {
-      messages: [{ role: 'user', content: text }],
-      tabId: null,
-      includePage: false,
-      extraTabIds: [],
-      selection: null
-    })
+    void api()
+      .invoke('ai:send', id, {
+        messages: [{ role: 'user', content: text }],
+        tabId: null,
+        includePage: false,
+        extraTabIds: [],
+        selection: null
+      })
+      // Turned down before it started: say so, rather than wait for a reply that won't come.
+      .catch((failure: unknown) => {
+        if (current.current !== id) return
+        current.current = null
+        setStreamId(null)
+        setError(failure instanceof Error ? failure.message.replace(/^.*Error: /, '') : "Couldn't ask that.")
+      })
   }
 
   const continueInAssistant = () => {
@@ -367,7 +390,6 @@ const tileLetter = (link: NewTabLink) => {
   const fromHost = /^[\d.:[\]]+$/.test(host) || host.startsWith('localhost') ? '' : host
   return (fromHost || link.title || host).match(/[\p{L}\p{N}]/u)?.[0] ?? '·'
 }
-/** The same eight hues as brief monograms, so the page's colours sit together. */
 
 function SiteTile({ link, pinned, onMenu }: { link: NewTabLink; pinned?: boolean; onMenu?: (x: number, y: number) => void }) {
   const label = link.title || siteLabel(link.url)
@@ -375,7 +397,7 @@ function SiteTile({ link, pinned, onMenu }: { link: NewTabLink; pinned?: boolean
     <a
       href={link.url}
       title={pinned ? `${link.url} (pinned)` : link.url}
-      className="group/site relative flex min-w-0 flex-col items-center gap-1.5 rounded-lg p-2 transition-colors hover:bg-surface-hover"
+      className="group/site relative flex min-w-0 flex-col items-center gap-2 rounded-lg px-2 pt-2.5 pb-2 transition-colors hover:bg-surface-hover"
       onClick={(e) => {
         e.preventDefault()
         openHere(link.url)
@@ -394,7 +416,7 @@ function SiteTile({ link, pinned, onMenu }: { link: NewTabLink; pinned?: boolean
     >
       {pinned && <Pin aria-label="Pinned" size={10} strokeWidth={2} className="absolute top-1.5 right-1.5 text-text-faint" />}
       {/* A letter rather than a favicon, so that opening a new tab contacts no website. */}
-      <span aria-hidden className="grid size-9 place-items-center rounded-md border border-border bg-surface text-sm font-medium text-text uppercase">
+      <span aria-hidden className="grid size-10 place-items-center rounded-lg border border-border bg-surface text-md font-semibold text-text uppercase transition-colors group-hover/site:border-border-strong">
         {tileLetter(link)}
       </span>
       <span className="w-full truncate text-center text-xs text-text-muted">{label}</span>
@@ -441,7 +463,7 @@ function ShortcutsWidget({ config, update }: { config: NewTabConfig; update: Upd
     })
   return (
     <Card title="Shortcuts">
-      <div className="grid grid-cols-4 gap-1">
+      <div className="-mx-2 -mb-1 grid grid-cols-4 gap-1">
         {links.map((link) => (
           <SiteTile key={link.url} link={link} pinned={pinned(link)} onMenu={(x, y) => setMenu({ link, x, y })} />
         ))}
@@ -517,11 +539,8 @@ function BookmarksWidget() {
 /** A short list in a card, the same for every list widget: a line of text, a quieter line under it, and what to do when it's empty. */
 function ListCard({ title, empty, more, children }: { title: string; empty: string | null; more: { label: string; page: string }; children: ReactNode }) {
   return (
-    <Card title={title}>
-      {empty ? <p className="text-text-muted">{empty}</p> : <div className="-mx-2 flex flex-col">{children}</div>}
-      <button type="button" className="self-start text-xs text-text-muted transition-colors hover:text-text" onClick={() => openNewTab(more.page)}>
-        {more.label}
-      </button>
+    <Card title={title} more={more}>
+      {empty ? <p className="text-text-muted">{empty}</p> : <div className="-mx-2 -mb-1 flex flex-col">{children}</div>}
     </Card>
   )
 }
@@ -863,7 +882,7 @@ function FocusWidget() {
   const goal = state.prefs.goalMinutes * 60_000
   const act = (call: Promise<StudyState>) => void call.then(setState).catch(() => load())
   return (
-    <Card title="Focus timer">
+    <Card title="Focus timer" more={{ label: 'Open the timer', page: 'sc://focus' }}>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-2xl leading-none font-light tracking-[-0.03em] tabular-nums">{stopwatch(today)}</span>
@@ -894,9 +913,6 @@ function FocusWidget() {
           )
         })}
       </div>
-      <button type="button" className="self-start text-xs text-text-muted transition-colors hover:text-text" onClick={() => openNewTab('sc://focus')}>
-        Open the timer
-      </button>
     </Card>
   )
 }
@@ -905,6 +921,11 @@ function NotesWidget({ notes, update }: { notes: string; update: Update }) {
   const [text, setText] = useState(notes)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const pending = useRef<string | null>(null)
+  // Notes written in another new tab show here once this one is back in view, unless words typed
+  // here are still waiting to be saved.
+  useEffect(() => {
+    if (pending.current === null) setText(notes)
+  }, [notes])
   // Closing the tab or leaving the page soon after typing still keeps the last words.
   useEffect(() => {
     const flush = () => {
@@ -1313,15 +1334,22 @@ export function NewTabPage() {
   useEffect(() => {
     document.title = 'New tab'
     void api().invoke('browser:is-private').then(setPrivate)
-    void api()
-      .invoke('settings:get')
-      .then((loaded) => {
-        latest.current = { ...DEFAULT_NEW_TAB, ...loaded.newTab }
-        document.documentElement.dataset.accent = loaded.accent
-        applyTint(loaded.accentTint)
-        applyPerformance(loaded.performanceMode)
-        setSettings(loaded)
-      })
+    const load = () =>
+      void api()
+        .invoke('settings:get')
+        .then((loaded) => {
+          latest.current = { ...DEFAULT_NEW_TAB, ...loaded.newTab }
+          document.documentElement.dataset.accent = loaded.accent
+          applyTint(loaded.accentTint)
+          applyPerformance(loaded.performanceMode)
+          setSettings(loaded)
+        })
+    load()
+    // Another new tab may have changed the notes or the layout meanwhile. Read them again on coming
+    // back, or the next change here saves this tab's old copy over them.
+    const again = () => document.visibilityState === 'visible' && load()
+    document.addEventListener('visibilitychange', again)
+    return () => document.removeEventListener('visibilitychange', again)
   }, [])
 
   const config = useMemo(() => ({ ...DEFAULT_NEW_TAB, ...settings?.newTab }), [settings])

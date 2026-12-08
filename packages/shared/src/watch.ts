@@ -71,8 +71,9 @@ export function watchNumber(text: string): number | null {
     const after = digits.length - decimalAt - 1
     const both = lastComma >= 0 && lastDot >= 0
     const repeated = digits.split(digits[decimalAt]!).length > 2
-    // "1,299" and "1.299.000" are thousands; "12,5" and "1,299.50" end in a decimal part.
-    const isDecimal = both || (!repeated && after !== 3)
+    // "1,299" and "1.299.000" are thousands; "12,5" and "1,299.50" end in a decimal part. Nobody
+    // groups thousands after a lone 0, so "0.125" and "0,125" are decimals too.
+    const isDecimal = both || (!repeated && after !== 3) || /^-?0$/.test(digits.slice(0, decimalAt))
     digits = isDecimal ? `${digits.slice(0, decimalAt).replace(/[.,]/g, '')}.${digits.slice(decimalAt + 1)}` : digits.replace(/[.,]/g, '')
   }
   const number = Number(digits)

@@ -5,6 +5,17 @@ const DAY_MS = 86_400_000
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`)
 
+/**
+ * SQLite's LIKE ignores case only for A to Z, so a search typed with other letters ("москва",
+ * "über") would miss titles that start with a capital. Such searches compare folded text instead,
+ * through this function; plain ASCII ones keep the quicker LIKE as it is.
+ */
+const FOLD = 'sc_fold'
+const fold = (value: string) => value.normalize('NFC').toLowerCase()
+const needsFold = (text: string) => /[^\x00-\x7f]/.test(text)
+/** The title as a search compares it. */
+const titleFor = (folded: boolean) => (folded ? `${FOLD}(title)` : 'title')
+
 /** Only real web pages are worth remembering. */
 export const isRecordable = (url: string) => /^https?:\/\//i.test(url)
 
@@ -26,7 +37,9 @@ export class HistoryRepo {
   private readonly upsertVisit: StatementSync
   private readonly setTitle: StatementSync
   private readonly searchQuery: StatementSync
+  private readonly searchFolded: StatementSync
   private readonly listQuery: StatementSync
+  private readonly listFolded: StatementSync
   private readonly deleteUrl: StatementSync
   private readonly deleteAll: StatementSync
   private readonly importOne: StatementSync
@@ -57,26 +70,29 @@ export class HistoryRepo {
          title = CASE WHEN excluded.title <> '' THEN excluded.title ELSE title END`
     )
     this.setTitle = db.prepare(`UPDATE history SET title = ? WHERE url = ?`)
-    this.listQuery = db.prepare(
+    db.function(FOLD, { deterministic: true }, (value) => (typeof value === 'string' ? fold(value) : value))
+    const listSql = (folded: boolean) =>
       `SELECT url, title, visit_count, last_visit FROM history
-       WHERE url LIKE :pattern ESCAPE '\\' OR title LIKE :pattern ESCAPE '\\'
+       WHERE url LIKE :pattern ESCAPE '\\' OR ${titleFor(folded)} LIKE :pattern ESCAPE '\\'
        ORDER BY last_visit DESC LIMIT :limit OFFSET :offset`
-    )
+    this.listQuery = db.prepare(listSql(false))
+    this.listFolded = db.prepare(listSql(true))
     this.deleteUrl = db.prepare(`DELETE FROM history WHERE url = ?`)
     this.deleteAll = db.prepare(`DELETE FROM history`)
     // Rank by frecency (visits decayed by age in days), boosting entries whose
     // address — ignoring scheme and "www." — starts with what was typed.
-    this.searchQuery = db.prepare(
+    const searchSql = (folded: boolean) =>
       `WITH candidates AS (
          SELECT *, CASE WHEN substr(bare, 1, 4) = 'www.' THEN substr(bare, 5) ELSE bare END AS address
          FROM (SELECT *, substr(url, instr(url, '://') + 3) AS bare FROM history)
-         WHERE url LIKE :pattern ESCAPE '\\' OR title LIKE :pattern ESCAPE '\\'
+         WHERE url LIKE :pattern ESCAPE '\\' OR ${titleFor(folded)} LIKE :pattern ESCAPE '\\'
        )
        SELECT url, title, visit_count, last_visit FROM candidates
        ORDER BY (address LIKE :prefix ESCAPE '\\') DESC,
                 visit_count / (1.0 + (:now - last_visit) / ${DAY_MS}.0) DESC
        LIMIT :limit`
-    )
+    this.searchQuery = db.prepare(searchSql(false))
+    this.searchFolded = db.prepare(searchSql(true))
   }
 
   recordVisit(url: string, title = '', now = Date.now()): void {
@@ -105,9 +121,9 @@ export class HistoryRepo {
 
   /** Entries matching any term in their title or address, optionally within dates. */
   searchTerms(terms: string[], after: number | null, before: number | null, limit = 100): HistoryEntry[] {
-    const matches = terms.map(() => `(url LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\')`).join(' OR ')
+    const matches = terms.map((term) => `(url LIKE ? ESCAPE '\\' OR ${titleFor(needsFold(term))} LIKE ? ESCAPE '\\')`).join(' OR ')
     const patterns = terms.flatMap((term) => {
-      const pattern = `%${escapeLike(term.toLowerCase())}%`
+      const pattern = `%${escapeLike(fold(term))}%`
       return [pattern, pattern]
     })
     const rows = this.db
@@ -133,7 +149,8 @@ export class HistoryRepo {
 
   /** The most visited sites, for shortcuts. */
   top(limit: number): HistoryEntry[] {
-    return (this.topQuery.all(limit) as unknown as Row[]).map(toEntry)
+    // SQLite reads a negative LIMIT as no limit at all, which would hand back the whole history.
+    return (this.topQuery.all(Math.max(0, limit)) as unknown as Row[]).map(toEntry)
   }
 
   /** Brings in visits merged from other devices. */
@@ -149,8 +166,9 @@ export class HistoryRepo {
   }
 
   list(query: string, limit: number, offset: number): HistoryEntry[] {
-    const pattern = `%${escapeLike(query.trim().toLowerCase())}%`
-    return (this.listQuery.all({ pattern, limit, offset }) as unknown as Row[]).map(toEntry)
+    const needle = query.trim()
+    const pattern = `%${escapeLike(fold(needle))}%`
+    return ((needsFold(needle) ? this.listFolded : this.listQuery).all({ pattern, limit, offset }) as unknown as Row[]).map(toEntry)
   }
 
   delete(url: string): void {
@@ -191,9 +209,9 @@ export class HistoryRepo {
   }
 
   search(query: string, limit = 8, now = Date.now()): HistoryEntry[] {
-    const needle = escapeLike(query.trim().toLowerCase())
+    const needle = escapeLike(fold(query.trim()))
     if (!needle) return []
-    const rows = this.searchQuery.all({
+    const rows = (needsFold(needle) ? this.searchFolded : this.searchQuery).all({
       pattern: `%${needle}%`,
       prefix: `${needle}%`,
       now,

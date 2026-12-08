@@ -75,7 +75,8 @@ function NavLink({ page, current }: { page: InternalPage; current: InternalPage 
         title={title}
         aria-current={page === current ? 'page' : undefined}
         // Settings open shows its pages under it; the page picked there is the one marked, not Settings too.
-        className={cx('flex h-8 shrink-0 items-center gap-2.5 rounded-md px-2.5 transition-colors', page === current ? (page === 'settings' ? 'font-medium text-text hover:bg-surface-hover' : 'bg-surface-active font-medium text-text') : 'text-text-muted hover:bg-surface-hover hover:text-text')}
+        // The open page is in the accent, as theme.html marks it. Narrow, Settings' own pages are hidden, so it is marked itself.
+        className={cx('flex h-8 shrink-0 items-center gap-2.5 rounded-md px-2.5 transition-colors', page === current ? (page === 'settings' ? 'font-medium text-text hover:bg-surface-hover max-[720px]:bg-surface-active max-[720px]:text-link' : 'bg-surface-active font-medium text-link') : 'text-text-muted hover:bg-surface-hover hover:text-text')}
       >
         <Icon aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
         <span className="truncate max-[720px]:sr-only">{title}</span>
@@ -128,7 +129,7 @@ function SettingsSections() {
           key={id}
           href={`#${id}`}
           aria-current={id === current ? 'page' : undefined}
-          className={cx('flex h-7 items-center gap-2 rounded-md px-2 text-left text-xs transition-colors hover:bg-surface-hover hover:text-text', id === current ? 'bg-surface-active font-medium text-text' : 'text-text-muted')}
+          className={cx('flex h-7 items-center gap-2 rounded-md px-2 text-left text-xs transition-colors hover:bg-surface-hover hover:text-text', id === current ? 'bg-surface-active font-medium text-link hover:text-link' : 'text-text-muted')}
           onClick={(event) => {
             event.preventDefault()
             openSettingsGroup(id)

@@ -64,7 +64,8 @@ function Panel({
   onPick,
   flipFrom,
   autoFocus,
-  onBack
+  onBack,
+  onEnter
 }: {
   rows: MenuRow[]
   at: { x: number; y: number }
@@ -78,6 +79,8 @@ function Panel({
   flipFrom?: number
   autoFocus?: boolean
   onBack?: () => void
+  /** The pointer has come into this submenu, so the one it hangs from mustn't close it now. */
+  onEnter?: () => void
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const [spot, setSpot] = useState<{ x: number; y: number } | null>(null)
@@ -94,11 +97,14 @@ function Panel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, at.x, at.y, area.width, area.height])
 
+  // Once it's placed, not each time it's placed again: every update to the overlay brings new rows
+  // and so a new spot, and focusing the menu then would take the keys off the row they were on.
+  const placed = spot !== null
   useEffect(() => {
-    if (!spot || !autoFocus) return
+    if (!placed || !autoFocus) return
     const first = depth > 0 ? panel.current?.querySelector<HTMLElement>(ROWS) : null
     ;(first ?? panel.current)?.focus()
-  }, [spot, autoFocus, depth])
+  }, [placed, autoFocus, depth])
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
@@ -136,6 +142,8 @@ function Panel({
       event.preventDefault()
       list[(index + list.length) % list.length]?.focus()
     }
+    // The keys stay in the menu, as in the system's.
+    if (event.key === 'Tab') return event.preventDefault()
     if (event.key === 'ArrowDown') return move(at + 1)
     if (event.key === 'ArrowUp') return move(at < 0 ? -1 : at - 1)
     if (event.key === 'Home') return move(0)
@@ -172,6 +180,7 @@ function Panel({
         aria-label="Menu"
         tabIndex={-1}
         onKeyDown={keys}
+        onMouseEnter={onEnter}
         className="sc-glass-strong absolute flex flex-col overflow-y-auto rounded-lg p-1 text-text shadow-3 outline-none"
         style={{
           left: spot?.x ?? at.x,
@@ -241,6 +250,8 @@ function Panel({
           setOpen={setOpen}
           onPick={onPick}
           autoFocus={focusChild}
+          // Crossing a row on the way down to the submenu set it to close; reaching it keeps it.
+          onEnter={() => clearTimeout(timer.current)}
           onBack={() => {
             const from = panel.current?.querySelector<HTMLElement>(`[data-id="${openId}"]`)
             closeSub()

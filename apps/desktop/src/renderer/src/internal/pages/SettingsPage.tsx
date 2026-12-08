@@ -34,6 +34,7 @@ import {
   type WebApp
 } from '@scbrowser/shared'
 import { drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
+import { PageHeader } from '../PageHeader'
 import { api, applyPerformance, applyTint } from '../api'
 import { ConfirmButton } from '../ConfirmButton'
 import { VPN_INSTALLED_EVENT } from '../VpnInstall'
@@ -229,7 +230,19 @@ export function SettingsPage() {
   // Searching, or listing what's changed, shows matches from every page at once.
   const filtering = words.length > 0 || changedOnly
 
-  useEffect(() => void api().invoke('settings:get').then(setSettings), [])
+  useEffect(() => {
+    const load = () => void api().invoke('settings:get').then(setSettings)
+    load()
+    // Settings change elsewhere too (the command palette, another settings tab). Read them again on
+    // coming back, or a list such as the toolbar's buttons is saved from this page's old copy.
+    const again = () => document.visibilityState === 'visible' && load()
+    document.addEventListener('visibilitychange', again)
+    addEventListener('focus', again)
+    return () => {
+      document.removeEventListener('visibilitychange', again)
+      removeEventListener('focus', again)
+    }
+  }, [])
   // #privacy/clear-data and the like: the page opens at that part, which flashes so the eye lands on it.
   const loaded = settings !== null
   useEffect(() => {
@@ -305,34 +318,30 @@ export function SettingsPage() {
   const shown = SETTINGS_GROUPS.find(({ id }) => id === group)!
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex gap-2">
-        <div className="min-w-0 flex-1">
-          <SearchBox query={query} setQuery={setQuery} />
-        </div>
-        <Button aria-pressed={changedOnly} className={changedOnly ? 'h-9 shrink-0 border border-border-strong bg-surface-active text-text shadow-none' : 'h-9 shrink-0'} onClick={() => setChangedOnly(!changedOnly)}>
-          Changed only
-        </Button>
-        {/* The sidebar shows only icons in a narrow window, without the pages of Settings. */}
-        <Select aria-label="Settings page" className="h-9 shrink-0 min-[721px]:hidden" value={group} onChange={(e) => openSettingsGroup(e.target.value as SettingsGroupId)}>
-          {SETTINGS_GROUPS.map(({ id, title }) => (
-            <option key={id} value={id}>
-              {title}
-            </option>
-          ))}
-        </Select>
-      </div>
-      {/* Settings, then the page: one heading that says where you are, and a line on what's here. */}
-      <header className="-mb-2 flex flex-col gap-1">
-        <h1 className="text-sm text-text-muted">Settings</h1>
-        {filtering ? (
-          <p className="text-sm text-text-muted">{changedOnly && words.length === 0 ? 'Every setting you’ve changed, from all the pages.' : 'Matches from every page.'}</p>
-        ) : (
-          <>
-            <h2 className="text-display leading-[1.15] font-semibold tracking-[-0.025em]">{shown.title}</h2>
-            <p className="text-sm text-text-muted">{shown.description}</p>
-          </>
-        )}
-      </header>
+      {/* Settings, then the page: where you are, its name, a line on what's here, and the search to the right. */}
+      <PageHeader
+        section="Settings"
+        title={filtering ? (changedOnly && words.length === 0 ? 'Changed settings' : 'Search results') : shown.title}
+        summary={filtering ? (changedOnly && words.length === 0 ? 'Every setting you’ve changed, from all the pages.' : 'Matches from every page.') : shown.description}
+        actions={
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="w-64 max-[720px]:w-full">
+              <SearchBox query={query} setQuery={setQuery} />
+            </div>
+            <Button aria-pressed={changedOnly} className={changedOnly ? 'h-9 shrink-0 border border-border-strong bg-surface-active text-text shadow-none' : 'h-9 shrink-0'} onClick={() => setChangedOnly(!changedOnly)}>
+              Changed only
+            </Button>
+            {/* The sidebar shows only icons in a narrow window, without the pages of Settings. */}
+            <Select aria-label="Settings page" className="h-9 shrink-0 min-[721px]:hidden" value={group} onChange={(e) => openSettingsGroup(e.target.value as SettingsGroupId)}>
+              {SETTINGS_GROUPS.map(({ id, title }) => (
+                <option key={id} value={id}>
+                  {title}
+                </option>
+              ))}
+            </Select>
+          </div>
+        }
+      />
       <SearchProvider words={words} values={{ values: settings, changedOnly, reset }}>
         <div ref={results} data-settings-searching={filtering ? '' : undefined} className="flex flex-col gap-10">
           {changedOnly && words.length === 0 && settings && <ChangedLately values={settings} reset={reset} />}

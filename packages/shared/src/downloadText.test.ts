@@ -9,6 +9,11 @@ describe('how a download reads', () => {
     expect(shortBytes(250 * 1024 * 1024)).toBe('250 MB')
   })
 
+  it('gives a slow or stalling speed in whole bytes', () => {
+    expect(shortBytes(332.8)).toBe('333 B')
+    expect(downloadLine({ state: 'progressing', receivedBytes: 1024, totalBytes: 4096, speed: 91.3952 })).toBe('1.0 KB of 4.0 KB · 91 B/s · 34 s left')
+  })
+
   it('says how far, how fast and how long while it runs, and how it ended after', () => {
     expect(downloadLine({ state: 'progressing', receivedBytes: 1024 * 1024, totalBytes: 4 * 1024 * 1024, speed: 512 * 1024 })).toBe('1.0 MB of 4.0 MB · 512 KB/s · 6 s left')
     expect(downloadLine({ state: 'progressing', receivedBytes: 2048, totalBytes: 0 })).toBe('2.0 KB')

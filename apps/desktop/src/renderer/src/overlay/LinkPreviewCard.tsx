@@ -34,16 +34,18 @@ export function LinkPreviewCard({ preview, origin }: { preview: LinkPreviewState
         style={{ left: backdrop.x - origin.x, top: backdrop.y - origin.y, width: backdrop.width, height: backdrop.height }}
         onMouseDown={() => act('close')}
       />
+      {/* Only the header is filled: below it is the page's own view, and while a menu is open this is
+          drawn over that view, which has to show through. */}
       <div
         role="dialog"
         aria-label={`Preview of ${siteLabel(preview.url)}`}
-        className="absolute flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-3"
+        className="absolute flex flex-col overflow-hidden rounded-lg border border-border shadow-3"
         style={{ left: card.x - origin.x - 1, top: card.y - origin.y - 1, width: card.width + 2, height: card.height + 2 }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') act('close')
         }}
       >
-        <header className="flex shrink-0 items-center gap-2 border-b border-border pr-1.5 pl-3" style={{ height: LINK_PREVIEW.header }}>
+        <header className="flex shrink-0 items-center gap-2 border-b border-border bg-surface pr-1.5 pl-3" style={{ height: LINK_PREVIEW.header }}>
           {preview.loading ? (
             <Spinner label="Loading" className="size-3.5" />
           ) : (

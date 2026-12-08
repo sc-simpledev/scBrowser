@@ -4,6 +4,7 @@ import { cx, IconButton } from '@scbrowser/ui'
 import { isCodeChat, type ChatSummary } from '@scbrowser/shared'
 import { api } from '../api'
 import { NewRow } from '../pages/AssistantParts'
+import { isComposing } from '../../shared/composing'
 
 const folderName = (path: string | undefined) => (path ? (path.split(/[\\/]/).filter(Boolean).at(-1) ?? path) : 'No folder')
 
@@ -59,7 +60,7 @@ function SessionRow({ chat, current, running, waiting, onFlag, onDelete }: { cha
             if (next !== (chat.name ?? chat.title)) onFlag({ name: next || null })
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur()
+            if (e.key === 'Enter' && !isComposing(e)) e.currentTarget.blur()
             if (e.key === 'Escape') {
               e.currentTarget.value = chat.name ?? chat.title
               e.currentTarget.blur()

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Button, IconButton, Input, Notice, Select, Switch } from '@scbrowser/ui'
 import { HOSTED_PROVIDER_ID, MAX_MEMORY_CHARS, SKILL_GALLERY, type MemoryNote, isInsecureEndpoint, PROVIDER_PRESETS, type AiState, type ProviderProtocol, type Skill } from '@scbrowser/shared'
 import { api } from '../api'
+import { Card } from '../Card'
 
 const CUSTOM = 'custom'
 const numberFormat = new Intl.NumberFormat()
@@ -40,13 +41,7 @@ function MemoryEditor() {
     setDraft('')
   }
   return (
-    <section aria-label="Memory" className="flex flex-col gap-1.5">
-      {/* The title above its box, as Settings has them. */}
-      <div className="min-w-0 px-1">
-        <h2 className="text-sm font-medium">Memory</h2>
-        <p className="text-xs text-text-faint">Notes the assistant is told with every message. Type /remember in the assistant to add one. It never keeps anything without your click.</p>
-      </div>
-      <div className="flex flex-col gap-3 rounded-lg p-3 shadow-1">
+    <Card title="Memory" description="Notes the assistant is told with every message. Type /remember in the assistant to add one. It never keeps anything without your click." bodyClassName="flex flex-col gap-3">
       {/* The switch sits in its box, like every other setting, rather than beside the heading. */}
       <label className="flex items-center justify-between gap-4 text-sm">
         <span className="min-w-0">
@@ -102,8 +97,7 @@ function MemoryEditor() {
           ))}
         </ul>
       )}
-      </div>
-    </section>
+    </Card>
   )
 }
 
@@ -147,9 +141,7 @@ function AddProvider({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
-    <section aria-label="Add a provider" className="flex flex-col gap-1.5">
-      <h2 className="px-1 text-sm font-medium">Add a provider</h2>
-      <div className="flex flex-col gap-3 rounded-lg p-3 shadow-1">
+    <Card title="Add a provider" description="Any OpenAI- or Anthropic-compatible service, or one on this computer." bodyClassName="flex flex-col gap-3">
       {/* A form, so Enter in any field adds the provider. */}
       <form
         className="contents"
@@ -219,8 +211,7 @@ function AddProvider({ onSaved }: { onSaved: () => void }) {
         </Button>
       </div>
       </form>
-      </div>
-    </section>
+    </Card>
   )
 }
 
@@ -244,7 +235,7 @@ function ProviderRow({ provider, state, onChange }: { provider: AiState['provide
   const options = selected && !models.includes(selected) ? [selected, ...models] : models
 
   return (
-    <li className="flex flex-col gap-2 border-b border-border p-3 last:border-b-0">
+    <li className="flex flex-col gap-2 px-5 py-3.5">
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium">{provider.name}</div>
@@ -315,18 +306,15 @@ function ProviderRow({ provider, state, onChange }: { provider: AiState['provide
 
 function HostedCard({ onChange }: { onChange: () => void }) {
   return (
-    <section aria-label="scTerra AI" className="flex items-center justify-between gap-4 rounded-lg p-3 shadow-1">
-      <div className="min-w-0">
-        <div className="font-medium">scTerra AI</div>
-        <div className="text-xs text-text-faint">
-          No key needed, with daily limits. Messages and pages you share go to our server and its AI provider, and we
-          don't store them.
-        </div>
-      </div>
-      <Button variant="primary" className="shrink-0" onClick={() => void api().invoke('ai:enable-hosted').then(onChange)}>
-        Use scTerra AI
-      </Button>
-    </section>
+    <Card
+      title="scTerra AI"
+      description="No key needed, with daily limits. Messages and pages you share go to our server and its AI provider, and we don't store them."
+      actions={
+        <Button variant="primary" className="mt-1 mr-1.5" onClick={() => void api().invoke('ai:enable-hosted').then(onChange)}>
+          Use scTerra AI
+        </Button>
+      }
+    />
   )
 }
 
@@ -372,30 +360,30 @@ function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: () => v
   }
 
   return (
-    <section aria-label="Skills" className="flex flex-col gap-1.5">
-      <div className="flex items-end justify-between gap-2 px-1">
-        <div className="min-w-0">
-          <h2 className="text-sm font-medium">Skills</h2>
-          <p className="text-xs text-text-faint">Saved prompts. Type / in the assistant to run one.</p>
-        </div>
-        {!adding && (
-          <div className="flex shrink-0 items-center gap-1">
-            <Button variant="ghost" aria-pressed={browsing} onClick={() => setBrowsing(!browsing)}>
+    <Card
+      title="Skills"
+      description="Saved prompts. Type / in the assistant to run one."
+      flush
+      actions={
+        !adding && (
+          <>
+            <Button size="sm" variant="ghost" aria-pressed={browsing} onClick={() => setBrowsing(!browsing)}>
               <LayoutGrid aria-hidden size={14} strokeWidth={1.75} />
               Gallery
             </Button>
-            <Button variant="ghost" onClick={() => setAdding(true)}>
+            <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
               <Plus aria-hidden size={14} strokeWidth={1.75} />
               New skill
             </Button>
-          </div>
-        )}
-      </div>
-      {skills.length === 0 && !browsing && !adding && <p className="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-text-faint">No skills yet. Add one of your own, or pick some from the gallery.</p>}
+          </>
+        )
+      }
+    >
+      {skills.length === 0 && !browsing && !adding && <p className="px-5 py-4 text-xs text-text-faint">No skills yet. Add one of your own, or pick some from the gallery.</p>}
       {skills.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border rounded-lg shadow-1">
+        <ul className="flex flex-col divide-y divide-border">
           {skills.map((skill) => (
-            <li key={skill.id} className="group flex min-h-12 items-center gap-2 px-3 py-2 first:rounded-t-lg last:rounded-b-lg hover:bg-surface-hover">
+            <li key={skill.id} className="group flex min-h-12 items-center gap-2 px-5 py-2 hover:bg-surface-hover">
               <div className="min-w-0 flex-1">
                 <div className="truncate">{skill.name}</div>
                 <div className="truncate text-xs text-text-faint">{skill.prompt}</div>
@@ -408,14 +396,14 @@ function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: () => v
         </ul>
       )}
       {browsing && !adding && (
-        <div className="flex flex-col gap-1.5 rounded-lg p-3 shadow-1">
-          <p className="text-xs font-medium text-text-faint">Add from the gallery</p>
+        <div className="flex flex-col gap-2 px-5 py-4">
+          <p className="text-xs font-medium text-text-muted">Add from the gallery</p>
           <SkillGallery skills={skills} onAdd={(skill) => save([...skills, { id: crypto.randomUUID(), name: skill.name, prompt: skill.prompt }])} />
         </div>
       )}
       {adding && (
         <form
-          className="flex flex-col gap-2 rounded-lg p-3 shadow-1"
+          className="flex flex-col gap-2 px-5 py-4"
           onSubmit={(e) => {
             e.preventDefault()
             if (!name.trim() || !prompt.trim()) return
@@ -435,7 +423,7 @@ function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: () => v
           </div>
         </form>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -454,11 +442,13 @@ export function AiPage() {
       )}
       {state.hostedAvailable && !state.providers.some((p) => p.id === HOSTED_PROVIDER_ID) && <HostedCard onChange={load} />}
       {state.providers.length > 0 && (
-        <ul aria-label="Providers" className="flex flex-col rounded-lg shadow-1">
-          {state.providers.map((provider) => (
-            <ProviderRow key={provider.id} provider={provider} state={state} onChange={load} />
-          ))}
-        </ul>
+        <Card title="Providers" description="Where the assistant’s models come from. Pick a model for chat from one of them." flush>
+          <ul aria-label="Providers" className="flex flex-col divide-y divide-border">
+            {state.providers.map((provider) => (
+              <ProviderRow key={provider.id} provider={provider} state={state} onChange={load} />
+            ))}
+          </ul>
+        </Card>
       )}
       {state.providers.length === 0 ? (
         <AddProvider onSaved={load} />
@@ -476,19 +466,18 @@ export function AiPage() {
       <SkillsEditor skills={state.skills} onChange={load} />
       <MemoryEditor />
       {state.disabledHosts.length > 0 && (
-        <section aria-label="Sites with AI off" className="flex flex-col gap-1">
-          <h2 className="text-xs font-medium text-text-muted">AI is off for these sites</h2>
-          <ul>
+        <Card title="AI is off for these sites" label="Sites with AI off" description="The assistant can’t read these pages until you allow them again." flush>
+          <ul className="flex flex-col divide-y divide-border">
             {state.disabledHosts.map((host) => (
-              <li key={host} className="flex h-9 items-center justify-between rounded-md px-2 hover:bg-surface-hover">
-                {host}
-                <Button variant="ghost" onClick={() => void api().invoke('ai:set-site', host, false).then(load)}>
+              <li key={host} className="flex min-h-11 items-center justify-between gap-2 px-5 py-1.5 last:rounded-b-[inherit] hover:bg-surface-hover">
+                <span className="min-w-0 truncate">{host}</span>
+                <Button size="sm" variant="ghost" onClick={() => void api().invoke('ai:set-site', host, false).then(load)}>
                   Allow
                 </Button>
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
     </>
   )

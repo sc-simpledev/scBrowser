@@ -268,6 +268,11 @@ export interface ChromeEvents {
   /** A button on the address bar's answer card. */
   'omnibox:answer-action': 'close' | 'continue' | 'stop'
   'overlay:clear-tooltip': void
+  /**
+   * One of scTerra's own menus opened over the window, or closed. It takes the keys, so this view
+   * sees a blur that isn't the person moving on to the page: what hides on blur should stay for it.
+   */
+  'ui:menu-open': boolean
 }
 
 /** Commands the overlay view sends to the main process. */
@@ -495,7 +500,8 @@ export const EVENT_CHANNELS = [
   'study:changed',
   'study:sound',
   'omnibox:answer-action',
-  'overlay:clear-tooltip'
+  'overlay:clear-tooltip',
+  'ui:menu-open'
 ] as const satisfies readonly EventChannel[]
 
 export const OVERLAY_COMMAND_CHANNELS = ['overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]

@@ -1,5 +1,6 @@
 import { BrowserWindow, WebContentsView, type BaseWindow, type Input, type Session, type WebContents } from 'electron'
 import type { PageRect } from '@scbrowser/shared'
+import { menuOpenIn } from './themedMenus'
 
 /** Chrome's own limits for an extension's popup. */
 const FIT = { minWidth: 200, maxWidth: 800, minHeight: 80, maxHeight: 600, width: 320, height: 420 }
@@ -137,6 +138,9 @@ export class ExtensionPopover {
   private maybeClose(view: WebContentsView): void {
     if (this.view !== view || view.webContents.isDevToolsOpened()) return
     if (!BrowserWindow.getAllWindows().some((window) => window.isFocused())) return
+    // A right-click menu drawn by scTerra takes the keys from the page it was opened on; the
+    // popup is still in use, and its Copy and Paste act on it once the menu hands focus back.
+    if (this.request && menuOpenIn(this.request.window)) return
     this.close()
   }
 

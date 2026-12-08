@@ -4,6 +4,7 @@ import { Button, cx, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from
 import type { AiState, ChatSummary, ProjectSummary } from '@scbrowser/shared'
 import { Thinking } from '../../shared/ReplyContent'
 import { api } from '../api'
+import { isComposing } from '../../shared/composing'
 
 export type View = 'chat' | 'code'
 
@@ -175,7 +176,7 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onDelete,
             if (next !== shown) flag({ name: next || null })
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur()
+            if (e.key === 'Enter' && !isComposing(e)) e.currentTarget.blur()
             if (e.key === 'Escape') {
               e.currentTarget.value = shown
               e.currentTarget.blur()

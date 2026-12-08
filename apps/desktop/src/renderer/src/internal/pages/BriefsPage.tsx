@@ -29,11 +29,13 @@ import {
   type BriefState
 } from '@scbrowser/shared'
 import { api } from '../api'
+import { Card } from '../Card'
 import { PageHeader } from '../PageHeader'
 import { EmptyState } from '../EmptyState'
 import { CopyReply, ReplyMarkdown, type OpenSource } from '../../shared/ReplyContent'
 import { useSpeak } from '../../shared/speak'
 import { siteLabel } from '../../shared/urls'
+import { isComposing } from '../../shared/composing'
 
 const openLink = (href: string) => void api().invoke('browser:open', href)
 const openSource: OpenSource = (source, target) => void api().invoke('ai:open-source', { tabId: source.tabId, url: source.url }, target)
@@ -106,7 +108,7 @@ function BriefForm({ initial, editing, onSave, onCancel }: { initial: BriefInput
   return (
     <form
       aria-label={editing ? 'Change brief' : 'New brief'}
-      className="flex flex-col gap-4 rounded-lg bg-surface p-4 shadow-1"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface px-5 py-4"
       onSubmit={(event) => {
         event.preventDefault()
         if (!ready || busy) return
@@ -145,7 +147,7 @@ function BriefForm({ initial, editing, onSave, onCancel }: { initial: BriefInput
           value={input.topic}
           onChange={(e) => set({ topic: e.target.value })}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !isComposing(e)) {
               e.preventDefault()
               e.currentTarget.form?.requestSubmit()
             }
@@ -237,7 +239,7 @@ function ScheduleCard({ schedule, running, onEdit, update, onStarted }: { schedu
   const source = schedule.source ?? 'web'
   const detail = [scheduleLabel(schedule), LENGTH_LABELS[schedule.length], ...(source !== 'web' ? [`From ${SOURCE_LABELS[source].replace(/^My /, 'your ')}`] : []), ...(schedule.sites?.length ? [`Always ${schedule.sites.join(', ')}`] : []), ...(schedule.onlyNew ? ["Only what's new"] : [])]
   return (
-    <li className="flex min-w-0 flex-col gap-3 rounded-lg bg-surface p-3.5 shadow-1">
+    <li className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-3.5">
       <div className={cx('flex items-start gap-3', schedule.paused && 'opacity-60')}>
         <Monogram name={schedule.title} size="sm" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -521,8 +523,8 @@ function IssueCard({ issue, open, onToggle, onDelete, canFollow, onFollow, icons
   // Briefs already read fold to their title line, so today's unread ones stand out.
   const folded = !open && !issue.unseen
   return (
-    <article id={issue.id} aria-label={issue.title} data-read={folded || undefined} className={cx('flex scroll-mt-6 flex-col rounded-lg bg-surface transition-shadow', open ? 'shadow-2' : 'shadow-1 hover:shadow-2')}>
-      <button type="button" aria-expanded={open} onClick={onToggle} className={cx('flex gap-3.5 rounded-lg text-left', folded ? 'items-center px-4 py-2.5' : 'items-start p-4')}>
+    <article id={issue.id} aria-label={issue.title} data-read={folded || undefined} className={cx('flex scroll-mt-6 flex-col rounded-lg border bg-surface transition-colors', open ? 'border-border-strong' : 'border-border hover:border-border-strong')}>
+      <button type="button" aria-expanded={open} onClick={onToggle} className={cx('flex gap-3.5 rounded-lg text-left', folded ? 'items-center px-5 py-2.5' : 'items-start px-5 py-4')}>
         <Monogram name={issue.title} size={folded ? 'sm' : 'md'} />
         <div className={cx('flex min-w-0 flex-1', folded ? 'items-baseline gap-2.5' : 'flex-col gap-0.5')}>
           <div className="flex min-w-0 items-center gap-2">
@@ -634,25 +636,23 @@ function Edition({ issues, onOpen }: { issues: BriefIssue[]; onOpen: (id: string
   const unseen = issues.filter((issue) => issue.unseen)
   const queue = unseen.length > 0 ? unseen : issues
   return (
-    <section aria-label="Today's edition" className="flex flex-col gap-3 rounded-lg bg-surface p-4 shadow-1">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex flex-col">
-          <h2 className="text-sm font-semibold">Today's edition</h2>
-          <span className="text-xs text-text-faint">
-            {issues.length} briefs · about {minutes} min to read
-          </span>
-        </div>
-        <Button aria-pressed={speech.speaking} onClick={() => speech.toggle(queue.map((issue, index) => `${index === 0 ? '' : 'Next. '}${issue.title}. ${speechText(issue.text)}`).join(' '))}>
+    <Card
+      title="Today's edition"
+      description={`${issues.length} briefs · about ${minutes} min to read`}
+      bodyClassName="flex flex-col gap-3"
+      actions={
+        <Button size="sm" aria-pressed={speech.speaking} onClick={() => speech.toggle(queue.map((issue, index) => `${index === 0 ? '' : 'Next. '}${issue.title}. ${speechText(issue.text)}`).join(' '))}>
           {speech.speaking ? <Square aria-hidden size={11} strokeWidth={2} /> : <Headphones aria-hidden size={13} strokeWidth={1.75} />}
           {speech.speaking ? 'Stop' : unseen.length > 0 && unseen.length < issues.length ? `Listen to the ${unseen.length} new` : 'Listen to all'}
         </Button>
-      </div>
+      }
+    >
       {speech.problem && (
         <p role="alert" className="text-xs text-danger">
           {speech.problem}
         </p>
       )}
-      <ol className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-border pt-3 max-[640px]:grid-cols-1">
+      <ol className="grid grid-cols-2 gap-x-6 gap-y-4 max-[640px]:grid-cols-1">
         {issues.map((issue) => (
           <li key={issue.id} className="min-w-0">
             <button type="button" className="group flex w-full min-w-0 flex-col gap-0.5 text-left" onClick={() => onOpen(issue.id)}>
@@ -666,7 +666,7 @@ function Edition({ issues, onOpen }: { issues: BriefIssue[]; onOpen: (id: string
           </li>
         ))}
       </ol>
-    </section>
+    </Card>
   )
 }
 
@@ -876,32 +876,29 @@ export function BriefsPage() {
       )}
 
       {/* As Settings' rows are: one card, a hairline between each. */}
-      <section aria-label="Brief options" className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold">Options</h2>
-        <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
-        <label className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+      <Card title="Options" label="Brief options" flush>
+        <label className="flex min-h-13 items-center justify-between gap-6 px-5 py-2.5">
           <span className="flex flex-col">
             <span>Open new briefs when scTerra starts</span>
-            <span className="text-xs text-text-faint">The first time you open scTerra after a brief is written, it opens in a tab.</span>
+            <span className="text-xs text-text-muted">The first time you open scTerra after a brief is written, it opens in a tab.</span>
           </span>
           <Switch label="Open new briefs when scTerra starts" checked={state.prefs.openOnStart} onChange={(openOnStart) => void update(api().invoke('briefs:prefs', { openOnStart }))} />
         </label>
-        <label className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+        <label className="flex min-h-13 items-center justify-between gap-6 px-5 py-2.5">
           <span className="flex flex-col">
             <span>Notify me when a brief is ready</span>
-            <span className="text-xs text-text-faint">A system notification while scTerra is open.</span>
+            <span className="text-xs text-text-muted">A system notification while scTerra is open.</span>
           </span>
           <Switch label="Notify me when a brief is ready" checked={state.prefs.notify} onChange={(notify) => void update(api().invoke('briefs:prefs', { notify }))} />
         </label>
-        <label className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+        <label className="flex min-h-13 items-center justify-between gap-6 px-5 py-2.5">
           <span className="flex flex-col">
             <span>Keep my questions</span>
-            <span className="text-xs text-text-faint">Follow-up questions and their answers stay with each brief, on this computer. Turning this off forgets them.</span>
+            <span className="text-xs text-text-muted">Follow-up questions and their answers stay with each brief, on this computer. Turning this off forgets them.</span>
           </span>
           <Switch label="Keep my questions" checked={state.prefs.keepQuestions} onChange={(keepQuestions) => void update(api().invoke('briefs:prefs', { keepQuestions }))} />
         </label>
-        </div>
-      </section>
+      </Card>
     </>
   )
 }

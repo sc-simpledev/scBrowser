@@ -125,6 +125,10 @@ export function Omnibox() {
   const privacyOffHosts = useApp((s) => s.privacyOffHosts)
   const boxRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  /** The window lost the keys, not the box: to one of scTerra's menus, or to another app. */
+  const windowBlurred = useRef(false)
+  /** The keys came back to the window with the box still focused: a press in it selects it all, as focusing it does. */
+  const selectOnPress = useRef(false)
   const [focused, setFocused] = useState(false)
   const [draft, setDraft] = useState<string | null>(null)
   const [selectedIndex, setSelectedIndex] = useState(0)
@@ -378,6 +382,7 @@ export function Omnibox() {
   useEffect(() => () => setPopup(null), [setPopup])
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    selectOnPress.current = false
     // Enter that picks a word in an input method mustn't go anywhere with half of it.
     if (isComposing(e)) return
     const row = open ? suggestions[selected] : undefined
@@ -452,6 +457,10 @@ export function Omnibox() {
         focused ? 'bg-surface shadow-[0_0_0_1px_var(--sc-accent)]' : 'bg-surface shadow-1 hover:shadow-[0_0_0_1px_var(--sc-border-strong)]'
       )}
       onMouseDown={(e) => {
+        if (selectOnPress.current) {
+          selectOnPress.current = false
+          inputRef.current?.select()
+        }
         if (e.target !== inputRef.current) {
           e.preventDefault()
           inputRef.current?.focus()
@@ -504,9 +513,16 @@ export function Omnibox() {
           onFocus={(e) => {
             hideAddressTip()
             setFocused(true)
-            e.currentTarget.select()
+            // Only the window getting the keys back, from a menu (whose Copy or Paste is about to act on
+            // what's selected) or another app, keeps the selection, as other browsers do. A click that
+            // brought them back still selects it all, in the box's onMouseDown; Ctrl L always does.
+            if (windowBlurred.current) selectOnPress.current = true
+            else e.currentTarget.select()
+            windowBlurred.current = false
           }}
           onBlur={() => {
+            windowBlurred.current = !document.hasFocus()
+            selectOnPress.current = false
             setFocused(false)
             // An empty scope left behind goes away, once a click on one of its rows has had time to arrive.
             if (scope && !draft) setTimeout(() => document.activeElement !== inputRef.current && reset(), 400)

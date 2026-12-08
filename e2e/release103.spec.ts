@@ -354,7 +354,7 @@ test('Settings has a page for site permissions and one for extensions, each sayi
   h = await launch()
   await go(h, 'sc://settings/#sites')
   const page = await h.page('sc://settings')
-  await expect(page.getByRole('heading', { name: 'Site permissions', level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Site permissions', level: 1 })).toBeVisible()
   await expect(page.getByText('What sites may do')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Pop-ups' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Protection' })).toHaveCount(0)
@@ -363,7 +363,7 @@ test('Settings has a page for site permissions and one for extensions, each sayi
   await expect(page.getByRole('region', { name: 'Extensions' })).toBeVisible()
   // sc://settings on its own opens General.
   await go(h, 'sc://settings')
-  await expect(page.getByRole('heading', { name: 'General', level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'General', level: 1 })).toBeVisible()
 })
 
 test('bookmarks can be searched, with each match’s folder shown', async () => {

@@ -25,22 +25,36 @@ const HIDE_DELAY_MS = 350
 function useAutoHide(enabled: boolean): { shown: boolean; reveal: () => void; leave: () => void; stay: () => void } {
   const [shown, setShown] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** One of scTerra's menus is open, such as a tab's: it takes the keys and the pointer, and the sidebar stays under it. */
+  const menuOpen = useRef(false)
   const clear = () => {
     if (timer.current) clearTimeout(timer.current)
     timer.current = null
+  }
+  const leave = () => {
+    clear()
+    timer.current = setTimeout(() => !menuOpen.current && setShown(false), HIDE_DELAY_MS)
   }
   useEffect(() => {
     if (!enabled) setShown(false)
     // A click in the page takes focus from the browser's own view.
     const hide = () => {
+      if (menuOpen.current) return
       clear()
       setShown(false)
     }
     window.addEventListener('blur', hide)
+    const offMenu = window.scb.on('ui:menu-open', (open) => {
+      menuOpen.current = open
+      // Closed, it goes as if the pointer had just left, unless the pointer comes back to it.
+      if (!open) leave()
+    })
     return () => {
       window.removeEventListener('blur', hide)
+      offMenu()
       clear()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled])
   return {
     shown: enabled ? shown : true,
@@ -48,10 +62,7 @@ function useAutoHide(enabled: boolean): { shown: boolean; reveal: () => void; le
       clear()
       setShown(true)
     },
-    leave: () => {
-      clear()
-      timer.current = setTimeout(() => setShown(false), HIDE_DELAY_MS)
-    },
+    leave,
     stay: clear
   }
 }

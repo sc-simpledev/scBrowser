@@ -1,8 +1,25 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('electron', () => ({ BaseWindow: class {}, Menu: class {}, WebContentsView: class {}, screen: {}, webContents: {} }))
+/** The page with the keys, as Electron would report it, and the system's own popup. */
+const system = vi.hoisted(() => ({ focused: null as unknown, focusedWindow: null as unknown, nativePopup: (() => undefined) as (...args: unknown[]) => unknown }))
 
-const { acceleratorLabel, menuLabel, menuRows } = await import('./themedMenus')
+vi.mock('electron', () => {
+  class Menu {
+    popup(...args: unknown[]) {
+      return system.nativePopup(...args)
+    }
+  }
+  return {
+    BaseWindow: { getFocusedWindow: () => system.focusedWindow },
+    Menu,
+    WebContentsView: class {},
+    screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
+    webContents: { getFocusedWebContents: () => system.focused }
+  }
+})
+
+const { acceleratorLabel, menuLabel, menuRows, setMenuHost, useThemedMenus } = await import('./themedMenus')
+const { Menu } = await import('electron')
 
 type Fake = Record<string, unknown>
 const item = (fields: Fake): Fake => ({ type: 'normal', label: '', enabled: true, visible: true, checked: false, sublabel: '', ...fields })
@@ -44,5 +61,102 @@ describe('menus drawn by scTerra', () => {
     const inner = rows[4]!.rows![0]!
     expect(inner.label).toBe('Inner')
     expect((items.get(inner.id) as unknown as Fake).click).toBe(run)
+  })
+})
+
+describe('Menu.popup, drawn by scTerra', () => {
+  /** A page that can take the keys, noting when it does. */
+  const page = (name: string) => {
+    const contents = { name, isDestroyed: () => false, focus: vi.fn(() => (system.focused = contents)) }
+    return contents
+  }
+  /** The window's overlay as the patched popup sees it: it takes the keys while a menu is open. */
+  function makeHost() {
+    const overlay = page('overlay')
+    let pick: ((id: number | null) => void) | null = null
+    const host = {
+      opened: [] as { x: number; y: number; rows: unknown[] }[],
+      get menuOpen() {
+        return pick !== null
+      },
+      openMenu(menu: { x: number; y: number; rows: unknown[] }, onPick: (id: number | null) => void) {
+        host.closeMenu()
+        host.opened.push(menu)
+        pick = onPick
+        overlay.focus()
+      },
+      closeMenu(id: number | null = null) {
+        const done = pick
+        pick = null
+        done?.(id)
+      },
+      pick: (id: number | null) => host.closeMenu(id)
+    }
+    return host
+  }
+  const window = { isDestroyed: () => false, getContentBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }) }
+  const platform = process.platform
+  Object.defineProperty(process, 'platform', { value: 'linux' })
+  let themed = true
+  system.nativePopup = vi.fn()
+  useThemedMenus(() => themed)
+  Object.defineProperty(process, 'platform', { value: platform })
+
+  const build = (items: Fake[]) => Object.assign(Object.create(Menu.prototype), { items }) as Electron.Menu
+
+  it('runs the row picked on the page that had the keys, then says the menu has closed', () => {
+    const host = makeHost()
+    setMenuHost(window as never, host)
+    const tab = page('tab')
+    system.focused = tab
+    const click = vi.fn()
+    const callback = vi.fn()
+    build([item({ label: 'Copy', click })]).popup({ window: window as never, x: 5, y: 6, callback })
+    expect(host.opened[0]).toMatchObject({ x: 5, y: 6, rows: [{ id: 0, label: 'Copy' }] })
+    expect(system.focused).not.toBe(tab)
+    host.pick(0)
+    expect(tab.focus).toHaveBeenCalled()
+    expect(click).toHaveBeenCalledWith(expect.anything(), window, tab)
+    expect(callback).toHaveBeenCalledTimes(1)
+  })
+
+  it('closed with nothing picked, or on a row that’s off, runs nothing but still says it has closed', () => {
+    const host = makeHost()
+    setMenuHost(window as never, host)
+    system.focused = page('tab')
+    const click = vi.fn()
+    const callback = vi.fn()
+    build([item({ label: 'Paste', enabled: false, click })]).popup({ window: window as never, callback })
+    host.pick(0)
+    build([item({ label: 'Paste', click })]).popup({ window: window as never, callback })
+    host.pick(null)
+    expect(click).not.toHaveBeenCalled()
+    expect(callback).toHaveBeenCalledTimes(2)
+  })
+
+  it('opened while another is up, acts on the page that had the keys before either, not on the overlay', () => {
+    const host = makeHost()
+    setMenuHost(window as never, host)
+    const tab = page('tab')
+    system.focused = tab
+    const first = vi.fn()
+    const second = vi.fn()
+    build([item({ label: 'Copy', click: first })]).popup({ window: window as never, x: 1, y: 1 })
+    build([item({ label: 'Paste', click: second })]).popup({ window: window as never, x: 2, y: 2 })
+    host.pick(0)
+    expect(first).not.toHaveBeenCalled()
+    expect(second).toHaveBeenCalledWith(expect.anything(), window, tab)
+    expect(system.focused).toBe(tab)
+  })
+
+  it('leaves it to the system with the flag on, or in a window with no overlay', () => {
+    const host = makeHost()
+    setMenuHost(window as never, host)
+    themed = false
+    build([item({ label: 'Copy' })]).popup({ window: window as never })
+    themed = true
+    build([item({ label: 'Copy' })]).popup({ window: { isDestroyed: () => false } as never })
+    expect(system.nativePopup).toHaveBeenCalledTimes(2)
+    expect(host.opened).toHaveLength(0)
   })
 })

@@ -101,10 +101,12 @@ export function OverlayApp() {
       {permission && <PermissionPopup key={permission.prompt.requestId} popup={permission} origin={origin} />}
       {passwordSuggest && <PasswordSuggest suggest={passwordSuggest} x={passwordSuggest.x - origin.x} y={passwordSuggest.y - origin.y} />}
       {passwordPrompt && <PasswordPrompt prompt={passwordPrompt} x={passwordPrompt.x - origin.x} y={passwordPrompt.y - origin.y} />}
+      {/* A border and shadow only: the popup's page is a view in the middle, which a menu open over
+          it is drawn above, so a fill here would hide it. */}
       {extensionFrame && (
         <div
           aria-hidden
-          className="absolute rounded-lg border border-border bg-surface shadow-3"
+          className="absolute rounded-lg border border-border shadow-3"
           style={{ left: extensionFrame.x - 1 - origin.x, top: extensionFrame.y - 1 - origin.y, width: extensionFrame.width + 2, height: extensionFrame.height + 2 }}
         />
       )}

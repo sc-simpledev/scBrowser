@@ -37,6 +37,14 @@ describe('watched pages', () => {
     expect(watchNumber('Sold out')).toBeNull()
   })
 
+  it('reads three decimals after a lone 0 as a fraction, not thousands', () => {
+    expect(watchNumber('$0.125 per share')).toBe(0.125)
+    expect(watchNumber('0,375 €')).toBe(0.375)
+    expect(watchNumber('Change: -0.250')).toBe(-0.25)
+    // Still thousands when there's more in front.
+    expect(watchNumber('10.125 views')).toBe(10125)
+  })
+
   it('knows when a number has passed a target', () => {
     expect(meetsTarget(99, { direction: 'below', value: 100 })).toBe(true)
     expect(meetsTarget(100, { direction: 'below', value: 100 })).toBe(false)

@@ -1,3 +1,5 @@
+import { localDay } from './briefs'
+
 /** Words someone marked on a page, kept on this computer and shown again when they come back. */
 export interface Highlight {
   id: string
@@ -38,7 +40,8 @@ export function highlightsMarkdown(highlights: Highlight[], at = Date.now()): st
     const body = marks.map((mark) => `> ${oneLine(mark.text)}${mark.note ? `\n\n${mark.note.trim()}` : ''}`).join('\n\n')
     return `## [${title}](<${url}>)\n\n${body}`
   })
-  return `# Highlights\n\nExported from scTerra on ${new Date(at).toISOString().slice(0, 10)}.\n\n${sections.join('\n\n')}\n`
+  // The person's own date, not UTC's, which is a day out for part of each day away from Greenwich.
+  return `# Highlights\n\nExported from scTerra on ${localDay(at)}.\n\n${sections.join('\n\n')}\n`
 }
 
 /** Highlights as lines for the new tab's notes: the words, then where they came from. */

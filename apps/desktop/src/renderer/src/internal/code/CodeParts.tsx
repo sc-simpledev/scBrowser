@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cx, IconButton, Spinner } from '@scbrowser/ui'
 import { CODER_MAX_TODO, CODER_MAX_TODO_CHARS, type CoderAgentRun, type CoderTodo } from '@scbrowser/shared'
 import { shortDuration } from './codeState'
+import { isComposing } from '../../shared/composing'
 
 /** The shared spinner, also offered from here for the code pages. */
 export { Spinner }
@@ -180,7 +181,7 @@ export function ChecklistItems({ items, working, className, onChange, onParallel
                 onChange={(event) => setDraft(event.target.value)}
                 onBlur={() => rename(i)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') rename(i)
+                  if (event.key === 'Enter' && !isComposing(event)) rename(i)
                   if (event.key === 'Escape') setEditing(null)
                 }}
                 className="-my-0.5 h-5 min-w-0 flex-1 rounded-sm border border-border-strong bg-surface px-1 text-xs text-text no-underline outline-none"
@@ -237,7 +238,7 @@ export function ChecklistItems({ items, working, className, onChange, onParallel
                 setAdding(false)
               }}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') add()
+                if (event.key === 'Enter' && !isComposing(event)) add()
                 if (event.key === 'Escape') {
                   setAdded('')
                   setAdding(false)

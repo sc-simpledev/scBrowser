@@ -25,6 +25,7 @@ import {
 } from '@scbrowser/shared'
 import { api } from '../api'
 import { Row, Searchable, Section } from '../settingsParts'
+import { isComposing } from '../../shared/composing'
 
 type Update = (patch: Partial<Settings>) => void
 
@@ -194,7 +195,7 @@ export function HomePageRow({ settings, update }: { settings: Settings; update: 
         onChange={(e) => setDraft(e.target.value)}
         onBlur={save}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') save()
+          if (e.key === 'Enter' && !isComposing(e)) save()
         }}
       />
     </Row>

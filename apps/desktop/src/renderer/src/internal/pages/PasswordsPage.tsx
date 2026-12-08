@@ -1,10 +1,11 @@
 import { Copy, Eye, EyeOff, Globe, KeyRound, Pencil, RefreshCw, ShieldAlert, User, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Button, cx, IconButton, Input, Select } from '@scbrowser/ui'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Button, cx, IconButton, Input, Select, Switch } from '@scbrowser/ui'
 import { EMPTY_IDENTITY, formatTotp, generatePassword, IDENTITY_FIELDS, identityName, MIN_MASTER_LENGTH, PASSWORD_LOCK_CHOICES, passwordStrength, STRENGTH_LABELS, type Identity, type LeakCheck, type PasswordEntry, type PasswordState, type PasswordSummary, type TotpCode } from '@scbrowser/shared'
 import { api } from '../api'
+import { Card } from '../Card'
 import { EmptyState } from '../EmptyState'
-import { LIST, ROW } from '../lists'
+import { CARD_LIST, CARD_ROW, LIST, ROW } from '../lists'
 import { Choice, ChoiceList } from '../../shared/ChoiceList'
 
 const cleanError = (error: Error) => error.message.replace(/^.*Error: /, '')
@@ -12,7 +13,7 @@ const random = (values: Uint32Array) => void crypto.getRandomValues(values as Ui
 const strongPassword = (length = 20, options: { symbols?: boolean; digits?: boolean } = {}) => generatePassword(random, length, options)
 const siteName = (origin: string) => origin.replace(/^https:\/\//, '')
 
-const CARD = 'flex flex-col gap-3 rounded-lg border border-border bg-surface p-4'
+const CARD = 'flex flex-col gap-3 rounded-lg border border-border bg-surface px-5 py-4'
 
 /** The first time here: with a master password, or sealed by this computer's keychain alone. */
 function CreateVault({ reload }: { reload: () => void }) {
@@ -34,7 +35,7 @@ function CreateVault({ reload }: { reload: () => void }) {
   return (
     <form aria-label="Set up passwords" onSubmit={submit} className={CARD}>
       <div>
-        <h2 className="font-semibold">Set up saved passwords</h2>
+        <h2 className="text-md font-semibold">Set up saved passwords</h2>
         <p className="text-xs text-text-muted">Choose how your logins are sealed on this computer. You can change this later.</p>
       </div>
       <ChoiceList label="How your logins are sealed">
@@ -97,7 +98,7 @@ function UnlockVault({ reload }: { reload: () => void }) {
   }
   return (
     <form aria-label="Unlock passwords" onSubmit={submit} className={CARD}>
-      <h2 className="font-semibold">Unlock your passwords</h2>
+      <h2 className="text-md font-semibold">Unlock your passwords</h2>
       <Input type="password" autoFocus aria-label="Master password" placeholder="Master password" value={master} onChange={(e) => setMaster(e.target.value)} />
       {wrong && <p role="alert" className="text-xs text-danger">That isn't the master password.</p>}
       <div className="flex items-center justify-between gap-2">
@@ -430,19 +431,16 @@ function LeakCheckCard({ count, onChecked }: { count: number; onChecked: () => v
   }
   if (count === 0) return null
   return (
-    <section aria-label="Leak check" className="flex flex-col gap-1.5">
-      <div className="flex items-end justify-between gap-3 px-1">
-        <div className="min-w-0">
-          <h2 className="text-sm font-medium text-text">Leak check</h2>
-          <p className="text-xs text-text-faint">
-            Looks your passwords up in Have I Been Pwned's list of breached passwords. Your passwords never leave this computer: only the first 5 characters of a scrambled copy of each are sent, and the match is made here.
-          </p>
-        </div>
-        <Button className="shrink-0" disabled={busy} onClick={run}>
+    <Card
+      title="Leak check"
+      description="Looks your passwords up in Have I Been Pwned's list of breached passwords. Your passwords never leave this computer: only the first 5 characters of a scrambled copy of each are sent, and the match is made here."
+      actions={
+        <Button size="sm" disabled={busy} onClick={run}>
           {busy ? 'Checking…' : status?.checkedAt ? 'Check again' : 'Check now'}
         </Button>
-      </div>
-      <div className={CARD}>
+      }
+      bodyClassName="flex flex-col gap-2"
+    >
       {status?.checkedAt && !busy && (
         <p role="status" className="flex items-center gap-1.5 text-xs">
           {status.leaked > 0 ? <ShieldAlert aria-hidden size={12} strokeWidth={1.75} className="text-danger" /> : <KeyRound aria-hidden size={12} strokeWidth={1.75} className="text-text-muted" />}
@@ -455,8 +453,7 @@ function LeakCheckCard({ count, onChecked }: { count: number; onChecked: () => v
         </p>
       )}
       {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
-      </div>
-    </section>
+    </Card>
   )
 }
 
@@ -496,15 +493,16 @@ function Details() {
   const load = useCallback(() => void api().invoke('autofill:list').then(setIdentities), [])
   useEffect(load, [load])
   return (
-    <section aria-label="Addresses and details" className="flex flex-col gap-2">
-      <div className="flex items-end justify-between gap-2 px-1">
-        <h2 className="text-sm font-medium text-text">Addresses and details</h2>
-        <Button size="sm" onClick={() => setEditing({ ...EMPTY_IDENTITY })}>Add</Button>
-      </div>
+    <Card
+      title="Addresses and details"
+      description="Filled into forms from the key button and the menu in text fields."
+      flush
+      actions={<Button size="sm" onClick={() => setEditing({ ...EMPTY_IDENTITY })}>Add</Button>}
+    >
       {editing && (
         <form
           aria-label={editing.id ? 'Edit details' : 'New details'}
-          className={CARD}
+          className="flex flex-col gap-3 px-5 py-4"
           onSubmit={(e) => {
             e.preventDefault()
             void api()
@@ -531,10 +529,10 @@ function Details() {
           </div>
         </form>
       )}
-      {identities.length === 0 && !editing && <p className="px-1 text-text-muted">Nothing yet. Add your name and address to fill in forms from the key button.</p>}
-      {identities.length > 0 && <ul className={LIST}>
+      {identities.length === 0 && !editing && <p className="px-5 py-4 text-text-muted">Nothing yet. Add your name and address to fill in forms from the key button.</p>}
+      {identities.length > 0 && <ul className={CARD_LIST}>
         {identities.map((identity) => (
-          <li key={identity.id} className={ROW}>
+          <li key={identity.id} className={CARD_ROW}>
             <div className="min-w-0 flex-1">
               <div className="truncate">{identityName(identity)}</div>
               <div className="truncate text-xs text-text-muted">{[identity.address1, identity.city, identity.email].filter(Boolean).join(', ')}</div>
@@ -548,7 +546,7 @@ function Details() {
           </li>
         ))}
       </ul>}
-    </section>
+    </Card>
   )
 }
 
@@ -615,6 +613,19 @@ function RemoveMaster({ onDone }: { onDone: () => void }) {
   )
 }
 
+/** One option, laid out as a row of Settings: its name and what it does, then its control. */
+function OptionRow({ name, hint, children }: { name: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="flex min-h-13 items-center justify-between gap-6 px-5 py-2.5">
+      <div className="min-w-0">
+        <div>{name}</div>
+        {hint && <div className="text-xs text-text-muted">{hint}</div>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
 function Options({ reload, master }: { reload: () => void; master: boolean }) {
   const [minutes, setMinutes] = useState<number | null>(null)
   const [offer, setOffer] = useState(true)
@@ -635,129 +646,114 @@ function Options({ reload, master }: { reload: () => void; master: boolean }) {
   }, [])
   if (minutes === null) return null
   return (
-    <section aria-label="Password options" className="flex flex-col gap-1.5">
-      <h2 className="px-1 text-sm font-medium text-text">Options</h2>
-      <div className={CARD}>
-      {master && <label className="flex items-center justify-between gap-3">
-        Lock after
-        <Select
-          aria-label="Lock after"
-          className="w-44"
-          value={minutes}
-          onChange={(e) => {
-            const passwordLockMinutes = Number(e.target.value)
-            setMinutes(passwordLockMinutes)
-            void api().invoke('settings:set', { passwordLockMinutes })
-          }}
-        >
-          {PASSWORD_LOCK_CHOICES.map((choice) => (
-            <option key={choice} value={choice}>
-              {choice === 0 ? 'Only when closed' : `${choice} minutes unused`}
-            </option>
-          ))}
-        </Select>
-      </label>}
-      <label className="flex items-center justify-between gap-3">
-        <span>
-          Show saved logins under sign-in fields
-          <span className="block text-xs text-text-muted">Click a username or password field to pick a login, or to get a strong password on sign-up forms.</span>
-        </span>
-        <input
-          type="checkbox"
-          checked={suggestOn}
-          className="accent-(--sc-accent)"
-          onChange={(e) => {
-            setSuggestOn(e.target.checked)
-            void api().invoke('settings:set', { passwordSuggest: e.target.checked })
-          }}
-        />
-      </label>
-      <label className="flex items-center justify-between gap-3">
-        <span>
-          Fill in automatically
-          <span className="block text-xs text-text-muted">When a site has exactly one saved login, its sign-in form is filled as the page opens. Only on the exact site it was saved for, and never in frames.</span>
-        </span>
-        <input
-          type="checkbox"
-          checked={autoFill}
-          className="accent-(--sc-accent)"
-          onChange={(e) => {
-            setAutoFill(e.target.checked)
-            void api().invoke('settings:set', { passwordAutoFill: e.target.checked })
-          }}
-        />
-      </label>
-      <label className="flex items-center justify-between gap-3">
-        Offer to save when you sign in
-        <input
-          type="checkbox"
-          checked={offer}
-          className="accent-(--sc-accent)"
-          onChange={(e) => {
-            setOffer(e.target.checked)
-            void api().invoke('settings:set', { passwordOfferSave: e.target.checked })
-          }}
-        />
-      </label>
-      {master && <label className="flex items-center justify-between gap-3">
-        <span>
-          Also offer while locked
-          <span className="block text-xs text-text-muted">It can't check what's saved until you unlock, so it may ask about logins you already have. The login stays in memory for a minute at most.</span>
-        </span>
-        <input
-          type="checkbox"
-          checked={offerLocked}
-          disabled={!offer}
-          className="accent-(--sc-accent)"
-          onChange={(e) => {
-            setOfferLocked(e.target.checked)
-            void api().invoke('settings:set', { passwordOfferLocked: e.target.checked })
-          }}
-        />
-      </label>}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          onClick={() => {
-            setNote(null)
-            void api().invoke('passwords:import').then((count) => {
-              if (count === null) return
-              setNote(`Imported ${count} ${count === 1 ? 'login' : 'logins'}.`)
-              reload()
-            }).catch((error: Error) => setNote(cleanError(error)))
-          }}
-        >
-          Import from CSV
-        </Button>
-        <Button onClick={() => setExporting(!exporting)}>Export to CSV</Button>
-        {master ? (
-          <>
-            <Button onClick={() => setChanging(changing === 'change' ? null : 'change')}>Change master password</Button>
-            <Button onClick={() => setChanging(changing === 'remove' ? null : 'remove')}>Remove master password</Button>
-          </>
-        ) : (
-          <Button onClick={() => setChanging(changing === 'add' ? null : 'add')}>Add a master password</Button>
-        )}
-      </div>
-      {exporting && (
-        <div role="alert" className="flex items-center justify-between gap-3 border-t border-border pt-3 text-xs text-text-muted">
-          <span>The file holds every password in plain text, and anyone who opens it can read them. Delete it when you're done.</span>
-          <Button
-            className="shrink-0"
-            onClick={() => {
-              setExporting(false)
-              void api().invoke('passwords:export').then((saved) => saved && setNote('Exported. Delete the file when you’re done.'))
+    <Card title="Options" label="Password options" description="How saved logins are offered and filled." flush>
+      {master && (
+        <OptionRow name="Lock after" hint="How long saved logins stay unlocked while you don’t use them.">
+          <Select
+            aria-label="Lock after"
+            className="w-44"
+            value={minutes}
+            onChange={(e) => {
+              const passwordLockMinutes = Number(e.target.value)
+              setMinutes(passwordLockMinutes)
+              void api().invoke('settings:set', { passwordLockMinutes })
             }}
           >
-            Export anyway
-          </Button>
-        </div>
+            {PASSWORD_LOCK_CHOICES.map((choice) => (
+              <option key={choice} value={choice}>
+                {choice === 0 ? 'Only when closed' : `${choice} minutes unused`}
+              </option>
+            ))}
+          </Select>
+        </OptionRow>
       )}
-      {changing === 'change' && <ChangeMaster onDone={() => { setChanging(null); setNote('Master password changed.') }} />}
-      {changing === 'add' && <AddMaster onDone={() => { setChanging(null); setNote('Master password added.'); reload() }} />}
-      {changing === 'remove' && <RemoveMaster onDone={() => { setChanging(null); setNote('Master password removed.'); reload() }} />}
-      {note && <p role="status" className="text-xs text-text-muted">{note}</p>}
+      <OptionRow name="Show saved logins under sign-in fields" hint="Click a username or password field to pick a login, or to get a strong password on sign-up forms.">
+        <Switch
+          label="Show saved logins under sign-in fields"
+          checked={suggestOn}
+          onChange={(passwordSuggest) => {
+            setSuggestOn(passwordSuggest)
+            void api().invoke('settings:set', { passwordSuggest })
+          }}
+        />
+      </OptionRow>
+      <OptionRow name="Fill in automatically" hint="When a site has exactly one saved login, its sign-in form is filled as the page opens. Only on the exact site it was saved for, and never in frames.">
+        <Switch
+          label="Fill in automatically"
+          checked={autoFill}
+          onChange={(passwordAutoFill) => {
+            setAutoFill(passwordAutoFill)
+            void api().invoke('settings:set', { passwordAutoFill })
+          }}
+        />
+      </OptionRow>
+      <OptionRow name="Offer to save when you sign in">
+        <Switch
+          label="Offer to save when you sign in"
+          checked={offer}
+          onChange={(passwordOfferSave) => {
+            setOffer(passwordOfferSave)
+            void api().invoke('settings:set', { passwordOfferSave })
+          }}
+        />
+      </OptionRow>
+      {master && (
+        <OptionRow name="Also offer while locked" hint="It can't check what's saved until you unlock, so it may ask about logins you already have. The login stays in memory for a minute at most.">
+          <Switch
+            label="Also offer while locked"
+            checked={offerLocked}
+            disabled={!offer}
+            onChange={(passwordOfferLocked) => {
+              setOfferLocked(passwordOfferLocked)
+              void api().invoke('settings:set', { passwordOfferLocked })
+            }}
+          />
+        </OptionRow>
+      )}
+      <div className="flex flex-col gap-3 px-5 py-4">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() => {
+              setNote(null)
+              void api().invoke('passwords:import').then((count) => {
+                if (count === null) return
+                setNote(`Imported ${count} ${count === 1 ? 'login' : 'logins'}.`)
+                reload()
+              }).catch((error: Error) => setNote(cleanError(error)))
+            }}
+          >
+            Import from CSV
+          </Button>
+          <Button onClick={() => setExporting(!exporting)}>Export to CSV</Button>
+          {master ? (
+            <>
+              <Button onClick={() => setChanging(changing === 'change' ? null : 'change')}>Change master password</Button>
+              <Button onClick={() => setChanging(changing === 'remove' ? null : 'remove')}>Remove master password</Button>
+            </>
+          ) : (
+            <Button onClick={() => setChanging(changing === 'add' ? null : 'add')}>Add a master password</Button>
+          )}
+        </div>
+        {exporting && (
+          <div role="alert" className="flex items-center justify-between gap-3 border-t border-border pt-3 text-xs text-text-muted">
+            <span>The file holds every password in plain text, and anyone who opens it can read them. Delete it when you're done.</span>
+            <Button
+              className="shrink-0"
+              onClick={() => {
+                setExporting(false)
+                void api().invoke('passwords:export').then((saved) => saved && setNote('Exported. Delete the file when you’re done.'))
+              }}
+            >
+              Export anyway
+            </Button>
+          </div>
+        )}
+        {changing === 'change' && <ChangeMaster onDone={() => { setChanging(null); setNote('Master password changed.') }} />}
+        {changing === 'add' && <AddMaster onDone={() => { setChanging(null); setNote('Master password added.'); reload() }} />}
+        {changing === 'remove' && <RemoveMaster onDone={() => { setChanging(null); setNote('Master password removed.'); reload() }} />}
+        {note && <p role="status" className="text-xs text-text-muted">{note}</p>}
       </div>
-    </section>
+    </Card>
   )
 }
 

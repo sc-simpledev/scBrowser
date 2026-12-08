@@ -33,7 +33,8 @@ describe.skipIf(process.platform === 'win32')('TUN on macOS', () => {
       writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`)
       chmodSync(join(bin, name), 0o755)
     }
-    tool('shasum', 'shift 2; sha256sum "$@"')
+    // A Mac has shasum and no sha256sum, Linux the other way round: the release's Mac builds run this too.
+    tool('shasum', 'if [ -x /usr/bin/shasum ]; then exec /usr/bin/shasum "$@"; fi; shift 2; sha256sum "$@"')
     tool('ifconfig', `[ -e ${join(root, 'up')} ]`)
     tool('xray', `cat > ${join(root, 'seen')}; touch ${join(root, 'up')}; sleep 5`)
     writeFileSync(join(control, 'xray'), readFileSync(join(bin, 'xray')))

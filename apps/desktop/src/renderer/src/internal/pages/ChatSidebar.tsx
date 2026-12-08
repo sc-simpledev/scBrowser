@@ -4,6 +4,7 @@ import { cx, IconButton, MenuItem, MenuLabel, MenuPanel, MenuSeparator, useDismi
 import { calendarDaysBetween, isCodeChat, type ChatSummary, type ProjectSummary } from '@scbrowser/shared'
 import { api } from '../api'
 import { NewRow } from './AssistantParts'
+import { isComposing } from '../../shared/composing'
 
 export type AssistantSection = 'projects' | 'artifacts'
 
@@ -28,7 +29,7 @@ function RenameField({ chat, onDone }: { chat: ChatSummary; onDone: (name: strin
         onDone(next === shown ? undefined : next || null)
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Enter' && !isComposing(e)) e.currentTarget.blur()
         if (e.key === 'Escape') {
           e.currentTarget.value = shown
           e.currentTarget.blur()

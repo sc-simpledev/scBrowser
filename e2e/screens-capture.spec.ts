@@ -69,6 +69,17 @@ test('every screen', async () => {
   await ai.getByRole('combobox', { name: 'Chat model for Mock AI' }).selectOption('mock-model')
   await setSetting(h, { saveChats: true })
 
+  // A vault with logins and an address, so Passwords shows its list and cards, not only its setup.
+  await go(h, 'sc://passwords')
+  const vault = await h.page('sc://passwords')
+  await vault.evaluate(async () => {
+    const bridge = (window as unknown as { scbInternal: { invoke(channel: string, ...args: unknown[]): Promise<unknown> } }).scbInternal
+    await bridge.invoke('passwords:create', 'a long master password')
+    for (const [url, username, password] of [['https://mail.example.com', 'sam@example.com', 'correct-horse-battery-staple'], ['https://shop.example.org', 'sam', 'password1'], ['https://news.example.net', 'sam.lee', 'password1']])
+      await bridge.invoke('passwords:save', { url, username, password, note: '' })
+    await bridge.invoke('autofill:save', { label: 'Home', fullName: 'Sam Lee', email: 'sam@example.com', phone: '', organization: '', address1: '12 Harbour Street', address2: '', city: 'Sydney', region: 'NSW', postalCode: '2000', country: 'Australia' })
+  })
+
   // Tabs, history and bookmarks to show.
   for (const [path, title] of SITES) {
     await h.chrome.evaluate((url) => window.scb.invoke('tabs:create', url), site.url(path))

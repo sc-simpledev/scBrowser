@@ -6,6 +6,7 @@ import { api } from '../api'
 import { PageActions } from '../PageHeader'
 import { EmptyState } from '../EmptyState'
 import { siteLabel } from '../../shared/urls'
+import { isComposing } from '../../shared/composing'
 
 type Watch = Omit<PageWatch, 'lastText'>
 
@@ -77,7 +78,7 @@ function NumberAlert({ watch, reload }: { watch: Watch; reload: () => void }) {
         <option value="below">below</option>
         <option value="above">above</option>
       </Select>
-      <Input aria-label="Target number" className="w-28" inputMode="decimal" placeholder="any change" value={figure} onChange={(e) => setFigure(e.target.value.replace(/[^\d.-]/g, ''))} onBlur={() => save(direction, figure)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+      <Input aria-label="Target number" className="w-28" inputMode="decimal" placeholder="any change" value={figure} onChange={(e) => setFigure(e.target.value.replace(/[^\d.-]/g, ''))} onBlur={() => save(direction, figure)} onKeyDown={(e) => e.key === 'Enter' && !isComposing(e) && e.currentTarget.blur()} />
       {watch.target && watch.hit && <span className="font-medium text-success">Reached</span>}
     </div>
   )

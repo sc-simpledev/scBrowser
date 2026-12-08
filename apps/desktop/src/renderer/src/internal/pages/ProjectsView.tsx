@@ -4,6 +4,7 @@ import { Button, cx, IconButton, Input, Textarea } from '@scbrowser/ui'
 import { calendarDaysBetween, knowledgeChars, MAX_PROJECT_INSTRUCTIONS, MAX_PROJECT_KNOWLEDGE_CHARS, type ChatSummary, type Project, type ProjectSummary } from '@scbrowser/shared'
 import { api } from '../api'
 import { ConfirmButton } from '../ConfirmButton'
+import { isComposing } from '../../shared/composing'
 
 const ago = (time: number) => {
   const days = calendarDaysBetween(time, Date.now())
@@ -175,7 +176,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
           defaultValue={project.name}
           maxLength={80}
           onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== project.name && save({ name: e.target.value })}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          onKeyDown={(e) => e.key === 'Enter' && !isComposing(e) && e.currentTarget.blur()}
           className="-mx-1.5 rounded-md bg-transparent px-1.5 text-xl font-semibold tracking-[-0.03em] outline-none hover:bg-surface-hover focus:bg-field focus:ring-1 focus:ring-border-strong"
         />
         <input
@@ -185,7 +186,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
           placeholder="Add a line about what it’s for"
           maxLength={300}
           onBlur={(e) => e.target.value !== project.description && save({ description: e.target.value })}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          onKeyDown={(e) => e.key === 'Enter' && !isComposing(e) && e.currentTarget.blur()}
           className="-mx-1.5 rounded-md bg-transparent px-1.5 py-0.5 text-sm text-text-muted outline-none placeholder:text-text-faint hover:bg-surface-hover focus:bg-field focus:ring-1 focus:ring-border-strong"
         />
       </header>
@@ -199,7 +200,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
               placeholder={`Start a chat in ${project.name}`}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                if (e.key === 'Enter' && !e.shiftKey && !isComposing(e)) {
                   e.preventDefault()
                   start()
                 }

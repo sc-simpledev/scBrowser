@@ -4,6 +4,10 @@ import type { MenuRow, PageRect } from '@scbrowser/shared'
 /** What draws a window's menus: its overlay. */
 export interface MenuHost {
   openMenu(menu: { x: number; y: number; rows: MenuRow[] }, onPick: (id: number | null) => void): void
+  /** Closes the menu showing, if any, as if nothing were picked. */
+  closeMenu(): void
+  /** One of its menus is showing, and has the keys. */
+  readonly menuOpen: boolean
 }
 
 const hosts = new WeakMap<BaseWindow, MenuHost>()
@@ -11,6 +15,15 @@ const hosts = new WeakMap<BaseWindow, MenuHost>()
 export function setMenuHost(window: BaseWindow, host: MenuHost | null): void {
   if (host) hosts.set(window, host)
   else hosts.delete(window)
+}
+
+/**
+ * Whether one of scTerra's own menus is open in `window`. It takes focus from the page it was
+ * opened on (the system's menus don't), so a view that closes when it loses focus, such as an
+ * extension's popup, should stay while it's up.
+ */
+export function menuOpenIn(window: BaseWindow): boolean {
+  return hosts.get(window)?.menuOpen ?? false
 }
 
 /** Writes a key the way the rest of scTerra shows them: "CmdOrCtrl+Shift+T" becomes "Ctrl+Shift+T". */
@@ -129,6 +142,9 @@ export function useThemedMenus(themed: () => boolean): void {
     const { rows, items } = menuRows(this)
     if (rows.length === 0) return options.callback?.()
     const at = options.x !== undefined && options.y !== undefined ? { x: options.x, y: options.y } : pointer(window)
+    // One already up goes first, handing the keys back to what had them: with it still open, that
+    // would be the overlay, and this menu's Paste would land there.
+    if (host.menuOpen) host.closeMenu()
     // What a role such as Paste works on, before the overlay takes focus to read the keys.
     const focused = allContents.getFocusedWebContents()
     host.openMenu({ ...at, rows }, (id) => {

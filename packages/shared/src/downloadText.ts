@@ -2,7 +2,8 @@ import type { DownloadInfo } from './library'
 
 /** 1.4 MB, 820 KB: two figures are plenty for a glance. */
 export function shortBytes(count: number): string {
-  if (count < 1024) return `${count} B`
+  // Whole bytes: a speed is an average, and a stalled download's runs to long decimals as it falls.
+  if (count < 1024) return `${Math.round(count)} B`
   const units = ['KB', 'MB', 'GB', 'TB']
   let value = count / 1024
   let unit = 0

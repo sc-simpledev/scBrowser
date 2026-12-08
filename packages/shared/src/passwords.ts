@@ -180,7 +180,8 @@ const COMMON = new Set(['password', 'passw0rd', '123456', '12345678', '123456789
 export function passwordStrength(password: string): 0 | 1 | 2 | 3 | 4 {
   if (!password) return 0
   const lower = password.toLowerCase()
-  if (COMMON.has(lower) || COMMON.has(lower.replace(/[^a-z0-9]/g, ''))) return 0
+  // A common password with digits or symbols around it (password1, !qwerty123) is no stronger for them.
+  if (COMMON.has(lower) || COMMON.has(lower.replace(/[^a-z0-9]/g, '')) || COMMON.has(lower.replace(/^[^a-z]+|[^a-z]+$/g, ''))) return 0
   if (/^(.)\1+$/.test(password)) return 0
   const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/].filter((pattern) => pattern.test(password)).length
   const bits = password.length * Math.log2([0, 26, 52, 62, 90][kinds] ?? 26)
