@@ -206,7 +206,8 @@ test('in a narrow window the floating session panel steps aside for the commit i
   const commit = page.getByRole('region', { name: 'Commit' })
   await commit.getByRole('textbox', { name: 'Commit message' }).fill('Add notes')
   await commit.getByRole('button', { name: 'Commit', exact: true }).click()
-  await expect(page.getByText(/^Committed [0-9a-f]+ Add notes\.$/)).toBeVisible()
+  // A real git commit, which a busy CI runner can take a few seconds over.
+  await expect(page.getByText(/^Committed [0-9a-f]+ Add notes\.$/)).toBeVisible({ timeout: 15_000 })
 })
 
 test('a budget shows how much of it a session has used', async () => {

@@ -19,6 +19,8 @@ let hits: string[]
 let page: Page
 const panel = () => page
 const filePane = () => page.getByRole('region', { name: 'File' })
+/** The messages only: once the chat is saved, its title above them repeats the first one. */
+const conversation = () => page.getByRole('log', { name: 'Conversation' })
 
 test.beforeEach(async () => {
   mock = await startAiMock()
@@ -88,7 +90,7 @@ test('the assistant writes a file, previews it with no way out, and edits it', a
   await expect(filePane().getByLabel('Code of index.html')).toContainText('Edited heading')
   // The change request carried the file as it was, and reads back as what was asked.
   expect(mock.requests.at(-1)!.body.messages!.at(-1)!.content).toContain('Hello from the file')
-  await expect(panel().getByText('Change to index.html: Change the heading')).toBeVisible()
+  await expect(conversation().getByText('Change to index.html: Change the heading')).toBeVisible()
   await expect(panel().getByRole('button', { name: 'Open index.html' }).last()).toContainText('Edited')
 
   await filePane().getByRole('button', { name: 'Earlier version' }).click()
@@ -168,7 +170,7 @@ test('a report preset sends its layout, reads back as the topic, and its report 
   const sent = mock.requests.at(-1)!.body.messages!.at(-1)!.content
   expect(sent).toContain('set "kind" to "SWOT analysis"')
   expect(sent).toContain('Topic: Our bakery')
-  await expect(panel().getByText('SWOT analysis: Our bakery')).toBeVisible()
+  await expect(conversation().getByText('SWOT analysis: Our bakery')).toBeVisible()
   await panel().getByRole('button', { name: 'Open report' }).click()
   const pane = page.getByRole('region', { name: 'Report' })
   await expect(pane.locator('.kind')).toHaveText('SWOT analysis')

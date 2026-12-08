@@ -289,6 +289,7 @@ The sixth scan (the browser's own UI, overlay and menus) fixed five in the main 
 
 ## Test pitfalls
 
+- On sc://assistant, a saved chat's title (a menu above the messages, since 1.1.0) repeats its first message, and when it appears depends on timing: look for a message inside `getByRole('log', { name: 'Conversation' })`, not on the whole page (`aifiles.spec.ts` failed on CI for this).
 - The release runs `pnpm test` on macOS as well, where only CI's Linux and Windows jobs ran it before. A test that stands in for a system tool must work there: a Mac has `shasum` and no `sha256sum` (the first 1.1.0 tag failed on `tun.test.ts` for this). Unit tests can't run on a Mac from here; `macos.yml` runs them by hand, at ten times the minutes.
 - The owner may have whole-computer VPN on while you work: then the system proxy is set and `HTTP_PROXY` is in the environment (`ProxyType` in `kioslaverc` shows it). Check before blaming the code, and never turn it off for them. `e2e/app.ts` passes `--no-proxy-server`.
 - Never test whole-computer VPN against the real system settings: use `XDG_CONFIG_HOME` and `GSETTINGS_BACKEND=keyfile` for the system proxy, and `unshare -Urnm` for the TUN script. The owner's repo path contains an apostrophe, which breaks single-quoted shell scripts.
