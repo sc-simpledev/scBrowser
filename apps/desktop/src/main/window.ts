@@ -3,7 +3,7 @@ import { sharedAppControl } from './desktopApps'
 import { trackPageErrors } from './pageErrors'
 import { certificateOf } from './certificates'
 import { extractContext } from './ai/pageText'
-import { type Settings, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES } from '@scbrowser/shared'
+import { type Settings, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported } from '@scbrowser/shared'
 import { pictureAt, pictureOfRegion } from './imageAsk'
 import { tabTextMatches } from './tabText'
 import { randomFillSync } from 'node:crypto'
@@ -89,6 +89,7 @@ import { HttpAuthService, type AuthPrompt } from './httpAuth'
 import { registerInternalIpc } from './internalIpc'
 import { registerIpc } from './ipc'
 import { attachPageMenu } from './menus'
+import { literal } from './themedMenus'
 import { Overlay } from './overlay'
 import { extractArticle } from './ai/pageText'
 import { storeArticle } from './internal/reader'
@@ -118,6 +119,9 @@ const TABSTRIP_HEIGHT = 40 // keep in sync with --sc-tabstrip-height
 const SLEEP_CHECK_MS = Number(process.env.SCB_E2E && process.env.SCB_SLEEP_CHECK_MS) || 60_000
 const VPN_MENU_ROWS = 15
 const WINDOW_KEY = 'window'
+
+/** Set once the chat has said that the assistant may use apps (see `appsNotice`). */
+const APPS_NOTICE_SHOWN = 'apps:notice-shown'
 /** The palette's most recent commands, newest first, from before usage was counted; read once to start the counts. */
 const PALETTE_RECENT_KEY = 'palette:recent'
 /** Where split view's divider was left, by pair of sites (`withPairSplitRatio`). */
@@ -511,7 +515,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       const prefs = study.prefs()
       Menu.buildFromTemplate([
         ...study.subjects().map((subject) => ({
-          label: subject.name,
+          label: literal(subject.name),
           type: 'radio' as const,
           checked: running?.subjectId === subject.id,
           click: () => study.start(subject.id)
@@ -1164,7 +1168,18 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       history: (words, days) => history.searchTerms(words, days > 0 ? Date.now() - days * 86_400_000 : null, null, 40).filter((entry) => !(URL.canParse(entry.url) && aiStore.disabledHosts().includes(new URL(entry.url).host))).slice(0, 25),
       historyAllowed: () => settings.get().assistantHistory && !isPrivate,
       // Not from a private window, which leaves nothing behind.
-      ...(isPrivate ? {} : { apps: sharedAppControl(() => settings.get().appControl) }),
+      ...(isPrivate
+        ? {}
+        : {
+            apps: sharedAppControl(() => settings.get().appControl),
+            ...(core.cowork ? { cowork: core.cowork } : {}),
+            // Once per profile, on the next message while apps are on and this computer can use them.
+            // Tests see it only when they ask for it.
+            appsNotice: {
+              due: () => settings.get().appControl && !kv.get(APPS_NOTICE_SHOWN) && appsUnsupported(process.platform, process.env) === null && (process.env.SCB_E2E !== '1' || process.env.SCB_E2E_APPS_NOTICE === '1'),
+              shown: () => kv.set(APPS_NOTICE_SHOWN, true)
+            }
+          }),
       agentPlanFirst: () => settings.get().agentPlanFirst,
       // The chat's browser tools reach this window only, so a chat in one window acts on that window.
       chatBrowser: {
@@ -2048,7 +2063,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     const { enabled, connections, activeId, groups, pings } = vpn.state()
     const pick = (id: string) => void vpn.select(id).then(() => (vpn.summary().enabled ? undefined : vpn.setEnabled(true))).catch(() => notify('Couldn’t switch the VPN'))
     const row = (connection: (typeof connections)[number]) => ({
-      label: `${connection.name}${pings[connection.id] ? `  ${pings[connection.id]} ms` : pings[connection.id] === null ? '  not working' : ''}`,
+      label: `${literal(connection.name)}${pings[connection.id] ? `  ${pings[connection.id]} ms` : pings[connection.id] === null ? '  not working' : ''}`,
       type: 'radio' as const,
       checked: connection.id === activeId,
       click: () => pick(connection.id)
@@ -2070,7 +2085,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         : [{ label: enabled ? 'Turn off' : 'Turn on', click: () => void (enabled ? vpn.setEnabled(false) : vpn.turnOn()) }]),
       { type: 'separator' },
       ...list(connections.filter((connection) => connection.groupId === null)),
-      ...groups.map((group) => ({ label: group.name, submenu: list(connections.filter((connection) => connection.groupId === group.id)) })),
+      ...groups.map((group) => ({ label: literal(group.name), submenu: list(connections.filter((connection) => connection.groupId === group.id)) })),
       { type: 'separator' },
       { label: 'Ping all', click: () => void pingAll() },
       { label: 'Manage connections…', click: () => actions.openPage('vpn') }

@@ -1,3 +1,4 @@
+import { splitDocuments } from './documents'
 import { ASSISTANT_NAME, type SavedTurn } from './ai'
 import { splitQuestion } from './questions'
 import { reportMarkdown, shownMessage, splitReply } from './report'
@@ -42,7 +43,8 @@ export function chatMarkdown(turns: Pick<SavedTurn, 'role' | 'content' | 'pageTi
   for (const turn of turns) {
     if (!turn.content.trim()) continue
     if (turn.role === 'user') {
-      lines.push('', '## You', '', shownMessage(turn.content).trim())
+      const attached = splitDocuments(turn.content).documents.map((document) => document.name)
+      lines.push('', '## You', ...(attached.length ? ['', `_Attached: ${attached.join(', ')}_`] : []), '', shownMessage(turn.content).trim())
     } else {
       lines.push('', `## ${ASSISTANT_NAME}`, ...(turn.pageTitle ? ['', `_About: ${turn.pageTitle}_`] : []), '', replyMarkdown(turn.content))
     }

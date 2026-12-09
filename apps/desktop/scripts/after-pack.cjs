@@ -18,7 +18,17 @@ function launcher(context) {
     `#!/bin/sh
 # Starts scTerra without CHROME_DESKTOP, which castLabs' Electron can't start with (see after-pack.cjs).
 unset CHROME_DESKTOP
-exec "$(dirname "$(readlink -f "$0")")/${name}-bin" "$@"
+here="$(dirname "$(readlink -f "$0")")"
+for arg in "$@"; do
+  case "$arg" in
+    --admin-rights|--admin-rights=*)
+      # No window: Chromium starts with no display (a root terminal has none), and as root without
+      # the sandbox it refuses to start there with (adminRelaunchArgs in adminRights.ts).
+      if [ "$(id -u)" = 0 ]; then set -- --no-sandbox "$@"; fi
+      exec "$here/${name}-bin" --ozone-platform=headless --disable-gpu --log-level=3 "$@" ;;
+  esac
+done
+exec "$here/${name}-bin" "$@"
 `
   )
   chmodSync(real, 0o755)

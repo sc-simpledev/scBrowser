@@ -1,5 +1,6 @@
 import type { AdminRights } from './admin'
 import type { MemoryNote } from './memory'
+import type { CoworkFolder, CoworkOutputs, CoworkPick } from './cowork'
 import type { AiState, AiStatus, AssistantMessage, AssistantEvent, AssistantPrompt, AssistantRequest, ChatSummary, ModelRef, ModelRole, ProviderProtocol, SavedChat, SavedTurn, Skill } from './ai'
 import type { ExtensionInfo, ExtensionPanelState, ExtensionSummary, ImportResult, ImportSource } from './containers'
 import type { BarItem, Bookmark, BookmarkGroup, DownloadAction, DownloadInfo, LinkCheck, PermissionDecision, TaskList, WebApp } from './library'
@@ -25,7 +26,7 @@ import type { Highlight } from './highlights'
 import type { ReadingItem } from './readingList'
 import type { LeakCheck, PasswordEntry, PasswordState, PasswordSummary, Identity, TotpCode } from './passwords'
 import type { PrintChoice, PrinterChoice } from './print'
-import type { ReportFormat, ReportThemeId } from './report'
+import type { Report, ReportFormat, ReportThemeId } from './report'
 import type { ReportPreset } from './reportPresets'
 import type { CardProgress, QuizProgress } from './quiz'
 import type { VpnAddResult, VpnMethod, VpnPingProgress, VpnScope, VpnState, VpnSummary } from './vpn'
@@ -991,6 +992,28 @@ export interface InternalCommands {
   'highlights:to-notes': (ids: string[]) => string
   /** Sets up a weekly brief on what's new about these highlights. */
   'highlights:brief': (ids: string[]) => void
+  /** An artifact's newest text, for Copy and Save on its card. Null once its chat is gone. */
+  'artifacts:content': (chatId: string, kind: 'report' | 'file', title: string) => { text: string; report?: Report } | null
+  /** The text of a document attached to a message, read here: PDF, Word, Excel, PowerPoint or text. */
+  'files:read-document': (name: string, bytes: Uint8Array) => { text: string } | { error: string }
+  /** Asks the person for a folder to hand the chat. Null if they cancel. */
+  'cowork:pick': () => CoworkPick
+  /** Folders picked lately, newest first, that are still there. */
+  'cowork:recent': () => { name: string; path: string }[]
+  /** Hands over a folder from the recent list again. */
+  'cowork:grant-recent': (path: string) => CoworkPick
+  /** The folder a saved chat worked in, handed over again, or null. */
+  'cowork:for-chat': (chatId: string) => CoworkFolder | null
+  /** Keeps which folder a chat works in, or forgets it with null. */
+  'cowork:remember': (chatId: string, folderId: string | null) => void
+  /** Opens a file a reply made, in its own app. An error to show, or null. */
+  'cowork:open': (undoId: string, path: string) => string | null
+  /** Shows a file a reply made in the file manager. */
+  'cowork:show': (undoId: string, path: string) => void
+  /** Opens a handed-over folder in the file manager. */
+  'cowork:open-folder': (folderId: string) => void
+  /** Puts the folder back as it was before a reply. */
+  'cowork:undo': (undoId: string) => { undone: number; kept: string[]; outputs: CoworkOutputs | null }
   /** Keeps a page the assistant wrote as an app of its own. Returns its name. */
   'mini-apps:keep': (name: string, content: string) => string
   'mini-apps:list': () => { id: string; name: string; createdAt: number }[]
@@ -1378,6 +1401,17 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'highlights:export',
   'highlights:to-notes',
   'highlights:brief',
+  'artifacts:content',
+  'files:read-document',
+  'cowork:pick',
+  'cowork:recent',
+  'cowork:grant-recent',
+  'cowork:for-chat',
+  'cowork:remember',
+  'cowork:open',
+  'cowork:show',
+  'cowork:open-folder',
+  'cowork:undo',
   'mini-apps:keep',
   'mini-apps:list',
   'mini-apps:open',

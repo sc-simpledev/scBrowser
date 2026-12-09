@@ -5,6 +5,7 @@ import type { KeyValueRepo } from './storage/kv'
 const KEY = 'settings'
 const VERTICAL_DEFAULT_APPLIED = 'settings:vertical-default-applied'
 const TEAL_DEFAULT_APPLIED = 'settings:teal-default-applied'
+const APPS_DEFAULT_APPLIED = 'settings:apps-default-applied'
 /** When each setting last changed (`changedAt`). */
 const CHANGED_AT_KEY = 'settings:changed-at'
 
@@ -25,6 +26,12 @@ export class SettingsStore {
       kv.set(TEAL_DEFAULT_APPLIED, true)
       if (this.settings.accent === 'ember') this.settings.accent = 'teal'
     }
+    // Using apps became on by default (after 1.1.2, the owner's choice), with a notice on the next
+    // message. Profiles that only hold the old default move over; one turned off by hand stays off.
+    if (!kv.get(APPS_DEFAULT_APPLIED)) {
+      kv.set(APPS_DEFAULT_APPLIED, true)
+      if (!('appControl' in this.changedAt())) this.settings.appControl = true
+    }
     nativeTheme.themeSource = this.settings.theme
   }
 
@@ -34,8 +41,9 @@ export class SettingsStore {
 
   set(patch: unknown): void {
     const clean = sanitizeSettings(patch)
-    // Apps are turned on only by allowApps, after the person's yes in a dialog of the main
-    // process: never by a page, a settings file or sync. Turning them off works from anywhere.
+    // Apps are on for a new profile, with a notice in the chat. Once turned off they come back on
+    // only through allowApps, after the person's yes in a dialog of the main process: never from a
+    // page, a settings file or sync. Turning them off works from anywhere.
     if (clean.appControl === true) delete clean.appControl
     this.apply(clean)
   }

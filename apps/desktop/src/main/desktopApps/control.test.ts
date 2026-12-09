@@ -112,6 +112,29 @@ describe('opening an app', () => {
     expect(desk.state.sent).toEqual([])
   })
 
+  it('says, on Wayland, that an app it can’t see most likely opened as a Wayland window', async () => {
+    const desk = fakeDesktop()
+    // The launch went to a copy already running as a Wayland window: nothing new shows on X.
+    const wayland = new AppControl({ ...control_deps(desk), xwayland: () => true })
+    const run = context('auto')
+    const out = (await wayland.open('writer', run.ctx)).output
+    expect(out).toMatch(/^LibreOffice Writer didn't show a window the assistant can use within 20 seconds\. On Wayland .* opened as a Wayland window/)
+    expect(out).toMatch(/close it completely .* and ask again/)
+    expect(desk.banner.show).not.toHaveBeenCalled()
+    expect((await wayland.use({ action: 'type', text: 'hello' }, run.ctx)).output).toMatch(/No app is open/)
+    expect(desk.state.sent).toEqual([])
+    // On X11 the message stays as it was.
+    expect((await desk.control.open('writer', context('auto').ctx)).output).toMatch(/It may still be starting, or need the person\.$/)
+  })
+
+  it('says so when an app can’t be started at all', async () => {
+    const desk = fakeDesktop()
+    const control = new AppControl({ ...control_deps(desk), launch: async () => Promise.reject(new Error('spawn gnome-calculator ENOENT')) })
+    const run = context('auto')
+    expect((await control.open('writer', run.ctx)).output).toBe("LibreOffice Writer couldn't be started. Tell the person; they can open it themselves.")
+    expect(run.steps).toEqual([])
+  })
+
   it('does nothing when the person says no', async () => {
     const desk = fakeDesktop()
     const run = context('auto', [false])

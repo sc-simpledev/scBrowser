@@ -332,6 +332,20 @@ export function adminSwitchFromArgv(argv: string[]): 'on' | 'off' | null {
   return null
 }
 
+/**
+ * What the terminal switch needs on Chromium's own command line: no display (a root terminal has
+ * none, and Chromium picks one before any of scTerra's code runs, then quits without it, so
+ * `appendSwitch` comes too late), no GPU, only fatal Chromium messages, and no sandbox as root (it
+ * refuses to start there with one). The Linux launcher adds them; this says what a copy started
+ * any other way must be started again with, or null when they're already there.
+ */
+export const ADMIN_QUIET_SWITCHES = ['--ozone-platform=headless', '--disable-gpu', '--log-level=3'] as const
+
+export function adminRelaunchArgs(args: string[], root: boolean): string[] | null {
+  if (args.includes('--ozone-platform=headless')) return null
+  return [...(root && !args.includes('--no-sandbox') ? ['--no-sandbox'] : []), ...ADMIN_QUIET_SWITCHES, ...args]
+}
+
 /** `--user name` or `--user=name`: whose rights a root terminal remembers. */
 export function adminUserFromArgv(argv: string[]): string | null {
   for (const [index, arg] of argv.entries()) {
@@ -411,7 +425,7 @@ export async function adminRightsFromTerminal(on: boolean, corePath: string, pri
 async function asRoot(on: boolean, corePath: string, print: (line: string) => void, caller: TerminalCaller): Promise<number> {
   const uid = await rootCaller(caller.user, caller.env)
   if (uid === null) {
-    print(caller.user === null ? 'As root, say whose rights to remember: add --user and your own account name, as in scterra --no-sandbox --admin-rights on --user yourname.' : `There's no account called “${caller.user}” on this computer (root itself can't have them).`)
+    print(caller.user === null ? 'As root, say whose rights to remember: add --user and your own account name, as in scterra --admin-rights on --user yourname.' : `There's no account called “${caller.user}” on this computer (root itself can't have them).`)
     return 1
   }
   const who = caller.user ?? `account ${uid}`

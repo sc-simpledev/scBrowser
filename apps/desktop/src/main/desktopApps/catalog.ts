@@ -13,6 +13,10 @@ export interface AppEntry {
   wmClass?: string
   /** Its desktop file categories (Linux), as TerminalEmulator or Development, which can put it off limits. */
   categories?: string[]
+  /** Its desktop file's Exec line (Linux), which scTerra runs itself on Wayland, so the app opens on XWayland. */
+  exec?: string
+  /** The folder its desktop file says to start it in (Linux), if any. */
+  workDir?: string
 }
 
 /** Splits an Exec line into words, keeping quoted parts whole, as the desktop entry spec does. */
@@ -84,7 +88,36 @@ export function parseDesktopEntry(id: string, text: string): AppEntry | null {
   // Apps that run in a terminal bring a terminal with them.
   const program = fields.Terminal === 'true' ? 'terminal' : execProgram(fields.Exec)
   const categories = (fields.Categories ?? '').split(';').map((category) => category.trim()).filter(Boolean).slice(0, 30)
-  return { id, name: fields.Name.slice(0, 120), program, ...(fields.StartupWMClass ? { wmClass: fields.StartupWMClass } : {}), ...(categories.length ? { categories } : {}) }
+  const workDir = fields.Path?.startsWith('/') ? fields.Path : ''
+  return {
+    id,
+    name: fields.Name.slice(0, 120),
+    program,
+    ...(fields.StartupWMClass ? { wmClass: fields.StartupWMClass } : {}),
+    ...(categories.length ? { categories } : {}),
+    exec: fields.Exec,
+    ...(workDir ? { workDir } : {})
+  }
+}
+
+/** A desktop file string with its escapes undone: \s, \n, \t, \r and \\. */
+const unescapeValue = (value: string) => value.replace(/\\([sntr\\])/g, (_match, char: string) => ({ s: ' ', n: '\n', t: '\t', r: '\r' })[char] ?? char)
+
+/**
+ * The program and arguments an Exec line runs when no files are given, as the desktop entry spec
+ * says: the value's escapes undone, then split into words with quoting, then each field code
+ * expanded. File and address codes (%f, %U …) and the icon (%i) come out, %c is the app's name, %k
+ * its desktop file and %% a percent sign. Nothing is ever added from anywhere else, and no shell
+ * reads it: a line that wants one names the shell as its program, which is never allowed.
+ */
+export function execArgv(exec: string, entry: { name: string; id: string }): string[] {
+  const out: string[] = []
+  for (const word of execWords(unescapeValue(exec))) {
+    // A word that is only a code for files, addresses or the icon (or a deprecated one) goes whole.
+    if (/^%[a-zA-Z]$/.test(word) && word !== '%c' && word !== '%k') continue
+    out.push(word.replace(/%([a-zA-Z%])/g, (_match, code: string) => (code === '%' ? '%' : code === 'c' ? entry.name : code === 'k' ? entry.id : '')))
+  }
+  return out
 }
 
 const LINUX_DIRS = () => {

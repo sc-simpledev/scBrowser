@@ -12,6 +12,7 @@ import { isComposing } from '../shared/composing'
 import { pictureData, pictureFile } from '../shared/pastedPicture'
 import { ResizeHandle } from '../shared/ResizeHandle'
 import { PlanCard } from '../shared/PlanCard'
+import { AppsNotice, APPS_SETTING_ADDRESS } from '../shared/AppsNotice'
 import { useApp } from '../state/app'
 import { AiNetworkHelp } from '../shared/AiNetworkHelp'
 import { VoiceButton } from '../shared/VoiceButton'
@@ -206,6 +207,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
           </span>
         </div>
       )}
+      {turn.notice === 'apps' && <AppsNotice onTurnOff={() => void window.scb.invoke('tabs:create', APPS_SETTING_ADDRESS)} />}
       {turn.plan && <PlanCard steps={turn.plan} working={streaming} tokens={turn.tokens} />}
       {turn.steps?.map((step, index) => (
         <div key={index} className="flex items-center gap-1 text-xs text-text-muted">

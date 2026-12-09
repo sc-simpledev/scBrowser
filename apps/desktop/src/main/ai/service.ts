@@ -1,7 +1,7 @@
 import { session, type WebContents } from 'electron'
 import { Agent } from './agent'
 import { AiError, ASK_TOOL, ASK_TOOL_PROMPT, type ChatEffort, type ChatMessage, createProvider, type ToolOutput, historyQueryPrompt, MAX_PAGE_CHARS, parseHistoryQuery, REPORT_TOOL, REPORT_TOOL_PROMPT, SYSTEM_PROMPT, trimPage, withContext, WORKSPACE_PROMPT, type FetchLike, type HistoryQuery, type PageContext, type Provider, type ToolUse } from '@scbrowser/ai'
-import { chatPermission, visionGuess, ruleCovers, CHAT_COMPACT_PROMPT, estimateCost, REMEMBER_INSTRUCTIONS, localDay, memoryPrompt, replyStylePrompt, effectiveUrl, QUESTION_FENCE, QUESTION_INSTRUCTIONS, MAX_MENTIONED_TABS, type AssistantEvent, type AssistantMessage, type AssistantRequest, type CoderCloudModel, type CoderModelChoice, type CoderStatus, type CoderStyle, type ModelRef, type ReplyStyle } from '@scbrowser/shared'
+import { chatPermission, splitDocuments, DOCUMENTS_PROMPT, visionGuess, ruleCovers, CHAT_COMPACT_PROMPT, estimateCost, REMEMBER_INSTRUCTIONS, localDay, memoryPrompt, replyStylePrompt, effectiveUrl, QUESTION_FENCE, QUESTION_INSTRUCTIONS, MAX_MENTIONED_TABS, type AssistantEvent, type AssistantMessage, type AssistantRequest, type CoderCloudModel, type CoderModelChoice, type CoderStatus, type CoderStyle, type CoworkFolder, type ModelRef, type ReplyStyle } from '@scbrowser/shared'
 import { extractContext, UnreadablePdfError } from './pageText'
 import { readResult, webContext } from './webSearch'
 import { Coder, git, type CoderBrowserHost, type CoderGithubHost, type CoderMcpHost } from './coder'
@@ -68,6 +68,7 @@ export class AiService {
     private readonly replyStyle: () => ReplyStyle = () => 'normal'
   ) {
     if (coderHome?.agentPlanFirst) this.agentPlanFirst = coderHome.agentPlanFirst
+    this.appsNotice = coderHome?.appsNotice ?? null
     const checkpoints = coderHome && new CoderCheckpoints(join(coderHome.dir, 'checkpoints'))
     const snapshots = coderHome && new CoderSnapshots(join(coderHome.dir, 'snapshots'))
     void checkpoints?.prune()
@@ -94,6 +95,7 @@ export class AiService {
           screenshot: (tabId) => this.screenshot(tabId),
           isSiteOff: (url) => this.siteOff(url),
           ...(coderHome.apps ? { apps: coderHome.apps } : {}),
+          ...(coderHome.cowork ? { cowork: coderHome.cowork } : {}),
           ...(coderHome.history ? { history: coderHome.history, historyAllowed: coderHome.historyAllowed } : {}),
           ...(browser ? { browser, actOnPage: (tabId: number, task: string, context: ChatToolContext) => this.actOnPage(browser, tabId, task, context) } : {}),
           // The rules Terra Code keeps for the folder the chat's MCP servers come from.
@@ -271,6 +273,7 @@ export class AiService {
   readonly coder: Coder
   /** The web, a look at the shared tab, and MCP servers, for the chat. Absent for background work. */
   private readonly chatTools: ChatTools | null
+  private readonly appsNotice: CoderHome['appsNotice'] | null
 
   async coderStatus(folder: string): Promise<CoderStatus> {
     const chat = this.store.roles().chat
@@ -388,7 +391,7 @@ export class AiService {
   }
 
   /** `files` is set by the main process, for sc://assistant only, never by what the page sends. */
-  async send(streamId: string, request: AssistantRequest, emit: (event: AssistantEvent) => void, { files = false, project = null, chatTab = null }: { files?: boolean; /** The project's own words, added after the usual instructions. */ project?: string | null; /** The tab the chat is in, which its tools leave open. */ chatTab?: number | null } = {}): Promise<void> {
+  async send(streamId: string, request: AssistantRequest, emit: (event: AssistantEvent) => void, { files = false, project = null, chatTab = null, folder = null }: { files?: boolean; /** The project's own words, added after the usual instructions. */ project?: string | null; /** The tab the chat is in, which its tools leave open. */ chatTab?: number | null; /** The folder the person handed this chat, resolved by the main process from its id. */ folder?: CoworkFolder | null } = {}): Promise<void> {
     const controller = new AbortController()
     this.running.set(streamId, controller)
     try {
@@ -400,17 +403,25 @@ export class AiService {
         throw error
       })
       if (controller.signal.aborted) return
+      // The first message after apps came on by default says so once, with a way to turn them off.
+      if (request.notices && this.appsNotice?.due()) {
+        this.appsNotice.shown()
+        emit({ streamId, type: 'notice', notice: 'apps' })
+      }
 
       let stopReason: string | null = null
-      const memory = this.memoryOn()
-      const system = (files ? WORKSPACE_PROMPT : SYSTEM_PROMPT) + (memory ? memoryPrompt(this.store.memory()) : '') + (memory === 'suggest' ? REMEMBER_INSTRUCTIONS : '') + replyStylePrompt(this.replyStyle()) + (project ? `\n\n${project}` : '')
+      // A temporary chat neither reads memory nor offers to add to it.
+      const memory = request.temporary ? false : this.memoryOn()
+      const system = (files ? WORKSPACE_PROMPT : SYSTEM_PROMPT) + (memory ? memoryPrompt(this.store.memory()) : '') + (memory === 'suggest' ? REMEMBER_INSTRUCTIONS : '') + replyStylePrompt(this.replyStyle()) + (project ? `\n\n${project}` : '') + (request.messages.some((message) => message.role === 'user' && splitDocuments(message.content).documents.length > 0) ? `\n\n${DOCUMENTS_PROMPT}` : '')
       const firstParty = !!this.store.provider(chat.providerId)?.firstParty
       const convo: ChatMessage[] = [...withContext(request.messages, pages, request.selection)]
       const key = `${chat.providerId}\n${chat.model}`
       // The hosted server takes tools only once its Worker with tool support is deployed.
       const hosted = !!this.store.provider(chat.providerId)?.hosted
       const sharedTab = request.includePage && request.tabId !== null && this.contentsFor(request.tabId) && !this.siteOff(this.contentsFor(request.tabId)!.getURL()) ? request.tabId : null
-      const extra = this.chatTools && (!hosted || HOSTED_NATIVE_TOOLS) ? await this.chatTools.specs(sharedTab, hosted ? null : visionGuess(chat.model)) : { specs: [], mcp: [], browser: false, apps: false }
+      const extra = this.chatTools && (!hosted || HOSTED_NATIVE_TOOLS) ? await this.chatTools.specs(sharedTab, hosted ? null : visionGuess(chat.model), folder) : { specs: [], mcp: [], browser: false, apps: false, folder: false }
+      // The hosted model has no tools yet, so a folder handed over can't be worked in.
+      if (folder && !extra.folder) emit({ streamId, type: 'step', text: `${folder.name} isn’t used: this model can’t work with files. Pick a model from your own key under the box.` })
       // Anything missing or unknown is the safest mode, whoever sent it.
       const permission = chatPermission(request.permission)
       const allowed = new Set<string>()
@@ -439,7 +450,7 @@ export class AiService {
           try {
             const stream = provider.chat({
               model: chat.model,
-              system: withTool ? `${system}\n\n${REPORT_TOOL_PROMPT}\n\n${ASK_TOOL_PROMPT}${tools.length > 2 ? `\n\n${chatToolsPrompt(permission, extra.browser, extra.apps)}` : ''}` : `${system}\n\n${QUESTION_INSTRUCTIONS}`,
+              system: withTool ? `${system}\n\n${REPORT_TOOL_PROMPT}\n\n${ASK_TOOL_PROMPT}${tools.length > 2 ? `\n\n${chatToolsPrompt(permission, extra.browser, extra.apps, extra.folder ? folder : null)}` : ''}` : `${system}\n\n${QUESTION_INSTRUCTIONS}`,
               messages: convo,
               maxTokens: MAX_OUTPUT_TOKENS,
               signal: controller.signal,
@@ -498,7 +509,7 @@ export class AiService {
         }
         if (work.length === 0) break
         convo.push({ role: 'assistant', content: said, toolUses: uses, ...(blocks ? { blocks } : {}) })
-        const ran = await this.chatTools.runAll(work, extra.mcp, { streamId, tabId: sharedTab, emit, signal: controller.signal, permission, chatTabId: chatTab, stop: () => controller.abort() }, allowed)
+        const ran = await this.chatTools.runAll(work, extra.mcp, { streamId, tabId: sharedTab, emit, signal: controller.signal, permission, chatTabId: chatTab, folder: extra.folder ? folder : null, stop: () => controller.abort() }, allowed)
         if (controller.signal.aborted) break
         const results: ToolOutput[] = uses.map((use) => (use.name === REPORT_TOOL.name || use.name === ASK_TOOL.name ? { id: use.id, tool: use.name, output: 'Shown to the person.' } : ran.shift()!))
         convo.push({ role: 'user', content: round === MAX_CHAT_TOOL_ROUNDS - 1 ? LAST_ROUND_NOTE : '', toolResults: results })
@@ -584,4 +595,8 @@ export interface CoderHome {
   chatBrowser?: ChatBrowserHost
   /** Desktop apps for the chat, when the person turns them on. */
   apps?: ChatToolHost['apps']
+  /** Whether this message should carry the one-time notice that the assistant may use apps, and marking it shown. */
+  appsNotice?: { due: () => boolean; shown: () => void }
+  /** Folders handed to a chat (Cowork). */
+  cowork?: ChatToolHost['cowork']
 }

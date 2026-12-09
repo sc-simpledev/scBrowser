@@ -42,6 +42,18 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.1.3',
+    date: '2026-12-09',
+    items: [
+      'Work with files in the chat: pick a folder with the + in the box and the assistant can read, write, rename and sort the files in it, and only there. It asks before it deletes anything, which goes to the bin. What it changed shows under the reply with Open, Show in folder and Undo.',
+      'Attach documents to a message: PDF, Word, PowerPoint, Excel, RTF and text files, up to five at a time.',
+      'Temporary chats, from the dashed bubble at the top: not saved and with memory off. Branch into a new chat from any reply.',
+      'Reports and other artifacts can be copied as Markdown or saved as a Word document from their card.',
+      'Using apps is now on by default. The first reply says what it can do and how to turn it off in Settings › AI. On Wayland, apps run through XWayland (Linux still needs xdotool).',
+      'Fixed: scterra --admin-rights from a root terminal stopped with “Missing X server”, and an “&” in a name was lost in scTerra’s menus.'
+    ]
+  },
+  {
     version: '1.1.2',
     date: '2026-12-09',
     items: [

@@ -1,5 +1,5 @@
 import { keyFor } from './shortcuts'
-import { viewOrigin } from './themedMenus'
+import { literal, viewOrigin } from './themedMenus'
 import { isLocalPage, pageErrorsOf, pageErrorsTask, snippetTask } from './pageErrors'
 import { clipboard, Menu, MenuItem, nativeImage, type NativeImage, type BaseWindow, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import type { RewriteStyle } from '@scbrowser/ai'
@@ -265,7 +265,7 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
                 // Its transcript goes along as the page, so the report's times can be jumped to.
                 submenu: ['study', 'brief', 'explainer'].flatMap((id) => {
                   const preset = presetById(id)
-                  return preset ? [{ label: preset.name, click: () => actions.askAssistant({ text: videoReportPrompt(preset), selection: null, includePage: true }) }] : []
+                  return preset ? [{ label: literal(preset.name), click: () => actions.askAssistant({ text: videoReportPrompt(preset), selection: null, includePage: true }) }] : []
                 })
               }
             ]
@@ -324,15 +324,15 @@ export function popupTabMenu(id: TabId, actions: BrowserActions, window: BaseWin
       label: 'Move to window',
       submenu: [
         { label: 'New window', click: () => actions.moveTabToWindow(id, 'new') },
-        ...actions.otherWindows().map((other) => ({ label: other.title.length > 50 ? `${other.title.slice(0, 49)}…` : other.title, click: () => actions.moveTabToWindow(id, other.index) }))
+        ...actions.otherWindows().map((other) => ({ label: literal(other.title.length > 50 ? `${other.title.slice(0, 49)}…` : other.title), click: () => actions.moveTabToWindow(id, other.index) }))
       ]
     },
     ...(web && actions.projectTargets().length > 0
-      ? [{ label: 'Add to project', submenu: actions.projectTargets().map((project) => ({ label: project.name.length > 50 ? `${project.name.slice(0, 49)}…` : project.name, click: () => actions.addTabToProject(id, project.id) })) }]
+      ? [{ label: 'Add to project', submenu: actions.projectTargets().map((project) => ({ label: literal(project.name.length > 50 ? `${project.name.slice(0, 49)}…` : project.name), click: () => actions.addTabToProject(id, project.id) })) }]
       : []),
     // Through the sync folder: it opens on the other computer the next time that one syncs.
     ...(web && actions.sendTargets().length > 0
-      ? [{ label: 'Send to device', submenu: actions.sendTargets().map((device) => ({ label: device.name, click: () => actions.sendTabTo(id, device.id) })) }]
+      ? [{ label: 'Send to device', submenu: actions.sendTargets().map((device) => ({ label: literal(device.name), click: () => actions.sendTabTo(id, device.id) })) }]
       : []),
     {
       label: 'Open in container',
@@ -354,7 +354,7 @@ export function popupTabMenu(id: TabId, actions: BrowserActions, window: BaseWin
     { label: 'Add to new group', enabled: !tab?.pinned, click: () => tabs.setGroup([id], tabs.freshGroupName()) },
     // Only once there's another group to go to, rather than a greyed row with an empty list.
     ...(!tab?.pinned && tabs.groupNames().some((name) => name !== tab?.group)
-      ? [{ label: 'Add to group', submenu: tabs.groupNames().filter((name) => name !== tab?.group).map((name) => ({ label: name, click: () => tabs.setGroup([id], name) })) }]
+      ? [{ label: 'Add to group', submenu: tabs.groupNames().filter((name) => name !== tab?.group).map((name) => ({ label: literal(name), click: () => tabs.setGroup([id], name) })) }]
       : []),
     ...(tab?.group ? [{ label: 'Remove from group', click: () => tabs.setGroup([id], null) }] : []),
     { label: 'Group by site', click: actions.groupBySite },
@@ -408,8 +408,8 @@ export function popupSelectionMenu(ids: TabId[], actions: BrowserActions, window
   }
   Menu.buildFromTemplate([
     { label: `Add ${count} to a new group`, enabled: unpinned.length > 0, click: then(() => tabs.setGroup(unpinned, tabs.freshGroupName())) },
-    ...(tabs.groupNames().length > 0 ? [{ label: 'Add to group', enabled: unpinned.length > 0, submenu: tabs.groupNames().map((name) => ({ label: name, click: then(() => tabs.setGroup(unpinned, name)) })) }] : []),
-    ...(workspaces.length > 1 ? [{ label: 'Move to workspace', submenu: workspaces.filter((one) => one.id !== activeWorkspace).map((one) => ({ label: one.name, click: then(() => tabs.moveToWorkspace(all, one.id)) })) }] : []),
+    ...(tabs.groupNames().length > 0 ? [{ label: 'Add to group', enabled: unpinned.length > 0, submenu: tabs.groupNames().map((name) => ({ label: literal(name), click: then(() => tabs.setGroup(unpinned, name)) })) }] : []),
+    ...(workspaces.length > 1 ? [{ label: 'Move to workspace', submenu: workspaces.filter((one) => one.id !== activeWorkspace).map((one) => ({ label: literal(one.name), click: then(() => tabs.moveToWorkspace(all, one.id)) })) }] : []),
     { type: 'separator' },
     { label: `Ask AI about ${readable.length === picked.length ? 'these' : `the ${readable.length} web`} tabs`, enabled: readable.length > 0, click: then(() => tabs.create(`sc://assistant/?tabs=${readable.map((tab) => tab.id).join(',')}`)) },
     { label: 'Research them into one report', enabled: readable.length > 1, click: then(() => tabs.create(`sc://assistant/?preset=brief&tabs=${readable.map((tab) => tab.id).join(',')}`)) },
@@ -449,7 +449,7 @@ function closedTabRows(tabs: BrowserActions['tabs']): MenuItemConstructorOptions
   return [
     { label: 'Reopen closed tab', accelerator: keyFor('reopen-tab'), enabled: closed.length > 0, click: () => tabs.reopenClosed() },
     ...(closed.length > 1
-      ? [{ label: 'Recently closed', submenu: closed.map((tab, index) => ({ label: name(tab), click: () => tabs.reopenClosed(index) })) }]
+      ? [{ label: 'Recently closed', submenu: closed.map((tab, index) => ({ label: literal(name(tab)), click: () => tabs.reopenClosed(index) })) }]
       : [])
   ]
 }
@@ -479,7 +479,7 @@ function closedGroupRows(actions: BrowserActions): MenuItemConstructorOptions[] 
     {
       label: 'Reopen closed group',
       submenu: [
-        ...groups.slice(0, 12).map((group) => ({ label: `${group.name}  (${group.tabs.length} ${group.tabs.length === 1 ? 'tab' : 'tabs'})`, click: () => actions.reopenGroup(group.id) })),
+        ...groups.slice(0, 12).map((group) => ({ label: `${literal(group.name)}  (${group.tabs.length} ${group.tabs.length === 1 ? 'tab' : 'tabs'})`, click: () => actions.reopenGroup(group.id) })),
         { type: 'separator' as const },
         { label: 'All closed groups…', click: () => actions.openPage('archive') }
       ]
@@ -537,8 +537,8 @@ function menuIcon(icon: string | null | undefined): NativeImage | undefined {
 /** A folder's contents as menu rows: subfolders first, each opening to the side. */
 function folderRows(id: number, bookmarks: Bookmark[], groups: BookmarkGroup[], open: (url: string) => void): MenuItemConstructorOptions[] {
   const rows: MenuItemConstructorOptions[] = [
-    ...groups.filter((group) => group.parentId === id).map((group) => ({ label: group.name, submenu: folderRows(group.id, bookmarks, groups, open) })),
-    ...bookmarks.filter((bookmark) => bookmark.groupId === id).map((bookmark) => ({ label: bookmark.title || bookmark.url, icon: menuIcon(bookmark.icon), click: () => open(bookmark.url) }))
+    ...groups.filter((group) => group.parentId === id).map((group) => ({ label: literal(group.name), submenu: folderRows(group.id, bookmarks, groups, open) })),
+    ...bookmarks.filter((bookmark) => bookmark.groupId === id).map((bookmark) => ({ label: literal(bookmark.title || bookmark.url), icon: menuIcon(bookmark.icon), click: () => open(bookmark.url) }))
   ]
   return rows.length > 0 ? rows : [{ label: 'Nothing here yet', enabled: false }]
 }
@@ -567,10 +567,10 @@ export function popupBookmarkOverflow(items: BarItem[], hooks: BookmarkMenuHooks
   const template = items.flatMap(({ kind, id }): MenuItemConstructorOptions[] => {
     if (kind === 'bookmark') {
       const bookmark = bookmarks.find((b) => b.id === id)
-      return bookmark ? [{ label: bookmark.title || bookmark.url, icon: menuIcon(bookmark.icon), click: () => open(bookmark.url) }] : []
+      return bookmark ? [{ label: literal(bookmark.title || bookmark.url), icon: menuIcon(bookmark.icon), click: () => open(bookmark.url) }] : []
     }
     const group = groups.find((g) => g.id === id)
-    return group ? [{ label: group.name, submenu: folderRows(id, bookmarks, groups, open) }] : []
+    return group ? [{ label: literal(group.name), submenu: folderRows(id, bookmarks, groups, open) }] : []
   })
   if (template.length > 0) Menu.buildFromTemplate(template).popup({ window, x: Math.round(x), y: Math.round(y) })
 }
@@ -578,7 +578,7 @@ export function popupBookmarkOverflow(items: BarItem[], hooks: BookmarkMenuHooks
 export function popupProfilesMenu(actions: BrowserActions, window: BaseWindow, x: number, y: number): void {
   const { current, names } = listProfiles()
   Menu.buildFromTemplate([
-    ...names.map((name) => ({ label: name, type: 'radio' as const, checked: name === current, click: () => name !== current && openProfile(name) })),
+    ...names.map((name) => ({ label: literal(name), type: 'radio' as const, checked: name === current, click: () => name !== current && openProfile(name) })),
     { type: 'separator' },
     { label: 'Manage profiles…', click: () => actions.openPage('settings', 'data') }
   ]).popup({ window, x: Math.round(x), y: Math.round(y) })

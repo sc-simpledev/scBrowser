@@ -1,6 +1,9 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { readFile, readlink } from 'node:fs/promises'
 import { basename } from 'node:path'
+import { captureWindow, windowPids, type WindowBitmap } from './x11Client'
+
+export type { WindowBitmap } from './x11Client'
 
 /** A top-level window on the desktop. */
 export interface AppWindow {
@@ -35,6 +38,11 @@ export interface AppDriver {
   scroll(x: number, y: number, direction: 'up' | 'down', amount: number, signal?: AbortSignal): Promise<void>
   /** The source id Chromium's window capture gives this window. */
   sourceId(window: AppWindow): string
+  /**
+   * The window's own pixels, read from the display itself rather than through Chromium, for where
+   * Chromium can't capture it (on Wayland its capture goes through the screen-sharing portal).
+   */
+  capture?(window: AppWindow, signal?: AbortSignal): Promise<WindowBitmap | null>
   /** The whole screen's size in the units of window positions, where a window is cut from a picture of it. */
   screenSize?(signal?: AbortSignal): Promise<{ width: number; height: number } | null>
   dispose(): void
@@ -66,8 +74,28 @@ const numberId = (id: string) => {
   return id
 }
 
+/** How the X11 driver runs. */
+export interface X11Options {
+  /**
+   * The X server is XWayland, in a Wayland session. Its window manager is the compositor, which
+   * leaves X with no active window while a Wayland window is in front; the keyboard focus X keeps
+   * then is a stand-in, so it's never taken for the window in front, and a window is only brought
+   * forward through the window manager.
+   */
+  xwayland?: boolean
+  /** Where scTerra's own X client reads DISPLAY and XAUTHORITY (xdotool and xprop take scTerra's). */
+  env?: NodeJS.ProcessEnv
+}
+
 export class X11Driver implements AppDriver {
-  constructor(private readonly xdotool = 'xdotool') {}
+  constructor(
+    private readonly xdotool = 'xdotool',
+    private readonly options: X11Options = {}
+  ) {}
+
+  private get env(): NodeJS.ProcessEnv {
+    return this.options.env ?? process.env
+  }
 
   private async processNames(pid: number): Promise<string[]> {
     if (!pid) return []
@@ -75,11 +103,23 @@ export class X11Driver implements AppDriver {
     return [...new Set(names.map((name) => name.trim()).filter(Boolean))]
   }
 
-  private async describe(id: string, signal?: AbortSignal): Promise<AppWindow | null> {
+  /**
+   * The process behind each window as the X server knows it from its connection, where the server
+   * can say (X-Resource): an app can't claim another's process the way it can in _NET_WM_PID, and
+   * an app in a Flatpak sandbox has its process id here, not the one inside the sandbox. Null to go
+   * by _NET_WM_PID, as servers without it need.
+   */
+  private serverPids(ids: string[]): Promise<Map<string, number> | null> {
+    return windowPids(ids, this.env).catch(() => null)
+  }
+
+  /** A window, with its process from the server's answer (0 there means none), or else from _NET_WM_PID. */
+  private async describe(id: string, signal?: AbortSignal, pids?: Map<string, number> | null): Promise<AppWindow | null> {
     try {
+      const known = pids?.get(id)
       const [title, pidText, geometry, wmClassLine] = await Promise.all([
         run(this.xdotool, ['getwindowname', id], signal),
-        run(this.xdotool, ['getwindowpid', id], signal).catch(() => '0'),
+        known !== undefined ? String(known) : run(this.xdotool, ['getwindowpid', id], signal).catch(() => '0'),
         run(this.xdotool, ['getwindowgeometry', '--shell', id], signal),
         run('xprop', ['-id', id, 'WM_CLASS'], signal).catch(() => '')
       ])
@@ -94,24 +134,32 @@ export class X11Driver implements AppDriver {
   }
 
   async windows(signal?: AbortSignal): Promise<AppWindow[]> {
-    const ids = (await run(this.xdotool, ['search', '--onlyvisible', '--name', '.'], signal).catch(() => '')).split(/\s+/).filter((id) => /^\d+$/.test(id))
-    const described = await Promise.all(ids.slice(0, 200).map((id) => this.describe(id, signal)))
+    const ids = (await run(this.xdotool, ['search', '--onlyvisible', '--name', '.'], signal).catch(() => '')).split(/\s+/).filter((id) => /^\d+$/.test(id)).slice(0, 200)
+    const pids = await this.serverPids(ids)
+    const described = await Promise.all(ids.map((id) => this.describe(id, signal, pids)))
     // Helper windows with no title, such as a toolkit's hidden ones, aren't anything to work in.
     return described.filter((window): window is AppWindow => !!window && !!window.title && !/^VCL ImplGetDefaultWindow$/.test(window.title))
   }
 
   async active(signal?: AbortSignal): Promise<AppWindow | null> {
-    // A window manager says which window is active; with none, the keyboard focus does.
-    const id = (await run(this.xdotool, ['getactivewindow'], signal).catch(() => run(this.xdotool, ['getwindowfocus', '-f'], signal)).catch(() => '')).trim()
-    return /^\d+$/.test(id) ? this.describe(id, signal) : null
+    // A window manager says which window is active; with none (a bare X server), the keyboard focus
+    // does. XWayland always has one, the compositor, and none active means a Wayland window is in front.
+    const activeWindow = run(this.xdotool, ['getactivewindow'], signal)
+    const id = (await (this.options.xwayland ? activeWindow : activeWindow.catch(() => run(this.xdotool, ['getwindowfocus', '-f'], signal))).catch(() => '')).trim()
+    return /^\d+$/.test(id) && id !== '0' ? this.describe(id, signal, await this.serverPids([id])) : null
   }
 
   async focus(window: AppWindow, signal?: AbortSignal): Promise<void> {
     const id = numberId(window.id)
-    await run(this.xdotool, ['windowactivate', '--sync', id], signal, 4000).catch(async () => {
-      await run(this.xdotool, ['windowraise', id], signal).catch(() => undefined)
-      await run(this.xdotool, ['windowfocus', '--sync', id], signal, 4000)
-    })
+    const activate = run(this.xdotool, ['windowactivate', '--sync', id], signal, 4000)
+    // On XWayland only the window manager can bring a window in front of Wayland ones; taking X's
+    // keyboard focus behind its back would leave the window where it was.
+    await (this.options.xwayland
+      ? activate
+      : activate.catch(async () => {
+          await run(this.xdotool, ['windowraise', id], signal).catch(() => undefined)
+          await run(this.xdotool, ['windowfocus', '--sync', id], signal, 4000)
+        }))
     await settle(120)
   }
 
@@ -134,6 +182,10 @@ export class X11Driver implements AppDriver {
 
   sourceId(window: AppWindow): string {
     return `window:${window.id}:0`
+  }
+
+  capture(window: AppWindow, signal?: AbortSignal): Promise<WindowBitmap | null> {
+    return captureWindow(window.id, this.env, signal)
   }
 
   async screenSize(signal?: AbortSignal): Promise<{ width: number; height: number } | null> {

@@ -102,21 +102,20 @@ h2 { font-size: clamp(38px, 5.6vw, 88px); }
   </div>
   <section class="news" aria-labelledby="news-title">
     <div>
-      <h2 id="news-title">New in 1.1.2</h2>
-      <p>What changed since 1.1.1. Every release is listed on <a href="https://github.com/sc-simpledev/scTerra/releases" rel="noopener">GitHub</a>.</p>
+      <h2 id="news-title">New in 1.1.3</h2>
+      <p>What changed since 1.1.2. Every release is listed on <a href="https://github.com/sc-simpledev/scTerra/releases" rel="noopener">GitHub</a>.</p>
     </div>
     <dl>
-      <div><dt>Apps</dt><dd>Ask the assistant or Terra Code to open a desktop app and work in it. It asks before it opens anything, and you can stop it at any moment.</dd></div>
-      <div><dt>Thinking</dt><dd>Choose how long the assistant thinks before it answers, from quick replies to its most careful work.</dd></div>
-      <div><dt>Photos</dt><dd>Attach pictures to a message when the model you’ve chosen can see them.</dd></div>
-      <div><dt>Longer tasks</dt><dd>The assistant can read your other open tabs, and take up to 25 steps in one reply before it checks back with you.</dd></div>
-      <div><dt>Plain tabs</dt><dd>A link opened in a new tab is an ordinary tab again, not nested under the page that opened it.</dd></div>
+      <div><dt>Files</dt><dd>Pick a folder in the chat and the assistant can read, write and sort the files in it. It asks before deleting anything, and its changes can be undone.</dd></div>
+      <div><dt>Documents</dt><dd>Attach PDF, Word, PowerPoint, Excel and text files to a message.</dd></div>
+      <div><dt>Temporary chats</dt><dd>A chat that isn’t saved and doesn’t use memory. Branch any reply into a new chat.</dd></div>
+      <div><dt>Apps</dt><dd>On by default, and on Wayland too, through XWayland. The first reply says how to turn it off.</dd></div>
     </dl>
     <aside class="caution" aria-labelledby="caution-title">
       <h3 id="caution-title">Before you let it use apps</h3>
       <p>It only works in an app you approve, one reply at a time, and only while that app’s own window is in front. It can’t open terminals, system settings, file managers, password managers, other browsers or code editors, and it stops the moment you press Stop or Ctrl+Alt+Shift+S.</p>
       <p>Very capable AI models can, rarely, try to get around limits like these. There’s a very small chance the assistant does something you didn’t ask for in an app, so watch it while it works, stop it if anything looks wrong, and don’t let it use apps that can reach things you can’t undo.</p>
-      <p>Off until you turn it on in Settings. On Linux it needs an X11 session and xdotool; Wayland isn’t supported.</p>
+      <p>On by default: turn it off in Settings › AI. On Linux it needs xdotool; on Wayland, apps run through XWayland.</p>
     </aside>
   </section>
 </main>

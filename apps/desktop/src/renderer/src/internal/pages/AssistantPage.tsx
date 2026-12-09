@@ -1,7 +1,7 @@
-import { ArrowUp, Check, FolderClosed, Pencil, Globe, ImagePlus, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
+import { ArrowUp, Check, FileText, FolderClosed, FolderOpen, GitBranch, MessageCircleDashed, Pencil, Globe, ImagePlus, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
-import { codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn } from '@scbrowser/shared'
+import { codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments } from '@scbrowser/shared'
 import { CopyReply, latestReport, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
 import { CUT_OFF, STOP_NOTES } from '../../shared/stopNotes'
 import { ReportPane, type QuizMemory, type SaveReport } from '../../shared/ReportPane'
@@ -9,6 +9,8 @@ import { CodePane, type PreviewFile, type SaveFile } from '../../shared/CodePane
 import { PresetChip, PresetGallery } from '../../shared/PresetGallery'
 import { PickedTabs, TabPicker, type PickableTab } from '../../shared/TabPicker'
 import { PlanCard } from '../../shared/PlanCard'
+import { OutputsCard, type OutputsActions } from '../../shared/OutputsCard'
+import { AppsNotice, APPS_SETTING_ADDRESS } from '../../shared/AppsNotice'
 import { newestFile } from '../../state/files'
 import { markFound } from '../../shared/markFound'
 import { api } from '../api'
@@ -19,6 +21,7 @@ import { AiNetworkHelp } from '../../shared/AiNetworkHelp'
 import { ChatStart, greeting } from './ChatStart'
 import { AiCaveat, ApprovalCard, ChatTitle, ModelPicker, PermissionPicker, ScrollToEnd, SidebarHead, ThinkingPicker, ToolSteps, ViewSwitch, type View } from './AssistantParts'
 import { PhotoStrip, readPhoto, SentPhotos } from '../../shared/ChatPhotos'
+import { DocumentStrip, SentDocuments } from '../../shared/ChatDocuments'
 import { ReasoningBlock } from '../code/CodeParts'
 import { ChatSidebar, type AssistantSection } from './ChatSidebar'
 import { ProjectsView } from './ProjectsView'
@@ -35,18 +38,22 @@ interface Turn extends SavedTurn {
   note?: string
   /** Tokens this reply has used so far, for the plan's meter. Not saved. */
   tokens?: number
+  /** Said once above this reply: that the assistant may use apps. Not saved. */
+  notice?: 'apps'
 }
 
 const toSave = (turns: Turn[]) =>
   turns
-    .filter((t) => t.content && !t.error)
-    .map(({ role, content, sources, plan, thinking, images, pictures }) => {
+    // A reply that changed files is kept even if it failed or stopped before saying anything, so its Undo isn't lost.
+    .filter((t) => (t.content && !t.error) || t.outputs)
+    .map(({ role, content, sources, plan, thinking, images, pictures, outputs }) => {
       const photos = images?.length ?? pictures ?? 0
       return {
         role,
         content,
         ...(sources ? { sources } : {}),
         ...(plan ? { plan } : {}),
+        ...(outputs ? { outputs } : {}),
         ...(thinking?.trim() ? { thinking: thinking.slice(0, MAX_SAVED_THINKING) } : {}),
         // Photos are too big to keep with every chat; only how many there were is saved.
         ...(photos ? { pictures: Math.min(photos, MAX_CHAT_IMAGES) } : {})
@@ -55,6 +62,9 @@ const toSave = (turns: Turn[]) =>
 
 /** Asked about photos with no words, the question is this. */
 const PHOTO_QUESTION = 'What’s in this photo?'
+/** And about documents with no words. */
+const DOCUMENT_QUESTION = 'Summarise this document in a few short points.'
+const DOCUMENTS_QUESTION = 'Summarise these documents in a few short points each.'
 
 /**
  * A /compact summary stands in for the first `upTo` messages sent, so it only holds while they're all
@@ -83,6 +93,11 @@ const loadNotes = (report: Report) => api().invoke('report:notes', JSON.stringif
 const askReport = (report: Report) => (question: string) => api().invoke('ai:ask-report', reportMarkdown(report), question)
 const previewFile: PreviewFile = (name, content) => api().invoke('files:preview', name, content)
 const saveFile: SaveFile = (name, content) => api().invoke('files:save', name, content)
+const coworkActions: OutputsActions = {
+  open: (undoId, path) => api().invoke('cowork:open', undoId, path),
+  show: (undoId, path) => void api().invoke('cowork:show', undoId, path),
+  undo: (undoId) => api().invoke('cowork:undo', undoId)
+}
 
 /** Below this, a report and the chat list don't both leave room for the conversation. */
 const ROOM_FOR_ALL = 1180
@@ -119,6 +134,21 @@ export function AssistantPage() {
     setApproval(null)
   }
   const [chats, setChats] = useState<ChatSummary[]>([])
+  /** A temporary chat keeps nothing: it isn't saved, and memory is off for it. Only a new chat can be one. */
+  const [temporary, setTemporaryState] = useState(() => {
+    const params = new URLSearchParams(location.search)
+    return !params.get('chat') && params.get('temporary') === '1'
+  })
+  const temporaryRef = useRef(temporary)
+  const setTemporary = (on: boolean) => {
+    temporaryRef.current = on
+    setTemporaryState(on)
+  }
+  /** Keeps the chat as it is now, unless it's temporary. */
+  const saveChat = useCallback((saved: SavedTurn[]) => {
+    if (temporaryRef.current || !chatId.current) return
+    void api().invoke('chats:save', chatId.current, saved).then(() => void api().invoke('chats:list').then(setChats))
+  }, [])
   const [report, setReport] = useState<Report | null>(null)
   // A report being written shows beside the conversation as it arrives, unless it's been closed.
   const [draftHidden, setDraftHidden] = useState(false)
@@ -246,6 +276,37 @@ export function AssistantPage() {
     setPhotosState(next)
   }, [])
   const photoInput = useRef<HTMLInputElement>(null)
+  /** Documents waiting to go with the next message, as text read by the main process. */
+  const [documents, setDocumentsState] = useState<AttachedDocument[]>([])
+  const documentsRef = useRef<AttachedDocument[]>([])
+  const setDocuments = useCallback((next: AttachedDocument[]) => {
+    documentsRef.current = next
+    setDocumentsState(next)
+  }, [])
+  const documentInput = useRef<HTMLInputElement>(null)
+  /** The folder handed to this chat (Cowork): its files can be read and, as the mode says, changed. */
+  const [folder, setFolderState] = useState<CoworkFolder | null>(null)
+  const folderRef = useRef<CoworkFolder | null>(null)
+  const setFolder = useCallback((next: CoworkFolder | null) => {
+    folderRef.current = next
+    setFolderState(next)
+    if (chatId.current && !temporaryRef.current) void api().invoke('cowork:remember', chatId.current, next?.id ?? null)
+  }, [])
+  const [recentFolders, setRecentFolders] = useState<{ name: string; path: string }[]>([])
+  /** Takes what picking a folder gave: the folder, or why it can't be used. True once one is set. */
+  const tookFolder = (picked: CoworkPick) => {
+    if (!picked) return false
+    if ('error' in picked) {
+      setNotice(picked.error)
+      return false
+    }
+    setNotice(null)
+    setFolder(picked.folder)
+    focusBox()
+    return true
+  }
+  const pickFolder = () => api().invoke('cowork:pick').then(tookFolder)
+  useEffect(() => void api().invoke('cowork:recent').then(setRecentFolders, () => undefined), [folder])
   const [webSearch, setWebSearchState] = useState(false)
   const webSearchRef = useRef(false)
   const setWebSearch = (on: boolean) => {
@@ -275,17 +336,25 @@ export function AssistantPage() {
   const summary = useRef<{ text: string; upTo: number } | null>(null)
   const [remembered, setRemembered] = useState<Record<number, 'kept' | 'dismissed'>>({})
 
-  /** `images` are the photos for this message; any waiting in the box go with it otherwise. */
-  const send = useCallback((text: string, images: string[] = photosRef.current) => {
-    const question = text.trim() || (images.length ? PHOTO_QUESTION : '')
-    if (!question) return
+  /** `images` are the photos for this message; any waiting in the box go with it otherwise. Documents go only when the box sends them. */
+  const send = useCallback((text: string, images: string[] = photosRef.current, attached: AttachedDocument[] = []) => {
+    const asked = text.trim() || (attached.length ? (attached.length > 1 ? DOCUMENTS_QUESTION : DOCUMENT_QUESTION) : images.length ? PHOTO_QUESTION : '')
+    if (!asked) return
+    const question = attached.length ? withDocuments(asked, attached) : asked
+    if (attached.length) setDocuments([])
     const id = crypto.randomUUID()
-    chatId.current ??= crypto.randomUUID()
+    if (!chatId.current) {
+      chatId.current = crypto.randomUUID()
+      // A new chat keeps the folder it started with, for when it's opened again.
+      if (folderRef.current && !temporaryRef.current) void api().invoke('cowork:remember', chatId.current, folderRef.current.id)
+    }
     setStreamId(id)
     setDraftHidden(false)
     setPhotos([])
-    const history: Turn[] = [...turnsRef.current.filter((t) => t.content && !t.error), { role: 'user' as const, content: question, ...(images.length ? { images } : {}) }]
-    setTurns([...history, { role: 'assistant', content: '' }])
+    const asking = { role: 'user' as const, content: question, ...(images.length ? { images } : {}) }
+    // A failed reply that changed files stays in view with its Undo; the model is sent only what was said.
+    const history: Turn[] = [...turnsRef.current.filter((t) => t.content && !t.error), asking]
+    setTurns([...turnsRef.current.filter((t) => (t.content && !t.error) || t.outputs), asking, { role: 'assistant', content: '' }])
     void api().invoke('ai:send', id, {
       // Photos stay with the chat so a follow-up can still see them, the newest few that fit.
       messages: withSummary(newestPictures(history.map(({ role, content, images: sent }) => ({ role, content, ...(sent?.length ? { images: sent } : {}) }))), summary.current),
@@ -295,10 +364,13 @@ export function AssistantPage() {
       selection: null,
       webSearch: webSearchRef.current,
       permission: permissionRef.current,
+      notices: true,
+      ...(folderRef.current ? { folderId: folderRef.current.id } : {}),
+      ...(temporaryRef.current ? { temporary: true } : {}),
       ...(effortRef.current ? { effort: effortRef.current } : {}),
       ...(projectRef.current ? { projectId: projectRef.current } : {})
     })
-  }, [setTurns, setStreamId, setPhotos])
+  }, [setTurns, setStreamId, setPhotos, setDocuments])
 
   /** Reads photos picked, pasted or dropped, up to the number a message takes. */
   const addPhotos = async (files: File[]) => {
@@ -311,6 +383,25 @@ export function AssistantPage() {
     else if (read.length < pictures.length) setNotice('A photo couldn’t be read. PNG, JPEG, WebP, GIF and most other pictures work.')
     else setNotice(null)
     if (read.length) setPhotos([...photosRef.current, ...read].slice(0, MAX_CHAT_IMAGES))
+    focusBox()
+  }
+
+  /** Reads documents picked, pasted or dropped, up to the number a message takes. */
+  const addDocuments = async (files: File[]) => {
+    const picked = files.filter((file) => isDocumentName(file.name))
+    if (picked.length === 0) return setNotice('Those can’t be read here. PDF, Word, Excel, PowerPoint and text files can.')
+    const room = MAX_ATTACHED_DOCUMENTS - documentsRef.current.length
+    const read = await Promise.all(
+      picked.slice(0, Math.max(0, room)).map(async (file) => {
+        const result = await api().invoke('files:read-document', file.name, new Uint8Array(await file.arrayBuffer())).catch(() => ({ error: `${file.name} couldn’t be read.` }))
+        return 'text' in result ? { name: file.name, text: result.text } : result.error
+      })
+    )
+    const problems = read.filter((one): one is string => typeof one === 'string')
+    const added = read.filter((one): one is AttachedDocument => typeof one !== 'string')
+    if (picked.length > room) setNotice(`Up to ${MAX_ATTACHED_DOCUMENTS} documents go with a message.`)
+    else setNotice(problems[0] ?? null)
+    if (added.length) setDocuments([...documentsRef.current, ...added].slice(0, MAX_ATTACHED_DOCUMENTS))
     focusBox()
   }
 
@@ -333,9 +424,10 @@ export function AssistantPage() {
   /** Puts a sent message back in the box and the conversation back to before it, to change and send again. */
   const editFrom = (index: number) => {
     const turn = turnsRef.current[index]
-    if (!turn || turn.role !== 'user' || streamId) return
+    if (!turn || turn.role !== 'user' || streamId || keepsChanges(index)) return
     setDraft(shownMessage(turn.content))
     setPhotos(turn.images ?? [])
+    setDocuments(documentsOf(turn.content))
     const kept = turnsRef.current.slice(0, index)
     summary.current = keptSummary(kept, summary.current)
     // A new reply in the same place gets its own "Remember this?" offer.
@@ -392,6 +484,8 @@ export function AssistantPage() {
       if (event.type === 'text') update((last) => ({ ...last, content: last.content + event.text }))
       if (event.type === 'step') update((last) => ({ ...last, steps: [...(last.steps ?? []), event.text] }))
       if (event.type === 'plan') update((last) => ({ ...last, plan: event.steps }))
+      if (event.type === 'outputs') update((last) => ({ ...last, outputs: event.outputs }))
+      if (event.type === 'notice') update((last) => ({ ...last, notice: event.notice }))
       if (event.type === 'reasoning') update((last) => ({ ...last, thinking: (last.thinking ?? '') + event.text }))
       if (event.type === 'usage') update((last) => ({ ...last, tokens: (last.tokens ?? 0) + event.inputTokens + event.outputTokens }))
       if (event.type === 'approval') setApproval({ id: event.approvalId, text: event.text, reason: event.reason })
@@ -415,7 +509,7 @@ export function AssistantPage() {
           return
         }
         const saved = toSave(current)
-        if (chatId.current && saved.length > 0) void api().invoke('chats:save', chatId.current, saved).then(refreshChats)
+        if (saved.length > 0) saveChat(saved)
         const written = latestReport(current.slice(-1))
         const made = newestFile(current)
         if (made.file) showFile(made.file)
@@ -423,7 +517,7 @@ export function AssistantPage() {
       }
     }
     return api().onAssistantEvent(onEvent)
-  }, [refreshChats, showReport, showFile, setTurns, setStreamId, send])
+  }, [refreshChats, showReport, showFile, setTurns, setStreamId, send, saveChat])
 
   // Loads what this page was opened for, once the status says whether AI is ready.
   useEffect(() => {
@@ -438,6 +532,13 @@ export function AssistantPage() {
           void api().invoke('chats:designs', chatId.current).then((saved) => !cancelled && setDesigns(saved))
           if (chat && !cancelled) {
             setTurns(chat.turns)
+            // It carries on in the folder it worked in, if that's still there.
+            void api().invoke('cowork:for-chat', chatId.current).then((found) => {
+              if (found && !cancelled) {
+                folderRef.current = found
+                setFolderState(found)
+              }
+            })
             const newest = conversationFiles(chat.turns).files
             // From Artifacts: the report or file asked for, rather than the newest.
             const params = new URLSearchParams(location.search)
@@ -485,19 +586,41 @@ export function AssistantPage() {
     setTurns(updated)
     setReport(next)
     if (next.title !== report.title && designs[report.title]) setDesigns({ ...designs, [next.title]: designs[report.title]! })
-    if (chatId.current) void api().invoke('chats:save', chatId.current, toSave(updated)).then(refreshChats)
+    saveChat(toSave(updated))
   }
   const pickDesign = (theme: ReportThemeId) => {
     if (!report) return
     setDesigns({ ...designs, [report.title]: theme })
     chatId.current ??= crypto.randomUUID()
-    void api().invoke('chats:set-design', chatId.current, report.title, theme)
+    if (!temporaryRef.current) void api().invoke('chats:set-design', chatId.current, report.title, theme)
+  }
+
+  /** Copies the conversation up to this reply into a new chat, in the same project and folder, and opens it. */
+  const branchFrom = async (index: number) => {
+    const kept = toSave(turnsRef.current.slice(0, index + 1))
+    if (kept.length === 0) return
+    const id = crypto.randomUUID()
+    await api().invoke('chats:save', id, kept)
+    // With Keep chats off nothing is saved, so there'd be nothing to open.
+    if (!(await api().invoke('chats:get', id))) return setNotice('Chats aren’t kept, so there’s nowhere to branch to. Turn on Keep chats in AI settings.')
+    const title = chats.find((chat) => chat.id === chatId.current)?.name || chatTitle(kept)
+    await api().invoke('chats:flag', id, { name: `${title} · branch`, ...(projectRef.current ? { project: projectRef.current } : {}) })
+    if (folderRef.current) await api().invoke('cowork:remember', id, folderRef.current.id)
+    location.href = `sc://assistant/?chat=${encodeURIComponent(id)}`
+  }
+
+  /** Replies after this point that changed files and weren't undone: replacing them would lose their Undo. */
+  const changedFilesAfter = (index: number) => turnsRef.current.slice(index).find((turn) => turn.outputs && !turn.outputs.undone)?.outputs ?? null
+  const keepsChanges = (index: number) => {
+    const changed = changedFilesAfter(index)
+    if (changed) setNotice(`A reply after this changed files in ${changed.folder.name}. Undo them under it first, or ask in a new message.`)
+    return !!changed
   }
 
   const retry = () => {
     if (streamId) return
     const lastUser = turns.findLastIndex((turn) => turn.role === 'user')
-    if (lastUser === -1) return
+    if (lastUser === -1 || keepsChanges(lastUser)) return
     const { content: text, images, pictures } = turns[lastUser]!
     // A reopened chat has only the count of its photos: asked again without them, the model couldn't see what was asked about.
     if (!images?.length && pictures) return setNotice('The photos in this message weren’t kept with the chat. Attach them again to ask about them.')
@@ -525,7 +648,7 @@ export function AssistantPage() {
   }
 
   const submit = () => {
-    if (streamId || (!draft.trim() && photos.length === 0)) return
+    if (streamId || (!draft.trim() && photos.length === 0 && documents.length === 0)) return
     setNotice(null)
     if (isCompactCommand(draft)) {
       setDraft('')
@@ -545,7 +668,7 @@ export function AssistantPage() {
       setView('code')
       return
     }
-    send(preset ? presetPrompt(preset, draft, false) : draft)
+    send(preset ? presetPrompt(preset, draft, false) : draft, photosRef.current, documentsRef.current)
     setPreset(null)
     setDraft('')
   }
@@ -651,9 +774,22 @@ export function AssistantPage() {
       {notice && <p role="status" className="px-1 pb-1 text-xs text-text-muted">{notice}</p>}
       <div className="@container flex flex-col rounded-lg border border-border bg-field shadow-[0_1px_3px_oklch(0_0_0/0.05)] transition-[border-color,box-shadow] focus-within:border-border-strong focus-within:shadow-[0_2px_10px_oklch(0_0_0/0.07)]">
         {/* What goes with the message sits in the box, above the words, as attachments do in the Claude app. */}
-        {(preset || researchTabs.length > 0 || photos.length > 0) && (
+        {(preset || researchTabs.length > 0 || photos.length > 0 || documents.length > 0 || folder) && (
           <div className="flex flex-col gap-1.5 px-2.5 pt-2.5">
             <PhotoStrip photos={photos} onRemove={(at) => setPhotos(photos.filter((_, index) => index !== at))} />
+            <DocumentStrip documents={documents} onRemove={(at) => setDocuments(documents.filter((_, index) => index !== at))} />
+            {folder && (
+              // The folder stays with the chat, for every message, until it's taken off.
+              <div className="flex">
+                <Chip on size="sm" aria-pressed={undefined} title={`${folder.path}\nThe assistant can read the files here and, as the mode under the box says, change them. Press to open the folder.`} onClick={() => void api().invoke('cowork:open-folder', folder.id)} className="max-w-full">
+                  <FolderOpen aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+                  <span className="truncate">{folder.name}</span>
+                </Chip>
+                <IconButton size="sm" label={`Stop working in ${folder.name}`} className="ml-0.5 size-6!" onClick={() => setFolder(null)}>
+                  <X size={11} strokeWidth={2} />
+                </IconButton>
+              </div>
+            )}
             {preset && <PresetChip preset={preset} onRemove={() => setPreset(null)} />}
             <PickedTabs tabs={researchTabs} onRemove={(id) => setResearch(research.filter((other) => other !== id))} />
           </div>
@@ -669,21 +805,25 @@ export function AssistantPage() {
           onPaste={(e) => {
             // A copied photo goes with the message, rather than as its address in the words.
             const pictures = [...e.clipboardData.files].filter((one) => one.type.startsWith('image/'))
-            if (pictures.length) {
+            const papers = [...e.clipboardData.files].filter((one) => !one.type.startsWith('image/') && isDocumentName(one.name))
+            if (pictures.length || papers.length) {
               e.preventDefault()
-              void addPhotos(pictures)
+              if (pictures.length) void addPhotos(pictures)
+              if (papers.length) void addDocuments(papers)
               return
             }
             pasteCleanly(e)
           }}
           onDragOver={(e) => {
-            if ([...e.dataTransfer.items].some((item) => item.kind === 'file' && item.type.startsWith('image/'))) e.preventDefault()
+            if ([...e.dataTransfer.items].some((item) => item.kind === 'file')) e.preventDefault()
           }}
           onDrop={(e) => {
             const pictures = [...e.dataTransfer.files].filter((one) => one.type.startsWith('image/'))
-            if (pictures.length === 0) return
+            const papers = [...e.dataTransfer.files].filter((one) => !one.type.startsWith('image/'))
+            if (pictures.length === 0 && papers.length === 0) return
             e.preventDefault()
-            void addPhotos(pictures)
+            if (pictures.length) void addPhotos(pictures)
+            if (papers.length) void addDocuments(papers)
           }}
           onKeyDown={(e) => {
             // Enter that picks the words from a Japanese, Chinese or Korean input method isn't sending.
@@ -760,6 +900,40 @@ export function AssistantPage() {
                     photoInput.current?.click()
                   }}
                 />
+                <MenuItem
+                  icon={<FileText size={14} strokeWidth={1.75} />}
+                  label="Documents"
+                  hint="PDF, Word, Excel, PowerPoint or text. Or drop them in the box"
+                  disabled={documents.length >= MAX_ATTACHED_DOCUMENTS}
+                  onClick={() => {
+                    close()
+                    documentInput.current?.click()
+                  }}
+                />
+                <MenuItem
+                  icon={<FolderOpen size={14} strokeWidth={1.75} />}
+                  label={folder ? 'Another folder' : 'Folder'}
+                  hint="A folder of yours to read, sort and make files in"
+                  onClick={() => {
+                    close()
+                    void pickFolder()
+                  }}
+                />
+                {recentFolders
+                  .filter((one) => one.path !== folder?.path)
+                  .slice(0, 3)
+                  .map((one) => (
+                    <MenuItem
+                      key={one.path}
+                      icon={<FolderClosed size={14} strokeWidth={1.75} />}
+                      label={one.name}
+                      hint={one.path}
+                      onClick={() => {
+                        close()
+                        void api().invoke('cowork:grant-recent', one.path).then(tookFolder)
+                      }}
+                    />
+                  ))}
                 <MenuSeparator />
                 <MenuItem
                   icon={<Globe size={14} strokeWidth={1.75} />}
@@ -787,6 +961,19 @@ export function AssistantPage() {
               void addPhotos(files)
             }}
           />
+          <input
+            ref={documentInput}
+            type="file"
+            hidden
+            multiple
+            accept={DOCUMENT_ACCEPT}
+            aria-label="Documents to send"
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])]
+              e.target.value = ''
+              void addDocuments(files)
+            }}
+          />
           <PermissionPicker permission={permission} onChange={setPermission} />
           <ThinkingPicker effort={effort} onChange={setEffort} />
           {/* What's switched on shows in the foot, a press from off, as Claude's Research does. */}
@@ -804,7 +991,7 @@ export function AssistantPage() {
               <Square size={11} strokeWidth={2} className="fill-current" />
             </IconButton>
           ) : (
-            <IconButton label="Send" disabled={!draft.trim() && photos.length === 0} className={cx('size-8', draft.trim() || photos.length ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={submit}>
+            <IconButton label="Send" disabled={!draft.trim() && photos.length === 0 && documents.length === 0} className={cx('size-8', draft.trim() || photos.length || documents.length ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={submit}>
               <ArrowUp size={15} strokeWidth={2} />
             </IconButton>
           )}
@@ -839,7 +1026,13 @@ export function AssistantPage() {
         {/* A bar of its own, so the conversation scrolls under nothing. */}
         <div className="flex h-12 shrink-0 items-center gap-2 px-3">
           {unfold}
-          {!section && openChat && !empty ? (
+          {!section && temporary && !empty ? (
+            // Said plainly at the top for as long as it lasts, as the Claude and ChatGPT apps do.
+            <span className="flex h-7 items-center gap-1.5 px-2 text-xs text-text-muted" title="Not saved, and memory isn’t used. It’s gone when you start a new chat or close this tab.">
+              <MessageCircleDashed aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
+              Temporary chat
+            </span>
+          ) : !section && openChat && !empty ? (
             <ChatTitle chat={openChat} projects={projects} busy={!!streamId} onChanged={refreshChats} onExport={exportChat} onDelete={() => deleteChat(openChat.id)} onOpenProject={(id) => showSection('projects', id)} />
           ) : /* The project this chat is in, a step back to its page. */ (
             !section && chatProject && projectName && (
@@ -848,6 +1041,23 @@ export function AssistantPage() {
               <span className="max-w-48 truncate">{projectName}</span>
             </button>
             )
+          )}
+          <span className="min-w-0 flex-1" />
+          {/* Before the first message only: a chat can't turn temporary once it's been kept. */}
+          {!section && empty && !chatProject && (
+            <IconButton
+              size="sm"
+              label={temporary ? 'Keep this chat after all' : 'Temporary chat: not saved, memory off'}
+              side="left"
+              aria-pressed={temporary}
+              onClick={() => {
+                setTemporary(!temporary)
+                focusBox()
+              }}
+              className={temporary ? 'bg-surface-active! text-text!' : undefined}
+            >
+              <MessageCircleDashed size={15} strokeWidth={1.75} />
+            </IconButton>
           )}
         </div>
         {section === 'projects' ? (
@@ -863,8 +1073,9 @@ export function AssistantPage() {
                 <svg aria-hidden viewBox="0 0 24 24" className="size-7 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
                 </svg>
-                <h1 className="text-[32px] leading-[1.15] font-normal tracking-[-0.03em] text-text">{greeting()}</h1>
+                <h1 className="text-[32px] leading-[1.15] font-normal tracking-[-0.03em] text-text">{temporary ? 'Temporary chat' : greeting()}</h1>
               </div>
+              {temporary && <p className="-mt-4 px-8 pb-6 text-center text-sm text-text-muted">Not saved to your chats, and memory isn’t used or added to. It’s gone when you start a new chat or close this tab.</p>}
               {composer}
               {status?.ready && !gallery && !picking && (
                 <div className="mx-auto flex w-full max-w-180 flex-col px-8">
@@ -880,6 +1091,16 @@ export function AssistantPage() {
                     onStarter={(text) => {
                       setDraft(text)
                       focusBox()
+                    }}
+                    folder={folder?.name ?? null}
+                    onFolderStarter={(text) => {
+                      // A folder job needs its folder first; the words wait in the box for a look before sending.
+                      const ready = folderRef.current ? Promise.resolve(true) : pickFolder()
+                      void ready.then((ok) => {
+                        if (!ok) return
+                        setDraft(text)
+                        focusBox()
+                      })
                     }}
                     onAskTab={(tab, summarise) => {
                       const picked = research.includes(tab.id) ? research : [...research, tab.id].slice(-MAX_MENTIONED_TABS)
@@ -903,6 +1124,7 @@ export function AssistantPage() {
                   const streaming = streamId !== null && newest
                   return turn.role === 'user' ? (
                     <div key={index} data-turn={index} className="group/ask ml-16 flex flex-col items-end gap-1 self-end">
+                      <SentDocuments content={turn.content} />
                       <SentPhotos photos={turn.images} count={turn.pictures} />
                       <div className="rounded-lg bg-surface-active/70 px-4 py-2.5 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{shownMessage(turn.content)}</div>
                       <div className="flex h-6 opacity-0 transition-opacity group-focus-within/ask:opacity-100 group-hover/ask:opacity-100 [@media(hover:none)]:opacity-100">
@@ -916,8 +1138,21 @@ export function AssistantPage() {
                     </div>
                   ) : (
                     <div key={index} data-turn={index} className="group/reply flex flex-col gap-1.5">
+                      {turn.notice === 'apps' && <AppsNotice onTurnOff={() => void api().invoke('browser:open', APPS_SETTING_ADDRESS)} />}
                       {turn.thinking?.trim() && <ReasoningBlock text={turn.thinking} live={streaming && !turn.content} />}
                       {turn.plan && <PlanCard steps={turn.plan} working={streaming} tokens={turn.tokens} />}
+                      {turn.outputs && (
+                        <OutputsCard
+                          outputs={turn.outputs}
+                          working={streaming}
+                          actions={coworkActions}
+                          onUndone={(outputs) => {
+                            const next = turnsRef.current.map((one, at) => (at === index ? { ...one, outputs } : one))
+                            setTurns(next)
+                            saveChat(toSave(next))
+                          }}
+                        />
+                      )}
                       {turn.steps && turn.steps.length > 0 && <ToolSteps steps={turn.steps} working={streaming && !turn.content} />}
                       {turn.content && (
                         <ReplyContent
@@ -992,6 +1227,12 @@ export function AssistantPage() {
                                   }}
                                 >
                                   <SquareTerminal size={12} strokeWidth={1.75} />
+                                </IconButton>
+                              )}
+                              {/* A new chat that starts with the conversation up to here, to try another way without losing this one. */}
+                              {!streamId && !temporary && (
+                                <IconButton size="sm" label="Branch into a new chat" onClick={() => void branchFrom(index)}>
+                                  <GitBranch size={12} strokeWidth={1.75} />
                                 </IconButton>
                               )}
                             </div>

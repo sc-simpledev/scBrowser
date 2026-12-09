@@ -1,3 +1,4 @@
+import { splitDocuments } from './documents'
 import { shownFileMessage } from './files'
 import { shownPresetMessage } from './reportPresets'
 
@@ -806,7 +807,9 @@ export function shownMessage(content: string): string {
   if (asked) return `Change to “${asked[1]}”: ${asked[2]}`
   if (content === CONTINUE_PROMPT) return 'Continue'
   if (content === REPAIR_PROMPT) return 'Write that report again'
-  return shownPresetMessage(content) ?? shownFileMessage(content) ?? content
+  // Attached documents show as chips of their own, not as their text.
+  const words = splitDocuments(content).text
+  return shownPresetMessage(words) ?? shownFileMessage(words) ?? words
 }
 
 /** Asks for a whole new draft, so each version stands alone. */

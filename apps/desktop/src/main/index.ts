@@ -4,7 +4,8 @@ import { basename, isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { stat } from 'node:fs/promises'
 import { codeFromArgv, headlessFromArgv } from './codeArgs'
-import { adminRightsFromTerminal, adminSwitchFromArgv, adminUserFromArgv } from './adminRights'
+import { spawnSync } from 'node:child_process'
+import { adminRelaunchArgs, adminRightsFromTerminal, adminSwitchFromArgv, adminUserFromArgv } from './adminRights'
 import { xrayPath } from './vpn'
 import { runHeadless } from './headless'
 import { primeLoginPath } from './ai/coderTools'
@@ -30,7 +31,7 @@ import { webAppUrlFromArgv } from './webApps'
 import { createBrowserWindow } from './window'
 import { isSmokeTest, prepareSmokeTest, runSmokeTest } from './smokeTest'
 import { drmStartup } from './drm'
-import { dropDesktopNameAtExit } from './selfLaunch'
+import { dropDesktopNameAtExit, selfEnv } from './selfLaunch'
 import { offerInstall } from './installer'
 
 /** The app used to be called scDelta, and scBrowser before that. Copy that profile on first launch, leaving the original. */
@@ -163,9 +164,15 @@ const isCrash = (reason: string) => reason !== 'clean-exit' && reason !== 'kille
 
 const headless = headlessFromArgv(process.argv, process.cwd(), app.isPackaged ? 1 : 2)
 const adminSwitch = adminSwitchFromArgv(process.argv)
-if (adminSwitch) {
+const adminAgain = adminSwitch ? adminRelaunchArgs(process.argv.slice(1), process.getuid?.() === 0) : null
+if (adminAgain) {
+  // Started without the launcher's switches (a dev build, the program itself): Chromium is still
+  // setting up a display it may not have, so start again with none and wait here, which keeps it
+  // from getting that far.
+  const { status } = spawnSync(process.execPath, adminAgain, { stdio: 'inherit', env: selfEnv() })
+  process.exit(status ?? 1)
+} else if (adminSwitch) {
   // `scterra --admin-rights on` from a terminal: no window, and a running scTerra isn't disturbed.
-  app.commandLine.appendSwitch('ozone-platform', 'headless')
   void adminRightsFromTerminal(adminSwitch === 'on', xrayPath(process.resourcesPath, app.getAppPath(), app.isPackaged), (line) => process.stdout.write(`${line}\n`), { root: process.getuid?.() === 0, user: adminUserFromArgv(process.argv), env: process.env }).then(
     (code) => app.exit(code),
     (error: unknown) => {

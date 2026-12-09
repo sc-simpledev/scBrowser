@@ -39,6 +39,8 @@ export interface AppControlDeps {
   ownPids: () => number[]
   /** Something the computer needs before it can be used, such as macOS permissions; null when ready. */
   ready?: () => Promise<string | null>
+  /** Apps run on XWayland in a Wayland session, where one can open as a Wayland window that can't be seen. */
+  xwayland?: () => boolean
   now?: () => number
   wait?: (ms: number) => Promise<void>
 }
@@ -177,7 +179,11 @@ export class AppControl {
     const earlier = await driver.windows(context.signal)
     const before = new Set(earlier.map((window) => window.id))
     const runningBefore = new Set(earlier.map((window) => window.pid))
-    await this.deps.launch(entry)
+    try {
+      await this.deps.launch(entry)
+    } catch {
+      return { output: `${entry.name} couldn't be started. Tell the person; they can open it themselves.` }
+    }
     context.step(`Opened ${entry.name}`)
     // Its window: a new one, or, for an app that was running already, one of its own.
     const program = entry.program.split(/[\\/]/).at(-1)?.toLowerCase() ?? ''
@@ -195,7 +201,7 @@ export class AppControl {
       if (!found) await this.wait(400)
     }
     if (context.signal.aborted) return { output: 'Not run: the reply was stopped.' }
-    if (!found) return { output: `${entry.name} didn't show a window within ${APP_OPEN_WAIT_MS / 1000} seconds. It may still be starting, or need the person.` }
+    if (!found) return { output: this.noWindow(entry.name) }
     const why = this.refusal(found)
     if (why) return { output: `${entry.name} opened a window the assistant can't use, as ${why}. Stopped there; tell the person.` }
 
@@ -205,6 +211,15 @@ export class AppControl {
     context.signal.addEventListener('abort', () => this.end(context.streamId), { once: true })
     const look = await this.look(session, driver, context)
     return { output: `${entry.name} is open. ${look.output}`, ...(look.images ? { images: look.images } : {}) }
+  }
+
+  /** What the model hears when an app opened but no window of it could be seen. */
+  private noWindow(app: string): string {
+    const seconds = APP_OPEN_WAIT_MS / 1000
+    if (!this.deps.xwayland?.()) return `${app} didn't show a window within ${seconds} seconds. It may still be starting, or need the person.`
+    // On Wayland, scTerra only sees apps on XWayland. A copy already running as a Wayland window
+    // takes the launch and opens the window itself, and some apps can only use Wayland.
+    return `${app} didn't show a window the assistant can use within ${seconds} seconds. On Wayland the assistant can only see and use apps that run through XWayland, and ${app} most likely opened as a Wayland window instead, often because a copy of it was already running. Don't try to use it another way. Tell the person: if ${app} is open, they can close it completely (every window) and ask again; if it still happens, ${app} can't be used by the assistant here.`
   }
 
   /** The window to work in: the app's own that's in front, or the one it was working in, or any of its own. */

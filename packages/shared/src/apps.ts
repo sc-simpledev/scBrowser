@@ -278,12 +278,18 @@ export function describeAppAction(action: AppAction, app: string, ask = false): 
   }
 }
 
+/** Whether this is a Wayland session. Apps are used there through XWayland, its X11 server for older apps. */
+export function waylandSession(env: Record<string, string | undefined>): boolean {
+  return env.XDG_SESSION_TYPE === 'wayland' || !!env.WAYLAND_DISPLAY
+}
+
 /** Why apps can't be used on this computer, or null when they can. */
 export function appsUnsupported(platform: string, env: Record<string, string | undefined>): string | null {
   if (platform === 'win32' || platform === 'darwin') return null
-  if (platform !== 'linux') return 'Apps can be used on Windows, macOS and Linux with X11 only.'
-  if (env.XDG_SESSION_TYPE === 'wayland' || (env.WAYLAND_DISPLAY && !env.DISPLAY)) {
-    return 'Wayland doesn’t let one app see or control another, so the assistant can’t use apps here. Log in with an X11 session (on Kubuntu: “Plasma (X11)” at the login screen) to use them.'
+  if (platform !== 'linux') return 'Apps can be used on Windows, macOS and Linux only.'
+  // Wayland doesn't let one app see or control another, so apps are opened on XWayland, which needs its display.
+  if (!env.DISPLAY && waylandSession(env)) {
+    return 'This Wayland session has no XWayland, and the assistant can only see and control apps through it, so it can’t use apps here. Turn XWayland on, or log in with an X11 session (on Kubuntu: “Plasma (X11)” at the login screen), to use them.'
   }
   if (!env.DISPLAY) return 'There’s no X11 display to use apps on.'
   return null

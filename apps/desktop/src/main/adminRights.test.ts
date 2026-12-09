@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { adminSwitchFromArgv, adminUserFromArgv, rootCaller, HELPER_FEED, HELPER_PATH, HELPER_SCRIPT, HELPER_TUN, helperArgs, LISTED_DEB_SUMS, REMOVE_SCRIPT, SETUP_SCRIPT, TAKE_COPY } from './adminRights'
+import { adminRelaunchArgs, adminSwitchFromArgv, adminUserFromArgv, rootCaller, HELPER_FEED, HELPER_PATH, HELPER_SCRIPT, HELPER_TUN, helperArgs, LISTED_DEB_SUMS, REMOVE_SCRIPT, SETUP_SCRIPT, TAKE_COPY } from './adminRights'
 
 const bash = (script: string, args: string[] = [], env: Record<string, string> = {}, input = '') =>
   spawnSync('bash', ['-c', script, 'test', ...args], { env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...env }, input, encoding: 'utf8' })
@@ -89,6 +89,15 @@ describe('admin rights from a terminal', () => {
     expect(adminSwitchFromArgv(['scterra', '--admin-rights', 'maybe'])).toBeNull()
     expect(adminSwitchFromArgv(['scterra', '--admin-rights'])).toBeNull()
     expect(adminSwitchFromArgv(['scterra', 'code', '-p', '--admin-rights on'])).toBeNull()
+  })
+
+  it('starts again with no display, no GPU and, as root, no sandbox, unless the launcher already did', () => {
+    // A root terminal has no DISPLAY, and Chromium quit looking for one before the switch ran.
+    expect(adminRelaunchArgs(['--no-sandbox', '--admin-rights', 'on', '--user', 'antonio'], true)).toEqual(['--ozone-platform=headless', '--disable-gpu', '--log-level=3', '--no-sandbox', '--admin-rights', 'on', '--user', 'antonio'])
+    expect(adminRelaunchArgs(['--admin-rights', 'on'], true)).toEqual(['--no-sandbox', '--ozone-platform=headless', '--disable-gpu', '--log-level=3', '--admin-rights', 'on'])
+    expect(adminRelaunchArgs(['.', '--admin-rights=off'], false)).toEqual(['--ozone-platform=headless', '--disable-gpu', '--log-level=3', '.', '--admin-rights=off'])
+    // Already started that way, so it never starts itself over and over.
+    expect(adminRelaunchArgs(['--ozone-platform=headless', '--admin-rights', 'on'], true)).toBeNull()
   })
 
   it('from a root terminal, takes the account from --user, or from how root was reached, and never root', async () => {

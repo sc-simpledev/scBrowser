@@ -568,6 +568,10 @@ describe('starting another copy of scTerra', () => {
     expect(existsSync(join(out, 'scterra-bin'))).toBe(true)
     const said = execFileSync(join(out, 'scterra'), ['--smoke-test'], { encoding: 'utf8', env: { ...process.env, CHROME_DESKTOP: 'discord.desktop' } }).trim()
     expect(said).toBe('real unset --smoke-test')
+    // The terminal switch starts with no display, as a root terminal has none.
+    const admin = execFileSync(join(out, 'scterra'), ['--admin-rights', 'on', '--user', 'alex'], { encoding: 'utf8' }).trim()
+    const asRoot = process.getuid?.() === 0
+    expect(admin).toBe(`real unset --ozone-platform=headless --disable-gpu --log-level=3 ${asRoot ? '--no-sandbox ' : ''}--admin-rights on --user alex`)
   })
 })
 

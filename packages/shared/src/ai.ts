@@ -1,5 +1,6 @@
 import type { CitationSource } from './citations'
 import type { CoderEffort } from './coder'
+import type { CoworkOutputs } from './cowork'
 export type ProviderProtocol = 'anthropic' | 'openai'
 
 /** A configured AI provider. Secrets live separately and never leave the main process. */
@@ -193,6 +194,12 @@ export interface AssistantRequest {
   permission?: ChatPermission
   /** How hard the model thinks, picked under the box. Set, its reasoning comes back to show; missing is the model's quick default. */
   effort?: CoderEffort
+  /** The page shows one-time notices above the reply (the assistant page and the side panel, not the address bar's answer). */
+  notices?: boolean
+  /** The folder handed to this chat, by the id it was granted under. Only sc://assistant's counts. */
+  folderId?: string
+  /** A temporary chat: memory is neither used nor offered, and the page keeps nothing. */
+  temporary?: boolean
 }
 
 /** How much the assistant may do in the browser without asking, picked under its box as in Claude. */
@@ -267,8 +274,12 @@ export type AssistantEvent =
   | { streamId: string; type: 'usage'; inputTokens: number; outputTokens: number; cost: number | null }
   /** The plan a Cowork reply keeps with its update_plan tool, shown as a checklist that ticks off. */
   | { streamId: string; type: 'plan'; steps: PlanStep[] }
+  /** What the reply has made, changed, moved or deleted in the folder so far: the newest list replaces the last. */
+  | { streamId: string; type: 'outputs'; outputs: CoworkOutputs }
   /** A piece of the model's reasoning, while a thinking level is picked, shown folded above the reply. */
   | { streamId: string; type: 'reasoning'; text: string }
+  /** Something the person should know once, shown above the reply: that the assistant may use apps (on by default). */
+  | { streamId: string; type: 'notice'; notice: 'apps' }
 
 /** One step of the plan a reply works through. */
 export interface PlanStep {
@@ -326,6 +337,8 @@ export interface SavedTurn extends AssistantMessage {
   thinking?: string
   /** How many photos went with this message. The photos themselves aren't kept with the chat. */
   pictures?: number
+  /** What this reply made, changed, moved or deleted in the chat's folder, for Open and Undo later. */
+  outputs?: CoworkOutputs
 }
 
 /** Saved reasoning is cut to this, so a long think doesn't swell the chat. */

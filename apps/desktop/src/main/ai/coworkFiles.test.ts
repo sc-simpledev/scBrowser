@@ -1,0 +1,189 @@
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync, utimesSync, renameSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { CoworkFolder } from '@scbrowser/shared'
+import { CoworkFiles } from './coworkFiles'
+import { docxText, xlsxText } from './officeFiles'
+import { reportDocx } from '../reportDocx'
+import { reportPptx } from '../reportPptx'
+
+let base: string
+let work: string
+let profile: string
+let bin: string
+let files: CoworkFiles
+let folder: CoworkFolder
+const store = new Map<string, unknown>()
+
+beforeEach(async () => {
+  base = mkdtempSync(join(tmpdir(), 'cowork-'))
+  work = join(base, 'Work')
+  profile = join(base, 'profile')
+  bin = join(base, 'bin')
+  for (const dir of [work, profile, bin]) mkdirSync(dir)
+  store.clear()
+  files = new CoworkFiles({
+    home: join(profile, 'cowork'),
+    refused: [profile],
+    store: { get: (key) => store.get(key), set: (key, value) => store.set(key, value) },
+    readPdf: async () => null,
+    picture: async () => 'data:image/jpeg;base64,AAAA',
+    // The system's bin, standing in: moved aside where it can be looked at.
+    trash: async (path) => renameSync(path, join(bin, `${Date.now()}-${path.split('/').at(-1)}`)),
+    docx: reportDocx,
+    pptx: (report) => reportPptx(report)
+  })
+  folder = await files.grant(work)
+})
+
+afterEach(() => rmSync(base, { recursive: true, force: true }))
+
+describe('handing a folder over', () => {
+  it('refuses system folders and scTerra’s own, and folders holding it', async () => {
+    await expect(files.grant('/')).rejects.toThrow(/system/)
+    await expect(files.grant('/etc')).rejects.toThrow(/system/)
+    await expect(files.grant(profile)).rejects.toThrow(/scTerra’s own/)
+    await expect(files.grant(base)).rejects.toThrow(/holds scTerra’s own files/)
+    await expect(files.grant(join(base, 'missing'))).rejects.toThrow(/isn’t there/)
+  })
+
+  it('remembers recent folders and each chat’s, and only grants recent ones again', async () => {
+    expect((await files.recent()).map((one) => one.path)).toEqual([work])
+    await expect(files.grantRecent('/home')).rejects.toThrow(/picked before/)
+    expect((await files.grantRecent(work)).id).toBe(folder.id)
+    files.rememberForChat('chat-1', folder.id)
+    expect((await files.forChat('chat-1'))?.path).toBe(work)
+    files.rememberForChat('chat-1', null)
+    expect(await files.forChat('chat-1')).toBeNull()
+    expect(files.folder('not-an-id')).toBeNull()
+  })
+})
+
+describe('paths', () => {
+  it('can’t reach outside the folder, by .. or by a link', async () => {
+    writeFileSync(join(base, 'secret.txt'), 'top secret')
+    await expect(files.read(folder, '../secret.txt', 0)).rejects.toThrow(/inside the folder/)
+    symlinkSync(base, join(work, 'escape'))
+    await expect(files.read(folder, 'escape/secret.txt', 0)).rejects.toThrow(/out of the folder/)
+    await expect(files.write(folder, 'escape/new.txt', 'x', 'r1')).rejects.toThrow(/out of the folder/)
+    expect(existsSync(join(base, 'new.txt'))).toBe(false)
+    // An absolute path inside the folder is taken as the path inside it.
+    writeFileSync(join(work, 'a.txt'), 'hello')
+    expect((await files.read(folder, join(work, 'a.txt'), 0)).text).toContain('hello')
+  })
+
+  it('keeps away from key folders and programs', async () => {
+    mkdirSync(join(work, '.ssh'))
+    writeFileSync(join(work, '.ssh', 'id_ed25519'), 'key')
+    await expect(files.read(folder, '.ssh/id_ed25519', 0)).rejects.toThrow(/keys or passwords/)
+    await expect(files.write(folder, 'run.sh', 'rm -rf ~', 'r1')).rejects.toThrow(/Programs and scripts/)
+    writeFileSync(join(work, 'notes.txt'), 'x')
+    await expect(files.move(folder, 'notes.txt', 'notes.desktop', 'r1')).rejects.toThrow(/program or script/)
+  })
+
+  it('won’t use an undo id that could name another folder', async () => {
+    await expect(files.write(folder, 'a.txt', 'x', '../../escape')).rejects.toThrow(/can’t change files/)
+    expect(existsSync(join(work, 'a.txt'))).toBe(false)
+  })
+})
+
+describe('reading', () => {
+  it('lists, reads text in parts and says what it can’t read', async () => {
+    mkdirSync(join(work, 'Receipts'))
+    writeFileSync(join(work, 'Receipts', 'march.txt'), 'Coles 20')
+    mkdirSync(join(work, 'node_modules'))
+    const listing = await files.list(folder, undefined, 2)
+    expect(listing).toContain('Receipts/')
+    expect(listing).toContain('Receipts/march.txt')
+    expect(listing).not.toContain('node_modules')
+    writeFileSync(join(work, 'long.txt'), 'a'.repeat(70_000))
+    const first = await files.read(folder, 'long.txt', undefined)
+    expect(first.text).toContain('Read on with from: 60000')
+    const rest = await files.read(folder, 'long.txt', 60_000)
+    expect(rest.text).not.toContain('Read on')
+    writeFileSync(join(work, 'blob.bin'), Buffer.from([0, 1, 2, 0]))
+    expect((await files.read(folder, 'blob.bin', 0)).text).toContain("isn't text")
+    writeFileSync(join(work, 'photo.png'), 'png')
+    expect((await files.read(folder, 'photo.png', 0)).images).toEqual(['data:image/jpeg;base64,AAAA'])
+  })
+})
+
+describe('changing, and Undo', () => {
+  it('makes Word and Excel files from Markdown and CSV', async () => {
+    await files.write(folder, 'Summary.docx', '# Summary\n\nIt went well.\n\n- One\n- Two', 'r1')
+    expect(docxText(readFileSync(join(work, 'Summary.docx')))).toContain('It went well.')
+    await files.write(folder, 'Sheets/Expenses.xlsx', 'Shop,Amount\nColes,20\nAldi,5.5', 'r1')
+    const sheet = xlsxText(readFileSync(join(work, 'Sheets', 'Expenses.xlsx')))
+    expect(sheet).toContain('Coles')
+    expect(sheet).toContain('5.5')
+  })
+
+  it('puts the folder back as it was, newest change first', async () => {
+    writeFileSync(join(work, 'keep.md'), 'mine')
+    writeFileSync(join(work, 'old.txt'), 'old')
+    writeFileSync(join(work, 'bin-me.txt'), 'bye')
+    await files.write(folder, 'keep.md', 'replaced', 'r1')
+    await files.write(folder, 'Deep/New/made.md', 'new', 'r1')
+    await files.makeFolder(folder, 'Archive', 'r1')
+    const moved = await files.move(folder, 'old.txt', 'Archive', 'r1')
+    expect(moved.message).toContain('Archive/old.txt')
+    const removed = await files.remove(folder, 'bin-me.txt', 'r1')
+    expect(removed.outputs.files.map((file) => `${file.kind} ${file.path}`)).toEqual(['changed keep.md', 'created Deep/New/made.md', 'folder Archive', 'moved Archive/old.txt', 'deleted bin-me.txt'])
+    expect(await files.outputPath('r1', 'Deep/New/made.md')).toBe(join(work, 'Deep', 'New', 'made.md'))
+    expect(await files.outputPath('r1', 'keep-not-listed.md')).toBeNull()
+
+    const result = await files.undo('r1')
+    expect(result.kept).toEqual([])
+    expect(readFileSync(join(work, 'keep.md'), 'utf8')).toBe('mine')
+    expect(readFileSync(join(work, 'old.txt'), 'utf8')).toBe('old')
+    expect(readFileSync(join(work, 'bin-me.txt'), 'utf8')).toBe('bye')
+    // Folders made on the way are gone too.
+    expect(existsSync(join(work, 'Deep'))).toBe(false)
+    expect(existsSync(join(work, 'Archive'))).toBe(false)
+    expect(result.outputs?.undone).toBe(true)
+    // Twice does nothing more.
+    expect((await files.undo('r1')).undone).toBe(0)
+  })
+
+  it('leaves a file the person changed since, and names it', async () => {
+    await files.write(folder, 'draft.md', 'from the assistant', 'r2')
+    writeFileSync(join(work, 'draft.md'), 'the person’s own edit')
+    const result = await files.undo('r2')
+    expect(result.kept).toEqual(['draft.md'])
+    expect(readFileSync(join(work, 'draft.md'), 'utf8')).toBe('the person’s own edit')
+  })
+
+  it('never overwrites with a move, and only deletes empty folders', async () => {
+    writeFileSync(join(work, 'a.txt'), 'a')
+    writeFileSync(join(work, 'b.txt'), 'b')
+    await expect(files.move(folder, 'a.txt', 'b.txt', 'r3')).rejects.toThrow(/already at/)
+    mkdirSync(join(work, 'Full'))
+    writeFileSync(join(work, 'Full', 'x.txt'), 'x')
+    await expect(files.remove(folder, 'Full', 'r3')).rejects.toThrow(/isn’t empty/)
+    await expect(files.remove(folder, '', 'r3')).rejects.toThrow(/can’t be deleted/)
+  })
+
+  it('reads an undo record back after a restart', async () => {
+    await files.write(folder, 'later.md', 'x', 'r4')
+    const again = new CoworkFiles({ ...(files as unknown as { deps: ConstructorParameters<typeof CoworkFiles>[0] }).deps })
+    expect((await again.undo('r4')).undone).toBe(1)
+    expect(existsSync(join(work, 'later.md'))).toBe(false)
+  })
+})
+
+describe('prune', () => {
+  it('clears copies after a week and records after three months', async () => {
+    writeFileSync(join(work, 'x.txt'), 'x')
+    await files.write(folder, 'x.txt', 'y', 'week')
+    await files.write(folder, 'z.txt', 'z', 'old')
+    const home = join(profile, 'cowork')
+    const days = (count: number) => new Date(Date.now() - count * 86_400_000)
+    utimesSync(join(home, 'week'), days(8), days(8))
+    utimesSync(join(home, 'old'), days(91), days(91))
+    await files.prune()
+    expect(existsSync(join(home, 'week', 'journal.json'))).toBe(true)
+    expect(existsSync(join(home, 'week', 'copies'))).toBe(false)
+    expect(existsSync(join(home, 'old'))).toBe(false)
+  })
+})

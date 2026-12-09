@@ -117,7 +117,7 @@ export function Row({ label, hint, keywords = '', tone, setting, children }: { l
   const jumps = !!scope && (words.length > 0 || changedOnly)
   return (
     // Wraps rather than squeezing the words, so a wide control drops under them in a narrow window.
-    <div data-setting data-setting-label={label} className="flex min-h-13 flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-2.5 first:rounded-t-[inherit] last:rounded-b-[inherit] [&>*:last-child:not(:first-child)]:shrink-0">
+    <div id={setting ? `set-${setting}` : undefined} data-setting data-setting-label={label} className="flex min-h-13 flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-2.5 first:rounded-t-[inherit] last:rounded-b-[inherit] [&>*:last-child:not(:first-child)]:shrink-0">
       <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
         <div className={cx(tone === 'danger' && 'text-danger')} role={tone === 'danger' ? 'alert' : undefined}>
           {jumps ? (

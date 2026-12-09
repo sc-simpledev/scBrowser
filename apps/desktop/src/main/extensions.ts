@@ -1,3 +1,4 @@
+import { literal } from './themedMenus'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, Menu, nativeImage, session as electronSession, type BaseWindow, type MenuItemConstructorOptions, type NativeImage, type Session, type WebContents, type WebContentsView } from 'electron'
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
@@ -452,7 +453,7 @@ export class ExtensionManager {
         const open = this.panelState()?.extensionId === id
         return {
           id,
-          label: name,
+          label: literal(name),
           icon: this.menuIcon(path, details),
           submenu: [
             ...(hasAction && !panelOnClick.includes(id) ? [{ label: 'Open', click: () => this.open(id) }] : []),

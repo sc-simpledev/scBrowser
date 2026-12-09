@@ -52,12 +52,50 @@ async function addProvider() {
   await page.getByRole('combobox', { name: 'Chat model for Mock AI' }).selectOption('mock-model')
 }
 
-test('apps stay off until turned on through the warning, which no page can skip', async () => {
-  h = await launch()
+test('apps are on for a new profile, the first message says so once, and once off only the warning turns them back on', async () => {
+  test.skip(process.platform !== 'linux' || !process.env.DISPLAY, 'The notice only shows where apps can be used')
+  h = await launch(undefined, [], { SCB_E2E_APPS_NOTICE: '1' })
   await addProvider()
-  // A page asking for it directly gets nowhere: only the main process's dialog turns it on.
+  expect(await main((g) => g.scbCore.services.settings.get().appControl)).toBe(true)
+  await go(h, 'sc://assistant')
+  const page = await h.page('sc://assistant')
+  const box = page.getByRole('textbox', { name: 'Message the assistant' })
+  mock!.queue.push('Hello.')
+  await box.fill('Hi')
+  await box.press('Enter')
+  await expect(page.getByText('Hello.')).toBeVisible()
+  const notice = page.getByRole('region', { name: 'The assistant can use apps' })
+  await expect(notice).toBeVisible()
+  await expect(notice.getByText(/Very capable AI models can, rarely, try to get around limits like these/)).toBeVisible()
+  // Said once: the next message has no notice of its own.
+  mock!.queue.push('Again.')
+  await box.fill('And again')
+  await box.press('Enter')
+  await expect(page.getByText('Again.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'The assistant can use apps' })).toHaveCount(1)
+
+  // Turn off in Settings opens Settings at the switch.
+  await notice.getByRole('button', { name: 'Turn off in Settings' }).click()
+  const settings = await h.page('sc://settings')
+  const toggle = settings.getByRole('switch', { name: 'Let it use apps' })
+  await expect(toggle).toBeChecked()
+  await toggle.click()
+  await expect.poll(() => main((g) => g.scbCore.services.settings.get().appControl)).toBe(false)
+
+  // A page asking for it directly gets nowhere: only the main process's dialog turns it back on.
   await main((g) => g.scbCore.services.settings.set({ appControl: true }))
   expect(await main((g) => g.scbCore.services.settings.get().appControl)).toBe(false)
+  await h.app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as typeof dialog.showMessageBox
+  })
+  await toggle.click()
+  await expect.poll(() => main((g) => g.scbCore.services.settings.get().appControl)).toBe(true)
+})
+
+test('with apps off, the chat offers no app tools', async () => {
+  h = await launch()
+  await addProvider()
+  await main((g) => g.scbCore.services.settings.set({ appControl: false }))
   await go(h, 'sc://assistant')
   const page = await h.page('sc://assistant')
   mock!.queue.push('Nothing to open.')
@@ -66,15 +104,8 @@ test('apps stay off until turned on through the warning, which no page can skip'
   await expect(page.getByText('Nothing to open.')).toBeVisible()
   const offered = mock!.requests.at(-1)!.body.tools?.map((tool) => tool.function?.name) ?? []
   expect(offered).not.toContain('open_app')
-
-  await go(h, 'sc://settings/#ai')
-  const settings = await h.page('sc://settings')
-  await h.app.evaluate(({ dialog }) => {
-    dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as typeof dialog.showMessageBox
-  })
-  await settings.getByRole('switch', { name: 'Let it use apps' }).click()
-  await expect.poll(() => main((g) => g.scbCore.services.settings.get().appControl)).toBe(true)
-  await expect(settings.getByText(/Very capable AI models can, rarely, try to get around limits like these/)).toBeVisible()
+  // Tests see the notice only when they ask for it.
+  await expect(page.getByRole('region', { name: 'The assistant can use apps' })).toHaveCount(0)
 })
 
 test('the assistant opens a real app, types in it, and is refused a terminal', async () => {

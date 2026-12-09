@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { execProgram, findApp, isStartAppId, parseDesktopEntry } from './catalog'
+import { execArgv, execProgram, findApp, isStartAppId, parseDesktopEntry } from './catalog'
 import { macKey, windowsKeys, xdotoolKey } from './drivers'
 
 describe('installed apps', () => {
@@ -16,8 +16,26 @@ describe('installed apps', () => {
     expect(entry?.program).toBe('terminal')
     expect(parseDesktopEntry('/x/a.desktop', '[Desktop Entry]\nType=Application\nName=Hidden\nExec=a\nNoDisplay=true\n')).toBeNull()
     expect(parseDesktopEntry('/x/l.desktop', '[Desktop Entry]\nType=Link\nName=Link\nURL=https://x\n')).toBeNull()
-    expect(parseDesktopEntry('/x/w.desktop', '[Desktop Entry]\nType=Application\nName=LibreOffice Writer\nExec=libreoffice --writer %U\nStartupWMClass=libreoffice-writer\n[Desktop Action new]\nName=New\nExec=bash\n')).toEqual({ id: '/x/w.desktop', name: 'LibreOffice Writer', program: 'libreoffice', wmClass: 'libreoffice-writer' })
+    expect(parseDesktopEntry('/x/w.desktop', '[Desktop Entry]\nType=Application\nName=LibreOffice Writer\nExec=libreoffice --writer %U\nStartupWMClass=libreoffice-writer\n[Desktop Action new]\nName=New\nExec=bash\n')).toEqual({ id: '/x/w.desktop', name: 'LibreOffice Writer', program: 'libreoffice', wmClass: 'libreoffice-writer', exec: 'libreoffice --writer %U' })
     expect(parseDesktopEntry('/x/p.desktop', '[Desktop Entry]\nType=Application\nName=Ptyxis\nExec=ptyxis\nCategories=GNOME;GTK;System;TerminalEmulator;\n')!.categories).toEqual(['GNOME', 'GTK', 'System', 'TerminalEmulator'])
+  })
+
+  it('keeps the folder an app starts in, only when it is a full path', () => {
+    expect(parseDesktopEntry('/x/g.desktop', '[Desktop Entry]\nType=Application\nName=Game\nExec=./run\nPath=/opt/game\n')!.workDir).toBe('/opt/game')
+    expect(parseDesktopEntry('/x/g.desktop', '[Desktop Entry]\nType=Application\nName=Game\nExec=./run\nPath=game\n')!.workDir).toBeUndefined()
+  })
+
+  it('runs an Exec line as the spec says, with no files and nothing added', () => {
+    const app = { name: 'Text Editor', id: '/usr/share/applications/org.gnome.TextEditor.desktop' }
+    expect(execArgv('gnome-text-editor --new-window %U', app)).toEqual(['gnome-text-editor', '--new-window'])
+    expect(execArgv('libreoffice --writer %U', app)).toEqual(['libreoffice', '--writer'])
+    expect(execArgv('kcalc %i -qwindowtitle %c', app)).toEqual(['kcalc', '-qwindowtitle', 'Text Editor'])
+    expect(execArgv('app --desktop-file=%k --open=%f --rate=100%%', app)).toEqual(['app', `--desktop-file=${app.id}`, '--open=', '--rate=100%'])
+    expect(execArgv('"/opt/My App/app" --title "a \\"quoted\\" one"', app)).toEqual(['/opt/My App/app', '--title', 'a "quoted" one'])
+    expect(execArgv('/opt/My\\sApp/app %F', app)).toEqual(['/opt/My', 'App/app'])
+    expect(execArgv('/usr/bin/flatpak run --branch=stable --command=gnome-calculator org.gnome.Calculator %U', app)).toEqual(['/usr/bin/flatpak', 'run', '--branch=stable', '--command=gnome-calculator', 'org.gnome.Calculator'])
+    // A line that wants a shell gets the shell as its program, which is never allowed, not a shell reading it.
+    expect(execArgv('sh -c "konsole; rm -rf ~"', app)).toEqual(['sh', '-c', 'konsole; rm -rf ~'])
   })
 
   it('finds the app meant by a name', () => {

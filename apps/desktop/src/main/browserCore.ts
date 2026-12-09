@@ -1,10 +1,11 @@
+import { join } from 'node:path'
 import { keepSessionCookies } from './sessionCookies'
 import { watchCertificates } from './certificates'
 import { ClosedGroups } from './closedGroups'
 import { startMemorySaver } from './memorySaver'
 import { startFocusTimer, STUDY_BREAK_MINUTES, STUDY_FOCUS_MINUTES } from './focusTimer'
 import { hostname } from 'node:os'
-import { app, ipcMain, nativeTheme, net, Notification, powerMonitor, safeStorage, session, webContents as allContents, type Session, type WebContents } from 'electron'
+import { app, ipcMain, nativeImage, nativeTheme, net, Notification, powerMonitor, safeStorage, session, shell, webContents as allContents, type Session, type WebContents } from 'electron'
 import { autoplayBlocked, holdNotification, isGestureAction, isReaderUrl, siteBlocks, type DownloadInfo, type PagePrefs } from '@scbrowser/shared'
 import { SiteNotifications } from './siteNotifications'
 import { setReaderStyle } from './internal/reader'
@@ -33,6 +34,10 @@ import { goToTarget, samePage } from './citations'
 import { HighlightStore } from './highlights'
 import { ReadingList } from './readingList'
 import { MiniApps } from './miniApps'
+import { CoworkFiles } from './ai/coworkFiles'
+import { parsePdf } from './ai/pdfText'
+import { reportDocx } from './reportDocx'
+import { reportPptx } from './reportPptx'
 import { ProjectsStore } from './projects'
 import { BriefService } from './briefs'
 import { SnoozeService } from './snooze'
@@ -187,6 +192,8 @@ export class BrowserCore {
   readonly highlights: HighlightStore | null
   readonly readingList: ReadingList | null
   readonly miniApps: MiniApps
+  /** Folders handed to the assistant's chat. Private windows have none, as Undo keeps copies on disk. */
+  readonly cowork: CoworkFiles | null
   readonly projects: ProjectsStore
   /** Scheduled AI research. Private windows have none. */
   readonly briefs: BriefService | null
@@ -486,6 +493,28 @@ export class BrowserCore {
     this.highlights = isPrivate ? null : new HighlightStore(kv)
     this.readingList = isPrivate ? null : new ReadingList(kv)
     this.miniApps = new MiniApps(kv)
+    this.cowork = isPrivate
+      ? null
+      : new CoworkFiles({
+          home: join(app.getPath('userData'), 'cowork'),
+          refused: [app.getPath('userData')],
+          store: { get: (key) => kv.get(key), set: (key, value) => kv.set(key, value) },
+          readPdf: async (bytes) => (await parsePdf(bytes))?.text ?? null,
+          // Big photos are made smaller: the model doesn't need more, and it keeps the request small.
+          picture: async (path) => {
+            const image = nativeImage.createFromPath(path)
+            if (image.isEmpty()) return null
+            const { width, height } = image.getSize()
+            const scale = Math.min(1, 1280 / Math.max(width, height))
+            const sized = scale < 1 ? image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'good' }) : image
+            return `data:image/jpeg;base64,${sized.toJPEG(82).toString('base64')}`
+          },
+          trash: (path) => shell.trashItem(path),
+          docx: reportDocx,
+          pptx: (report) => reportPptx(report)
+        })
+    // Copies kept for Undo go after a week.
+    void this.cowork?.prune()
     this.projects = new ProjectsStore(kv)
     this.watcher = isPrivate
       ? null

@@ -1,8 +1,9 @@
-import { ArrowUpRight, CalendarDays, Code2, GraduationCap, LayoutTemplate, ListChecks, PenLine, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Code2, FolderOpen, GraduationCap, LayoutTemplate, ListChecks, PenLine, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { cx, IconButton } from '@scbrowser/ui'
 import type { PickableTab } from '../../shared/TabPicker'
 import { siteLabel } from '../../shared/urls'
+import { COWORK_STARTERS } from '@scbrowser/shared'
 
 /** By the clock on this computer. */
 export function greeting(hour = new Date().getHours()): string {
@@ -11,13 +12,15 @@ export function greeting(hour = new Date().getHours()): string {
   return 'Good evening'
 }
 
-type Topic = 'do' | 'write' | 'learn' | 'plan' | 'code'
+type Topic = 'do' | 'files' | 'write' | 'learn' | 'plan' | 'code'
 
 /** Starters, each a sentence to finish rather than a question sent for you. `code` ones can switch to Terra Code instead. */
 interface Idea {
   label: string
   text?: string
   code?: true
+  /** Works in a folder of the person's, which is asked for first. */
+  folder?: true
 }
 
 const TOPICS: { id: Topic; label: string; icon: LucideIcon; ideas?: Idea[] }[] = [
@@ -33,6 +36,13 @@ const TOPICS: { id: Topic; label: string; icon: LucideIcon; ideas?: Idea[] }[] =
       { label: 'Save tabs to read later', text: 'Add the tabs I have open about this to my reading list: ' },
       { label: 'Plan a trip into a document', text: 'Plan a trip into a document I can keep, with links: ' }
     ]
+  },
+  {
+    // Jobs on the person's own files (Cowork in the chat): a folder is picked first.
+    id: 'files',
+    label: 'Files',
+    icon: FolderOpen,
+    ideas: COWORK_STARTERS.map((starter) => ({ label: starter.label, text: starter.prompt, folder: true as const }))
   },
   {
     id: 'write',
@@ -110,7 +120,9 @@ export function ChatStart({
   onStarter,
   onReport,
   onCode,
-  onResearch
+  onResearch,
+  folder,
+  onFolderStarter
 }: {
   loadTabs: () => Promise<PickableTab[]>
   /** Tabs already going with the message, which aren't offered again. */
@@ -121,6 +133,10 @@ export function ChatStart({
   onCode: () => void
   /** Picks several tabs for one report on them. */
   onResearch: () => void
+  /** The folder already handed to the chat, by name, which a folder starter uses. */
+  folder?: string | null
+  /** A folder starter: picks a folder if none is set, then puts its words in the box. */
+  onFolderStarter?: (text: string) => void
 }) {
   const [open, setOpen] = useState<PickableTab[]>([])
   const [topic, setTopic] = useState<Topic | null>(null)
@@ -181,7 +197,7 @@ export function ChatStart({
         ))}
       </div>
       {chosen?.ideas ? (
-        <Panel title={chosen.label} onClose={() => setTopic(null)}>
+        <Panel title={chosen.id === 'files' ? (folder ? `Work with files in ${folder}` : 'Work with files: pick a folder first') : chosen.label} onClose={() => setTopic(null)}>
           {chosen.ideas.map((idea) => (
             <li key={idea.label}>
               <button
@@ -191,6 +207,7 @@ export function ChatStart({
                   // Picked, the list closes, as the Claude app's does.
                   setTopic(null)
                   if (idea.code) onCode()
+                  else if (idea.folder && onFolderStarter) onFolderStarter(idea.text ?? '')
                   else onStarter(idea.text ?? '')
                 }}
               >

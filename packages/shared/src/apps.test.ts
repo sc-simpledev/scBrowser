@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appAction, appKey, appsUnsupported, appText, asksEveryStep, blockedApp, blockedCategory, blockedTitle, nextTypedLine, riskyAppText } from './apps'
+import { appAction, appKey, appsUnsupported, appText, asksEveryStep, blockedApp, blockedCategory, blockedTitle, nextTypedLine, riskyAppText, waylandSession } from './apps'
 
 describe('apps the assistant may never use', () => {
   it('catches shells, settings, file managers, passwords, browsers and editors by any of their names', () => {
@@ -90,11 +90,25 @@ describe('a step in an app', () => {
 })
 
 describe('where apps work', () => {
-  it('says plainly that Wayland and other systems are out', () => {
-    expect(appsUnsupported('linux', { XDG_SESSION_TYPE: 'wayland', DISPLAY: ':0' })).toMatch(/Wayland/)
+  it('works on X11, and on Wayland through XWayland', () => {
     expect(appsUnsupported('linux', { XDG_SESSION_TYPE: 'x11', DISPLAY: ':0' })).toBeNull()
-    expect(appsUnsupported('linux', {})).toMatch(/X11 display/)
+    expect(appsUnsupported('linux', { XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0', DISPLAY: ':0' })).toBeNull()
+    expect(appsUnsupported('linux', { WAYLAND_DISPLAY: 'wayland-0', DISPLAY: ':1' })).toBeNull()
     expect(appsUnsupported('win32', {})).toBeNull()
     expect(appsUnsupported('darwin', {})).toBeNull()
+  })
+
+  it('says plainly when there is no XWayland, no display at all, or another system', () => {
+    expect(appsUnsupported('linux', { XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0' })).toMatch(/no XWayland.*Plasma \(X11\)/)
+    expect(appsUnsupported('linux', { WAYLAND_DISPLAY: 'wayland-0' })).toMatch(/no XWayland/)
+    expect(appsUnsupported('linux', {})).toMatch(/X11 display/)
+    expect(appsUnsupported('freebsd', { DISPLAY: ':0' })).toMatch(/Windows, macOS and Linux/)
+  })
+
+  it('tells a Wayland session from an X11 one', () => {
+    expect(waylandSession({ XDG_SESSION_TYPE: 'wayland' })).toBe(true)
+    expect(waylandSession({ WAYLAND_DISPLAY: 'wayland-0', DISPLAY: ':0' })).toBe(true)
+    expect(waylandSession({ XDG_SESSION_TYPE: 'x11', DISPLAY: ':0' })).toBe(false)
+    expect(waylandSession({})).toBe(false)
   })
 })

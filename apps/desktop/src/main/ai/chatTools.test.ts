@@ -374,3 +374,78 @@ describe('apps in the chat', () => {
     expect((await tools.specs(null, true)).apps).toBe(false)
   })
 })
+
+describe('the chat’s folder tools (Cowork)', () => {
+  const folderSetup = async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const { CoworkFiles } = await import('./coworkFiles')
+    const base = mkdtempSync(join(tmpdir(), 'cowork-tools-'))
+    const work = join(base, 'Work')
+    mkdirSync(work)
+    writeFileSync(join(work, 'notes.md'), 'Monday: write the brief')
+    const trashed: string[] = []
+    const cowork = new CoworkFiles({
+      home: join(base, 'profile', 'cowork'),
+      refused: [join(base, 'profile')],
+      store: { get: () => undefined, set: () => undefined },
+      readPdf: async () => null,
+      picture: async () => null,
+      trash: async (path) => void trashed.push(path),
+      docx: () => Buffer.from(''),
+      pptx: () => Buffer.from('')
+    })
+    const folder = await cowork.grant(work)
+    const { tools } = setup({ cowork })
+    return { tools, folder, work, trashed, join }
+  }
+
+  it('are offered only with a folder, and the model is told about it', async () => {
+    const { tools, folder } = await folderSetup()
+    expect((await tools.specs(null)).specs.map((spec) => spec.name)).not.toContain('list_files')
+    const withFolder = await tools.specs(null, null, folder)
+    expect(withFolder.folder).toBe(true)
+    expect(withFolder.specs.map((spec) => spec.name)).toEqual(expect.arrayContaining(['list_files', 'read_file', 'write_file', 'move_file', 'make_folder', 'delete_file']))
+    expect(chatToolsPrompt('edits', true, false, folder)).toContain(folder.path)
+    expect(chatToolsPrompt('edits', true, false, folder)).toContain('deleting asks')
+    expect(chatToolsPrompt('edits', true, false, null)).not.toContain('list_files')
+  })
+
+  it('read freely, make files as the mode says, and list each change', async () => {
+    const { tools, folder, work, join } = await folderSetup()
+    const asked = context(tools, 'ask', true, { folder })
+    expect((await tools.run(use('read_file', { path: 'notes.md' }), [], asked.value, new Set())).output).toContain('write the brief')
+    expect(asked.approvals()).toEqual([])
+    await tools.run(use('write_file', { path: 'Plan.md', content: '# Plan' }), [], asked.value, new Set())
+    expect(asked.approvals()).toHaveLength(1)
+    expect(asked.events.find((event) => event.type === 'outputs')).toMatchObject({ type: 'outputs', outputs: { files: [{ path: 'Plan.md', kind: 'created' }] } })
+    const { readFileSync } = await import('node:fs')
+    expect(readFileSync(join(work, 'Plan.md'), 'utf8')).toBe('# Plan')
+    // Auto-edit makes and moves files without asking.
+    const edits = context(tools, 'edits', true, { folder })
+    await tools.run(use('move_file', { from: 'Plan.md', to: 'Done.md' }), [], edits.value, new Set())
+    expect(edits.approvals()).toEqual([])
+  })
+
+  it('always ask before deleting, in Auto too, and do nothing when told no', async () => {
+    const { tools, folder, trashed } = await folderSetup()
+    const no = context(tools, 'auto', false, { folder })
+    const out = await tools.run(use('delete_file', { path: 'notes.md' }), [], no.value, new Set())
+    expect(no.approvals()).toHaveLength(1)
+    expect(out.output).toContain('declined')
+    expect(trashed).toEqual([])
+    const yes = context(tools, 'auto', true, { folder })
+    await tools.run(use('delete_file', { path: 'notes.md' }), [], yes.value, new Set())
+    expect(trashed).toHaveLength(1)
+  })
+
+  it('say so when there’s no folder, and turn path mistakes into words for the model', async () => {
+    const { tools, folder } = await folderSetup()
+    const none = context(tools, 'auto')
+    expect((await tools.run(use('list_files', {}), [], none.value, new Set())).output).toContain('No folder is handed')
+    const some = context(tools, 'auto', true, { folder })
+    expect((await tools.run(use('read_file', { path: '../../etc/passwd' }), [], some.value, new Set())).output).toContain('inside the folder')
+    expect((await tools.run(use('write_file', { path: 'go.sh', content: 'x' }), [], some.value, new Set())).output).toContain('Programs and scripts')
+  })
+})

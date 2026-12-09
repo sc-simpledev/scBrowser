@@ -1,10 +1,14 @@
-import { spawn } from 'node:child_process'
+import { spawn, type SpawnOptions } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename } from 'node:path'
-import { BrowserWindow, desktopCapturer, globalShortcut, screen, shell, systemPreferences } from 'electron'
+import { BrowserWindow, desktopCapturer, globalShortcut, nativeImage, screen, shell, systemPreferences } from 'electron'
 import { APPS_STOP_KEY, APPS_STOP_KEY_LABEL, appsUnsupported } from '@scbrowser/shared'
 import { isStartAppId, listApps, type AppEntry } from './catalog'
 import { AppControl, type WindowPicture } from './control'
-import { MacDriver, WindowsDriver, X11Driver, type AppDriver, type AppWindow } from './drivers'
+import { MacDriver, WindowsDriver, X11Driver, type AppDriver, type AppWindow, type WindowBitmap } from './drivers'
+import { listenForKey, openDisplay, type XKeyCombo } from './x11Client'
+import { onXWayland, xwaylandLaunch } from './xwayland'
 
 /** The longest side of a picture of a window, as the model gets it. */
 const PICTURE_SIDE = 1280
@@ -14,12 +18,37 @@ const asPicture = (image: Electron.NativeImage): WindowPicture => {
   return { dataUrl: `data:image/jpeg;base64,${image.toJPEG(82).toString('base64')}`, width, height }
 }
 
+/** A picture from a window's own pixels, made no larger than the model's pictures are. */
+function bitmapPicture(bitmap: WindowBitmap | null): WindowPicture | null {
+  if (!bitmap) return null
+  const image = nativeImage.createFromBitmap(bitmap.bgra, { width: bitmap.width, height: bitmap.height })
+  if (image.isEmpty()) return null
+  const fit = Math.min(1, PICTURE_SIDE / Math.max(bitmap.width, bitmap.height))
+  return asPicture(fit < 1 ? image.resize({ width: Math.round(bitmap.width * fit), height: Math.round(bitmap.height * fit), quality: 'good' }) : image)
+}
+
 /**
- * A picture of one window, and only that window, from Chromium's window capture. Where that lists
- * no windows (an X11 desktop with no window manager), the window is brought to the front and cut
- * from a picture of the screen.
+ * A picture of one window, and only that window. On Wayland, Chromium's capture goes through the
+ * screen-sharing portal, which shows the person a picker and gives no thumbnails, so it's never
+ * used there: the window's pixels come from XWayland, where the app runs. Elsewhere Chromium's
+ * capture comes first, and the X server's pixels only when it gives nothing at all.
  */
 async function captureWindow(window: AppWindow, driver: AppDriver): Promise<WindowPicture | null> {
+  if (onXWayland()) return driver.capture ? bitmapPicture(await driver.capture(window).catch(() => null)) : null
+  const picture = await chromiumCapture(window, driver)
+  if (picture || !driver.capture) return picture
+  // In front first, as for the screen's picture: on an X server that doesn't keep each window's own
+  // pixels, what covers it would be pictured too.
+  await driver.focus(window).catch(() => undefined)
+  return bitmapPicture(await driver.capture(window).catch(() => null))
+}
+
+/**
+ * A picture of one window from Chromium's window capture. Where that lists no windows (an X11
+ * desktop with no window manager), the window is brought to the front and cut from a picture of
+ * the screen.
+ */
+async function chromiumCapture(window: AppWindow, driver: AppDriver): Promise<WindowPicture | null> {
   const id = driver.sourceId(window)
   const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: PICTURE_SIDE, height: PICTURE_SIDE }, fetchWindowIcons: false })
   const source = sources.find((candidate) => candidate.id === id)
@@ -55,10 +84,40 @@ a:hover{background:#fff}
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
-/** A small bar at the top of the screen while the assistant is in an app, with Stop, and the stop key. */
+/** APPS_STOP_KEY (Ctrl+Alt+Shift+S) as X names it, for listening on XWayland's display. */
+const STOP_KEY_ON_X: XKeyCombo = { keysym: 0x73, control: true, alt: true, shift: true }
+
+/**
+ * A small bar at the top of the screen while the assistant is in an app, with Stop, and the stop key.
+ *
+ * On Wayland, where scTerra runs as a Wayland window, the compositor places the bar itself (the
+ * position is only a request) and may not keep it above other windows, and Electron's global
+ * shortcuts only work through the desktop's GlobalShortcuts portal, if at all. So the stop key is
+ * also held on XWayland's display, where it works whenever the app the assistant is in (an X
+ * window) has the keyboard. The reply's own Stop in scTerra works everywhere.
+ */
 function stopBanner() {
   let bar: BrowserWindow | null = null
   let onStop: (() => void) | null = null
+  /** The stop key held on XWayland's display, while the bar shows. */
+  let xKey: { release: () => void } | null = null
+  let grabbing = false
+  let shown = 0
+  const holdXKey = () => {
+    if (!onStop || !onXWayland() || xKey || grabbing) return
+    grabbing = true
+    const mine = shown
+    void listenForKey(STOP_KEY_ON_X, () => stop()).then((held) => {
+      grabbing = false
+      if (mine === shown && onStop) {
+        xKey = held
+        return
+      }
+      // The bar went (and perhaps came back) while the key was being taken: let go, and take it again if it's back.
+      held?.release()
+      holdXKey()
+    })
+  }
   const stop = () => {
     const callback = onStop
     hide()
@@ -66,13 +125,25 @@ function stopBanner() {
   }
   const hide = () => {
     onStop = null
-    if (globalShortcut.isRegistered(APPS_STOP_KEY)) globalShortcut.unregister(APPS_STOP_KEY)
+    shown++
+    xKey?.release()
+    xKey = null
+    try {
+      if (globalShortcut.isRegistered(APPS_STOP_KEY)) globalShortcut.unregister(APPS_STOP_KEY)
+    } catch {
+      // Nothing was registered to let go of.
+    }
     if (bar && !bar.isDestroyed()) bar.destroy()
     bar = null
   }
   const show = (app: string, stopReply: () => void) => {
     onStop = stopReply
-    if (!globalShortcut.isRegistered(APPS_STOP_KEY)) globalShortcut.register(APPS_STOP_KEY, stop)
+    try {
+      if (!globalShortcut.isRegistered(APPS_STOP_KEY)) globalShortcut.register(APPS_STOP_KEY, stop)
+    } catch {
+      // Some desktops (Wayland without the portal) have no global shortcuts; the bar's Stop still works.
+    }
+    holdXKey()
     if (bar && !bar.isDestroyed()) bar.destroy()
     const area = screen.getPrimaryDisplay().workArea
     const width = 460
@@ -113,15 +184,18 @@ function stopBanner() {
 async function launch(app: AppEntry): Promise<void> {
   if (process.platform === 'linux') {
     // The desktop file opens it, as a menu would: no arguments of the model's go with it.
-    const start = (file: string, args: string[]) =>
+    const start = (file: string, args: string[], options: SpawnOptions = {}) =>
       new Promise<void>((resolve, reject) => {
-        const child = spawn(file, args, { detached: true, stdio: 'ignore' })
+        const child = spawn(file, args, { detached: true, stdio: 'ignore', ...options })
         child.once('error', reject)
         child.once('spawn', () => {
           child.unref()
           resolve()
         })
       })
+    // On Wayland, its Exec line, run so it opens on XWayland, where it can be seen and used (see xwayland.ts).
+    const xwayland = onXWayland() ? xwaylandLaunch(app, process.env) : null
+    if (xwayland) return start(xwayland.file, xwayland.args, { env: xwayland.env, cwd: xwayland.cwd && existsSync(xwayland.cwd) ? xwayland.cwd : homedir() })
     await start('gio', ['launch', app.id]).catch(() => start('gtk-launch', [basename(app.id, '.desktop')]))
     return
   }
@@ -147,7 +221,7 @@ export function sharedAppControl(enabled: () => boolean): AppControl {
 function createAppControl(enabled: () => boolean): AppControl {
   let driver: AppDriver | null = null
   const getDriver = (): AppDriver => {
-    driver ??= process.platform === 'win32' ? new WindowsDriver() : process.platform === 'darwin' ? new MacDriver() : new X11Driver()
+    driver ??= process.platform === 'win32' ? new WindowsDriver() : process.platform === 'darwin' ? new MacDriver() : new X11Driver('xdotool', { xwayland: onXWayland() })
     return driver
   }
   let cached: { at: number; apps: AppEntry[] } | null = null
@@ -163,13 +237,19 @@ function createAppControl(enabled: () => boolean): AppControl {
     },
     launch,
     capture: captureWindow,
+    xwayland: () => onXWayland(),
     banner,
     // The browser and its helpers: every process of this app.
     ownPids: () => [process.pid, ...BrowserWindow.getAllWindows().map((window) => window.webContents.getOSProcessId())],
     ready: async () => {
       if (process.platform === 'linux') {
         const has = await new Promise<boolean>((resolve) => spawn('xdotool', ['version'], { stdio: 'ignore' }).once('error', () => resolve(false)).once('exit', (code) => resolve(code === 0)))
-        return has ? null : 'Using apps on Linux needs xdotool. The person can install it (for example: sudo apt install xdotool), then ask again.'
+        if (!has) return 'Using apps on Linux needs xdotool. The person can install it (for example: sudo apt install xdotool), then ask again.'
+        if (!onXWayland()) return null
+        // On Wayland every picture of an app comes from XWayland's display, which scTerra reads itself.
+        const display = await openDisplay(process.env).catch(() => null)
+        display?.close()
+        return display ? null : `scTerra can’t connect to XWayland (display ${process.env.DISPLAY}), which it needs to see apps on Wayland. Restarting scTerra from the app menu, or logging out and back in, may fix it; then ask again.`
       }
       if (process.platform !== 'darwin') return null
       if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') return 'scTerra needs Screen Recording access to see app windows. The person can give it in System Settings, Privacy & Security, Screen Recording, then ask again.'

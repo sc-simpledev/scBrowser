@@ -6,12 +6,13 @@ import type { CoderServer } from './ai/coderServer'
 import type { CoderGithub } from './ai/coderGithub'
 import type { CoderTrust } from './ai/coderTrust'
 import { speakerNotes } from './reportNotes'
-import { bookmarksHtml, chatArtifacts, isCodeChat, projectPrompt, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport } from '@scbrowser/shared'
+import { artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCUMENT_BYTES, isCodeChat, projectPrompt, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport } from '@scbrowser/shared'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, session, shell, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { adminRights, disableAdminRights, enableAdminRights } from './adminRights'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { documentText } from './ai/documentText'
 import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
 import type { AiService } from './ai/service'
 import type { BrowserCore } from './browserCore'
@@ -504,6 +505,11 @@ export function registerInternalIpc(services: InternalServices): () => void {
       const apps = core.miniApps.list().map(({ id, name, createdAt }) => ({ id: `app:${id}`, kind: 'app' as const, title: name, preview: 'A page the assistant wrote, kept as an app. Works offline.', updatedAt: createdAt }))
       return [...made, ...apps].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 400)
     },
+    'artifacts:content': (chatId, kind, title) => {
+      if (kind !== 'report' && kind !== 'file') throw new Error('Invalid artifact')
+      const chat = chats.get(text(chatId, 64))
+      return chat ? artifactContent(chat.turns, kind, text(title, 300)) : null
+    },
     'chats:get': (id) => chats.get(text(id, 64)),
     'chats:save': (id, turns) => {
       if (!isTurns(turns)) throw new Error('Invalid chat')
@@ -563,6 +569,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
         core.services.kv.set(CHAT_FLAGS_KEY, flags)
       }
       clearDesigns(core.services.kv, text(id, 64))
+      core.cowork?.rememberForChat(text(id, 64), null)
       chats.delete(text(id, 64))
       void ai.coder.forget(text(id, 64))
     },
@@ -574,6 +581,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
       // Tabs picked for research may be asleep, and a page has to be loaded to be read.
       await Promise.all(request.extraTabIds.map((id) => (tabs.contentsFor(id) ? undefined : tabs.wakeInBackground(id))))
       const id = text(streamId, 64)
+      const assistantPage = !!sender && /^sc:\/\/assistant(\/|$|\?|#)/.test(sender.getURL())
       // A page closed or reloaded while a tool waits for its yes can't answer, so the reply stops.
       const stop = () => ai.cancel(id)
       sender?.once('destroyed', stop)
@@ -585,7 +593,9 @@ export function registerInternalIpc(services: InternalServices): () => void {
           if (sender && !sender.isDestroyed()) sender.send('ai:event', event)
         },
         {
-          files: !!sender && sender.getURL().startsWith('sc://assistant'),
+          files: assistantPage,
+          // Only the assistant page hands a folder over, and only one granted in this run.
+          folder: assistantPage && request.folderId ? (core.cowork?.folder(request.folderId) ?? null) : null,
           // Its own tab, which the chat's close_tabs leaves open.
           chatTab: sender ? tabs.tabIdFor(sender) : null,
           // A chat in a project carries its instructions and files.
@@ -960,6 +970,61 @@ export function registerInternalIpc(services: InternalServices): () => void {
       if (unread.length === 0 || !tab) return
       ai.setPendingPrompt(readingDigestPrompt(unread))
       tabs.navigate(tab, 'sc://assistant')
+    },
+    'files:read-document': async (name, bytes) => {
+      if (typeof name !== 'string' || !(bytes instanceof Uint8Array)) throw new Error('Invalid document')
+      if (bytes.byteLength > MAX_DOCUMENT_BYTES) return { error: `${name} is too big to read (over ${MAX_DOCUMENT_BYTES / 1024 / 1024} MB).` }
+      return documentText(name, bytes)
+    },
+    'cowork:pick': async () => {
+      coderOnly()
+      if (!core.cowork) return { error: 'Folders can’t be handed over in a private window.' }
+      const result = await dialog.showOpenDialog(window as Electron.BrowserWindow, { title: 'Pick a folder for the assistant', buttonLabel: 'Use this folder', properties: ['openDirectory', 'createDirectory'] })
+      const picked = result.canceled ? null : result.filePaths[0]
+      if (!picked) return null
+      return core.cowork.grant(picked).then((folder) => ({ folder }), (error: unknown) => ({ error: error instanceof Error ? error.message : 'That folder can’t be used.' }))
+    },
+    'cowork:recent': async () => {
+      coderOnly()
+      return (await core.cowork?.recent()) ?? []
+    },
+    'cowork:grant-recent': async (path) => {
+      coderOnly()
+      if (!core.cowork) return null
+      return core.cowork.grantRecent(path).then((folder) => ({ folder }), (error: unknown) => ({ error: error instanceof Error ? error.message : 'That folder can’t be used.' }))
+    },
+    'cowork:for-chat': async (chatId) => {
+      coderOnly()
+      return (await core.cowork?.forChat(text(chatId, 64))) ?? null
+    },
+    'cowork:remember': (chatId, folderId) => {
+      coderOnly()
+      core.cowork?.rememberForChat(text(chatId, 64), typeof folderId === 'string' ? text(folderId, 64) : null)
+    },
+    'cowork:open': async (undoId, path) => {
+      coderOnly()
+      const found = await core.cowork?.outputPath(undoId, path)
+      if (!found) return 'That file isn’t there any more.'
+      // A program or script would run, so it's shown in its folder instead.
+      if (runsWhenOpened(found)) {
+        shell.showItemInFolder(found)
+        return null
+      }
+      return (await shell.openPath(found)) || null
+    },
+    'cowork:show': async (undoId, path) => {
+      coderOnly()
+      const found = await core.cowork?.outputPath(undoId, path)
+      if (found) shell.showItemInFolder(found)
+    },
+    'cowork:open-folder': async (folderId) => {
+      coderOnly()
+      const folder = core.cowork?.folder(folderId)
+      if (folder) await shell.openPath(folder.path)
+    },
+    'cowork:undo': async (undoId) => {
+      coderOnly()
+      return (await core.cowork?.undo(undoId)) ?? { undone: 0, kept: [], outputs: null }
     },
     'mini-apps:keep': (name, content) => {
       if (!isFileSave([name, content])) throw new Error('Invalid file')

@@ -43,6 +43,9 @@ export function acceleratorLabel(accelerator: string): string {
 }
 
 /** On Windows and Linux "&" marks the key that picks a row and "&&" is an ampersand. */
+/** A name of the person's or a site's (a tab, group, bookmark, VPN server…) as a menu row shows it: on Windows and Linux a lone ampersand would mark a shortcut key and vanish, so "Q&A" read "QA". */
+export const literal = (text: string) => (process.platform === 'darwin' ? text : text.replaceAll('&', '&&'))
+
 export const menuLabel = (label: string) => label.replace(/&&|&/g, (match) => (match === '&&' ? '&' : ''))
 
 /** A system menu written out as rows for the overlay, with what each row's id stands for. */

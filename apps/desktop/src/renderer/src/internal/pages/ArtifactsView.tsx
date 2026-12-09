@@ -1,6 +1,6 @@
-import { AppWindow, FileCode2, LayoutTemplate, Search, Shapes } from 'lucide-react'
+import { AppWindow, Check, Copy, Download, FileCode2, LayoutTemplate, Search, Shapes } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { cx, Input, Segmented } from '@scbrowser/ui'
+import { cx, IconButton, Input, Segmented } from '@scbrowser/ui'
 import { calendarDaysBetween, type ArtifactSummary, type ProjectSummary } from '@scbrowser/shared'
 import { api } from '../api'
 
@@ -27,6 +27,45 @@ function open(artifact: ArtifactSummary) {
   url.searchParams.set('open', artifact.title)
   url.searchParams.set('kind', artifact.kind)
   location.href = url.href
+}
+
+/**
+ * Copy and Save on a card, so a report or file can be used without opening its chat. A report is
+ * copied as Markdown and saved as a Word document; a file as itself.
+ */
+function CardActions({ artifact }: { artifact: ArtifactSummary }) {
+  const [said, setSaid] = useState<string | null>(null)
+  if (artifact.kind === 'app' || !artifact.chatId) return null
+  const kind = artifact.kind
+  const content = () => api().invoke('artifacts:content', artifact.chatId!, kind, artifact.title)
+  const copy = async () => {
+    const found = await content()
+    if (!found) return setSaid('Its chat is gone')
+    await navigator.clipboard.writeText(found.text)
+    setSaid('Copied')
+    setTimeout(() => setSaid(null), 1600)
+  }
+  const save = async () => {
+    const found = await content()
+    if (!found) return setSaid('Its chat is gone')
+    const saved = found.report ? await api().invoke('report:save', artifact.title, 'docx', JSON.stringify(found.report)) : await api().invoke('files:save', artifact.title, found.text)
+    if (saved) setSaid('Saved')
+  }
+  return (
+    <span className="absolute top-2 right-2 flex items-center gap-0.5 rounded-md border border-border bg-surface p-0.5 opacity-0 shadow-2 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 [@media(hover:none)]:opacity-100">
+      {said && (
+        <span role="status" className="px-1.5 text-2xs text-text-muted">
+          {said}
+        </span>
+      )}
+      <IconButton size="sm" label={kind === 'report' ? 'Copy as Markdown' : 'Copy'} onClick={() => void copy()}>
+        {said === 'Copied' ? <Check size={12} strokeWidth={2} /> : <Copy size={12} strokeWidth={1.75} />}
+      </IconButton>
+      <IconButton size="sm" label={kind === 'report' ? 'Save as a Word document' : 'Save'} onClick={() => void save()}>
+        <Download size={12} strokeWidth={1.75} />
+      </IconButton>
+    </span>
+  )
 }
 
 /**
@@ -72,7 +111,7 @@ export function ArtifactsView({ projects }: { projects: ProjectSummary[] }) {
               const Icon = ICONS[artifact.kind]
               const project = projects.find((one) => one.id === artifact.project)
               return (
-                <li key={artifact.id}>
+                <li key={artifact.id} className="group/card relative">
                   <button type="button" onClick={() => open(artifact)} className="group flex h-full w-full flex-col overflow-hidden rounded-lg border border-border bg-surface text-left transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-focus-ring">
                     {/* A page-like preview: the first words, faded at the foot. */}
                     <span aria-hidden className="relative h-24 overflow-hidden border-b border-border bg-bg px-3.5 pt-3 text-2xs leading-relaxed text-text-faint">
@@ -91,6 +130,7 @@ export function ArtifactsView({ projects }: { projects: ProjectSummary[] }) {
                       </span>
                     </span>
                   </button>
+                  <CardActions artifact={artifact} />
                 </li>
               )
             })}

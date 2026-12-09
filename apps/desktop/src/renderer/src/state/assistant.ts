@@ -29,6 +29,8 @@ export interface Turn extends SavedTurn {
   image?: string
   /** What the person did with the reply's offer to remember something. */
   remembered?: 'kept' | 'dismissed'
+  /** Said once above this reply: that the assistant may use apps. Not saved. */
+  notice?: 'apps'
 }
 
 /** This chat's tokens so far, for the status line. `context` is how much the last request carried. */
@@ -239,7 +241,8 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
       includePage,
       extraTabIds: withSplitPartner(mentions, includePage ? tabId : null),
       selection,
-      webSearch
+      webSearch,
+      notices: true
     })
   },
 
@@ -308,9 +311,10 @@ function onEvent(event: AssistantEvent) {
   } else if (event.type === 'usage') {
     const { usage } = useAssistant.getState()
     useAssistant.setState({ turns: update({ tokens: (last.tokens ?? 0) + event.inputTokens + event.outputTokens }), usage: { input: usage.input + event.inputTokens, output: usage.output + event.outputTokens, cost: usage.cost === null || event.cost === null ? null : usage.cost + event.cost, context: event.inputTokens + event.outputTokens } })
-  } else if (event.type === 'reasoning') {
-    // The side panel asks for no thinking level, so there's no reasoning to show here.
-  } else {
+  } else if (event.type === 'notice') {
+    useAssistant.setState({ turns: update({ notice: event.notice }) })
+  } else if (event.type === 'done') {
+    // Anything else (reasoning, a folder's outputs) is the assistant page's: the side panel asks for neither.
     const note = event.stopReason ? STOP_NOTES[event.stopReason] : undefined
     // A continued reply joins the one it carried on, and a report asked for again replaces the unreadable one.
     const settled = settleReply(update({}))

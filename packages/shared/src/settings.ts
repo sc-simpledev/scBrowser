@@ -477,7 +477,7 @@ export const DEFAULT_SETTINGS: Settings = {
   assistantHistory: true,
   assistantPermission: 'ask',
   assistantEffort: null,
-  appControl: false,
+  appControl: true,
   voiceInput: true,
   agentPlanFirst: false,
   vpnAutoFastest: false,

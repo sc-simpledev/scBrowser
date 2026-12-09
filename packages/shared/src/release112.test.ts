@@ -169,11 +169,12 @@ describe('photos in the assistant', () => {
 })
 
 describe('What’s New for 1.1.2', () => {
-  it('comes first, with apps and their warning, thinking, photos and plain tabs', async () => {
+  it('follows 1.1.3, with apps and their warning, thinking, photos and plain tabs', async () => {
     const { WHATS_NEW } = await import('./updates')
-    expect(WHATS_NEW[0]!.version).toBe('1.1.2')
-    const all = WHATS_NEW[0]!.items.join(' ')
+    const at = WHATS_NEW.findIndex((notes) => notes.version === '1.1.2')
+    expect(at).toBe(1)
+    const all = WHATS_NEW[at]!.items.join(' ')
     for (const said of ['open an app on your computer', 'Ctrl+Alt+Shift+S', 'try to get around limits', 'how hard the assistant thinks', 'Attach photos', 'ordinary tab again']) expect(all).toContain(said)
-    expect(WHATS_NEW[1]!.version).toBe('1.1.1')
+    expect(WHATS_NEW[at + 1]!.version).toBe('1.1.1')
   })
 })

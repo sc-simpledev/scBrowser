@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import type { ToolOutput, ToolSpec, ToolUse } from '@scbrowser/ai'
-import { alwaysAsks, MAX_PLAN_STEPS, needsApproval, planSteps, type AssistantEvent, type ChatPermission, type ChatToolKind } from '@scbrowser/shared'
+import { alwaysAsks, coworkPrompt, MAX_PLAN_STEPS, needsApproval, planSteps, type AssistantEvent, type ChatPermission, type ChatToolKind, type CoworkFolder, type CoworkOutputs } from '@scbrowser/shared'
+import type { CoworkFiles } from './coworkFiles'
 import type { CoderMcpHost, McpTool } from './coder'
 import { APPS_PROMPT, type AppControl } from '../desktopApps/control'
 
@@ -135,6 +136,54 @@ export const USE_APP_TOOL: ToolSpec = {
   )
 }
 
+const FILE_PATH = { type: 'string', description: 'A path inside the folder, such as "Notes/plan.md"' }
+
+export const LIST_FILES_TOOL: ToolSpec = {
+  name: 'list_files',
+  description: 'Lists what is in the folder the person handed you, or in a folder inside it: names, sizes and dates. Leave path out for the folder itself.',
+  parameters: object({ path: FILE_PATH, depth: { type: 'integer', description: 'How many levels down, 1 to 4 (2 if left out)' } }, [])
+}
+
+export const READ_FILE_TOOL: ToolSpec = {
+  name: 'read_file',
+  description: 'Reads a file in the folder: text, Markdown, CSV, PDF, Word, Excel and PowerPoint as text, and pictures as a picture. Long files come in parts; read on with from.',
+  parameters: object({ path: FILE_PATH, from: { type: 'integer', description: 'The character to start at, for the next part of a long file' } }, ['path'])
+}
+
+export const WRITE_FILE_TOOL: ToolSpec = {
+  name: 'write_file',
+  description: 'Makes a file in the folder, or replaces one. .docx and .pptx are made from Markdown, .xlsx from CSV or Markdown tables; anything else is written as given. Programs and scripts cannot be written.',
+  parameters: object({ path: FILE_PATH, content: { type: 'string', description: 'The whole text of the file' } })
+}
+
+export const MOVE_FILE_TOOL: ToolSpec = {
+  name: 'move_file',
+  description: 'Moves or renames a file or folder inside the folder. Nothing already there is overwritten. A destination that is a folder takes it under its own name.',
+  parameters: object({ from: FILE_PATH, to: FILE_PATH })
+}
+
+export const MAKE_FOLDER_TOOL: ToolSpec = {
+  name: 'make_folder',
+  description: 'Makes a folder inside the folder.',
+  parameters: object({ path: FILE_PATH })
+}
+
+export const DELETE_FILE_TOOL: ToolSpec = {
+  name: 'delete_file',
+  description: 'Moves a file, or an empty folder, to the bin. The person is always asked first.',
+  parameters: object({ path: FILE_PATH })
+}
+
+/** The tools for a folder the person handed over, and what each one does. Deleting always asks as well. */
+const FILE_TOOLS: [ToolSpec, ChatToolKind][] = [
+  [LIST_FILES_TOOL, 'read'],
+  [READ_FILE_TOOL, 'read'],
+  [WRITE_FILE_TOOL, 'arrange'],
+  [MOVE_FILE_TOOL, 'arrange'],
+  [MAKE_FOLDER_TOOL, 'arrange'],
+  [DELETE_FILE_TOOL, 'change']
+]
+
 /** The tools that work with the person's window, and what each one does. */
 const BROWSER_TOOLS: [ToolSpec, ChatToolKind][] = [
   [PLAN_TOOL, 'read'],
@@ -151,7 +200,7 @@ const BROWSER_TOOLS: [ToolSpec, ChatToolKind][] = [
 
 /** What each chat tool does, for whether it asks first. MCP tools say themselves whether they only read. */
 export function chatToolKind(name: string, mcp: McpTool[] = []): ChatToolKind {
-  const browser = BROWSER_TOOLS.find(([spec]) => spec.name === name)
+  const browser = BROWSER_TOOLS.find(([spec]) => spec.name === name) ?? FILE_TOOLS.find(([spec]) => spec.name === name)
   if (browser) return browser[1]
   // Each step in an app runs on its own, in order, and decides itself whether it asks.
   if (name === OPEN_APP_TOOL.name || name === USE_APP_TOOL.name) return 'change'
@@ -172,10 +221,17 @@ const BROWSER_PROMPT = `In the person's browser window: list_tabs shows their ta
 
 For a job of three or more steps, first show your plan with update_plan, then carry it out with the tools, calling update_plan again as each step is done, and end by saying plainly what you did and anything you couldn't do. For a quick question or a single action, skip the plan.`
 
-/** What the model is told about its tools, the browser's ones when it has them, apps when they're offered, and the mode the person picked. */
-export function chatToolsPrompt(permission: ChatPermission, browser: boolean, apps = false): string {
+const FOLDER_MODE_LINES: Record<ChatPermission, string> = {
+  ask: 'In the folder, every change asks the person first.',
+  edits: 'In the folder, making, changing, moving and renaming files run without asking; deleting asks.',
+  auto: 'In the folder, making, changing, moving and renaming files run without asking; deleting asks.'
+}
+
+/** What the model is told about its tools, the browser's ones when it has them, apps when they're offered, a folder when one is handed over, and the mode the person picked. */
+export function chatToolsPrompt(permission: ChatPermission, browser: boolean, apps = false, folder: CoworkFolder | null = null): string {
   const base = browser ? `${CHAT_TOOLS_PROMPT}\n\n${BROWSER_PROMPT}\n\n${MODE_LINES[permission]}` : CHAT_TOOLS_PROMPT
-  return apps ? `${base}\n\n${APPS_PROMPT}` : base
+  const withApps = apps ? `${base}\n\n${APPS_PROMPT}` : base
+  return folder ? `${withApps}\n\n${coworkPrompt(folder)} ${FOLDER_MODE_LINES[permission]}` : withApps
 }
 
 /** Told to the model with the results of the last round that may use tools, so it answers rather than stopping part-way. */
@@ -251,6 +307,8 @@ export interface ChatToolHost {
   mcpRule?: (name: string) => 'allow' | 'deny' | null
   /** Desktop apps, when the person has turned them on. */
   apps?: Pick<AppControl, 'unavailable' | 'open' | 'use' | 'end'>
+  /** Folders handed to a chat (Cowork). */
+  cowork?: Pick<CoworkFiles, 'list' | 'read' | 'checkWrite' | 'write' | 'checkMove' | 'move' | 'makeFolder' | 'checkDelete' | 'remove'>
 }
 
 export interface ChatToolContext {
@@ -265,6 +323,8 @@ export interface ChatToolContext {
   chatTabId?: number | null
   /** Stops the whole reply: the stop banner and key, while it's in an app. */
   stop?: () => void
+  /** The folder the person handed this chat, if any: the only one the file tools reach. */
+  folder?: CoworkFolder | null
 }
 
 /** Opening and saving take web pages only: never scripts, files or scTerra's own pages. */
@@ -309,12 +369,15 @@ export class ChatTools {
   }
 
   /** `vision` is whether the model takes pictures: apps need it, as the model works from pictures of them. */
-  async specs(tabId: number | null, vision: boolean | null = null): Promise<{ specs: ToolSpec[]; mcp: McpTool[]; browser: boolean; apps: boolean }> {
+  async specs(tabId: number | null, vision: boolean | null = null, folder: CoworkFolder | null = null): Promise<{ specs: ToolSpec[]; mcp: McpTool[]; browser: boolean; apps: boolean; folder: boolean }> {
     const mcp = this.host.mcp ? await this.host.mcp.tools(this.host.folder()).catch(() => []) : []
     const history = this.host.history && (this.host.historyAllowed?.() ?? false) ? [HISTORY_TOOL] : []
     const browser = this.host.browser ? BROWSER_TOOLS.map(([spec]) => spec).filter((spec) => spec !== ACT_ON_PAGE_TOOL || !!this.host.actOnPage) : []
     const apps = !!this.host.apps && vision !== false && this.host.apps.unavailable() === null ? [OPEN_APP_TOOL, USE_APP_TOOL] : []
-    return { specs: [WEB_SEARCH_TOOL, READ_URL_TOOL, ...(tabId !== null ? [LOOK_TOOL] : []), ...history, ...browser, ...apps, ...mcp.map((tool) => tool.spec)], mcp, browser: browser.length > 0, apps: apps.length > 0 }
+    const files = folder && this.host.cowork ? FILE_TOOLS.map(([spec]) => spec) : []
+    // A folder job keeps its plan even where there's no window to work in.
+    const plan = files.length && !browser.length ? [PLAN_TOOL] : []
+    return { specs: [WEB_SEARCH_TOOL, READ_URL_TOOL, ...(tabId !== null ? [LOOK_TOOL] : []), ...history, ...browser, ...plan, ...files, ...apps, ...mcp.map((tool) => tool.spec)], mcp, browser: browser.length > 0, apps: apps.length > 0, folder: files.length > 0 }
   }
 
   /** The reply is over: any app it was using is let go. */
@@ -362,6 +425,80 @@ export class ChatTools {
       i = end
     }
     return results
+  }
+
+  private plan(input: Record<string, unknown>, context: ChatToolContext, done: (output: string) => ToolOutput): ToolOutput {
+    const steps = planSteps(input.steps)
+    if (!steps) return done('Give steps: a list of { text, done }.')
+    context.emit({ streamId: context.streamId, type: 'plan', steps })
+    const left = steps.filter((one) => !one.done).length
+    return done(left ? `The plan is showing, ${left} of ${steps.length} to go. Call update_plan again as steps are done.` : 'The plan is showing, every step done.')
+  }
+
+  /**
+   * The folder's tools. Reading runs freely; making, changing and moving files ask as arranging
+   * does; deleting always asks, in every mode. Each change is listed under the reply as it happens.
+   */
+  private async runFile(
+    name: string,
+    input: Record<string, unknown>,
+    context: ChatToolContext,
+    done: (output: string, images?: string[]) => ToolOutput,
+    step: (text: string) => void,
+    allow: (kind: ChatToolKind, detail: string, text: string, reason: string) => Promise<boolean>,
+    declined: (what: string) => ToolOutput
+  ): Promise<ToolOutput> {
+    const files = this.host.cowork
+    const folder = context.folder
+    if (!files || !folder) return done('No folder is handed to this chat. The person can pick one with + in the box, then Folder.')
+    const shown = (path: unknown) => quoted(typeof path === 'string' && path.trim() ? path.trim() : folder.name)
+    const changed = (outputs: CoworkOutputs) => context.emit({ streamId: context.streamId, type: 'outputs', outputs })
+    try {
+      if (name === LIST_FILES_TOOL.name) {
+        step(`Looked in ${shown(input.path)}`)
+        return done(await files.list(folder, input.path, input.depth))
+      }
+      if (name === READ_FILE_TOOL.name) {
+        const read = await files.read(folder, input.path, input.from)
+        step(`Read ${shown(input.path)}`)
+        return done(read.text, read.images)
+      }
+      if (name === WRITE_FILE_TOOL.name) {
+        const { rel, replaces } = await files.checkWrite(folder, input.path, input.content)
+        const content = input.content as string
+        const preview = content.length > 600 ? `${content.slice(0, 600)}…` : content
+        if (!(await allow('arrange', rel, `${replaces ? 'Replace' : 'Make'} ${quoted(rel)} in ${folder.name}?`, preview))) return declined(`${replaces ? 'replacing' : 'making'} ${quoted(rel)}`)
+        const result = await files.write(folder, rel, content, context.streamId)
+        changed(result.outputs)
+        step(`${replaces ? 'Changed' : 'Made'} ${quoted(rel)}`)
+        return done(result.message)
+      }
+      if (name === MOVE_FILE_TOOL.name) {
+        const { from, to } = await files.checkMove(folder, input.from, input.to)
+        if (!(await allow('arrange', `${from.rel} ${to.rel}`, `Move ${quoted(from.rel)} to ${quoted(to.rel)}?`, `In ${folder.path}`))) return declined(`moving ${quoted(from.rel)}`)
+        const result = await files.move(folder, from.rel, to.rel, context.streamId)
+        changed(result.outputs)
+        step(`Moved ${quoted(from.rel)} to ${quoted(to.rel)}`)
+        return done(result.message)
+      }
+      if (name === MAKE_FOLDER_TOOL.name) {
+        if (!(await allow('arrange', String(input.path ?? ''), `Make the folder ${shown(input.path)} in ${folder.name}?`, `In ${folder.path}`))) return declined(`making the folder ${shown(input.path)}`)
+        const result = await files.makeFolder(folder, input.path, context.streamId)
+        if (result.outputs) changed(result.outputs)
+        step(`Made the folder ${shown(input.path)}`)
+        return done(result.message)
+      }
+      // Deleting asks in every mode, Auto too.
+      const { rel, isFolder } = await files.checkDelete(folder, input.path)
+      if (!(await this.ask(context, `Move ${quoted(rel)} to the bin?`, `${isFolder ? 'An empty folder' : 'A file'} in ${folder.path}. You can get it back from the bin, or with Undo under the reply.`))) return declined(`deleting ${quoted(rel)}`)
+      const result = await files.remove(folder, rel, context.streamId)
+      changed(result.outputs)
+      step(`Moved ${quoted(rel)} to the bin`)
+      return done(result.message)
+    } catch (error) {
+      if (context.signal.aborted) throw error
+      return done(error instanceof Error ? error.message : 'That didn’t work.')
+    }
   }
 
   async run(use: ToolUse, mcp: McpTool[], context: ChatToolContext, allowed: Set<string>): Promise<ToolOutput> {
@@ -417,6 +554,8 @@ export class ChatTools {
         const result = use.name === OPEN_APP_TOOL.name ? await apps.open(input.name, appContext) : await apps.use(input, appContext)
         return done(result.output, result.images)
       }
+      if (FILE_TOOLS.some(([spec]) => spec.name === use.name)) return await this.runFile(use.name, input, context, done, step, allow, declined)
+      if (use.name === PLAN_TOOL.name && !this.host.browser) return this.plan(input, context, done)
       if (use.name === LOOK_TOOL.name) {
         if (context.tabId === null) return done('No page is shared with this message, so there is nothing to look at.')
         step('Looked at the page')
@@ -445,13 +584,7 @@ export class ChatTools {
           return { url, title }
         }
 
-        if (use.name === PLAN_TOOL.name) {
-          const steps = planSteps(input.steps)
-          if (!steps) return done('Give steps: a list of { text, done }.')
-          context.emit({ streamId: context.streamId, type: 'plan', steps })
-          const left = steps.filter((one) => !one.done).length
-          return done(left ? `The plan is showing, ${left} of ${steps.length} to go. Call update_plan again as steps are done.` : 'The plan is showing, every step done.')
-        }
+        if (use.name === PLAN_TOOL.name) return this.plan(input, context, done)
         if (use.name === LIST_TABS_TOOL.name) {
           step('Looked at your tabs')
           if (tabs.length === 0) return done('No tabs the assistant may see are open in this window.')

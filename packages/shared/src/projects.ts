@@ -1,5 +1,5 @@
 import { conversationFiles } from './files'
-import { repliesReports } from './report'
+import { repliesReports, reportMarkdown, type Report } from './report'
 
 /**
  * Projects, as Claude has them: a name, instructions every chat in it follows, and files it can
@@ -97,4 +97,14 @@ export function chatArtifacts(chat: { id: string; title: string; updatedAt: numb
     ...(project ? { project } : {})
   }))
   return [...reports.values(), ...files]
+}
+
+/** What an artifact holds, newest version, for Copy and Save on its card: a report as itself and as Markdown, a file as its text. */
+export function artifactContent(turns: { role: string; content: string }[], kind: 'report' | 'file', title: string): { text: string; report?: Report } | null {
+  if (kind === 'file') {
+    const version = conversationFiles(turns).files.get(title)?.at(-1)
+    return version ? { text: version.content } : null
+  }
+  const report = turns.flatMap((turn) => (turn.role === 'assistant' ? repliesReports(turn.content) : [])).filter((found) => found.title === title).at(-1)
+  return report ? { text: reportMarkdown(report), report } : null
 }

@@ -79,7 +79,7 @@ export function PermissionPicker({ permission, onChange }: { permission: ChatPer
     >
       {(close) => (
         <>
-          <MenuLabel>What it may do in your browser without asking</MenuLabel>
+          <MenuLabel>What it may do without asking first</MenuLabel>
           {CHAT_PERMISSIONS.map((option) => (
             <MenuItem
               key={option.id}
