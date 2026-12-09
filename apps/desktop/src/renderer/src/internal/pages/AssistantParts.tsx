@@ -58,7 +58,7 @@ export function NewRow({ label, onClick }: { label: string; onClick: () => void 
 }
 
 /** A quiet word-and-chevron button in the box's foot, as Claude's desktop app has for its model and mode. */
-export const footClass = 'flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text aria-expanded:bg-surface-hover aria-expanded:text-text'
+export const footClass = 'flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs whitespace-nowrap text-text-muted transition-colors hover:bg-surface-hover hover:text-text aria-expanded:bg-surface-hover aria-expanded:text-text'
 
 /** What the assistant may do in the browser without asking first, as Claude's mode picker is: one press, three choices. */
 export function PermissionPicker({ permission, onChange }: { permission: ChatPermission; onChange: (next: ChatPermission) => void }) {
@@ -71,7 +71,8 @@ export function PermissionPicker({ permission, onChange }: { permission: ChatPer
       trigger={(props) => (
         <button type="button" {...props} aria-label={`Permissions: ${chosen.label}`} title={chosen.hint} className={footClass}>
           <Shield aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
-          {chosen.label}
+          {/* In a narrow box, as beside a report, the icons stand for the words. */}
+          <span className="@max-[30rem]:hidden">{chosen.label}</span>
           <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
         </button>
       )}
@@ -116,7 +117,7 @@ export function ThinkingPicker({ effort, onChange }: { effort: CoderEffort | nul
       trigger={(props) => (
         <button type="button" {...props} aria-label={`Thinking: ${effortLabel(effort)}`} title="How hard the model thinks before it answers" className={footClass}>
           <EffortBars effort={effort} />
-          {effort ? effortLabel(effort) : 'Thinking'}
+          <span className="@max-[30rem]:hidden">{effort ? effortLabel(effort) : 'Thinking'}</span>
           <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
         </button>
       )}
@@ -179,7 +180,7 @@ export function ModelPicker({ model, onChanged }: { model: string | null | undef
       onOpenChange={(open) => open && load()}
       trigger={(props) => (
         <button type="button" {...props} title="The model chats use" className={footClass}>
-          <span className="max-w-44 truncate">{model ?? 'Choose a model'}</span>
+          <span className="max-w-44 truncate @max-[30rem]:max-w-28">{model ?? 'Choose a model'}</span>
           <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
         </button>
       )}

@@ -649,7 +649,7 @@ export function AssistantPage() {
         />
       )}
       {notice && <p role="status" className="px-1 pb-1 text-xs text-text-muted">{notice}</p>}
-      <div className="flex flex-col rounded-lg border border-border bg-field shadow-[0_1px_3px_oklch(0_0_0/0.05)] transition-[border-color,box-shadow] focus-within:border-border-strong focus-within:shadow-[0_2px_10px_oklch(0_0_0/0.07)]">
+      <div className="@container flex flex-col rounded-lg border border-border bg-field shadow-[0_1px_3px_oklch(0_0_0/0.05)] transition-[border-color,box-shadow] focus-within:border-border-strong focus-within:shadow-[0_2px_10px_oklch(0_0_0/0.07)]">
         {/* What goes with the message sits in the box, above the words, as attachments do in the Claude app. */}
         {(preset || researchTabs.length > 0 || photos.length > 0) && (
           <div className="flex flex-col gap-1.5 px-2.5 pt-2.5">

@@ -45,7 +45,7 @@ h2 { margin-left: -.068em; }
 h2 { font-size: clamp(38px, 5.6vw, 88px); }
 .notes { position: relative; display: block; margin-top: 18px; height: 9em; font-size: clamp(16px, 1.35vw, 19px); line-height: 1.4; letter-spacing: -.01em; color: #c5cfd1; }
 .notes p { position: absolute; inset: 0 auto auto 0; margin: 0; max-width: 27em; }
-.frame { position: relative; aspect-ratio: 1320 / 860; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #17191c; box-shadow: 0 40px 90px -40px #000; }
+.frame { position: relative; aspect-ratio: 1440 / 900; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #17191c; box-shadow: 0 40px 90px -40px #000; }
 .frame img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; will-change: opacity, transform; }
 .reel { display: block; height: 1.06em; overflow: hidden; }
 .reel-track { display: block; will-change: transform; }
@@ -133,7 +133,7 @@ h2 { font-size: clamp(38px, 5.6vw, 88px); }
     ['World', 'world', 'Everyday browsing without the clutter. Trackers are blocked and cookie banners are rejected for you, while groups, workspaces, split view and sleeping tabs keep a long session tidy and light on memory.', 'An article open in scTerra, with tabs down the side.'],
     ['Sidebar', 'sidebar', 'Ask about the page you’re on without leaving it. The assistant summarises articles and videos, answers with citations that jump to the exact words, and can work through a page for you, with your approval at every step.', 'The assistant summarising a page in the sidebar.'],
     ['AI', 'ai', 'Research across up to eight tabs or the web, and turn it into a report with sources you can click. Choose how hard it thinks, attach photos when the model can see them, and download reports as PDF, Word, HTML or Markdown.', 'A report written by the assistant, open beside the chat.'],
-    ['Briefs', 'briefs', 'Tell scTerra what to keep up with, and when. At that time it searches the web and writes you a brief with its sources, every day, every other day or every week, and has it waiting on your new tab.', 'The AI Briefs page, with three scheduled briefs and one just written.'],
+    ['Briefs', 'briefs', 'Tell scTerra what to keep up with, and when. It searches the web and writes you a brief with its sources, every day, every other day or every week. Each opens on its own screen, with a chat beside it for questions or changes.', 'A brief open on its own screen, with its sources and a chat beside it.'],
     ['Code', 'code', 'Terra Code works in a project folder you choose. It reads your files, makes edits and runs your tests, asks before commands and, unless you say otherwise, before changes, and can undo what it did.', 'Terra Code after fixing a bug, with its plan and changed files.'],
     ['Apps', 'apps', 'Ask it to write a letter in LibreOffice or fill in a spreadsheet, and it opens the app and works in it. It asks first, stays inside the app you approved, and stops the moment you press Stop.', 'The assistant asking to open LibreOffice Writer, with its plan for a thank-you note above.'],
     ['VPN', 'vpn', 'Bring your own VLESS, VMess, Trojan, Shadowsocks or proxy connections, or subscribe to a list. Cover just the browser or the whole computer, and let scTerra pick the fastest server.', 'The VPN page with a list of connections.'],
@@ -160,7 +160,7 @@ h2 { font-size: clamp(38px, 5.6vw, 88px); }
     return p;
   });
   var shots = SCENES.map(function (scene) {
-    var img = new Image(1320, 860);
+    var img = new Image(1440, 900);
     img.src = 'assets/shots/' + scene[1] + '.webp';
     img.alt = scene[3];
     img.decoding = 'async';
