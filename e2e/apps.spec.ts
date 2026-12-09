@@ -22,9 +22,9 @@ const has = (program: string) => {
 const WRITER = '/usr/share/applications/libreoffice-writer.desktop'
 const canRun = process.platform === 'linux' && !!process.env.DISPLAY && has('xdotool') && existsSync(WRITER)
 
-// Other tests' windows share the display and can come in front mid-run, and then input stops, as it
-// should. A retry gives the real app a quieter display.
-test.describe.configure({ retries: 2 })
+// Other tests' windows share the display and come in front mid-run, and then input stops, as it
+// should: the real app is only driven when this file runs on its own (--workers 1).
+test.describe.configure({ retries: 1 })
 
 test.afterEach(async () => {
   await h?.close().catch(() => undefined)
@@ -79,6 +79,7 @@ test('apps stay off until turned on through the warning, which no page can skip'
 
 test('the assistant opens a real app, types in it, and is refused a terminal', async () => {
   test.skip(!canRun, 'Needs Linux with X11, xdotool and LibreOffice Writer')
+  test.skip(test.info().config.workers > 1, 'Needs the display to itself: run this file with --workers 1')
   test.setTimeout(120_000)
   h = await launch()
   await addProvider()

@@ -384,7 +384,13 @@ export function ToolSteps({ steps, working }: { steps: string[]; working: boolea
 /** A reason written as sentences, rather than an address, a command or a tool's arguments, reads as text. */
 export const isProse = (reason: string) => !/[{}<>\n`$|]|^\w+:\/\//.test(reason) && /[a-z]{3,} [a-z]{2,} [a-z]{2,}/i.test(reason) && /[.?!]$/.test(reason.trim())
 
-export function ApprovalCard({ text, reason, onAnswer }: { text: string; reason: string; onAnswer: (allow: boolean) => void }) {
+/** A step in an app that types puts all of its text after this, as the question shortens it. */
+const TYPES = '\n\nIt would type:\n'
+
+export function ApprovalCard({ text, reason: given, onAnswer }: { text: string; reason: string; onAnswer: (allow: boolean) => void }) {
+  const at = given.indexOf(TYPES)
+  const reason = at === -1 ? given : given.slice(0, at)
+  const typed = at === -1 ? null : given.slice(at + TYPES.length)
   return (
     <div role="group" aria-label={text} className="flex flex-col gap-2.5 rounded-lg border border-border-strong bg-surface p-3.5">
       <div className="flex items-center gap-2 text-sm font-medium">
@@ -397,6 +403,12 @@ export function ApprovalCard({ text, reason, onAnswer }: { text: string; reason:
         ) : (
           <code className="sc-scroll-quiet max-h-24 overflow-auto rounded-md bg-surface-hover px-2 py-1.5 font-mono text-2xs whitespace-pre-wrap [overflow-wrap:anywhere] text-text-muted">{reason}</code>
         ))}
+      {typed !== null && (
+        <div className="flex flex-col gap-1">
+          <span className="text-2xs text-text-faint">It would type</span>
+          <code aria-label="Text it would type" className="sc-scroll-quiet max-h-40 overflow-auto rounded-md bg-surface-hover px-2 py-1.5 font-mono text-2xs whitespace-pre-wrap [overflow-wrap:anywhere] text-text">{typed}</code>
+        </div>
+      )}
       <div className="flex justify-end gap-1.5">
         <Button variant="ghost" onClick={() => onAnswer(false)}>
           Decline

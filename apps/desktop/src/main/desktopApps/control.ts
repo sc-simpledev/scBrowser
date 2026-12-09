@@ -6,9 +6,11 @@ import {
   appAction,
   asksEveryStep,
   blockedApp,
+  blockedCategory,
   blockedTitle,
   describeAppAction,
   needsApproval,
+  nextTypedLine,
   riskyAppText,
   type AppAction,
   type ChatPermission
@@ -68,12 +70,28 @@ interface AppSession {
   picture: { width: number; height: number; rect: { x: number; y: number; width: number; height: number } } | null
   actions: number
   lastAt: number
+  /** Stops the reply working in it, from the banner or the stop key. */
+  stop: () => void
+  /** What's been typed on the current line, so a command split over several steps is still seen whole. */
+  line: string
 }
 
 /** Space between steps, so a reply can't drive an app faster than a person could follow. */
 const MIN_STEP_GAP_MS = 150
 /** After a step, before the picture, so the app has drawn what changed. */
 const AFTER_STEP_MS = 450
+/** Typed this much at a time, checking between pieces that the app's window is still in front. */
+const TYPE_CHUNK = 40
+/** After Enter, so a window that it brings up is in front before the next check. */
+const AFTER_ENTER_MS = 150
+
+/** Text in pieces of at most this many characters, without splitting a character in two. */
+const chunks = (text: string, size: number): string[] => {
+  const characters = [...text]
+  const out: string[] = []
+  for (let at = 0; at < characters.length; at += size) out.push(characters.slice(at, at + size).join(''))
+  return out
+}
 
 const sameRect = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
   Math.abs(a.x - b.x) <= 2 && Math.abs(a.y - b.y) <= 2 && Math.abs(a.width - b.width) <= 2 && Math.abs(a.height - b.height) <= 2
@@ -112,8 +130,15 @@ export class AppControl {
     if (this.sessions.size === 0) this.deps.banner.hide()
   }
 
+  /** The banner's Stop and the stop key: every reply in an app stops, not only the newest. */
+  private stopAll(): void {
+    for (const session of [...this.sessions.values()]) session.stop()
+  }
+
   /** Why a window is off limits, or null. */
   private refusal(window: AppWindow): string | null {
+    // With no process to go by, it can't be told apart from any other window without one.
+    if (!(window.pid > 0)) return 'the system can’t say which program it belongs to'
     if (this.deps.ownPids().includes(window.pid)) return 'it is scTerra itself'
     const app = blockedApp(...window.process, window.wmClass)
     if (app) return `it belongs to ${app}, which the assistant may never use`
@@ -139,7 +164,7 @@ export class AppControl {
       const near = installed.filter((app) => !blockedApp(app.name, app.id, app.program)).map((app) => app.name).sort().slice(0, 40)
       return { output: `No app called ${wanted} is installed.${near.length ? ` Apps it may use include: ${near.join(', ')}.` : ''}` }
     }
-    const blocked = blockedApp(entry.name, entry.id, entry.program, entry.wmClass)
+    const blocked = blockedApp(entry.name, entry.id, entry.program, entry.wmClass) ?? blockedCategory(entry.categories)
     if (blocked) return { output: `The assistant may never use ${entry.name} (${blocked}): it could reach things outside the app. Tell the person; they can do this part themselves.` }
     const notReady = await this.deps.ready?.()
     if (notReady) return { output: notReady }
@@ -149,7 +174,9 @@ export class AppControl {
     if (!yes) return { output: context.signal.aborted ? 'Not run: the reply was stopped.' : `The person declined. Don't open ${entry.name}; carry on without it, or say what you'd need.` }
 
     const driver = this.deps.driver()
-    const before = new Set((await driver.windows(context.signal)).map((window) => window.id))
+    const earlier = await driver.windows(context.signal)
+    const before = new Set(earlier.map((window) => window.id))
+    const runningBefore = new Set(earlier.map((window) => window.pid))
     await this.deps.launch(entry)
     context.step(`Opened ${entry.name}`)
     // Its window: a new one, or, for an app that was running already, one of its own.
@@ -162,7 +189,9 @@ export class AppControl {
     while (!found && this.now() < deadline && !context.signal.aborted) {
       const shown = (await driver.windows(context.signal).catch(() => [] as AppWindow[])).filter((window) => !this.deps.ownPids().includes(window.pid))
       const fresh = shown.filter((window) => !before.has(window.id))
-      found = fresh.find(ownWindow) ?? fresh[0] ?? shown.find(ownWindow) ?? null
+      // A new window that isn't plainly the app's counts only from a process that wasn't there
+      // before, as a launcher's: never a pop-up from something already running.
+      found = fresh.find(ownWindow) ?? fresh.find((window) => window.pid > 0 && !runningBefore.has(window.pid)) ?? shown.find(ownWindow) ?? null
       if (!found) await this.wait(400)
     }
     if (context.signal.aborted) return { output: 'Not run: the reply was stopped.' }
@@ -170,9 +199,9 @@ export class AppControl {
     const why = this.refusal(found)
     if (why) return { output: `${entry.name} opened a window the assistant can't use, as ${why}. Stopped there; tell the person.` }
 
-    const session: AppSession = { name: entry.name, entry, pids: new Set([found.pid]), windowId: found.id, picture: null, actions: 0, lastAt: 0 }
+    const session: AppSession = { name: entry.name, entry, pids: new Set([found.pid]), windowId: found.id, picture: null, actions: 0, lastAt: 0, stop: context.stop, line: '' }
     this.sessions.set(context.streamId, session)
-    this.deps.banner.show(entry.name, context.stop)
+    this.deps.banner.show(entry.name, () => this.stopAll())
     context.signal.addEventListener('abort', () => this.end(context.streamId), { once: true })
     const look = await this.look(session, driver, context)
     return { output: `${entry.name} is open. ${look.output}`, ...(look.images ? { images: look.images } : {}) }
@@ -235,10 +264,13 @@ export class AppControl {
 
     const said = describeAppAction(action, session.name)
     const typed = action.kind === 'type' ? action.text : ''
-    const risky = typed ? riskyAppText(typed) : null
+    // The whole line typed so far, so "cur" then "l -s …" asks as "curl -s …" would.
+    const risky = typed ? riskyAppText(session.line + typed) : null
     const everyStep = asksEveryStep(session.name, session.entry.id, window.title, ...window.process)
     if (risky || everyStep || needsApproval('change', context.permission, `${said} ${typed} ${window.title}`)) {
-      const yes = await context.ask(describeAppAction(action, session.name, true), risky ?? (everyStep ? `In ${session.name}, any step could send, post or pay, so each one asks.` : `In “${window.title}”`))
+      const why = risky ?? (everyStep ? `In ${session.name}, any step could send, post or pay, so each one asks.` : `In “${window.title}”.`)
+      // The question shortens long text, so the reason carries all of it.
+      const yes = await context.ask(describeAppAction(action, session.name, true), typed ? `${why}\n\nIt would type:\n${typed}` : why)
       if (!yes) return { output: context.signal.aborted ? 'Not run: the reply was stopped.' : 'The person declined that step. Carry on another way, or ask them.' }
     }
     if (context.signal.aborted) return { output: 'Not run: the reply was stopped.' }
@@ -250,7 +282,11 @@ export class AppControl {
     const frontWhy = this.refusal(front)
     if (frontWhy) return { output: `The window in front can't be used, as ${frontWhy}. Nothing was sent.` }
 
-    await this.act(action, window, session, driver, context.signal)
+    const cut = await this.act(action, window, session, driver, context.signal)
+    if (cut) {
+      context.step(`Stopped typing in ${session.name}`)
+      return this.look(session, driver, context, cut)
+    }
     context.step(said)
     await this.wait(AFTER_STEP_MS)
     const after = await driver.active(context.signal).catch(() => null)
@@ -258,15 +294,52 @@ export class AppControl {
     return this.look(session, driver, context, `Done: ${said.charAt(0).toLowerCase()}${said.slice(1)}.${moved ? ` ${moved}` : ''}`)
   }
 
-  private async act(action: Exclude<AppAction, { kind: 'look' }>, window: AppWindow, session: AppSession, driver: AppDriver, signal: AbortSignal): Promise<void> {
-    if (action.kind === 'type') return driver.type(action.text, signal)
-    if (action.kind === 'key') return driver.key(action.key, signal)
+  /** Null while the app's own window is still in front and may be used, or why input stops. */
+  private async stillInFront(session: AppSession, driver: AppDriver, signal: AbortSignal): Promise<string | null> {
+    if (signal.aborted) return 'Typing stopped: the reply was stopped.'
+    const front = await driver.active(signal).catch(() => null)
+    if (front && session.pids.has(front.pid) && !this.refusal(front)) return null
+    return `Typing stopped part-way: ${front?.title ? `“${front.title}”` : 'another window'} came to the front, so the rest wasn't sent anywhere.`
+  }
+
+  /**
+   * Typing a line at a time, in short pieces, with Enter as a key of its own, checking before each
+   * that the app's own window is still in front: an Enter that brings up another window (a run box,
+   * another app) gets nothing more. Null when all of it went in, or why it stopped.
+   */
+  private async typeInFront(text: string, session: AppSession, driver: AppDriver, signal: AbortSignal): Promise<string | null> {
+    const lines = text.split('\n')
+    for (let index = 0; index < lines.length; index++) {
+      for (const piece of chunks(lines[index]!, TYPE_CHUNK)) {
+        const stop = await this.stillInFront(session, driver, signal)
+        if (stop) return stop
+        await driver.type(piece, signal)
+        session.line = nextTypedLine(session.line, piece)
+      }
+      if (index === lines.length - 1) break
+      const stop = await this.stillInFront(session, driver, signal)
+      if (stop) return stop
+      await driver.key('enter', signal)
+      session.line = ''
+      await this.wait(AFTER_ENTER_MS)
+    }
+    return null
+  }
+
+  private async act(action: Exclude<AppAction, { kind: 'look' }>, window: AppWindow, session: AppSession, driver: AppDriver, signal: AbortSignal): Promise<string | null> {
+    if (action.kind === 'type') return this.typeInFront(action.text, session, driver, signal)
+    if (action.kind === 'key') {
+      await driver.key(action.key, signal)
+      if (action.key.split('+').at(-1) === 'enter') session.line = ''
+      return null
+    }
     const picture = session.picture!
     // From the picture's pixels to the screen's, kept inside the window.
     const x = Math.min(window.x + window.width - 1, Math.max(window.x, window.x + (action.x * window.width) / picture.width))
     const y = Math.min(window.y + window.height - 1, Math.max(window.y, window.y + (action.y * window.height) / picture.height))
-    if (action.kind === 'scroll') return driver.scroll(x, y, action.direction, action.amount, signal)
-    return driver.click(x, y, action.button, action.double, signal)
+    if (action.kind === 'scroll') await driver.scroll(x, y, action.direction, action.amount, signal)
+    else await driver.click(x, y, action.button, action.double, signal)
+    return null
   }
 }
 

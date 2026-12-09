@@ -17,6 +17,7 @@ describe('installed apps', () => {
     expect(parseDesktopEntry('/x/a.desktop', '[Desktop Entry]\nType=Application\nName=Hidden\nExec=a\nNoDisplay=true\n')).toBeNull()
     expect(parseDesktopEntry('/x/l.desktop', '[Desktop Entry]\nType=Link\nName=Link\nURL=https://x\n')).toBeNull()
     expect(parseDesktopEntry('/x/w.desktop', '[Desktop Entry]\nType=Application\nName=LibreOffice Writer\nExec=libreoffice --writer %U\nStartupWMClass=libreoffice-writer\n[Desktop Action new]\nName=New\nExec=bash\n')).toEqual({ id: '/x/w.desktop', name: 'LibreOffice Writer', program: 'libreoffice', wmClass: 'libreoffice-writer' })
+    expect(parseDesktopEntry('/x/p.desktop', '[Desktop Entry]\nType=Application\nName=Ptyxis\nExec=ptyxis\nCategories=GNOME;GTK;System;TerminalEmulator;\n')!.categories).toEqual(['GNOME', 'GTK', 'System', 'TerminalEmulator'])
   })
 
   it('finds the app meant by a name', () => {

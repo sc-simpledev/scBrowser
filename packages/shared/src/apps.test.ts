@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appAction, appKey, appsUnsupported, appText, asksEveryStep, blockedApp, blockedTitle, riskyAppText } from './apps'
+import { appAction, appKey, appsUnsupported, appText, asksEveryStep, blockedApp, blockedCategory, blockedTitle, nextTypedLine, riskyAppText } from './apps'
 
 describe('apps the assistant may never use', () => {
   it('catches shells, settings, file managers, passwords, browsers and editors by any of their names', () => {
@@ -12,6 +12,19 @@ describe('apps the assistant may never use', () => {
   it('leaves ordinary apps alone', () => {
     for (const name of ['LibreOffice Writer', 'libreoffice-calc.desktop', 'soffice.bin', 'Calculator', 'gnome-calculator', 'Spotify', 'GIMP', 'Notes', 'Microsoft Word', 'WINWORD.EXE', 'Text Editor', 'gedit', 'Notepad', 'Paint', 'Desktop Clock', 'Inkscape', 'Thunderbird Mail Reader'])
       expect(blockedApp(name), name).toBeNull()
+  })
+
+  it('catches newer terminals, apps with a script console, and the host of Windows’ own apps', () => {
+    for (const name of ['Ptyxis', 'org.gnome.Ptyxis.desktop', 'Black Box', 'com.raggesilver.BlackBox', 'Tabby', 'Contour', 'Rio', 'st', 'Termius', 'Blender', 'Godot Engine', 'Qt Creator', 'GNOME Builder', 'Git GUI', 'Wine', 'Bottles', 'ApplicationFrameHost.exe'])
+      expect(blockedApp(name), name).not.toBeNull()
+  })
+
+  it('keeps out apps by their desktop categories', () => {
+    expect(blockedCategory(['GTK', 'System', 'TerminalEmulator'])).toBe('System')
+    expect(blockedCategory(['Development', 'IDE'])).toBe('Development')
+    expect(blockedCategory(['Network', 'WebBrowser'])).toBe('WebBrowser')
+    expect(blockedCategory(['Office', 'WordProcessor'])).toBeNull()
+    expect(blockedCategory(undefined)).toBeNull()
   })
 
   it('stops at windows where code runs or secrets live, inside any app', () => {
@@ -27,6 +40,14 @@ describe('apps the assistant may never use', () => {
 })
 
 describe('keys and text', () => {
+  it('reads a command split over several steps as one line, until a new line', () => {
+    expect(riskyAppText('cur')).toBeNull()
+    expect(riskyAppText(nextTypedLine('', 'cur') + 'l -s x')).not.toBeNull()
+    expect(riskyAppText('Application.currentApplication().doShellScript("ls")')).not.toBeNull()
+    expect(nextTypedLine('Dear ', 'Sam,\nThanks')).toBe('Thanks')
+    expect(nextTypedLine('x'.repeat(3000), 'y')).toHaveLength(2000)
+  })
+
   it('takes editing keys in one form, Cmd as Ctrl, and nothing that reaches the system', () => {
     expect(appKey('Enter')).toBe('enter')
     expect(appKey('Return')).toBe('enter')

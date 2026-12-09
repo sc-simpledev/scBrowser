@@ -498,7 +498,9 @@ export function AssistantPage() {
     if (streamId) return
     const lastUser = turns.findLastIndex((turn) => turn.role === 'user')
     if (lastUser === -1) return
-    const { content: text, images } = turns[lastUser]!
+    const { content: text, images, pictures } = turns[lastUser]!
+    // A reopened chat has only the count of its photos: asked again without them, the model couldn't see what was asked about.
+    if (!images?.length && pictures) return setNotice('The photos in this message weren’t kept with the chat. Attach them again to ask about them.')
     setRemembered((current) => Object.fromEntries(Object.entries(current).filter(([key]) => Number(key) < lastUser)))
     setTurns(turns.slice(0, lastUser))
     send(text, images ?? [])

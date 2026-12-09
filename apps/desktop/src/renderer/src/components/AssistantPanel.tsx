@@ -512,7 +512,7 @@ export function AssistantPanel() {
               {approval && (
                 <div role="alertdialog" aria-label="Approve this step" className="flex flex-col gap-2 rounded-md bg-surface-hover p-2.5">
                   <div className="font-medium [overflow-wrap:anywhere]">{approval.text}</div>
-                  {approval.reason && <div className="text-xs text-text-muted">{approval.reason}</div>}
+                  {approval.reason && <div className="sc-scroll-quiet max-h-40 overflow-y-auto text-xs whitespace-pre-wrap [overflow-wrap:anywhere] text-text-muted">{approval.reason}</div>}
                   <div className="flex justify-end gap-2">
                     <Button onClick={() => answerApproval(false)}>Decline</Button>
                     <Button variant="primary" onClick={() => answerApproval(true)}>

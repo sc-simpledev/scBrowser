@@ -36,10 +36,16 @@ const BLOCKED_WORDS = [
   'terminal', 'konsole', 'xterm', 'uxterm', 'rxvt', 'urxvt', 'alacritty', 'kitty', 'wezterm', 'tilix', 'terminator', 'guake', 'yakuake', 'tilda', 'foot', 'ghostty',
   'terminology', 'sakura', 'lxterminal', 'qterminal', 'kgx', 'console', 'conhost', 'cmd', 'command prompt', 'powershell', 'pwsh', 'windows terminal', 'wt', 'iterm', 'iterm2',
   'warp', 'hyper', 'cool retro term', 'mintty', 'cygwin', 'git bash', 'bash', 'sh', 'zsh', 'fish', 'dash', 'ksh', 'tcsh', 'csh', 'nu', 'nushell', 'wsl', 'putty', 'ssh', 'mosh',
+  'ptyxis', 'blackbox', 'black box', 'tabby', 'contour', 'rio', 'st', 'termius', 'cosmic term', 'eterm', 'aterm', 'mlterm', 'extraterm', 'cool retro term', 'kmscon',
   // Script runners and installers
   'python', 'python3', 'node', 'nodejs', 'deno', 'bun', 'perl', 'ruby', 'php', 'lua', 'java', 'javaw', 'openjdk', 'wscript', 'cscript', 'mshta', 'osascript', 'script editor',
   'automator', 'shortcuts', 'applescript', 'rundll32', 'regsvr32', 'msiexec', 'installer', 'apt', 'dpkg', 'rpm', 'dnf', 'yum', 'pacman', 'zypper', 'snap store', 'brew',
   'autohotkey', 'autokey', 'keyboard maestro', 'hammerspoon', 'xdotool', 'ydotool', 'power automate', 'task scheduler', 'taskschd', 'crontab',
+  // Apps with a script console or a way to run programs inside them
+  'blender', 'godot', 'qt creator', 'qtcreator', 'gnome builder', 'builder', 'lapce', 'git gui', 'gitk', 'git cola', 'wine', 'wine64', 'winecfg', 'bottles', 'lutris',
+  'playonlinux', 'crossover', 'unity', 'unity hub', 'unreal', 'unreal editor', 'freecad', 'octave', 'matlab', 'scilab', 'processing', 'arduino', 'arduino ide', 'mu editor',
+  // Windows' host for its own apps, Settings among them: one process for many apps
+  'applicationframehost', 'application frame host', 'msconfig', 'system configuration',
   // The system's own settings and tools
   'settings', 'system settings', 'system preferences', 'control panel', 'control center', 'gnome control center', 'systemsettings', 'regedit', 'registry editor', 'gpedit',
   'mmc', 'services', 'task manager', 'taskmgr', 'resource monitor', 'activity monitor', 'system monitor', 'ksysguard', 'plasma systemmonitor', 'htop', 'btop', 'top',
@@ -95,6 +101,18 @@ export function blockedApp(...names: (string | null | undefined)[]): string | nu
       }
     }
   }
+  return null
+}
+
+/**
+ * Desktop file categories that mean a way out of the app: terminals, development tools, the
+ * system's settings and tools, security and package managers. An app in any is never used.
+ */
+const BLOCKED_CATEGORIES = new Set(['terminalemulator', 'shell', 'consoleonly', 'development', 'ide', 'debugger', 'revisioncontrol', 'system', 'settings', 'desktopsettings', 'hardwaresettings', 'security', 'packagemanager', 'monitor', 'emulator', 'filemanager', 'filesystem', 'remoteaccess', 'webbrowser'])
+
+/** The category that puts an app off limits, or null. */
+export function blockedCategory(categories: readonly string[] | undefined): string | null {
+  for (const category of categories ?? []) if (BLOCKED_CATEGORIES.has(category.trim().toLowerCase())) return category.trim()
   return null
 }
 
@@ -179,11 +197,21 @@ export function appText(value: unknown): string | null {
  * Typed text that reads like a command, a script or a formula that reaches outside the app: it
  * always asks first, in every mode, even where typing otherwise wouldn't.
  */
-const RISKY_TEXT = /(\bsudo\b|\brm\s+-|\bchmod\b|\bcurl\b|\bwget\b|\bpowershell\b|\bcmd(\.exe)?\b|\bbash\b|\bsh\s+-c\b|\|\s*(ba)?sh\b|\bexec\s*\(|\beval\s*\(|\bshell\s*\(|\bsystem\s*\(|\bsubprocess\b|\bos\.system\b|\bcreateobject\b|wscript\.shell|\bstart-process\b|\binvoke-expression\b|\biex\b|=\s*(webservice|hyperlink|dde|filterxml|call|register|exec)\s*\(|^\s*=\s*cmd\||\bmacro\b|\bvba\b|https?:\/\/|\bftp:\/\/|file:\/\/|\\\\[a-z0-9])/i
+const RISKY_TEXT = /(\bsudo\b|\brm\s+-|\bchmod\b|\bcurl\b|\bwget\b|\bpowershell\b|\bcmd(\.exe)?\b|\bbash\b|\bsh\s+-c\b|\|\s*(ba)?sh\b|\bexec\s*\(|\beval\s*\(|\bshell\s*\(|\bsystem\s*\(|\bsubprocess\b|\bos\.system\b|\bcreateobject\b|wscript\.shell|\bstart-process\b|\binvoke-expression\b|\biex\b|doshellscript|do shell script|\bosascript\b|\bpython3?\s+-c\b|\bnode\s+-e\b|=\s*(webservice|hyperlink|dde|filterxml|call|register|exec)\s*\(|^\s*=\s*cmd\||\bmacro\b|\bvba\b|https?:\/\/|\bftp:\/\/|file:\/\/|\\\\[a-z0-9])/i
 
 /** Why typing this always asks first, or null. */
 export function riskyAppText(text: string): string | null {
   return RISKY_TEXT.test(text) ? 'It reads like a command, a script, a link or a formula that reaches outside the app.' : null
+}
+
+/** Kept of what's been typed on the current line, so a command split over several steps is still seen whole. */
+export const APP_LINE_KEPT = 2000
+
+/** The line typed so far after typing this: what follows the last new line, or all of it. */
+export function nextTypedLine(line: string, typed: string): string {
+  const whole = line + typed
+  const at = whole.lastIndexOf('\n')
+  return (at === -1 ? whole : whole.slice(at + 1)).slice(-APP_LINE_KEPT)
 }
 
 /** One step in an app, as the model asks for it. */

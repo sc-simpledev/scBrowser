@@ -40,9 +40,9 @@ export interface AppDriver {
   dispose(): void
 }
 
-const run = (file: string, args: string[], signal?: AbortSignal, timeout = 8000) =>
+const run = (file: string, args: string[], signal?: AbortSignal, timeout = 8000, env?: NodeJS.ProcessEnv) =>
   new Promise<string>((resolve, reject) => {
-    execFile(file, args, { timeout, signal, maxBuffer: 4 * 1024 * 1024, windowsHide: true }, (error, stdout) => (error ? reject(error) : resolve(stdout)))
+    execFile(file, args, { timeout, signal, maxBuffer: 4 * 1024 * 1024, windowsHide: true, ...(env ? { env } : {}) }, (error, stdout) => (error ? reject(error) : resolve(stdout)))
   })
 
 const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -284,6 +284,8 @@ export class WindowsDriver implements AppDriver {
     const shell = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], { windowsHide: true })
     shell.stdout.setEncoding('utf8')
     shell.stdout.on('data', (chunk: string) => {
+      // A shell that was stopped has nobody waiting on it any more.
+      if (this.shell !== shell) return
       this.buffer += chunk
       for (let end = this.buffer.indexOf('\n'); end !== -1; end = this.buffer.indexOf('\n')) {
         const line = this.buffer.slice(0, end).trim()
@@ -300,8 +302,10 @@ export class WindowsDriver implements AppDriver {
       }
     })
     shell.on('exit', () => {
+      if (this.shell !== shell) return
       for (const next of this.waiting.splice(0)) next.reject(new Error('PowerShell stopped.'))
       this.shell = null
+      this.buffer = ''
     })
     this.shell = shell
     return shell
@@ -318,7 +322,11 @@ export class WindowsDriver implements AppDriver {
             reject(new Error('Windows took too long to answer.'))
             this.dispose()
           }, timeout)
-          this.waiting.push({ resolve: (value) => (clearTimeout(timer), resolve(value as T)), reject: (error) => (clearTimeout(timer), reject(error)) })
+          // Stop ends a step already running, as a long Type would otherwise carry on for seconds.
+          const stop = () => this.dispose()
+          signal?.addEventListener('abort', stop, { once: true })
+          const done = () => (clearTimeout(timer), signal?.removeEventListener('abort', stop))
+          this.waiting.push({ resolve: (value) => (done(), resolve(value as T)), reject: (error) => (done(), reject(error)) })
           shell.stdin.write(`${JSON.stringify(op)}\n`)
         })
     )
@@ -364,8 +372,11 @@ export class WindowsDriver implements AppDriver {
   }
 
   dispose(): void {
-    this.shell?.kill()
+    const shell = this.shell
     this.shell = null
+    this.buffer = ''
+    for (const next of this.waiting.splice(0)) next.reject(new Error('PowerShell stopped.'))
+    shell?.kill()
   }
 }
 
@@ -386,7 +397,12 @@ export function macKey(combo: string): { code: number; flags: number } {
   return { code, flags }
 }
 
-/** Each script takes its numbers and text as arguments; the scripts themselves never change. */
+/**
+ * Each script takes its numbers and text from SCB_APP_ARGS, never from osascript's own arguments:
+ * osascript reads an argument starting with "-" as one of its options, so typed text such as
+ * "-e…" would become more script. The scripts themselves never change.
+ */
+const MAC_ARGS = `ObjC.import('Foundation'); function scbArgs() { return JSON.parse(ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey('SCB_APP_ARGS')) || '[]'); }`
 const MAC_SCRIPTS = {
   windows: `ObjC.import('CoreGraphics'); ObjC.import('AppKit');
 function run() {
@@ -398,8 +414,8 @@ function run() {
   }));
 }`,
   frontPid: `ObjC.import('AppKit'); function run() { const app = $.NSWorkspace.sharedWorkspace.frontmostApplication; return app ? String(app.processIdentifier) : '0'; }`,
-  focus: `ObjC.import('AppKit'); function run(argv) { const app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(argv[0])); if (app) app.activateWithOptions(2); return 'true'; }`,
-  click: `ObjC.import('CoreGraphics'); function run(argv) {
+  focus: `ObjC.import('AppKit'); function run() { const argv = scbArgs(); const app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(argv[0])); if (app) app.activateWithOptions(2); return 'true'; }`,
+  click: `ObjC.import('CoreGraphics'); function run() { const argv = scbArgs();
   const x = Number(argv[0]), y = Number(argv[1]), right = argv[2] === 'right', times = argv[3] === 'double' ? 2 : 1;
   const point = $.CGPointMake(x, y);
   const down = right ? $.kCGEventRightMouseDown : $.kCGEventLeftMouseDown, up = right ? $.kCGEventRightMouseUp : $.kCGEventLeftMouseUp, button = right ? $.kCGMouseButtonRight : $.kCGMouseButtonLeft;
@@ -412,7 +428,7 @@ function run() {
   }
   return 'true';
 }`,
-  type: `ObjC.import('CoreGraphics'); function run(argv) {
+  type: `ObjC.import('CoreGraphics'); function run() { const argv = scbArgs();
   const text = argv[0];
   for (const ch of text) {
     if (ch === '\\n') { const d = $.CGEventCreateKeyboardEvent(null, 36, true); $.CGEventPost($.kCGHIDEventTap, d); $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateKeyboardEvent(null, 36, false)); delay(0.01); continue; }
@@ -423,13 +439,13 @@ function run() {
   }
   return 'true';
 }`,
-  key: `ObjC.import('CoreGraphics'); function run(argv) {
+  key: `ObjC.import('CoreGraphics'); function run() { const argv = scbArgs();
   const code = Number(argv[0]), flags = Number(argv[1]);
   const d = $.CGEventCreateKeyboardEvent(null, code, true); $.CGEventSetFlags(d, flags); $.CGEventPost($.kCGHIDEventTap, d);
   const u = $.CGEventCreateKeyboardEvent(null, code, false); $.CGEventSetFlags(u, flags); $.CGEventPost($.kCGHIDEventTap, u);
   return 'true';
 }`,
-  scroll: `ObjC.import('CoreGraphics'); function run(argv) {
+  scroll: `ObjC.import('CoreGraphics'); function run() { const argv = scbArgs();
   const point = $.CGPointMake(Number(argv[0]), Number(argv[1]));
   $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(null, $.kCGEventMouseMoved, point, $.kCGMouseButtonLeft));
   delay(0.05);
@@ -440,7 +456,7 @@ function run() {
 
 export class MacDriver implements AppDriver {
   private script(name: keyof typeof MAC_SCRIPTS, args: string[], signal?: AbortSignal, timeout?: number): Promise<string> {
-    return run('osascript', ['-l', 'JavaScript', '-e', MAC_SCRIPTS[name], ...args], signal, timeout)
+    return run('osascript', ['-l', 'JavaScript', '-e', `${MAC_ARGS}\n${MAC_SCRIPTS[name]}`], signal, timeout, { ...process.env, SCB_APP_ARGS: JSON.stringify(args) })
   }
 
   async windows(signal?: AbortSignal): Promise<AppWindow[]> {

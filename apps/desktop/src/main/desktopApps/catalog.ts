@@ -11,6 +11,8 @@ export interface AppEntry {
   program: string
   /** The window class it says its windows have (Linux), to find a window it opened in one already running. */
   wmClass?: string
+  /** Its desktop file categories (Linux), as TerminalEmulator or Development, which can put it off limits. */
+  categories?: string[]
 }
 
 /** Splits an Exec line into words, keeping quoted parts whole, as the desktop entry spec does. */
@@ -81,7 +83,8 @@ export function parseDesktopEntry(id: string, text: string): AppEntry | null {
   if (fields.NoDisplay === 'true' || fields.Hidden === 'true') return null
   // Apps that run in a terminal bring a terminal with them.
   const program = fields.Terminal === 'true' ? 'terminal' : execProgram(fields.Exec)
-  return { id, name: fields.Name.slice(0, 120), program, ...(fields.StartupWMClass ? { wmClass: fields.StartupWMClass } : {}) }
+  const categories = (fields.Categories ?? '').split(';').map((category) => category.trim()).filter(Boolean).slice(0, 30)
+  return { id, name: fields.Name.slice(0, 120), program, ...(fields.StartupWMClass ? { wmClass: fields.StartupWMClass } : {}), ...(categories.length ? { categories } : {}) }
 }
 
 const LINUX_DIRS = () => {
