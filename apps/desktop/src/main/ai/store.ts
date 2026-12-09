@@ -1,4 +1,4 @@
-import { MAX_MEMORY_NOTES, type MemoryNote } from '@scbrowser/shared'
+import { MAX_MEMORY_NOTES, visionGuess, type MemoryNote } from '@scbrowser/shared'
 import { randomUUID } from 'node:crypto'
 import { safeStorage } from 'electron'
 import type { ProviderSecret } from '@scbrowser/ai'
@@ -154,7 +154,9 @@ export class AiStore {
       providerName: provider?.name ?? null,
       disabledHosts: this.disabledHosts(),
       hostedAvailable: this.hostedUrl() !== null,
-      skills: this.skills()
+      skills: this.skills(),
+      // The hosted service picks its own model, so it can't be told from here.
+      vision: provider && !provider.hosted ? visionGuess(chat.model) : null
     }
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { binaryPatch, canRetryDownload, codeHandoffTask, isPlan, linksMarkdown, markdownLink, MAX_PLAN_STEPS, planSteps, siteGroups, unifiedPatch } from './index'
+import { binaryPatch, canRetryDownload, codeHandoffTask, isPlan, linksMarkdown, markdownLink, MAX_PLAN_STEPS, planSteps, newestPictures, siteGroups, unifiedPatch, visionGuess } from './index'
 
 describe('a Cowork plan', () => {
   it('takes steps as a model sends them, plain or ticked, and drops what is unusable', () => {
@@ -140,5 +140,30 @@ describe('Try again on a download', () => {
     expect(canRetryDownload({ state: 'progressing', url: 'https://example.com/a.zip' })).toBe(false)
     expect(canRetryDownload({ state: 'interrupted', url: 'blob:https://example.com/1' })).toBe(false)
     expect(canRetryDownload({ state: 'interrupted', url: 'data:text/plain,hi' })).toBe(false)
+  })
+})
+
+describe('photos in the assistant', () => {
+  it('guesses which models take pictures from their names', () => {
+    for (const model of ['claude-opus-5-5', 'claude-3-5-sonnet-latest', 'gpt-4o-mini', 'gpt-5', 'openai/gpt-4.1', 'gemini-2.5-flash', 'llava:13b', 'qwen2.5-vl-7b', 'llama3.2-vision', 'gemma3:4b', 'o3']) expect(visionGuess(model), model).toBe(true)
+    for (const model of ['gpt-3.5-turbo', 'o3-mini', 'deepseek-chat', 'deepseek-reasoner', 'claude-2.1', 'codestral-latest', 'llama3.1:8b', 'qwen2.5-coder:7b', 'mixtral-8x7b']) expect(visionGuess(model), model).toBe(false)
+    for (const model of ['mock-model', 'my-own-model', 'qwen3:8b']) expect(visionGuess(model), model).toBeNull()
+    expect(visionGuess(null)).toBeNull()
+  })
+
+  it('keeps only the newest photos that fit, newest message first', () => {
+    const photo = (n: number) => `data:image/png;base64,${n}`
+    const messages = [
+      { role: 'user' as const, content: 'a', images: [photo(1), photo(2), photo(3)] },
+      { role: 'assistant' as const, content: 'b' },
+      { role: 'user' as const, content: 'c', images: [photo(4), photo(5)] },
+      { role: 'user' as const, content: 'd', images: [photo(6), photo(7)] }
+    ]
+    const kept = newestPictures(messages, 5)
+    expect(kept.map((message) => message.images ?? [])).toEqual([[photo(3)], [], [photo(4), photo(5)], [photo(6), photo(7)]])
+    expect('images' in kept[1]!).toBe(false)
+    expect('images' in newestPictures(messages, 4)[0]!).toBe(false)
+    // The messages given aren't changed.
+    expect(messages[0]!.images).toHaveLength(3)
   })
 })

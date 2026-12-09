@@ -106,7 +106,7 @@ interface AssistantStore {
 
 export const useAssistant = create<AssistantStore>((set, get) => ({
   open: false,
-  status: { ready: false, model: null, providerName: null, disabledHosts: [], hostedAvailable: false, skills: [] },
+  status: { ready: false, model: null, providerName: null, disabledHosts: [], hostedAvailable: false, skills: [], vision: null },
   turns: [],
   chatId: null,
   chats: null,
@@ -308,6 +308,8 @@ function onEvent(event: AssistantEvent) {
   } else if (event.type === 'usage') {
     const { usage } = useAssistant.getState()
     useAssistant.setState({ turns: update({ tokens: (last.tokens ?? 0) + event.inputTokens + event.outputTokens }), usage: { input: usage.input + event.inputTokens, output: usage.output + event.outputTokens, cost: usage.cost === null || event.cost === null ? null : usage.cost + event.cost, context: event.inputTokens + event.outputTokens } })
+  } else if (event.type === 'reasoning') {
+    // The side panel asks for no thinking level, so there's no reasoning to show here.
   } else {
     const note = event.stopReason ? STOP_NOTES[event.stopReason] : undefined
     // A continued reply joins the one it carried on, and a report asked for again replaces the unreadable one.

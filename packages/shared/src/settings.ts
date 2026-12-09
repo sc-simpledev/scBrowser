@@ -1,6 +1,7 @@
 import { PASSWORD_LOCK_CHOICES } from './passwords'
 import { isBypassHost, type VpnMethod, type VpnScope } from './vpn'
 import { isChatPermission, TRANSLATE_LANGUAGES, type ChatPermission, type TranslateLanguage } from './ai'
+import { isCoderEffort, type CoderEffort } from './coder'
 import { CONTAINERS, isToolbarOrder, TOOLBAR_ITEMS, TOOLBAR_SLOTS, type ToolbarItemId, type ToolbarSlot } from './containers'
 import { DEFAULT_BLOCKER, isBlockerConfig, type BlockerConfig } from './blocker'
 import { DEFAULT_NEW_TAB, isNewTabConfig, type NewTabConfig } from './newtab'
@@ -250,6 +251,8 @@ export interface Settings {
   assistantHistory: boolean
   /** The permission picker under the assistant's box: how much it may do in the browser without asking. */
   assistantPermission: ChatPermission
+  /** How hard the assistant's model thinks, picked under its box. Null is the model's quick default, with no reasoning shown. */
+  assistantEffort: CoderEffort | null
   /** A microphone button in the assistant, sending speech to the chosen model's transcription. */
   voiceInput: boolean
   /** Agent mode shows its plan first; once it's approved, steps that only read run without asking. */
@@ -471,6 +474,7 @@ export const DEFAULT_SETTINGS: Settings = {
   memorySuggestions: true,
   assistantHistory: true,
   assistantPermission: 'ask',
+  assistantEffort: null,
   voiceInput: true,
   agentPlanFirst: false,
   vpnAutoFastest: false,
@@ -630,6 +634,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   memorySuggestions: (v) => typeof v === 'boolean',
   assistantHistory: (v) => typeof v === 'boolean',
   assistantPermission: isChatPermission,
+  assistantEffort: (v) => v === null || isCoderEffort(v),
   voiceInput: (v) => typeof v === 'boolean',
   agentPlanFirst: (v) => typeof v === 'boolean',
   vpnAutoFastest: (v) => typeof v === 'boolean',

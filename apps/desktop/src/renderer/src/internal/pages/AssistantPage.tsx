@@ -1,7 +1,7 @@
-import { ArrowUp, Check, FolderClosed, Pencil, Globe, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
+import { ArrowUp, Check, FolderClosed, Pencil, Globe, ImagePlus, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
-import { codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, type ChatPermission, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn } from '@scbrowser/shared'
+import { codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn } from '@scbrowser/shared'
 import { CopyReply, latestReport, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
 import { CUT_OFF, STOP_NOTES } from '../../shared/stopNotes'
 import { ReportPane, type QuizMemory, type SaveReport } from '../../shared/ReportPane'
@@ -17,7 +17,9 @@ import { CodeSessions } from '../code/CodeSessions'
 import { SessionsBoard } from '../code/SessionsBoard'
 import { AiNetworkHelp } from '../../shared/AiNetworkHelp'
 import { ChatStart, greeting } from './ChatStart'
-import { AiCaveat, ApprovalCard, ChatTitle, ModelPicker, PermissionPicker, ScrollToEnd, SidebarHead, ToolSteps, ViewSwitch, type View } from './AssistantParts'
+import { AiCaveat, ApprovalCard, ChatTitle, ModelPicker, PermissionPicker, ScrollToEnd, SidebarHead, ThinkingPicker, ToolSteps, ViewSwitch, type View } from './AssistantParts'
+import { PhotoStrip, readPhoto, SentPhotos } from '../../shared/ChatPhotos'
+import { ReasoningBlock } from '../code/CodeParts'
 import { ChatSidebar, type AssistantSection } from './ChatSidebar'
 import { ProjectsView } from './ProjectsView'
 import { ArtifactsView } from './ArtifactsView'
@@ -35,7 +37,24 @@ interface Turn extends SavedTurn {
   tokens?: number
 }
 
-const toSave = (turns: Turn[]) => turns.filter((t) => t.content && !t.error).map(({ role, content, sources, plan }) => ({ role, content, ...(sources ? { sources } : {}), ...(plan ? { plan } : {}) }))
+const toSave = (turns: Turn[]) =>
+  turns
+    .filter((t) => t.content && !t.error)
+    .map(({ role, content, sources, plan, thinking, images, pictures }) => {
+      const photos = images?.length ?? pictures ?? 0
+      return {
+        role,
+        content,
+        ...(sources ? { sources } : {}),
+        ...(plan ? { plan } : {}),
+        ...(thinking?.trim() ? { thinking: thinking.slice(0, MAX_SAVED_THINKING) } : {}),
+        // Photos are too big to keep with every chat; only how many there were is saved.
+        ...(photos ? { pictures: Math.min(photos, MAX_CHAT_IMAGES) } : {})
+      }
+    })
+
+/** Asked about photos with no words, the question is this. */
+const PHOTO_QUESTION = 'What’s in this photo?'
 
 /**
  * A /compact summary stands in for the first `upTo` messages sent, so it only holds while they're all
@@ -203,12 +222,30 @@ export function AssistantPage() {
     setPermissionState(next)
     void api().invoke('settings:set', { assistantPermission: next })
   }
+  /** How hard the model thinks, kept on this device like the permission. */
+  const [effort, setEffortState] = useState<CoderEffort | null>(null)
+  const effortRef = useRef<CoderEffort | null>(null)
+  const setEffort = (next: CoderEffort | null) => {
+    effortRef.current = next
+    setEffortState(next)
+    void api().invoke('settings:set', { assistantEffort: next })
+  }
   useEffect(() => {
     void api().invoke('settings:get').then((settings) => {
       permissionRef.current = settings.assistantPermission
       setPermissionState(settings.assistantPermission)
+      effortRef.current = settings.assistantEffort
+      setEffortState(settings.assistantEffort)
     })
   }, [])
+  /** Photos waiting to go with the next message. */
+  const [photos, setPhotosState] = useState<string[]>([])
+  const photosRef = useRef<string[]>([])
+  const setPhotos = useCallback((next: string[]) => {
+    photosRef.current = next
+    setPhotosState(next)
+  }, [])
+  const photoInput = useRef<HTMLInputElement>(null)
   const [webSearch, setWebSearchState] = useState(false)
   const webSearchRef = useRef(false)
   const setWebSearch = (on: boolean) => {
@@ -238,26 +275,44 @@ export function AssistantPage() {
   const summary = useRef<{ text: string; upTo: number } | null>(null)
   const [remembered, setRemembered] = useState<Record<number, 'kept' | 'dismissed'>>({})
 
-  const send = useCallback((text: string) => {
-    const question = text.trim()
+  /** `images` are the photos for this message; any waiting in the box go with it otherwise. */
+  const send = useCallback((text: string, images: string[] = photosRef.current) => {
+    const question = text.trim() || (images.length ? PHOTO_QUESTION : '')
     if (!question) return
     const id = crypto.randomUUID()
     chatId.current ??= crypto.randomUUID()
     setStreamId(id)
     setDraftHidden(false)
-    const history = [...turnsRef.current.filter((t) => t.content && !t.error), { role: 'user' as const, content: question }]
+    setPhotos([])
+    const history: Turn[] = [...turnsRef.current.filter((t) => t.content && !t.error), { role: 'user' as const, content: question, ...(images.length ? { images } : {}) }]
     setTurns([...history, { role: 'assistant', content: '' }])
     void api().invoke('ai:send', id, {
-      messages: withSummary(history.map(({ role, content }) => ({ role, content })), summary.current),
+      // Photos stay with the chat so a follow-up can still see them, the newest few that fit.
+      messages: withSummary(newestPictures(history.map(({ role, content, images: sent }) => ({ role, content, ...(sent?.length ? { images: sent } : {}) }))), summary.current),
       tabId: null,
       includePage: false,
       extraTabIds: researchRef.current,
       selection: null,
       webSearch: webSearchRef.current,
       permission: permissionRef.current,
+      ...(effortRef.current ? { effort: effortRef.current } : {}),
       ...(projectRef.current ? { projectId: projectRef.current } : {})
     })
-  }, [setTurns, setStreamId])
+  }, [setTurns, setStreamId, setPhotos])
+
+  /** Reads photos picked, pasted or dropped, up to the number a message takes. */
+  const addPhotos = async (files: File[]) => {
+    const pictures = files.filter((file) => file.type.startsWith('image/'))
+    if (pictures.length === 0) return
+    if (status?.vision === false) return setNotice(`${status.model ?? 'This model'} doesn’t take photos. Pick a model that does, under the box.`)
+    const room = MAX_CHAT_IMAGES - photosRef.current.length
+    const read = (await Promise.all(pictures.slice(0, Math.max(0, room)).map(readPhoto))).filter((url): url is string => !!url)
+    if (pictures.length > room) setNotice(`Up to ${MAX_CHAT_IMAGES} photos go with a message.`)
+    else if (read.length < pictures.length) setNotice('A photo couldn’t be read. PNG, JPEG, WebP, GIF and most other pictures work.')
+    else setNotice(null)
+    if (read.length) setPhotos([...photosRef.current, ...read].slice(0, MAX_CHAT_IMAGES))
+    focusBox()
+  }
 
   const showReport = useCallback((next: Report | null) => {
     setReport(next)
@@ -280,6 +335,7 @@ export function AssistantPage() {
     const turn = turnsRef.current[index]
     if (!turn || turn.role !== 'user' || streamId) return
     setDraft(shownMessage(turn.content))
+    setPhotos(turn.images ?? [])
     const kept = turnsRef.current.slice(0, index)
     summary.current = keptSummary(kept, summary.current)
     // A new reply in the same place gets its own "Remember this?" offer.
@@ -336,6 +392,7 @@ export function AssistantPage() {
       if (event.type === 'text') update((last) => ({ ...last, content: last.content + event.text }))
       if (event.type === 'step') update((last) => ({ ...last, steps: [...(last.steps ?? []), event.text] }))
       if (event.type === 'plan') update((last) => ({ ...last, plan: event.steps }))
+      if (event.type === 'reasoning') update((last) => ({ ...last, thinking: (last.thinking ?? '') + event.text }))
       if (event.type === 'usage') update((last) => ({ ...last, tokens: (last.tokens ?? 0) + event.inputTokens + event.outputTokens }))
       if (event.type === 'approval') setApproval({ id: event.approvalId, text: event.text, reason: event.reason })
       if (event.type === 'context') update((last) => ({ ...last, pageTitle: event.title, truncated: event.truncated, source: event.source, ...(event.sources ? { sources: event.sources } : {}) }))
@@ -354,7 +411,7 @@ export function AssistantPage() {
         const current = turnsRef.current
         // One more try, by itself, for a report that came back unreadable.
         if (settled.repair && !note) {
-          send(REPAIR_PROMPT)
+          send(REPAIR_PROMPT, [])
           return
         }
         const saved = toSave(current)
@@ -441,10 +498,10 @@ export function AssistantPage() {
     if (streamId) return
     const lastUser = turns.findLastIndex((turn) => turn.role === 'user')
     if (lastUser === -1) return
-    const text = turns[lastUser]!.content
+    const { content: text, images } = turns[lastUser]!
     setRemembered((current) => Object.fromEntries(Object.entries(current).filter(([key]) => Number(key) < lastUser)))
     setTurns(turns.slice(0, lastUser))
-    send(text)
+    send(text, images ?? [])
   }
 
   /** /compact: older messages summed up by the model, so a long chat can keep going. */
@@ -466,7 +523,7 @@ export function AssistantPage() {
   }
 
   const submit = () => {
-    if (streamId || !draft.trim()) return
+    if (streamId || (!draft.trim() && photos.length === 0)) return
     setNotice(null)
     if (isCompactCommand(draft)) {
       setDraft('')
@@ -592,8 +649,9 @@ export function AssistantPage() {
       {notice && <p role="status" className="px-1 pb-1 text-xs text-text-muted">{notice}</p>}
       <div className="flex flex-col rounded-lg border border-border bg-field shadow-[0_1px_3px_oklch(0_0_0/0.05)] transition-[border-color,box-shadow] focus-within:border-border-strong focus-within:shadow-[0_2px_10px_oklch(0_0_0/0.07)]">
         {/* What goes with the message sits in the box, above the words, as attachments do in the Claude app. */}
-        {(preset || researchTabs.length > 0) && (
+        {(preset || researchTabs.length > 0 || photos.length > 0) && (
           <div className="flex flex-col gap-1.5 px-2.5 pt-2.5">
+            <PhotoStrip photos={photos} onRemove={(at) => setPhotos(photos.filter((_, index) => index !== at))} />
             {preset && <PresetChip preset={preset} onRemove={() => setPreset(null)} />}
             <PickedTabs tabs={researchTabs} onRemove={(id) => setResearch(research.filter((other) => other !== id))} />
           </div>
@@ -606,7 +664,25 @@ export function AssistantPage() {
           aria-label="Message the assistant"
           placeholder={preset ? `What should the ${preset.name.toLowerCase()} be about?` : 'Ask anything. @ adds tabs, /code works on a project folder'}
           onChange={(e) => setDraft(e.target.value)}
-          onPaste={pasteCleanly}
+          onPaste={(e) => {
+            // A copied photo goes with the message, rather than as its address in the words.
+            const pictures = [...e.clipboardData.files].filter((one) => one.type.startsWith('image/'))
+            if (pictures.length) {
+              e.preventDefault()
+              void addPhotos(pictures)
+              return
+            }
+            pasteCleanly(e)
+          }}
+          onDragOver={(e) => {
+            if ([...e.dataTransfer.items].some((item) => item.kind === 'file' && item.type.startsWith('image/'))) e.preventDefault()
+          }}
+          onDrop={(e) => {
+            const pictures = [...e.dataTransfer.files].filter((one) => one.type.startsWith('image/'))
+            if (pictures.length === 0) return
+            e.preventDefault()
+            void addPhotos(pictures)
+          }}
           onKeyDown={(e) => {
             // Enter that picks the words from a Japanese, Chinese or Korean input method isn't sending.
             if (isComposing(e)) return
@@ -666,6 +742,22 @@ export function AssistantPage() {
                     setPicking(true)
                   }}
                 />
+                <MenuItem
+                  icon={<ImagePlus size={14} strokeWidth={1.75} />}
+                  label="Photos"
+                  hint={
+                    status?.vision === false
+                      ? `${status.model ?? 'This model'} doesn’t take photos`
+                      : status?.vision === null
+                        ? 'This model may not take photos. If not, it says so'
+                        : `Up to ${MAX_CHAT_IMAGES}. Or paste or drop them in the box`
+                  }
+                  disabled={status?.vision === false || photos.length >= MAX_CHAT_IMAGES}
+                  onClick={() => {
+                    close()
+                    photoInput.current?.click()
+                  }}
+                />
                 <MenuSeparator />
                 <MenuItem
                   icon={<Globe size={14} strokeWidth={1.75} />}
@@ -680,7 +772,21 @@ export function AssistantPage() {
               </>
             )}
           </Menu>
+          <input
+            ref={photoInput}
+            type="file"
+            hidden
+            multiple
+            accept="image/*"
+            aria-label="Photos to send"
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])]
+              e.target.value = ''
+              void addPhotos(files)
+            }}
+          />
           <PermissionPicker permission={permission} onChange={setPermission} />
+          <ThinkingPicker effort={effort} onChange={setEffort} />
           {/* What's switched on shows in the foot, a press from off, as Claude's Research does. */}
           {webSearch && (
             <Chip on size="sm" title="Searches the web for each message. Press to turn it off." onClick={() => setWebSearch(false)} className="ml-1">
@@ -696,7 +802,7 @@ export function AssistantPage() {
               <Square size={11} strokeWidth={2} className="fill-current" />
             </IconButton>
           ) : (
-            <IconButton label="Send" disabled={!draft.trim()} className={cx('size-8', draft.trim() ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={submit}>
+            <IconButton label="Send" disabled={!draft.trim() && photos.length === 0} className={cx('size-8', draft.trim() || photos.length ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={submit}>
               <ArrowUp size={15} strokeWidth={2} />
             </IconButton>
           )}
@@ -777,7 +883,7 @@ export function AssistantPage() {
                       const picked = research.includes(tab.id) ? research : [...research, tab.id].slice(-MAX_MENTIONED_TABS)
                       researchRef.current = picked
                       setResearch(picked)
-                      if (summarise) send('Summarise this page in a few short points.')
+                      if (summarise) send('Summarise this page in a few short points.', [])
                       else focusBox()
                     }}
                   />
@@ -795,6 +901,7 @@ export function AssistantPage() {
                   const streaming = streamId !== null && newest
                   return turn.role === 'user' ? (
                     <div key={index} data-turn={index} className="group/ask ml-16 flex flex-col items-end gap-1 self-end">
+                      <SentPhotos photos={turn.images} count={turn.pictures} />
                       <div className="rounded-lg bg-surface-active/70 px-4 py-2.5 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{shownMessage(turn.content)}</div>
                       <div className="flex h-6 opacity-0 transition-opacity group-focus-within/ask:opacity-100 group-hover/ask:opacity-100 [@media(hover:none)]:opacity-100">
                         <CopyReply text={shownMessage(turn.content)} />
@@ -807,6 +914,7 @@ export function AssistantPage() {
                     </div>
                   ) : (
                     <div key={index} data-turn={index} className="group/reply flex flex-col gap-1.5">
+                      {turn.thinking?.trim() && <ReasoningBlock text={turn.thinking} live={streaming && !turn.content} />}
                       {turn.plan && <PlanCard steps={turn.plan} working={streaming} tokens={turn.tokens} />}
                       {turn.steps && turn.steps.length > 0 && <ToolSteps steps={turn.steps} working={streaming && !turn.content} />}
                       {turn.content && (
@@ -845,7 +953,7 @@ export function AssistantPage() {
                         <p className="flex items-center gap-2 text-xs text-text-muted">
                           {turn.note}
                           {turn.note === CUT_OFF && newest && !streaming && status?.ready && (
-                            <Button size="sm" onClick={() => send(CONTINUE_PROMPT)}>
+                            <Button size="sm" onClick={() => send(CONTINUE_PROMPT, [])}>
                               Continue
                             </Button>
                           )}

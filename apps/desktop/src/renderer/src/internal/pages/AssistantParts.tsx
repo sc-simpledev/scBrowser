@@ -1,7 +1,8 @@
 import { ArrowDown, Check, ChevronDown, ChevronRight, Download, FolderClosed, MessageSquare, PanelLeft, Pencil, Plug, Plus, Settings2, Shield, SquareTerminal, Star, StarOff, Trash2, Wrench } from 'lucide-react'
 import { Fragment, useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { Button, cx, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
-import { CHAT_PERMISSIONS, type AiState, type ChatPermission, type ChatSummary, type ProjectSummary } from '@scbrowser/shared'
+import { CHAT_PERMISSIONS, CODER_EFFORTS, type AiState, type ChatPermission, type ChatSummary, type CoderEffort, type ProjectSummary } from '@scbrowser/shared'
+import { EffortBars, effortLabel } from '../code/Composer'
 import { Thinking } from '../../shared/ReplyContent'
 import { api } from '../api'
 import { isComposing } from '../../shared/composing'
@@ -90,6 +91,44 @@ export function PermissionPicker({ permission, onChange }: { permission: ChatPer
               }}
             />
           ))}
+        </>
+      )}
+    </Menu>
+  )
+}
+
+/** How hard the model thinks, under the box beside the permissions. Picked, its reasoning shows folded above the reply. */
+export function ThinkingPicker({ effort, onChange }: { effort: CoderEffort | null; onChange: (next: CoderEffort | null) => void }) {
+  return (
+    <Menu
+      label="Thinking"
+      placement="above"
+      width="w-80"
+      trigger={(props) => (
+        <button type="button" {...props} aria-label={`Thinking: ${effortLabel(effort)}`} title="How hard the model thinks before it answers" className={footClass}>
+          <EffortBars effort={effort} />
+          {effort ? effortLabel(effort) : 'Thinking'}
+          <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
+          <MenuLabel>How hard the model thinks before it answers. Higher is slower and uses more of your limit.</MenuLabel>
+          {[{ id: null, label: 'Auto', hint: 'Quick answers, with no reasoning shown' }, ...CODER_EFFORTS].map((option) => (
+            <MenuItem
+              key={option.label}
+              icon={<EffortBars effort={option.id} />}
+              label={option.label}
+              hint={option.hint}
+              checked={effort === option.id}
+              onClick={() => {
+                close()
+                onChange(option.id)
+              }}
+            />
+          ))}
+          <p className="px-2 pt-1 pb-1.5 text-2xs leading-relaxed text-text-faint">Models that can’t be told how hard to think answer as usual.</p>
         </>
       )}
     </Menu>

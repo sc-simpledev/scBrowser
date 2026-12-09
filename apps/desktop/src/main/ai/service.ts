@@ -442,10 +442,13 @@ export class AiService {
               messages: convo,
               maxTokens: MAX_OUTPUT_TOKENS,
               signal: controller.signal,
+              // A level picked under the box: the model thinks that hard, and its reasoning comes back to show.
+              ...(request.effort ? { effort: request.effort, reasoning: true } : {}),
               ...(withTool ? { tools } : {})
             })
             for await (const event of stream) {
               if (event.type === 'text') text(event.text)
+              if (event.type === 'reasoning' && event.text) emit({ streamId, type: 'reasoning', text: event.text })
               if (event.type === 'tool-delta' && event.name === REPORT_TOOL.name) text(call.delta(event.index, event.text))
               if (event.type === 'tool' && event.use.name === REPORT_TOOL.name) text(call.whole(event.use.input))
               // Questions end the reply as a block the page shows as buttons; the answer is the next message.

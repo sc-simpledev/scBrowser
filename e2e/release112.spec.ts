@@ -142,3 +142,60 @@ test('a page copies as a Markdown link', async () => {
   await main((g) => g.scbActions.copyMarkdownLink(g.scbTabs.active.id))
   await expect.poll(() => h.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`[Alpha page](${site.url('/alpha')})`)
 })
+
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+test('the assistant takes photos and a thinking level, and shows its reasoning folded', async () => {
+  h = await launch()
+  await addProvider()
+  await go(h, 'sc://assistant')
+  const page = await h.page('sc://assistant')
+  const box = page.getByRole('textbox', { name: 'Message the assistant' })
+
+  // The level is kept on this device, and goes with every message.
+  await page.getByRole('button', { name: 'Thinking: Auto' }).click()
+  await page.getByRole('menu', { name: 'Thinking' }).getByRole('menuitemradio', { name: /^High/ }).click()
+  await expect(page.getByRole('button', { name: 'Thinking: High' })).toBeVisible()
+  await expect.poll(() => main((g) => g.scbCore.services.settings.get().assistantEffort)).toBe('high')
+
+  // Two photos from the + menu's file picker, one removed again.
+  await page.locator('input[type="file"][aria-label="Photos to send"]').setInputFiles([
+    { name: 'one.png', mimeType: 'image/png', buffer: PIXEL },
+    { name: 'two.png', mimeType: 'image/png', buffer: PIXEL }
+  ])
+  const waiting = page.getByRole('list', { name: 'Photos to send' })
+  await expect(waiting.getByRole('listitem')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Remove photo 2' }).click()
+  await expect(waiting.getByRole('listitem')).toHaveCount(1)
+
+  mock!.thinking.push('Looking at the single pixel first.')
+  mock!.queue.push('It is one white pixel.')
+  // A photo alone can be sent: the question is filled in.
+  await box.press('Enter')
+  await expect(page.getByText('It is one white pixel.')).toBeVisible()
+  await expect(waiting).toHaveCount(0)
+  const sent = page.getByRole('list', { name: 'Photos sent' })
+  await expect(sent.getByRole('img')).toHaveCount(1)
+  await expect(page.getByRole('log', { name: 'Conversation' }).getByText('What’s in this photo?')).toBeVisible()
+  // The reasoning sits folded above the reply, and opens.
+  const thought = page.getByRole('region', { name: 'Reasoning' })
+  await expect(thought).toContainText('Looking at the single pixel first.')
+  const request = mock!.requests.at(-1)!.body
+  const asked = request.messages!.at(-1)!.content as unknown as { type: string; image_url?: { url: string } }[]
+  expect(asked.filter((part) => part.type === 'image_url')).toHaveLength(1)
+  expect(asked.find((part) => part.type === 'image_url')!.image_url!.url).toMatch(/^data:image\/png;base64,/)
+
+  // A follow-up still carries the photo, so it can be asked about again.
+  mock!.queue.push('Still white.')
+  await box.fill('And its colour?')
+  await box.press('Enter')
+  await expect(page.getByText('Still white.')).toBeVisible()
+  expect(JSON.stringify(mock!.requests.at(-1)!.body.messages)).toContain('data:image/png;base64,')
+
+  // Reopened, the chat keeps the reasoning and how many photos there were, not the photos.
+  const chat = await main((g) => g.scbCore.services.chats.list()[0].id as string)
+  await go(h, `sc://assistant/?chat=${chat}`)
+  const again = await h.page(`sc://assistant/?chat=${chat}`)
+  await expect(again.getByText('1 photo (not kept with the chat)')).toBeVisible()
+  await expect(again.getByRole('region', { name: 'Reasoning' }).first()).toContainText('Looking at the single pixel first.')
+})

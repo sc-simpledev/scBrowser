@@ -1,4 +1,5 @@
 import type { CitationSource } from './citations'
+import type { CoderEffort } from './coder'
 export type ProviderProtocol = 'anthropic' | 'openai'
 
 /** A configured AI provider. Secrets live separately and never leave the main process. */
@@ -127,6 +128,8 @@ export interface AiStatus {
   disabledHosts: string[]
   hostedAvailable: boolean
   skills: Skill[]
+  /** Whether the chat model takes pictures, guessed from its name; null when it can't be told, and it's tried. */
+  vision: boolean | null
 }
 
 export interface AssistantMessage {
@@ -141,6 +144,37 @@ export const MAX_CHAT_IMAGES = 6
 export const MAX_CHAT_IMAGE_CHARS = 3_000_000
 export const isChatImage = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= MAX_CHAT_IMAGE_CHARS && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)
+
+/**
+ * Photos go with every message of a chat, so a follow-up can still see them, but only the newest
+ * `max` in all fit a request. Older ones are left off, newest message first.
+ */
+export function newestPictures<T extends { images?: string[] }>(messages: readonly T[], max = MAX_CHAT_IMAGES): T[] {
+  let room = max
+  return messages
+    .slice()
+    .reverse()
+    .map((message) => {
+      if (!message.images?.length) return message
+      const kept = room > 0 ? message.images.slice(-room) : []
+      room -= kept.length
+      const { images: _images, ...rest } = message
+      return (kept.length ? { ...rest, images: kept } : rest) as T
+    })
+    .reverse()
+}
+
+/** Families known to read only text. Others that aren't known either way are tried, and say so if they can't. */
+const TEXT_ONLY = /^(?:.*\/)?(?:gpt-3\.5|o1-mini|o3-mini|claude-(?:2|instant)|codestral|mixtral|mistral-7b|deepseek-(?:chat|coder|reasoner|r1|v[23])|llama-?2|llama-?3(?:\.1)?(?:[:-]|$)|qwen(?:2(?:\.5)?)?(?:-coder)?[:-](?!.*vl)|phi-?[23](?![^]*vision)|gemma-?2)/i
+const TAKES_PICTURES = /claude-(?:3|opus|sonnet|haiku|fable)|gpt-4o|gpt-4\.1|gpt-4-turbo|gpt-4-vision|gpt-5|(?:^|\/)o[134](?!-mini)\b|gemini|grok-(?:4|.*vision)|vision|[-_.]vl\b|vl-|llava|pixtral|minicpm-v|moondream|gemma-?3|llama-?4|internvl|multimodal|mistral-(?:small|medium)-3/i
+
+/** Whether a model takes pictures, from its name: true, false, or null when it can't be told. */
+export function visionGuess(model: string | null | undefined): boolean | null {
+  if (!model) return null
+  if (TAKES_PICTURES.test(model)) return true
+  if (TEXT_ONLY.test(model)) return false
+  return null
+}
 
 export interface AssistantRequest {
   messages: AssistantMessage[]
@@ -157,6 +191,8 @@ export interface AssistantRequest {
   projectId?: string
   /** How much the assistant may do in the browser without asking. Missing means 'ask'. */
   permission?: ChatPermission
+  /** How hard the model thinks, picked under the box. Set, its reasoning comes back to show; missing is the model's quick default. */
+  effort?: CoderEffort
 }
 
 /** How much the assistant may do in the browser without asking, picked under its box as in Claude. */
@@ -231,6 +267,8 @@ export type AssistantEvent =
   | { streamId: string; type: 'usage'; inputTokens: number; outputTokens: number; cost: number | null }
   /** The plan a Cowork reply keeps with its update_plan tool, shown as a checklist that ticks off. */
   | { streamId: string; type: 'plan'; steps: PlanStep[] }
+  /** A piece of the model's reasoning, while a thinking level is picked, shown folded above the reply. */
+  | { streamId: string; type: 'reasoning'; text: string }
 
 /** One step of the plan a reply works through. */
 export interface PlanStep {
@@ -284,7 +322,14 @@ export interface SavedTurn extends AssistantMessage {
   sources?: CitationSource[]
   /** The checklist a Cowork reply worked through, as it ended. */
   plan?: PlanStep[]
+  /** The model's reasoning before this reply, when a thinking level was picked. */
+  thinking?: string
+  /** How many photos went with this message. The photos themselves aren't kept with the chat. */
+  pictures?: number
 }
+
+/** Saved reasoning is cut to this, so a long think doesn't swell the chat. */
+export const MAX_SAVED_THINKING = 20_000
 
 export interface ChatSummary {
   id: string

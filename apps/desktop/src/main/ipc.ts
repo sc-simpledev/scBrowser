@@ -1,6 +1,6 @@
 import { clipboard, Menu, type BaseWindow, type WebContents } from 'electron'
 import { tweakSite } from './ai/siteTweak'
-import { TAB_GROUP_COLOURS, TAB_GROUP_COLOUR_NAMES, type TabGroupColour, MAX_TWEAK_REQUEST, READER_CHOICES, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, type ReaderStyle } from '@scbrowser/shared'
+import { TAB_GROUP_COLOURS, TAB_GROUP_COLOUR_NAMES, type TabGroupColour, MAX_TWEAK_REQUEST, READER_CHOICES, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, isCoderEffort, MAX_SAVED_THINKING, type ReaderStyle } from '@scbrowser/shared'
 import { keyFor } from './shortcuts'
 import {
   chatPermission,
@@ -103,6 +103,7 @@ export const isAssistantRequest = (value: unknown): value is AssistantRequest =>
     typeof value.includePage === 'boolean' &&
     (value.webSearch === undefined || typeof value.webSearch === 'boolean') &&
     (value.projectId === undefined || isShortString(value.projectId, 64)) &&
+    (value.effort === undefined || isCoderEffort(value.effort)) &&
     (value.selection === null || isShortString(value.selection, MAX_CONVERSATION_CHARS))
   // A permission it doesn't know, from an older page or anything else, is read as Ask first.
   if (valid) value.permission = chatPermission(value.permission)
@@ -121,7 +122,9 @@ export const isTurns = (value: unknown): value is SavedTurn[] =>
       (t.source === undefined || ['page', 'transcript', 'pdf'].includes(t.source as string)) &&
       (t.truncated === undefined || typeof t.truncated === 'boolean') &&
       (t.sources === undefined || (Array.isArray(t.sources) && t.sources.length <= MAX_MENTIONED_TABS + 1 && t.sources.every((source: unknown) => isCitationSource(source)))) &&
-      (t.plan === undefined || isPlan(t.plan))
+      (t.plan === undefined || isPlan(t.plan)) &&
+      (t.thinking === undefined || isShortString(t.thinking, MAX_SAVED_THINKING)) &&
+      (t.pictures === undefined || (Number.isInteger(t.pictures) && (t.pictures as number) > 0 && (t.pictures as number) <= MAX_CHAT_IMAGES))
   )
 
 const chatIdArg = (args: unknown[]): args is [string] => args.length === 1 && isShortString(args[0], 64)
