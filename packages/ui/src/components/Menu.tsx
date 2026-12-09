@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { cx } from '../cx'
 
 /** Closes something open when the pointer goes down outside `ref`, or on Escape. */
@@ -36,9 +36,9 @@ export function menuKeys(event: KeyboardEvent<HTMLElement>) {
 }
 
 /** The floating box every menu and picker sits in: opaque, hairline edge, one shadow. */
-export function MenuPanel({ label, role = 'menu', className, children }: { label: string; role?: 'menu' | 'dialog' | 'listbox'; className?: string; children: ReactNode }) {
+export function MenuPanel({ label, role = 'menu', className, style, children }: { label: string; role?: 'menu' | 'dialog' | 'listbox'; className?: string; style?: CSSProperties; children: ReactNode }) {
   return (
-    <div role={role} aria-label={label} tabIndex={-1} onKeyDown={menuKeys} className={cx('sc-glass-strong z-30 flex flex-col rounded-lg p-1 text-text shadow-3 outline-none', className)}>
+    <div role={role} aria-label={label} tabIndex={-1} onKeyDown={menuKeys} style={style} className={cx('sc-glass-strong z-30 flex flex-col rounded-lg p-1 text-text shadow-3 outline-none', className)}>
       {children}
     </div>
   )
@@ -88,6 +88,24 @@ export function Menu({
   )
   const close = useCallback(() => set(false), [set])
   useDismiss(ref, close, open)
+  // Where its own side has no room, as a box in the middle of an empty page, it opens the other way
+  // if it fits there, or else on the roomier side, scrolling within the room there is.
+  const [side, setSide] = useState(placement)
+  const [room, setRoom] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    setSide(placement)
+    setRoom(null)
+    if (!open) return
+    const box = panel.current?.getBoundingClientRect()
+    const anchor = ref.current?.getBoundingClientRect()
+    if (!box || !anchor) return
+    const spare = { above: anchor.top - 12, below: window.innerHeight - anchor.bottom - 12 }
+    if (box.height <= spare[placement]) return
+    const other = placement === 'above' ? 'below' : 'above'
+    const roomier = box.height <= spare[other] || spare[other] > spare[placement] ? other : placement
+    setSide(roomier)
+    if (box.height > spare[roomier]) setRoom(Math.max(120, spare[roomier]))
+  }, [open, placement])
   // The panel takes focus so the arrow keys work at once, without ringing its first row.
   useEffect(() => {
     if (open) panel.current?.querySelector<HTMLElement>('[role="menu"],[role="dialog"]')?.focus({ preventScroll: true })
@@ -96,8 +114,8 @@ export function Menu({
     <div ref={ref} className={cx('relative', className)}>
       {trigger({ 'aria-haspopup': 'menu', 'aria-expanded': open, onClick: () => set(!open) })}
       {open && (
-        <div ref={panel} className={cx('absolute z-30', placement === 'below' ? 'top-full mt-1' : 'bottom-full mb-1.5', align === 'start' ? 'left-0' : 'right-0')}>
-          <MenuPanel label={label} className={cx(width, 'max-h-[min(28rem,70vh)] overflow-y-auto')}>
+        <div ref={panel} className={cx('absolute z-30', side === 'below' ? 'top-full mt-1' : 'bottom-full mb-1.5', align === 'start' ? 'left-0' : 'right-0')}>
+          <MenuPanel label={label} className={cx(width, 'max-h-[min(28rem,70vh)] overflow-y-auto')} style={room === null ? undefined : { maxHeight: room }}>
             {children(close)}
           </MenuPanel>
         </div>

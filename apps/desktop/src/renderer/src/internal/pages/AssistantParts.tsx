@@ -97,6 +97,15 @@ export function PermissionPicker({ permission, onChange }: { permission: ChatPer
   )
 }
 
+/** Terra Code's levels, with hints about questions rather than code changes. */
+const CHAT_EFFORT_HINTS: Record<CoderEffort, string> = {
+  low: 'A short think for simple questions',
+  medium: 'A balance of speed and care',
+  high: 'Thinks harder on tricky questions',
+  xhigh: 'Deep work on hard problems. Slower, uses more',
+  max: 'As much thought as it takes. Slowest'
+}
+
 /** How hard the model thinks, under the box beside the permissions. Picked, its reasoning shows folded above the reply. */
 export function ThinkingPicker({ effort, onChange }: { effort: CoderEffort | null; onChange: (next: CoderEffort | null) => void }) {
   return (
@@ -114,8 +123,8 @@ export function ThinkingPicker({ effort, onChange }: { effort: CoderEffort | nul
     >
       {(close) => (
         <>
-          <MenuLabel>How hard the model thinks before it answers. Higher is slower and uses more of your limit.</MenuLabel>
-          {[{ id: null, label: 'Auto', hint: 'Quick answers, with no reasoning shown' }, ...CODER_EFFORTS].map((option) => (
+          <MenuLabel>How hard the model thinks before it answers</MenuLabel>
+          {[{ id: null, label: 'Auto', hint: 'Quick answers, with no reasoning shown' }, ...CODER_EFFORTS.map((level) => ({ ...level, hint: CHAT_EFFORT_HINTS[level.id] }))].map((option) => (
             <MenuItem
               key={option.label}
               icon={<EffortBars effort={option.id} />}
@@ -128,7 +137,7 @@ export function ThinkingPicker({ effort, onChange }: { effort: CoderEffort | nul
               }}
             />
           ))}
-          <p className="px-2 pt-1 pb-1.5 text-2xs leading-relaxed text-text-faint">Models that can’t be told how hard to think answer as usual.</p>
+          <p className="px-2 pt-1 pb-1.5 text-2xs leading-relaxed text-text-faint">Higher is slower and uses more of your limit. Models without levels answer as usual.</p>
         </>
       )}
     </Menu>
