@@ -1,6 +1,6 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync, utimesSync, renameSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, existsSync, utimesSync, renameSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CoworkFolder } from '@scbrowser/shared'
 import { CoworkFiles } from './coworkFiles'
@@ -17,7 +17,8 @@ let folder: CoworkFolder
 const store = new Map<string, unknown>()
 
 beforeEach(async () => {
-  base = mkdtempSync(join(tmpdir(), 'cowork-'))
+  // The real path: Windows' temp folder has a short name (RUNNER~1) that realpath writes out in full.
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), 'cowork-')))
   work = join(base, 'Work')
   profile = join(base, 'profile')
   bin = join(base, 'bin')
@@ -30,7 +31,7 @@ beforeEach(async () => {
     readPdf: async () => null,
     picture: async () => 'data:image/jpeg;base64,AAAA',
     // The system's bin, standing in: moved aside where it can be looked at.
-    trash: async (path) => renameSync(path, join(bin, `${Date.now()}-${path.split('/').at(-1)}`)),
+    trash: async (path) => renameSync(path, join(bin, `${Date.now()}-${basename(path)}`)),
     docx: reportDocx,
     pptx: (report) => reportPptx(report)
   })
@@ -41,8 +42,8 @@ afterEach(() => rmSync(base, { recursive: true, force: true }))
 
 describe('handing a folder over', () => {
   it('refuses system folders and scTerra’s own, and folders holding it', async () => {
-    await expect(files.grant('/')).rejects.toThrow(/system/)
-    await expect(files.grant('/etc')).rejects.toThrow(/system/)
+    const system = process.platform === 'win32' ? ['C:\\', 'C:\\Windows'] : ['/', '/etc']
+    for (const path of system) await expect(files.grant(path)).rejects.toThrow(/system/)
     await expect(files.grant(profile)).rejects.toThrow(/scTerra’s own/)
     await expect(files.grant(base)).rejects.toThrow(/holds scTerra’s own files/)
     await expect(files.grant(join(base, 'missing'))).rejects.toThrow(/isn’t there/)
