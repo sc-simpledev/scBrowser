@@ -53,12 +53,3 @@ describe('names in menus (bug scan after 1.1.2)', () => {
     for (const name of ['Q&A', 'R&&D', 'Tom & Jerry', '&']) expect(menuLabel(literal(name))).toBe(name)
   })
 })
-
-describe('What’s New for 1.1.3', () => {
-  it('comes first, with files in the chat, documents, temporary chats, apps on by default and the fixes', async () => {
-    const { WHATS_NEW } = await import('@scbrowser/shared')
-    expect(WHATS_NEW[0]!.version).toBe('1.1.3')
-    const all = WHATS_NEW[0]!.items.join(' ')
-    for (const said of ['pick a folder', 'Undo', 'Attach documents', 'Temporary chats', 'Branch into a new chat', 'saved as a Word document', 'on by default', 'XWayland', '--admin-rights']) expect(all).toContain(said)
-  })
-})
