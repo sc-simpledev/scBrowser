@@ -22,6 +22,10 @@ const has = (program: string) => {
 const WRITER = '/usr/share/applications/libreoffice-writer.desktop'
 const canRun = process.platform === 'linux' && !!process.env.DISPLAY && has('xdotool') && existsSync(WRITER)
 
+// Other tests' windows share the display and can come in front mid-run, and then input stops, as it
+// should. A retry gives the real app a quieter display.
+test.describe.configure({ retries: 2 })
+
 test.afterEach(async () => {
   await h?.close().catch(() => undefined)
   if (mock) {

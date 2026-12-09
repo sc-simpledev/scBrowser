@@ -178,6 +178,7 @@ function StatusLine() {
 function Message({ turn, streaming, newest, index, question }: { turn: Turn; streaming: boolean; newest: boolean; index: number; question: string | null }) {
   const ready = useAssistant((s) => s.status.ready)
   const report = useAssistant((s) => s.report)
+  const waiting = useAssistant((s) => newest && streaming && s.approval !== null)
   const tab = useActiveTab()
   const offered = turn.role === 'assistant' && !streaming ? splitRemember(turn.content) : null
   const answer = offered?.text ?? turn.content
@@ -225,7 +226,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
           onAnswer={newest && ready && !streaming ? (text) => useAssistant.getState().answer(text) : undefined}
         />
       )}
-      {streaming && !turn.content && <Thinking />}
+      {streaming && !turn.content && !waiting && <Thinking />}
       {offered?.remember && !turn.remembered && <RememberOffer text={offered.remember} onAnswer={(keep) => useAssistant.getState().settleRemember(index, keep, offered.remember!)} />}
       {offered?.remember && turn.remembered === 'kept' && <p className="text-2xs text-text-faint">Remembered. Change it in AI settings, under Memory.</p>}
       {!streaming && turn.content && (

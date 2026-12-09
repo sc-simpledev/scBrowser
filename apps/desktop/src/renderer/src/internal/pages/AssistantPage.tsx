@@ -934,7 +934,8 @@ export function AssistantPage() {
                         />
                       )}
                       {newest && approval && <ApprovalCard text={approval.text} reason={approval.reason} onAnswer={answerApproval} />}
-                      {!turn.content && !turn.error && (streaming ? <Thinking /> : <p className="text-text-faint">{turn.note ?? 'No reply came back.'}</p>)}
+                      {/* While it waits on the person's answer, nothing says it's thinking. */}
+                      {!turn.content && !turn.error && (streaming ? !(newest && approval) && <Thinking /> : <p className="text-text-faint">{turn.note ?? 'No reply came back.'}</p>)}
                       {turn.error &&
                         (turn.network ? (
                           <AiNetworkHelp

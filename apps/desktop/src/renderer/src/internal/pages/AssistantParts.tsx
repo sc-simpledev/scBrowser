@@ -372,6 +372,9 @@ export function ToolSteps({ steps, working }: { steps: string[]; working: boolea
   )
 }
 
+/** A reason written as sentences, rather than an address, a command or a tool's arguments, reads as text. */
+export const isProse = (reason: string) => !/[{}<>\n`$|]|^\w+:\/\//.test(reason) && /[a-z]{3,} [a-z]{2,} [a-z]{2,}/i.test(reason) && /[.?!]$/.test(reason.trim())
+
 export function ApprovalCard({ text, reason, onAnswer }: { text: string; reason: string; onAnswer: (allow: boolean) => void }) {
   return (
     <div role="group" aria-label={text} className="flex flex-col gap-2.5 rounded-lg border border-border-strong bg-surface p-3.5">
@@ -379,7 +382,12 @@ export function ApprovalCard({ text, reason, onAnswer }: { text: string; reason:
         <Plug aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
         <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
       </div>
-      {reason && <code className="sc-scroll-quiet max-h-24 overflow-auto rounded-md bg-surface-hover px-2 py-1.5 font-mono text-2xs whitespace-pre-wrap [overflow-wrap:anywhere] text-text-muted">{reason}</code>}
+      {reason &&
+        (isProse(reason) ? (
+          <p className="max-w-prose text-xs leading-relaxed text-text-muted">{reason}</p>
+        ) : (
+          <code className="sc-scroll-quiet max-h-24 overflow-auto rounded-md bg-surface-hover px-2 py-1.5 font-mono text-2xs whitespace-pre-wrap [overflow-wrap:anywhere] text-text-muted">{reason}</code>
+        ))}
       <div className="flex justify-end gap-1.5">
         <Button variant="ghost" onClick={() => onAnswer(false)}>
           Decline

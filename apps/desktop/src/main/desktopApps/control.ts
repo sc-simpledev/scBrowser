@@ -145,7 +145,7 @@ export class AppControl {
     if (notReady) return { output: notReady }
 
     // Opening an app always asks, in every mode: it's the person's yes for this app, for this reply.
-    const yes = await context.ask(`Let the assistant open and use ${entry.name}?`, `${APPS_CONTROLS} Stop it any time with Stop or ${APPS_STOP_KEY_LABEL}.`)
+    const yes = await context.ask(`Let the assistant open and use ${entry.name}?`, `${APPS_CONTROLS} The stop key is ${APPS_STOP_KEY_LABEL}.`)
     if (!yes) return { output: context.signal.aborted ? 'Not run: the reply was stopped.' : `The person declined. Don't open ${entry.name}; carry on without it, or say what you'd need.` }
 
     const driver = this.deps.driver()

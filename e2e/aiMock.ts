@@ -22,6 +22,10 @@ export interface AiMock {
   toolQueue: string[][]
   /** Which offered tool each of `toolQueue` calls, by name; the first offered when there's none. */
   toolNames: string[]
+  /** Words sent before each tool call; none when empty. */
+  toolText: string
+  /** The one model it lists. */
+  model: string
   /** Turn down any request that offers tools, as a model without tool support does. */
   rejectTools: boolean
   /** Why each reply ends, one per request, for replies that hit their length limit. */
@@ -40,7 +44,7 @@ const anthropicEvent = (type: string, data: object) => `event: ${type}\ndata: ${
 
 /** Speaks both the OpenAI and Anthropic streaming formats. */
 export async function startAiMock(): Promise<AiMock> {
-  const mock: AiMock = { url: '', requests: [], strayHits: [], reply: ['Hello ', 'there'], queue: [], thinking: [], toolQueue: [], toolNames: [], rejectTools: false, finish: [], status: 200, hang: false, audio: [], transcript: 'hello from the microphone', server: null! }
+  const mock: AiMock = { url: '', requests: [], strayHits: [], reply: ['Hello ', 'there'], queue: [], thinking: [], toolQueue: [], toolNames: [], toolText: 'Here is your report.', model: 'mock-model', rejectTools: false, finish: [], status: 200, hang: false, audio: [], transcript: 'hello from the microphone', server: null! }
 
   mock.server = createServer((req, res) => {
     const chunks: Buffer[] = []
@@ -50,7 +54,7 @@ export async function startAiMock(): Promise<AiMock> {
       const path = url.split('?')[0] ?? ''
       if (path.endsWith('/models')) {
         res.writeHead(mock.status === 200 ? 200 : mock.status, { 'content-type': 'application/json' })
-        res.end(JSON.stringify({ data: [{ id: 'mock-model', type: 'model', display_name: 'Mock', created_at: '2026-01-01T00:00:00Z' }], has_more: false }))
+        res.end(JSON.stringify({ data: [{ id: mock.model, type: 'model', display_name: 'Mock', created_at: '2026-01-01T00:00:00Z' }], has_more: false }))
         return
       }
       // A Whisper-style server, for the assistant's microphone.
@@ -79,7 +83,7 @@ export async function startAiMock(): Promise<AiMock> {
         const call = body.tools?.length ? mock.toolQueue.shift() : undefined
         if (call) {
           const name = mock.toolNames.shift() ?? body.tools![0]!.function?.name
-          res.write(sse({ choices: [{ delta: { content: 'Here is your report.' } }] }, { choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_1', function: { name, arguments: '' } }] } }] }))
+          res.write(sse(...(mock.toolText ? [{ choices: [{ delta: { content: mock.toolText } }] }] : []), { choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_1', function: { name, arguments: '' } }] } }] }))
           res.write(sse(...call.map((piece) => ({ choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: piece } }] } }] }))))
           res.end(`${sse({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] }, { choices: [], usage: { prompt_tokens: 11, completion_tokens: 7 } })}data: [DONE]\n\n`)
           return

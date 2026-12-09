@@ -8,6 +8,9 @@
 <meta name="theme-color" content="#05070a">
 <meta property="og:title" content="scTerra — Browse the World">
 <meta property="og:description" content="A browser for Linux, Windows and macOS, with AI built in.">
+<meta property="og:url" content="https://terra.scspace.app/">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://terra.scspace.app/">
 <link rel="preload" href="assets/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face { font-family: Geist; src: url(assets/geist-latin.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
@@ -20,9 +23,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 
 .bar { position: fixed; z-index: 5; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: baseline; padding: 24px var(--gutter); font-size: 15px; mix-blend-mode: difference; }
 .bar b { font-weight: 600; letter-spacing: -.02em; }
+/* Past the film the page scrolls under the bar, so it gets a floor of its own. */
+.bar.solid { mix-blend-mode: normal; background: var(--night); box-shadow: 0 1px 0 var(--line); }
 .bar a:last-child, .end a, #outro a { border-bottom: 1px solid currentColor; padding-bottom: 1px; }
 
-.film { position: relative; height: 1130vh; height: 1130svh; }
+.film { position: relative; height: 1300vh; height: 1300svh; }
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: linear-gradient(#05070a 62%, #0a2a31); }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
@@ -49,6 +54,19 @@ h2 { font-size: clamp(38px, 5.6vw, 88px); }
 .index button { all: unset; cursor: pointer; color: var(--ink); opacity: .45; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+.news { padding: clamp(72px, 12vw, 160px) var(--gutter) clamp(56px, 8vw, 112px); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: clamp(24px, 4vw, 64px); }
+.news h2 { font-size: clamp(34px, 4.2vw, 64px); }
+.news > div > p { margin: 14px 0 0; max-width: 22em; color: var(--dim); font-size: 15px; line-height: 1.5; }
+.news > div a { color: var(--ink); border-bottom: 1px solid currentColor; padding-bottom: 1px; }
+.news dl { margin: 0; border-top: 1px solid var(--line); }
+.news dl div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 8px 24px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.news dt { font-weight: 500; letter-spacing: -.01em; }
+.news dd { margin: 0; color: #c5cfd1; font-size: 16px; line-height: 1.5; max-width: 34em; }
+.caution { grid-column: 2; margin-top: 8px; padding-left: 20px; border-left: 1px solid #e8b85a80; color: #c5cfd1; font-size: 15px; line-height: 1.55; }
+.caution h3 { margin: 0 0 6px; font-size: 15px; font-weight: 500; color: var(--ink); }
+.caution p { margin: 0 0 10px; max-width: 40em; }
+.caution p:last-child { margin-bottom: 0; color: var(--dim); }
+
 .end { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; padding: 26px var(--gutter); border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
 .end nav { display: flex; gap: 24px; color: var(--ink); }
 
@@ -57,11 +75,14 @@ h2 { font-size: clamp(38px, 5.6vw, 88px); }
   .notes { height: 8.6em; margin-top: 10px; font-size: 15px; }
   .index { left: var(--gutter); right: auto; flex-wrap: wrap; gap: 8px 18px; bottom: 28px; }
   #outro span { display: block; margin: 6px 0 0; }
+  .news { grid-template-columns: minmax(0, 1fr); }
+  .news dl div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .caution { grid-column: 1; }
 }
 </style>
 </head>
 <body>
-<header class="bar"><b>scTerra</b><a href="/downloads">Downloads</a></header>
+<header class="bar" id="bar"><b>scTerra</b><a href="/downloads">Downloads</a></header>
 
 <main>
   <div class="film" id="film">
@@ -79,6 +100,25 @@ h2 { font-size: clamp(38px, 5.6vw, 88px); }
       <section class="layer" id="outro"><h2>Browse the World.</h2><p><a href="/downloads">Download scTerra</a><span>for Linux, Windows and macOS</span></p></section>
     </div>
   </div>
+  <section class="news" aria-labelledby="news-title">
+    <div>
+      <h2 id="news-title">New in 1.1.2</h2>
+      <p>What changed since 1.1.1. Every release is listed on <a href="https://github.com/sc-simpledev/scTerra/releases" rel="noopener">GitHub</a>.</p>
+    </div>
+    <dl>
+      <div><dt>Apps</dt><dd>Ask the assistant or Terra Code to open a desktop app and work in it. It asks before it opens anything, and you can stop it at any moment.</dd></div>
+      <div><dt>Thinking</dt><dd>Choose how long the assistant thinks before it answers, from quick replies to its most careful work.</dd></div>
+      <div><dt>Photos</dt><dd>Attach pictures to a message when the model you’ve chosen can see them.</dd></div>
+      <div><dt>Longer tasks</dt><dd>The assistant can read your other open tabs, and take up to 25 steps in one reply before it checks back with you.</dd></div>
+      <div><dt>Plain tabs</dt><dd>A link opened in a new tab is an ordinary tab again, not nested under the page that opened it.</dd></div>
+    </dl>
+    <aside class="caution" aria-labelledby="caution-title">
+      <h3 id="caution-title">Before you let it use apps</h3>
+      <p>It only works in an app you approve, one reply at a time, and only while that app’s own window is in front. It can’t open terminals, system settings, file managers, password managers, other browsers or code editors, and it stops the moment you press Stop or Ctrl+Alt+Shift+S.</p>
+      <p>Very capable AI models can, rarely, try to get around limits like these. There’s a very small chance the assistant does something you didn’t ask for in an app, so watch it while it works, stop it if anything looks wrong, and don’t let it use apps that can reach things you can’t undo.</p>
+      <p>Off until you turn it on in Settings. On Linux it needs an X11 session and xdotool; Wayland isn’t supported.</p>
+    </aside>
+  </section>
 </main>
 
 <footer class="end">
@@ -92,9 +132,10 @@ h2 { font-size: clamp(38px, 5.6vw, 88px); }
   var SCENES = [
     ['World', 'world', 'Everyday browsing without the clutter. Trackers are blocked and cookie banners are rejected for you, while groups, workspaces, split view and sleeping tabs keep a long session tidy and light on memory.', 'An article open in scTerra, with tabs down the side.'],
     ['Sidebar', 'sidebar', 'Ask about the page you’re on without leaving it. The assistant summarises articles and videos, answers with citations that jump to the exact words, and can work through a page for you, with your approval at every step.', 'The assistant summarising a page in the sidebar.'],
-    ['AI', 'ai', 'Research across up to eight tabs or the web, and turn it into a report with sources you can click. Reports come in several designs, and download as PDF, Word, HTML or Markdown.', 'A report written by the assistant, open beside the chat.'],
+    ['AI', 'ai', 'Research across up to eight tabs or the web, and turn it into a report with sources you can click. Choose how hard it thinks, attach photos when the model can see them, and download reports as PDF, Word, HTML or Markdown.', 'A report written by the assistant, open beside the chat.'],
     ['Briefs', 'briefs', 'Tell scTerra what to keep up with, and when. At that time it searches the web and writes you a brief with its sources, every day, every other day or every week, and has it waiting on your new tab.', 'The AI Briefs page, with three scheduled briefs and one just written.'],
     ['Code', 'code', 'Terra Code works in a project folder you choose. It reads your files, makes edits and runs your tests, asks before commands and, unless you say otherwise, before changes, and can undo what it did.', 'Terra Code after fixing a bug, with its plan and changed files.'],
+    ['Apps', 'apps', 'Ask it to write a letter in LibreOffice or fill in a spreadsheet, and it opens the app and works in it. It asks first, stays inside the app you approved, and stops the moment you press Stop.', 'The assistant asking to open LibreOffice Writer, with its plan for a thank-you note above.'],
     ['VPN', 'vpn', 'Bring your own VLESS, VMess, Trojan, Shadowsocks or proxy connections, or subscribe to a list. Cover just the browser or the whole computer, and let scTerra pick the fastest server.', 'The VPN page with a list of connections.'],
     ['Vault', 'vault', 'Passwords, addresses and two-step codes, sealed with a master password or your system keychain. It fills in your saved logins, flags weak or reused passwords, and checks for leaks when you ask.', 'The password vault with saved logins.']
   ];
@@ -190,7 +231,11 @@ h2 { font-size: clamp(38px, 5.6vw, 88px); }
   }
 
   var target = 0, current = 0;
-  function read() { target = clamp(scrollY / room()); }
+  var bar = $('bar');
+  function read() {
+    target = clamp(scrollY / room());
+    bar.classList.toggle('solid', film.getBoundingClientRect().bottom < bar.offsetHeight);
+  }
   addEventListener('scroll', read, { passive: true });
   addEventListener('resize', read);
   read();
