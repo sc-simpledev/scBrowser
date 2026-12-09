@@ -74,10 +74,12 @@ function plainId(undoId: string): void {
 }
 
 /** System folders no one should hand an assistant whole. */
-function systemFolder(path: string): boolean {
+export function systemFolder(path: string, platform: NodeJS.Platform = process.platform): boolean {
   const lower = path.toLowerCase()
-  if (process.platform === 'win32') return /^[a-z]:\\?$/.test(lower) || /^[a-z]:\\(windows|program files|program files \(x86\)|programdata)(\\|$)/.test(lower)
+  if (platform === 'win32') return /^[a-z]:\\?$/.test(lower) || /^[a-z]:\\(windows|program files|program files \(x86\)|programdata)(\\|$)/.test(lower)
   if (path === '/') return true
+  // A Mac's /tmp and each person's own temp folder are under /private: theirs, as /tmp is on Linux.
+  if (/^\/private\/(tmp|var\/folders\/[^/]+\/[^/]+)(\/|$)/.test(path)) return false
   return /^\/(bin|boot|dev|etc|lib|lib32|lib64|libx32|proc|run|sbin|snap|sys|usr|var|System|Library|private|Applications)(\/|$)/.test(path)
 }
 

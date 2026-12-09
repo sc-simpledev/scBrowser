@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CoworkFolder } from '@scbrowser/shared'
-import { CoworkFiles } from './coworkFiles'
+import { CoworkFiles, systemFolder } from './coworkFiles'
 import { docxText, xlsxText } from './officeFiles'
 import { reportDocx } from '../reportDocx'
 import { reportPptx } from '../reportPptx'
@@ -47,6 +47,13 @@ describe('handing a folder over', () => {
     await expect(files.grant(profile)).rejects.toThrow(/scTerra’s own/)
     await expect(files.grant(base)).rejects.toThrow(/holds scTerra’s own files/)
     await expect(files.grant(join(base, 'missing'))).rejects.toThrow(/isn’t there/)
+  })
+
+  it('takes a Mac’s temp folders as the person’s, and the rest of /private as the system’s', () => {
+    for (const path of ['/', '/etc', '/private', '/private/etc', '/private/var', '/private/var/folders', '/private/var/folders/zz', '/usr/local', '/Library', '/System/Volumes']) expect(systemFolder(path, 'darwin')).toBe(true)
+    for (const path of ['/private/tmp', '/private/tmp/work', '/private/var/folders/zz/abc123/T/cowork-1/Work', '/Users/sam/Documents', '/tmp/work', '/home/sam/Downloads']) expect(systemFolder(path, 'darwin')).toBe(false)
+    expect(systemFolder('C:\\Windows\\System32', 'win32')).toBe(true)
+    expect(systemFolder('C:\\Users\\sam\\Documents', 'win32')).toBe(false)
   })
 
   it('remembers recent folders and each chat’s, and only grants recent ones again', async () => {
