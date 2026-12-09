@@ -245,7 +245,7 @@ function QuizMode({ cards, memory, progress, onClose }: { cards: QuizCard[]; mem
                 Question
                 {progress[cardKey(card.question)] && isDue(progress[cardKey(card.question)], now) && <span className="rounded-sm bg-accent-soft px-1.5 py-0.5 tracking-normal normal-case">Due for review</span>}
               </div>
-              <p className="text-md leading-snug font-medium">{card.question}</p>
+              <p className="text-md leading-[1.35] font-medium">{card.question}</p>
               {shown && (
                 <>
                   <div className="border-t border-dashed border-border" />

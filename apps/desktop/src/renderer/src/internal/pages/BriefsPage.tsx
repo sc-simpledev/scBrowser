@@ -80,7 +80,7 @@ function BriefForm({ initial, editing, onSave, onCancel }: { initial: BriefInput
     >
       <div className="flex flex-col gap-1.5">
         <span className="text-xs font-medium text-text-muted">Brief me from</span>
-        <div className="max-w-md">
+        <div className="max-w-112">
           <Segmented
             label="Brief me from"
             value={source}

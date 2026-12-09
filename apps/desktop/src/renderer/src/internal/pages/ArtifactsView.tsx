@@ -114,7 +114,7 @@ export function ArtifactsView({ projects }: { projects: ProjectSummary[] }) {
                 <li key={artifact.id} className="group/card relative">
                   <button type="button" onClick={() => open(artifact)} className="group flex h-full w-full flex-col overflow-hidden rounded-lg border border-border bg-surface text-left transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-focus-ring">
                     {/* A page-like preview: the first words, faded at the foot. */}
-                    <span aria-hidden className="relative h-24 overflow-hidden border-b border-border bg-bg px-3.5 pt-3 text-2xs leading-relaxed text-text-faint">
+                    <span aria-hidden className="relative h-24 overflow-hidden border-b border-border bg-bg px-3.5 pt-3 text-2xs leading-[1.6] text-text-faint">
                       <span className={cx('line-clamp-5', artifact.kind === 'file' && 'font-mono')}>{artifact.preview || ' '}</span>
                       <span className="absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-bg to-transparent" />
                     </span>

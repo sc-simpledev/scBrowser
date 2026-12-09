@@ -48,4 +48,5 @@ describe('pushing', () => {
     git(project, 'commit', '-m', 'Second')
     expect(await push(project, null)).toMatch(/Pushed a commit/)
   })
-})
+  // Each test runs real git, up to 3 s on a Mac runner.
+}, 30_000)

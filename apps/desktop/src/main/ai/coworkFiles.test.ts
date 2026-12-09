@@ -1,8 +1,8 @@
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, existsSync, utimesSync, renameSync } from 'node:fs'
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync, existsSync, utimesSync, renameSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { CoworkFolder } from '@scbrowser/shared'
+import { isCoworkOutputs, type CoworkFolder, type CoworkOutputs } from '@scbrowser/shared'
 import { CoworkFiles, systemFolder } from './coworkFiles'
 import { docxText, xlsxText } from './officeFiles'
 import { reportDocx } from '../reportDocx'
@@ -90,6 +90,14 @@ describe('paths', () => {
     await expect(files.move(folder, 'notes.txt', 'notes.desktop', 'r1')).rejects.toThrow(/program or script/)
   })
 
+  it('keeps away from a key folder reached through a link inside the folder too', async () => {
+    mkdirSync(join(work, '.ssh'))
+    writeFileSync(join(work, '.ssh', 'id_ed25519'), 'key')
+    symlinkSync(join(work, '.ssh'), join(work, 'keys'))
+    await expect(files.read(folder, 'keys/id_ed25519', 0)).rejects.toThrow(/keys or passwords/)
+    await expect(files.write(folder, 'keys/config', 'Host *', 'r1')).rejects.toThrow(/keys or passwords/)
+  })
+
   it('won’t use an undo id that could name another folder', async () => {
     await expect(files.write(folder, 'a.txt', 'x', '../../escape')).rejects.toThrow(/can’t change files/)
     expect(existsSync(join(work, 'a.txt'))).toBe(false)
@@ -162,6 +170,28 @@ describe('changing, and Undo', () => {
     expect(readFileSync(join(work, 'draft.md'), 'utf8')).toBe('the person’s own edit')
   })
 
+  it.skipIf(process.platform === 'win32')('keeps a private file private when it replaces it, and never makes one a program', async () => {
+    writeFileSync(join(work, 'diary.md'), 'mine', { mode: 0o600 })
+    chmodSync(join(work, 'diary.md'), 0o600)
+    await files.write(folder, 'diary.md', 'replaced', 'r5')
+    expect(statSync(join(work, 'diary.md')).mode & 0o777).toBe(0o600)
+    writeFileSync(join(work, 'tool'), '#!/bin/sh\necho hi\n')
+    chmodSync(join(work, 'tool'), 0o755)
+    await files.write(folder, 'tool', 'echo changed', 'r5')
+    expect(statSync(join(work, 'tool')).mode & 0o111).toBe(0)
+    await files.write(folder, 'fresh.md', 'new', 'r5')
+    expect(statSync(join(work, 'fresh.md')).mode & 0o066).toBe(0o044 & ~process.umask())
+  })
+
+  it('names a deleted file it can’t bring back, once its copy has gone', async () => {
+    writeFileSync(join(work, 'gone.txt'), 'bye')
+    await files.remove(folder, 'gone.txt', 'r6')
+    rmSync(join(profile, 'cowork', 'r6', 'copies'), { recursive: true, force: true })
+    const result = await files.undo('r6')
+    expect(result.undone).toBe(0)
+    expect(result.kept).toEqual(['gone.txt (in the bin)'])
+  })
+
   it('never overwrites with a move, and only deletes empty folders', async () => {
     writeFileSync(join(work, 'a.txt'), 'a')
     writeFileSync(join(work, 'b.txt'), 'b')
@@ -170,6 +200,15 @@ describe('changing, and Undo', () => {
     writeFileSync(join(work, 'Full', 'x.txt'), 'x')
     await expect(files.remove(folder, 'Full', 'r3')).rejects.toThrow(/isn’t empty/)
     await expect(files.remove(folder, '', 'r3')).rejects.toThrow(/can’t be deleted/)
+  })
+
+  it('lists at most what a saved chat takes, and still undoes every change', async () => {
+    let outputs = null as CoworkOutputs | null
+    for (let index = 0; index < 505; index++) outputs = (await files.makeFolder(folder, `Box ${index}`, 'r7')).outputs
+    expect(outputs!.files).toHaveLength(500)
+    expect(isCoworkOutputs(outputs)).toBe(true)
+    expect((await files.undo('r7')).undone).toBe(505)
+    expect(existsSync(join(work, 'Box 504'))).toBe(false)
   })
 
   it('reads an undo record back after a restart', async () => {

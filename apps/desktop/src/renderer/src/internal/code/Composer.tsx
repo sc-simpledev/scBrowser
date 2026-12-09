@@ -574,7 +574,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
             if (e.key === 'ArrowUp' && onFirstLine && (draft === '' || back > 0) && recall(1)) e.preventDefault()
             else if (e.key === 'ArrowDown' && onLastLine && back > 0 && recall(-1)) e.preventDefault()
           }}
-          className={cx('max-h-56 min-h-14 resize-none bg-transparent px-4 pt-3.5 pb-1 text-text outline-none [field-sizing:content] placeholder:text-text-faint disabled:cursor-not-allowed', special === 'shell' ? 'font-mono text-xs leading-5' : 'text-sm leading-relaxed')}
+          className={cx('max-h-56 min-h-14 resize-none bg-transparent px-4 pt-3.5 pb-1 text-text outline-none [field-sizing:content] placeholder:text-text-faint disabled:cursor-not-allowed', special === 'shell' ? 'font-mono text-xs leading-5' : 'text-sm leading-[1.6]')}
         />
         <div className="flex items-center gap-0.5 px-2.5 pb-2.5">
           <input

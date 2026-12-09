@@ -1,9 +1,10 @@
 import { Copy, Eye, EyeOff, Globe, KeyRound, Pencil, RefreshCw, ShieldAlert, User, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Button, cx, IconButton, Input, Select, Switch } from '@scbrowser/ui'
+import { Button, cx, IconButton, Input, Select, Switch, Tooltip } from '@scbrowser/ui'
 import { EMPTY_IDENTITY, formatTotp, generatePassword, IDENTITY_FIELDS, identityName, MIN_MASTER_LENGTH, PASSWORD_LOCK_CHOICES, passwordStrength, STRENGTH_LABELS, type Identity, type LeakCheck, type PasswordEntry, type PasswordState, type PasswordSummary, type TotpCode } from '@scbrowser/shared'
 import { api } from '../api'
 import { Card } from '../Card'
+import { ConfirmButton } from '../ConfirmButton'
 import { EmptyState } from '../EmptyState'
 import { CARD_LIST, CARD_ROW, LIST, ROW } from '../lists'
 import { Choice, ChoiceList } from '../../shared/ChoiceList'
@@ -401,9 +402,13 @@ function LoginRow({ login, reload }: { login: PasswordSummary; reload: () => voi
       >
         <Pencil size={12} strokeWidth={1.75} />
       </IconButton>
-      <IconButton size="sm" label="Delete login" onClick={() => void api().invoke('passwords:remove', login.id).then(reload)}>
-        <X size={12} strokeWidth={2} />
-      </IconButton>
+      {/* A saved password can't be got back, so the first press asks. */}
+      <Tooltip label="Delete login">
+        <ConfirmButton size="sm" variant="ghost" confirmLabel="Delete?" onConfirm={() => void api().invoke('passwords:remove', login.id).then(reload)} className="h-6 min-w-6 justify-center px-0 data-asking:px-2">
+          <X aria-hidden size={12} strokeWidth={1.75} />
+          <span className="sr-only">Delete login</span>
+        </ConfirmButton>
+      </Tooltip>
       </div>
     </li>
   )

@@ -61,7 +61,7 @@ function Panel({ title, detail, action, children, className, label }: { title?: 
       {title && (
         <div className="mb-4 flex items-start justify-between gap-3 border-b border-border px-5 pt-4 pb-3.5">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 className="text-md leading-snug font-semibold tracking-[-0.005em]">{title}</h2>
+            <h2 className="text-md leading-[1.35] font-semibold tracking-[-0.005em]">{title}</h2>
             {detail && <div className="text-xs text-text-muted">{detail}</div>}
           </div>
           {action}
@@ -218,7 +218,7 @@ function TimerPanel({ state, now, todayTotal, onToggle, update }: { state: Study
         </span>
       </div>
       <Ring progress={progress} hued={!!subject && busy}>
-        <div role="timer" aria-label={label} className={cx('text-[52px] leading-none font-light tracking-[-0.045em] tabular-nums max-[560px]:text-[42px]', onBreak && 'text-text-muted')}>
+        <div role="timer" aria-label={label} className={cx('text-[52px] leading-none font-[300] tracking-[-0.045em] tabular-nums max-[560px]:text-[42px]', onBreak && 'text-text-muted')}>
           {big}
         </div>
         <div className="max-w-40 text-xs text-text-faint tabular-nums">{below}</div>
@@ -583,7 +583,7 @@ function Calendar({ days, goalMinutes }: { days: StudyDay[]; goalMinutes: number
           <div>
             <dt className="text-xs text-text-faint">Days studied</dt>
             <dd className="text-lg font-semibold tracking-[-0.02em] tabular-nums">
-              {studied} <span className="font-normal text-text-faint">of {days.length}</span>
+              {studied} <span className="font-regular text-text-faint">of {days.length}</span>
             </dd>
           </div>
           <div>

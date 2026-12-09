@@ -90,7 +90,7 @@ export function PrintDialog({ doc, onClose, onPrint, onSystem }: { doc: PDFDocum
   }
 
   return (
-    <div className="sc-pdf-chrome fixed inset-0 z-50 grid place-items-center bg-[oklch(0_0_0/0.35)] p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="sc-pdf-chrome fixed inset-0 z-50 grid place-items-center bg-(--sc-scrim) p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label="Print" className="flex h-[min(640px,100%)] w-[min(880px,100%)] overflow-hidden rounded-lg border border-border bg-surface shadow-2">
         <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-bg p-6">
           {pages.length === 0 ? (

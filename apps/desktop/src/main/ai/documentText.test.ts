@@ -20,4 +20,13 @@ describe('documentText', () => {
     expect(await documentText('scan.pdf', bytes('%PDF'), async () => '')).toMatchObject({ error: expect.stringContaining('may be a scan') })
     expect(await documentText('empty.txt', bytes('   '))).toMatchObject({ error: expect.stringContaining('is empty') })
   })
+
+  it('reads RTF in any language, without its font and colour tables', async () => {
+    // As WordPad and LibreOffice write it: \uN with a ? for older readers, and code-page bytes.
+    const wordpad = String.raw`{\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset204 Calibri;}}{\colortbl ;\red0\green0\blue0;}{\*\generator Riched20 10.0;}\viewkind4\uc1\pard\f0\fs22\lang1049 \u1055?\u1088?\u1080?\u1074?\u1077?\u1090? \'ec\'e8\'f0\par}`
+    expect(await documentText('letter.rtf', bytes(wordpad))).toEqual({ text: 'Привет мир' })
+    // As TextEdit writes it: no fallback letters after \uN.
+    const textEdit = String.raw`{\rtf1\ansi\ansicpg1252\cocoartf2761\uc0{\fonttbl\f0\fswiss Helvetica;}\f0 \u26085 \u26412  and caf\'e9}`
+    expect(await documentText('note.rtf', bytes(textEdit))).toEqual({ text: '日本 and café' })
+  })
 })

@@ -291,7 +291,8 @@ export class SyncService {
       history.applySynced(Object.entries(merged.history).map(([url, visit]) => ({ url, ...visit })))
     }
 
-    const patch = sanitizeSettings(merged.settings)
+    // A file written by an older version may still carry settings that are now this computer's own.
+    const patch = Object.fromEntries(Object.entries(sanitizeSettings(merged.settings)).filter(([key]) => !LOCAL_SETTINGS.includes(key as keyof Settings))) as Partial<Settings>
     const current = settings.get()
     const differs = Object.entries(patch).some(([key, value]) => JSON.stringify(value) !== JSON.stringify(current[key as keyof Settings]))
     if (differs) settings.set(patch)

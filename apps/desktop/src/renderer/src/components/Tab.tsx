@@ -1,7 +1,7 @@
 import { Moon, Volume2, VolumeX, X } from 'lucide-react'
 import { type CSSProperties, useCallback, useEffect, useRef } from 'react'
 import { cx } from '@scbrowser/ui'
-import { CONTAINERS, isNewTabUrl, type TabState } from '@scbrowser/shared'
+import { CONTAINERS, containerColour, isNewTabUrl, type TabState } from '@scbrowser/shared'
 import { useApp } from '../state/app'
 import { useOverlay } from '../state/overlay'
 import { useTabs } from '../state/tabs'
@@ -254,7 +254,7 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
           aria-label={`${container.name} container`}
           title={`${container.name} container`}
           className={cx('size-2 shrink-0 rounded-full', iconOnly && 'absolute right-1 bottom-1')}
-          style={{ backgroundColor: `oklch(0.65 0.15 ${container.hue})` }}
+          style={{ backgroundColor: containerColour(container.hue) }}
         />
       )}
       <AudioButton tab={tab} corner={iconOnly} />

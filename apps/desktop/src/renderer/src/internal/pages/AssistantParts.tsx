@@ -1,5 +1,5 @@
-import { ArrowDown, Check, ChevronDown, ChevronRight, Download, FolderClosed, MessageSquare, PanelLeft, Pencil, Plug, Plus, Settings2, Shield, SquareTerminal, Star, StarOff, Trash2, Wrench } from 'lucide-react'
-import { Fragment, useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { Check, ChevronDown, ChevronRight, Download, FolderClosed, MessageSquare, PanelLeft, Pencil, Plug, Plus, Settings2, Shield, SquareTerminal, Star, StarOff, Trash2, Wrench } from 'lucide-react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Button, cx, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
 import { CHAT_PERMISSIONS, CODER_EFFORTS, type AiState, type ChatPermission, type ChatSummary, type CoderEffort, type ProjectSummary } from '@scbrowser/shared'
 import { EffortBars, effortLabel } from '../code/Composer'
@@ -138,7 +138,7 @@ export function ThinkingPicker({ effort, onChange }: { effort: CoderEffort | nul
               }}
             />
           ))}
-          <p className="px-2 pt-1 pb-1.5 text-2xs leading-relaxed text-text-faint">Higher is slower and uses more of your limit. Models without levels answer as usual.</p>
+          <p className="px-2 pt-1 pb-1.5 text-2xs leading-[1.6] text-text-faint">Higher is slower and uses more of your limit. Models without levels answer as usual.</p>
         </>
       )}
     </Menu>
@@ -267,7 +267,7 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onDelete,
               e.currentTarget.blur()
             }
           }}
-          className="h-7 w-72 min-w-0 rounded-md border border-border-strong bg-field px-2 text-sm outline-none"
+          className="h-7 w-72 min-w-0 rounded-md border border-border-strong bg-field px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
         />
       ) : (
         <Menu
@@ -400,7 +400,7 @@ export function ApprovalCard({ text, reason: given, onAnswer }: { text: string; 
       </div>
       {reason &&
         (isProse(reason) ? (
-          <p className="max-w-prose text-xs leading-relaxed text-text-muted">{reason}</p>
+          <p className="max-w-[65ch] text-xs leading-[1.6] text-text-muted">{reason}</p>
         ) : (
           <code className="sc-scroll-quiet max-h-24 overflow-auto rounded-md bg-surface-hover px-2 py-1.5 font-mono text-2xs whitespace-pre-wrap [overflow-wrap:anywhere] text-text-muted">{reason}</code>
         ))}
@@ -422,29 +422,8 @@ export function ApprovalCard({ text, reason: given, onAnswer }: { text: string; 
   )
 }
 
-/** A round button over the end of the conversation, shown once the newest message is out of sight. */
-export function ScrollToEnd({ log, watch }: { log: RefObject<HTMLElement | null>; /** Anything that changes the conversation's height. */ watch: unknown }) {
-  const [away, setAway] = useState(false)
-  useEffect(() => {
-    const box = log.current
-    if (!box) return
-    const check = () => setAway(box.scrollHeight - box.scrollTop - box.clientHeight > 240)
-    check()
-    box.addEventListener('scroll', check, { passive: true })
-    return () => box.removeEventListener('scroll', check)
-  }, [log, watch])
-  if (!away) return null
-  return (
-    <button
-      type="button"
-      aria-label="Go to the newest message"
-      onClick={() => log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' })}
-      className="sc-glass absolute bottom-3 left-1/2 z-10 grid size-8 -translate-x-1/2 place-items-center rounded-full border border-border text-text-muted shadow-2 transition-colors hover:text-text"
-    >
-      <ArrowDown size={15} strokeWidth={1.75} />
-    </button>
-  )
-}
+/** Shared with the side panel. */
+export { ScrollToEnd } from '../../shared/ScrollToEnd'
 
 /** A quiet line under the box, once there's a conversation. */
 export const AiCaveat = ({ children }: { children?: ReactNode }) => <p className="px-1 text-center text-2xs text-text-faint">{children ?? 'AI can get things wrong. Check what matters.'}</p>

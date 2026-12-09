@@ -56,7 +56,7 @@ function AgentRow({ run }: { run: CoderAgentRun }) {
       <Icon aria-hidden size={13} strokeWidth={1.75} className={cx('mt-0.5 shrink-0', run.state === 'running' ? 'text-accent' : 'text-text-faint')} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="shrink-0 font-medium capitalize">{run.name}</span>
+          <span className="shrink-0 font-medium">{run.name.charAt(0).toUpperCase() + run.name.slice(1)}</span>
           <span className="min-w-0 truncate text-text-muted">{run.task}</span>
         </span>
         <span className="truncate text-2xs text-text-faint tabular-nums">

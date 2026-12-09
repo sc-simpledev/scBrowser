@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
 import { codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments } from '@scbrowser/shared'
 import { CopyReply, latestReport, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
-import { CUT_OFF, STOP_NOTES } from '../../shared/stopNotes'
+import { CHAT_NOT_SAVED, CUT_OFF, STOP_NOTES } from '../../shared/stopNotes'
 import { ReportPane, type QuizMemory, type SaveReport } from '../../shared/ReportPane'
 import { CodePane, type PreviewFile, type SaveFile } from '../../shared/CodePane'
 import { PresetChip, PresetGallery } from '../../shared/PresetGallery'
@@ -23,6 +23,7 @@ import { AiCaveat, ApprovalCard, ChatTitle, ModelPicker, PermissionPicker, Scrol
 import { PhotoStrip, readPhoto, SentPhotos } from '../../shared/ChatPhotos'
 import { DocumentStrip, SentDocuments } from '../../shared/ChatDocuments'
 import { ReasoningBlock } from '../code/CodeParts'
+import { SentText } from '../../shared/SentText'
 import { ChatSidebar, type AssistantSection } from './ChatSidebar'
 import { ProjectsView } from './ProjectsView'
 import { ArtifactsView } from './ArtifactsView'
@@ -107,6 +108,9 @@ const ROOM_FOR_LIST = 820
 const REPORT_START_WIDTH = 640
 
 /** A whole page for longer conversations and reports. */
+/** Where an unsent message is kept for the tab's session: by chat, or as the new chat's. */
+const draftKey = (chatId: string | null) => `scb-draft:${chatId ?? 'new'}`
+
 export function AssistantPage() {
   const [status, setStatus] = useState<AiStatus | null>(null)
   /** After the model is changed from the box. */
@@ -118,7 +122,11 @@ export function AssistantPage() {
     turnsRef.current = next
     setTurnsState(next)
   }, [])
-  const [draft, setDraft] = useState('')
+  // What's typed and not sent is kept per chat for this tab's session, so going to another chat and back finds it.
+  const [draft, setDraft] = useState(() => {
+    const params = new URLSearchParams(location.search)
+    return params.get('temporary') === '1' && !params.get('chat') ? '' : (sessionStorage.getItem(draftKey(params.get('chat'))) ?? '')
+  })
   const [streamId, setStreamIdState] = useState<string | null>(null)
   // Events for any other reply, such as one left running when a project chat started, are ignored.
   const streamRef = useRef<string | null>(null)
@@ -147,7 +155,11 @@ export function AssistantPage() {
   /** Keeps the chat as it is now, unless it's temporary. */
   const saveChat = useCallback((saved: SavedTurn[]) => {
     if (temporaryRef.current || !chatId.current) return
-    void api().invoke('chats:save', chatId.current, saved).then(() => void api().invoke('chats:list').then(setChats))
+    void api()
+      .invoke('chats:save', chatId.current, saved)
+      .then(() => void api().invoke('chats:list').then(setChats))
+      // Said, so a chat that stopped saving doesn't go unnoticed until it's looked for.
+      .catch(() => setNotice(CHAT_NOT_SAVED))
   }, [])
   const [report, setReport] = useState<Report | null>(null)
   // A report being written shows beside the conversation as it arrives, unless it's been closed.
@@ -214,6 +226,21 @@ export function AssistantPage() {
   const openedCode = opened !== null && isCodeChat(opened) ? opened : null
   const chatId = useRef<string | null>(openedCode ? null : opened)
   const [codeChat] = useState(openedCode)
+  const draftKeyRef = useRef<string | null>(null)
+  useEffect(() => {
+    // A temporary chat keeps nothing, its draft included.
+    if (temporaryRef.current) {
+      if (draftKeyRef.current) sessionStorage.removeItem(draftKeyRef.current)
+      draftKeyRef.current = null
+      return
+    }
+    const key = draftKey(chatId.current)
+    // A new chat's draft moves with it once it's sent and has a name of its own.
+    if (draftKeyRef.current !== null && draftKeyRef.current !== key) sessionStorage.removeItem(draftKeyRef.current)
+    draftKeyRef.current = key
+    if (draft.trim()) sessionStorage.setItem(key, draft)
+    else sessionStorage.removeItem(key)
+  }, [draft])
   const [codeId, setCodeId] = useState(openedCode)
   const codeIdRef = useRef(openedCode)
   const [view, setViewState] = useState<View>(openedCode || new URLSearchParams(location.search).get('mode') === 'code' ? 'code' : 'chat')
@@ -717,7 +744,7 @@ export function AssistantPage() {
     </>
   )
   const openChat = chats.find((chat) => chat.id === chatId.current) ?? null
-  const exportChat = () => void api().invoke('chats:export', turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}) })))
+  const exportChat = () => void api().invoke('chats:export', turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}) })))
   const empty = turns.length === 0
   // Saved chats can still be read with no AI set up.
   if (view === 'chat' && !codeOpened && !section && status && !status.ready && turns.length === 0) {
@@ -832,6 +859,11 @@ export function AssistantPage() {
               e.preventDefault()
               submit()
             }
+            // As in Claude: Esc in the box stops the reply that's coming in.
+            if (e.key === 'Escape' && streamId) {
+              e.preventDefault()
+              void api().invoke('ai:cancel', streamId)
+            }
             // "@" starting a word picks tabs to go with the message, as @ mentions do in the side panel.
             const caret = e.currentTarget.selectionStart
             if (e.key === '@' && caret === e.currentTarget.selectionEnd && (caret === 0 || /\s/.test(draft[caret - 1] ?? ''))) {
@@ -848,7 +880,7 @@ export function AssistantPage() {
               }
             }
           }}
-          className="max-h-60 min-h-16 w-full resize-none bg-transparent px-4 pt-3.5 text-sm leading-relaxed text-text outline-none [field-sizing:content] placeholder:text-text-faint"
+          className="max-h-60 min-h-16 w-full resize-none bg-transparent px-4 pt-3.5 text-sm leading-[1.6] text-text outline-none [field-sizing:content] placeholder:text-text-faint"
         />
         {/* As Claude's box: a + for what can go with the message, then what it may do; the model and Send at the end. */}
         <div className="flex items-center gap-0.5 px-2.5 pb-2.5">
@@ -987,7 +1019,7 @@ export function AssistantPage() {
           <span className="min-w-0 flex-1" />
           <ModelPicker model={status?.model} onChanged={refreshStatus} />
           {streamId ? (
-            <IconButton label="Stop" onClick={() => void api().invoke('ai:cancel', streamId)} className="size-8 bg-surface-active! text-text!">
+            <IconButton label="Stop" shortcut="Esc" onClick={() => void api().invoke('ai:cancel', streamId)} className="size-8 bg-surface-active! text-text!">
               <Square size={11} strokeWidth={2} className="fill-current" />
             </IconButton>
           ) : (
@@ -1073,7 +1105,7 @@ export function AssistantPage() {
                 <svg aria-hidden viewBox="0 0 24 24" className="size-7 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
                 </svg>
-                <h1 className="text-[32px] leading-[1.15] font-normal tracking-[-0.03em] text-text">{temporary ? 'Temporary chat' : greeting()}</h1>
+                <h1 className="text-[32px] leading-[1.15] font-regular tracking-[-0.03em] text-text">{temporary ? 'Temporary chat' : greeting()}</h1>
               </div>
               {temporary && <p className="-mt-4 px-8 pb-6 text-center text-sm text-text-muted">Not saved to your chats, and memory isn’t used or added to. It’s gone when you start a new chat or close this tab.</p>}
               {composer}
@@ -1126,9 +1158,9 @@ export function AssistantPage() {
                     <div key={index} data-turn={index} className="group/ask ml-16 flex flex-col items-end gap-1 self-end">
                       <SentDocuments content={turn.content} />
                       <SentPhotos photos={turn.images} count={turn.pictures} />
-                      <div className="rounded-lg bg-surface-active/70 px-4 py-2.5 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{shownMessage(turn.content)}</div>
+                      <SentText text={shownMessage(turn.content)} className="rounded-lg bg-surface-active/70 px-4 py-2.5 leading-[1.6]" />
                       <div className="flex h-6 opacity-0 transition-opacity group-focus-within/ask:opacity-100 group-hover/ask:opacity-100 [@media(hover:none)]:opacity-100">
-                        <CopyReply text={shownMessage(turn.content)} />
+                        <CopyReply text={shownMessage(turn.content)} label="Copy message" />
                         {!streamId && (
                           <IconButton size="sm" label="Edit this message" onClick={() => editFrom(index)}>
                             <Pencil size={12} strokeWidth={1.75} />
@@ -1244,7 +1276,7 @@ export function AssistantPage() {
                 })}
               </div>
             </div>
-            <ScrollToEnd log={logRef} watch={turns.length} />
+            <ScrollToEnd log={logRef} watch={turns} />
             </div>
             {composer}
           </>

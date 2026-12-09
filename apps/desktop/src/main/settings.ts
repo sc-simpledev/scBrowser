@@ -5,7 +5,8 @@ import type { KeyValueRepo } from './storage/kv'
 const KEY = 'settings'
 const VERTICAL_DEFAULT_APPLIED = 'settings:vertical-default-applied'
 const TEAL_DEFAULT_APPLIED = 'settings:teal-default-applied'
-const APPS_DEFAULT_APPLIED = 'settings:apps-default-applied'
+/** 1.1.3's move to apps on changed only the copy in memory, so it was lost at the next start; this one is saved. */
+const APPS_DEFAULT_SAVED = 'settings:apps-default-saved'
 /** When each setting last changed (`changedAt`). */
 const CHANGED_AT_KEY = 'settings:changed-at'
 
@@ -15,6 +16,7 @@ export class SettingsStore {
 
   constructor(private readonly kv: KeyValueRepo) {
     this.settings = { ...DEFAULT_SETTINGS, ...sanitizeSettings(kv.get(KEY)) }
+    const before = JSON.stringify(this.settings)
     // Settings are saved whole, so profiles from before vertical tabs became the default
     // hold the old default. Move them over once; a later choice of horizontal is kept.
     if (!kv.get(VERTICAL_DEFAULT_APPLIED)) {
@@ -28,10 +30,12 @@ export class SettingsStore {
     }
     // Using apps became on by default (after 1.1.2, the owner's choice), with a notice on the next
     // message. Profiles that only hold the old default move over; one turned off by hand stays off.
-    if (!kv.get(APPS_DEFAULT_APPLIED)) {
-      kv.set(APPS_DEFAULT_APPLIED, true)
+    if (!kv.get(APPS_DEFAULT_SAVED)) {
+      kv.set(APPS_DEFAULT_SAVED, true)
       if (!('appControl' in this.changedAt())) this.settings.appControl = true
     }
+    // A move is saved at once: kept only in memory, the next start would read the old value back.
+    if (JSON.stringify(this.settings) !== before) kv.set(KEY, this.settings)
     nativeTheme.themeSource = this.settings.theme
   }
 

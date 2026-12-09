@@ -80,11 +80,19 @@ const isSuggestion = (value: unknown): value is Suggestion => {
 }
 
 const MAX_CONVERSATION_CHARS = 2_000_000
+/**
+ * A chat's messages, at most. It was 500, and a chat that grew past it quietly stopped saving and answering;
+ * the total below bounds what one message can carry instead, far past any model's context.
+ */
+const MAX_CHAT_TURNS = 2000
+const MAX_CHAT_TOTAL_CHARS = 20_000_000
+const withinChat = (items: unknown[]) =>
+  items.length <= MAX_CHAT_TURNS && items.reduce((sum: number, item) => sum + (record(item) && typeof item.content === 'string' ? item.content.length : 0), 0) <= MAX_CHAT_TOTAL_CHARS
 /** Saved site icons are small; this only keeps a runaway one out. */
 const MAX_ICON_CHARS = 200_000
 
 export const isAssistantRequest = (value: unknown): value is AssistantRequest => {
-  if (!record(value) || !Array.isArray(value.messages) || value.messages.length === 0 || value.messages.length > 500) return false
+  if (!record(value) || !Array.isArray(value.messages) || value.messages.length === 0 || !withinChat(value.messages)) return false
   const messagesOk = value.messages.every(
     (m: unknown) =>
       record(m) &&
@@ -115,7 +123,7 @@ export const isAssistantRequest = (value: unknown): value is AssistantRequest =>
 
 export const isTurns = (value: unknown): value is SavedTurn[] =>
   Array.isArray(value) &&
-  value.length <= 500 &&
+  withinChat(value) &&
   value.every(
     (t: unknown) =>
       record(t) &&

@@ -46,10 +46,10 @@ const call = (name: string, input: unknown): ChatEvent[] => [
   { type: 'stop', reason: 'tool_use' }
 ]
 
-function service(mcp?: { name: string; readOnly: boolean; calls: string[] }, page?: unknown) {
+function service(mcp?: { name: string; readOnly: boolean; calls: string[] }, page?: unknown, extra: { apps?: unknown; model?: string } = {}) {
   const tabs = [{ id: 1, title: 'News', url: 'https://news.example/', active: true, group: null, pinned: false }]
   const store = {
-    roles: () => ({ chat: { providerId: 'p', model: 'm' } }),
+    roles: () => ({ chat: { providerId: 'p', model: extra.model ?? 'm' } }),
     provider: () => ({ id: 'p', name: 'Fake', protocol: 'openai', baseUrl: 'http://127.0.0.1:9/v1', models: [], firstParty: false }),
     secret: async () => ({ apiKey: '', headers: {} }),
     disabledHosts: () => [],
@@ -59,6 +59,7 @@ function service(mcp?: { name: string; readOnly: boolean; calls: string[] }, pag
   const ai = new AiService(store as never, () => undefined, () => null, {
     dir,
     keep: () => false,
+    ...(extra.apps ? { apps: extra.apps as never } : {}),
     ...(mcp
       ? {
           mcp: {
@@ -178,5 +179,63 @@ describe('the assistant acting in the browser', () => {
     await send(ai, request('auto'))
     expect(model.requests[1]!.messages.at(-1)!.toolResults![0]!.output).toMatch(/arguments for open_tab couldn't be read/)
     expect(tabs).toHaveLength(2)
+  })
+})
+
+describe('apps, and why they aren’t there (bug scan after 1.1.3)', () => {
+  const appsFake = (unavailable: string | null) => {
+    const opened: { name: unknown; handOver: boolean }[] = []
+    const apps = {
+      unavailable: () => unavailable,
+      open: async (name: unknown, context: { handOver?: boolean }) => (opened.push({ name, handOver: !!context.handOver }), { output: 'Calculator is starting.' }),
+      use: async () => ({ output: 'used' }),
+      end: () => undefined
+    }
+    return { apps, opened }
+  }
+  const ask = (content: string): AssistantRequest => ({ messages: [{ role: 'user', content }], tabId: null, includePage: false, extraTabIds: [], selection: null, permission: 'auto' })
+
+  it('tells the model why when apps are off, so it says how to turn them on', async () => {
+    const { apps } = appsFake('Using apps is turned off. The person can turn it on in Settings › AI › Let it use apps.')
+    const { ai } = service(undefined, undefined, { apps })
+    await send(ai, ask('Open Calculator.'))
+    expect(model.requests[0]!.tools!.map((tool) => tool.name)).not.toContain('open_app')
+    expect(model.requests[0]!.system).toContain('isn\'t available in this reply. Using apps is turned off. The person can turn it on in Settings › AI › Let it use apps.')
+  })
+
+  it('says nothing of the kind when apps can be used', async () => {
+    const { apps } = appsFake(null)
+    const { ai } = service(undefined, undefined, { apps, model: 'gpt-4o' })
+    await send(ai, ask('Open Calculator.'))
+    expect(model.requests[0]!.tools!.map((tool) => tool.name)).toEqual(expect.arrayContaining(['open_app', 'use_app']))
+    expect(model.requests[0]!.system).not.toContain('isn\'t available in this reply')
+  })
+
+  it('lets a model that reads only text open an app for the person, and nothing more', async () => {
+    const { apps, opened } = appsFake(null)
+    const { ai } = service(undefined, undefined, { apps, model: 'deepseek-chat' })
+    model.turns = [() => call('open_app', { name: 'Calculator' }), () => call('use_app', { action: 'look' }), () => [{ type: 'text', text: 'It’s open.' }, { type: 'stop', reason: 'end_turn' }]]
+    await send(ai, ask('Open Calculator.'))
+    const names = model.requests[0]!.tools!.map((tool) => tool.name)
+    expect(names).toContain('open_app')
+    expect(names).not.toContain('use_app')
+    expect(model.requests[0]!.system).toContain('You can\'t see or work in apps with this model')
+    expect(opened).toEqual([{ name: 'Calculator', handOver: true }])
+    // Called anyway, use_app doesn't run.
+    expect(model.requests[2]!.messages.at(-1)!.toolResults![0]!.output).toContain('use_app isn\'t offered')
+  })
+
+  it('tells a model that turned tools down why it can’t open apps', async () => {
+    const { AiError } = await import('@scbrowser/ai')
+    const { apps } = appsFake(null)
+    const { ai } = service(undefined, undefined, { apps, model: 'tool-shy' })
+    model.turns = [
+      () => {
+        throw new AiError('bad-request', 'tools are not supported')
+      }
+    ]
+    await send(ai, ask('Open Calculator.'))
+    expect(model.requests[1]!.tools).toBeUndefined()
+    expect(model.requests[1]!.system).toContain('This model doesn’t take tools, which opening an app needs.')
   })
 })

@@ -29,6 +29,12 @@ describe('runsWhenOpened', () => {
     for (const name of ['setup.exe', 'run.sh', 'a.PS1', 'x.desktop', 'tool.py', 'App.AppImage', 'link.lnk']) expect(runsWhenOpened(name)).toBe(true)
     for (const name of ['notes.md', 'Expenses.xlsx', 'Summary.docx', 'data.csv', 'photo.jpg', 'page.html']) expect(runsWhenOpened(name)).toBe(false)
   })
+
+  it('knows text files that start a program, add-ins with macros and app installers too', () => {
+    for (const name of ['Start.terminal', 'open.fileloc', 'site.webloc', 'go.inetloc', 'app.jnlp', 'work.rdp', 'x.sct', 'x.wsc', 'Tools.xlam', 'Letter.dotm', 'Show.ppsm', 'App.msix', 'App.appx', 'get.appinstaller', 'fix.diagcab', 'Search.searchConnector-ms', 'pin.website', 'q.iqy', 'sheet.slk', 'app.flatpakref', 'wifi.mobileconfig']) {
+      expect(runsWhenOpened(name), name).toBe(true)
+    }
+  })
 })
 
 describe('addChange', () => {

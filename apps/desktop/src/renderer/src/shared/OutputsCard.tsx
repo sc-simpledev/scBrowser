@@ -37,11 +37,8 @@ export function OutputsCard({ outputs, working, actions, onUndone }: { outputs: 
     setBusy(false)
     setConfirming(false)
     if (!result?.outputs) return setSaid('There’s nothing left to undo: the copies for it may have been cleared.')
-    setSaid(
-      result.kept.length
-        ? `Put back ${plural(result.undone, 'change')}. Left as they are, as they changed since or are in the bin: ${result.kept.join(', ')}.`
-        : `Put back ${plural(result.undone, 'change')}. The folder is as it was.`
-    )
+    const done = result.undone ? `Put back ${plural(result.undone, 'change')}.` : result.kept.length ? 'Nothing could be put back.' : 'Nothing needed putting back.'
+    setSaid(result.kept.length ? `${done} Left as they are, as they changed since or are in the bin: ${result.kept.join(', ')}.` : `${done} The folder is as it was.`)
     onUndone(result.outputs)
   }
   const open = async (path: string) => {

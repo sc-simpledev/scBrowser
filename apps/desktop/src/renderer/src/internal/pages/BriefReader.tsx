@@ -196,7 +196,7 @@ function BriefThread({ issue, keep, onState }: { issue: BriefIssue; keep: boolea
       <div ref={logRef} role="log" aria-label="Questions about this brief" className="sc-scroll-quiet flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-1 pb-4">
         {empty && (
           <div className="flex flex-col gap-3 pt-2">
-            <p className="text-xs leading-relaxed text-text-muted">Ask about anything in it, have the web searched for more, or ask for a change and the brief shows it.</p>
+            <p className="text-xs leading-[1.6] text-text-muted">Ask about anything in it, have the web searched for more, or ask for a change and the brief shows it.</p>
             <div className="flex flex-col items-start gap-1.5">
               {STARTERS.map((starter) => (
                 <button
@@ -270,7 +270,7 @@ function BriefThread({ issue, keep, onState }: { issue: BriefIssue; keep: boolea
               ask(draft, web)
             }
           }}
-          className="max-h-40 min-h-14 w-full resize-none bg-transparent px-3 pt-2.5 text-sm leading-relaxed text-text outline-none [field-sizing:content] placeholder:text-text-faint"
+          className="max-h-40 min-h-14 w-full resize-none bg-transparent px-3 pt-2.5 text-sm leading-[1.6] text-text outline-none [field-sizing:content] placeholder:text-text-faint"
         />
         <div className="flex items-center gap-1 px-2 pb-2">
           <Chip on={web} size="sm" title={web ? 'Each question searches the web too. Press to stop.' : 'Search the web with each question'} onClick={() => setWeb(!web)}>

@@ -2302,7 +2302,7 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, seedOnl
                 setRenaming(false)
                 if (next && next !== title) command(`/rename ${next}`)
               }}
-              className="h-7 min-w-0 flex-1 rounded-md border border-border-strong bg-field px-2 text-xs outline-none @max-[560px]:hidden"
+              className="h-7 min-w-0 flex-1 rounded-md border border-border-strong bg-field px-2 text-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring @max-[560px]:hidden"
             />
           ) : (
             <button type="button" title={`${title}\nClick to rename`} onClick={() => setRenaming(true)} className="h-7 min-w-0 shrink truncate rounded-md px-1.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text @max-[560px]:hidden">
@@ -2449,7 +2449,7 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, seedOnl
                   <div className="flex flex-col gap-6 pt-[10vh]">
                     {/* Light and large, as the chat's greeting and Claude's home are. */}
                     <div className="flex flex-col gap-2">
-                      <h2 className="text-[28px] leading-[1.2] font-normal tracking-[-0.03em]">{status.folder ? `What should we do in ${folderName(status.folder)}?` : 'Pick a project to work on'}</h2>
+                      <h2 className="text-[28px] leading-[1.2] font-regular tracking-[-0.03em]">{status.folder ? `What should we do in ${folderName(status.folder)}?` : 'Pick a project to work on'}</h2>
                       <p className="max-w-130 text-sm text-text-muted">
                         {status.folder ? 'Type / for commands, @ for a file or tab, and ! to run a command yourself.' : 'Terra Code can only reach files inside the folder you choose, and asks before running anything.'}
                       </p>

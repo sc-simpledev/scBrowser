@@ -66,7 +66,7 @@ function SessionRow({ chat, current, running, waiting, onFlag, onDelete }: { cha
               e.currentTarget.blur()
             }
           }}
-          className="h-6.5 min-w-0 flex-1 rounded-sm border border-border-strong bg-field px-1.5 text-sm outline-none"
+          className="h-6.5 min-w-0 flex-1 rounded-sm border border-border-strong bg-field px-1.5 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
         />
       </li>
     )
@@ -165,7 +165,7 @@ export function CodeSessions({ chats, current, onDelete, onChanged, onBoard, hea
           )}
         </div>
         <div className="sc-scroll-quiet flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-          {sessions.length === 0 && <p className="px-2 py-1.5 text-xs leading-relaxed text-text-faint">{query ? 'No sessions match.' : 'Your Terra Code sessions will appear here.'}</p>}
+          {sessions.length === 0 && <p className="px-2 py-1.5 text-xs leading-[1.6] text-text-faint">{query ? 'No sessions match.' : 'Your Terra Code sessions will appear here.'}</p>}
           {pinned.length > 0 && (
             <section aria-label="Pinned">
               <h3 className="px-2 pt-2 pb-1 text-xs font-medium text-text-faint">Pinned</h3>

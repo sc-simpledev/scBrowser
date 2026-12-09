@@ -100,6 +100,24 @@ describe('SyncService', () => {
     expect(readFileSync(join(folder, 'scdelta-sync.bin')).includes('one.example')).toBe(false)
   })
 
+  it('leaves using apps and the thinking level to each computer (bug scan after 1.1.3)', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'scb-folder-'))
+    const one = device(folder)
+    const two = device(folder)
+    one.settings.allowApps()
+    one.settings.set({ assistantEffort: 'high' })
+    two.settings.set({ appControl: false })
+    expect((await one.sync.enable(folder, PASS)).error).toBeNull()
+    expect((await two.sync.enable(folder, PASS)).error).toBeNull()
+    await one.sync.run()
+    await two.sync.run()
+    await one.sync.run()
+    // A computer that has apps off no longer turns them off on the others.
+    expect(one.settings.get().appControl).toBe(true)
+    expect(two.settings.get().appControl).toBe(false)
+    expect(two.settings.get().assistantEffort).toBeNull()
+  })
+
   it('carries deletions, and clearing history stays cleared', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'scb-folder-'))
     const one = device(folder)

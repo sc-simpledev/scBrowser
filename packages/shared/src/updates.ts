@@ -42,6 +42,19 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.1.4',
+    date: '2026-12-09',
+    items: [
+      'The side panel can think before it answers: pick a level from the reply style button under its box (the same level as the assistant page). Its reasoning shows folded above the reply.',
+      'Temporary chats in the side panel too, from the dashed bubble at its top.',
+      'Long messages you send fold after a dozen lines, with Show more. Esc stops a reply that’s coming in, going to another chat and back keeps what you’d typed, and the side panel has a button back to the newest message.',
+      'A chat saved as Markdown lists the files each reply changed in its folder.',
+      'Models that can’t see pictures can now open an app for you and leave it to you. When the assistant can’t use apps, it says why and where to turn them on.',
+      'Fixed: using apps, turned on in 1.1.3, was off again after a restart, and another computer with apps off could turn them off here through sync. A chat begun on the assistant page and carried on in the side panel lost its Undo list. Very long chats stopped saving. Deleting a saved login now asks first.',
+      'The assistant’s file tools no longer reach a key folder through a link, keep a private file private when they change it, and won’t write files that start a program or add-in. RTF documents in any language read correctly.'
+    ]
+  },
+  {
     version: '1.1.3',
     date: '2026-12-09',
     items: [

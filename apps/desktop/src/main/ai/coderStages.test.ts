@@ -223,7 +223,8 @@ describe('compaction', () => {
     expect(seen.at(-1)!.messages[0]!.content).toContain('Summary: changed nothing yet.')
     expect(events.some((event) => event.type === 'context')).toBe(true)
   })
-})
+  // Ten shell commands in a row: about 3 s on an Intel Mac runner, close to the 5 s default.
+}, 30_000)
 
 describe('tools', () => {
   it('patches several files at once with one approval, all or nothing', async () => {
@@ -388,4 +389,5 @@ describe('sandbox and checks', () => {
     await coder.run('s', root, 'change it', 'edits', collect(coder).emit)
     expect(seen[1]!.messages.at(-1)!.content).not.toContain('Checked by itself')
   })
-})
+  // The sandbox test starts four fenced shells and two Node processes, about 1.5 s on Linux; an Intel Mac runner once took over 5 s.
+}, 30_000)

@@ -64,7 +64,7 @@ function PresetButton({ preset, onPick, onDelete }: { preset: ReportPreset; onPi
           <Icon aria-hidden size={14} strokeWidth={1.75} />
         </span>
         <span className="w-full truncate pr-5 text-xs font-medium">{preset.name}</span>
-        <span className="line-clamp-2 text-2xs leading-snug text-text-faint">{preset.description}</span>
+        <span className="line-clamp-2 text-2xs leading-[1.35] text-text-faint">{preset.description}</span>
       </button>
       {onDelete && (
         <IconButton size="sm" label={`Delete the ${preset.name} template`} className="absolute top-1.5 right-1.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100" onClick={() => onDelete(preset.id)}>

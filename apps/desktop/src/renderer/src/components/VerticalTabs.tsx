@@ -241,7 +241,7 @@ export function VerticalTabs() {
           </IconButton>
           {!compact && (
             <IconButton label="Expand tabs" className="size-9 self-center" onClick={toggle}>
-              <PanelLeftOpen size={16} strokeWidth={1.75} />
+              <PanelLeftOpen size={15} strokeWidth={1.75} />
             </IconButton>
           )}
         </>
@@ -251,7 +251,7 @@ export function VerticalTabs() {
             <WorkspaceBar direction="row" showAdd />
           </div>
           {/* The two less used ones stay out of sight until the pointer is here. */}
-          <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/footer:opacity-100 group-hover/footer:opacity-100">
+          <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/footer:opacity-100 group-hover/footer:opacity-100 [@media(hover:none)]:opacity-100">
             <IconButton size="sm" label="Clean up tabs" onClick={() => void window.scb.invoke('tabs:cleanup')}>
               <BrushCleaning size={14} strokeWidth={1.75} />
             </IconButton>

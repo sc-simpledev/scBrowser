@@ -137,7 +137,8 @@ describe('Terra Code git: push, pull, branches', () => {
     expect(parsePrDraft('# Fix the typo\nBecause.', 'x')).toEqual({ title: 'Fix the typo', body: 'Because.' })
     expect(parsePrDraft('', 'Fix typo')).toEqual({ title: 'Fix typo', body: '' })
   })
-})
+  // Each test here starts a few dozen git processes, about 1.5 s on Linux; an Intel Mac runner once took over 5 s.
+}, 30_000)
 
 describe('Terra Code git: pull requests on GitHub', () => {
   /** A stand-in for GitHub's API that records what was asked. */
@@ -210,7 +211,8 @@ describe('Terra Code git: pull requests on GitHub', () => {
     expect(git(work, 'branch', '--show-current')).toBe('main')
     await expect(mergePullRequest(work, github, 7, 'squash', true)).rejects.toThrow('already merged')
   })
-})
+  // These run real git too, as slowly as the suite above on a busy Mac runner.
+}, 30_000)
 
 describe('Terra Code plugins', () => {
   /** A plugin in Claude Code's layout, with one of each piece. */

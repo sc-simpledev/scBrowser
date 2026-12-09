@@ -222,7 +222,7 @@ export function SiteControls({ state, x, y }: { state: SiteControlsState; x: num
       <div className="mt-auto flex shrink-0 items-center justify-between gap-2 border-t border-border px-2" style={{ height: SITE_POPUP.footer }}>
         <Button variant="ghost" title={state.cookies ? `${state.site} keeps ${state.cookies} ${state.cookies === 1 ? 'cookie' : 'cookies'}, besides its storage and cache` : undefined} onClick={() => act('forget-now')}>
           Forget this site…
-          {typeof state.cookies === 'number' && state.cookies > 0 && <span className="text-xs font-normal text-text-faint tabular-nums">{state.cookies} {state.cookies === 1 ? 'cookie' : 'cookies'}</span>}
+          {typeof state.cookies === 'number' && state.cookies > 0 && <span className="text-xs font-regular text-text-faint tabular-nums">{state.cookies} {state.cookies === 1 ? 'cookie' : 'cookies'}</span>}
         </Button>
         <Button variant="ghost" onClick={() => act('settings')}>
           Privacy settings

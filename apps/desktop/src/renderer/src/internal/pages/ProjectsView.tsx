@@ -205,7 +205,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
                   start()
                 }
               }}
-              className="min-h-14 w-full resize-none bg-transparent px-3.5 pt-3 text-sm leading-relaxed outline-none [field-sizing:content] placeholder:text-text-faint"
+              className="min-h-14 w-full resize-none bg-transparent px-3.5 pt-3 text-sm leading-[1.6] outline-none [field-sizing:content] placeholder:text-text-faint"
             />
             <div className="flex items-center gap-2 px-2 pb-2">
               <span className="min-w-0 flex-1 truncate px-1.5 text-2xs text-text-faint">

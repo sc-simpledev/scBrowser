@@ -268,8 +268,9 @@ export function registerInternalIpc(services: InternalServices): () => void {
       const result = await dialog.showOpenDialog(window as Electron.BrowserWindow, { properties: ['openFile'], filters: [{ name: 'Settings', extensions: ['json'] }] })
       const path = result.canceled ? undefined : result.filePaths[0]
       if (!path) return null
+      // Checked before reading, so a huge file picked by mistake isn't read whole.
+      if ((await stat(path)).size > 2_000_000) throw new Error('That file is too big to be scTerra settings.')
       const raw = await readFile(path, 'utf8')
-      if (raw.length > 2_000_000) throw new Error('That file is too big to be scTerra settings.')
       let parsed: unknown
       try {
         parsed = JSON.parse(raw)
@@ -955,7 +956,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
       if (highlights.length === 0) return false
       // One page's highlights are named after it.
       const pages = new Set(highlights.map((highlight) => highlight.url))
-      const name = pages.size === 1 ? `${(highlights[0]!.title || 'Highlights').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'Highlights'}.md` : 'Highlights.md'
+      const name = pages.size === 1 ? `${(highlights[0]!.title || 'Highlights').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 80) || 'Highlights'}.md` : 'Highlights.md'
       const result = await dialog.showSaveDialog(window as Electron.BrowserWindow, { defaultPath: name, filters: [{ name: 'Markdown', extensions: ['md'] }] })
       if (result.canceled || !result.filePath) return false
       await writeFile(result.filePath, highlightsMarkdown(highlights))

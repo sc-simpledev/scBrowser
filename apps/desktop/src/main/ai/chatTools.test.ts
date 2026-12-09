@@ -362,16 +362,23 @@ describe('reading a tab', () => {
 })
 
 describe('apps in the chat', () => {
-  it('are offered only when on, working here, and for a model that takes pictures', async () => {
+  it('are offered when on and working here; a model that reads only text may only open one for the person', async () => {
     const apps = { unavailable: () => null as string | null, open: async () => ({ output: 'opened' }), use: async () => ({ output: 'used' }), end: () => undefined }
     const { tools } = setup({ apps })
     const names = async (vision: boolean | null) => (await tools.specs(null, vision)).specs.map((spec) => spec.name)
     expect(await names(true)).toEqual(expect.arrayContaining(['open_app', 'use_app']))
-    expect(await names(null)).toContain('open_app')
-    expect(await names(false)).not.toContain('open_app')
+    expect(await names(null)).toEqual(expect.arrayContaining(['open_app', 'use_app']))
+    expect(await names(false)).toContain('open_app')
+    expect(await names(false)).not.toContain('use_app')
+    expect((await tools.specs(null, false)).appsOpenOnly).toBe(true)
+    expect((await tools.specs(null, null)).appsOpenOnly).toBe(false)
+    expect(tools.appsUnavailable()).toBeNull()
     apps.unavailable = () => 'Using apps is turned off.'
     expect(await names(true)).not.toContain('open_app')
     expect((await tools.specs(null, true)).apps).toBe(false)
+    expect(tools.appsUnavailable()).toBe('Using apps is turned off.')
+    // A window with no apps at all (a private one) says nothing about them.
+    expect(setup({}).tools.appsUnavailable()).toBeUndefined()
   })
 })
 

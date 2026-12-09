@@ -445,12 +445,12 @@ export function RememberOffer({ text, onAnswer }: { text: string; onAnswer: (kee
   )
 }
 
-export function CopyReply({ text }: { text: string }) {
+export function CopyReply({ text, label = 'Copy reply' }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false)
   return (
     <IconButton
       size="sm"
-      label={copied ? 'Copied' : 'Copy reply'}
+      label={copied ? 'Copied' : label}
       side="bottom"
       onClick={() =>
         void navigator.clipboard.writeText(text).then(() => {

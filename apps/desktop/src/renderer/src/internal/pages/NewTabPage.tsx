@@ -616,7 +616,7 @@ function PrivacyWidget() {
     <Card title="Privacy this week">
       <div className="flex items-end justify-between gap-4">
         <div className="flex flex-col">
-          <span className="text-2xl font-semibold tabular-nums">{week.blocked.toLocaleString()}</span>
+          <span className="text-[24px] font-semibold tabular-nums">{week.blocked.toLocaleString()}</span>
           <span className="text-xs text-text-muted">
             {week.blocked === 1 ? 'tracker or ad blocked' : 'trackers and ads blocked'}
             {week.banners > 0 && ` · ${week.banners.toLocaleString()} cookie ${week.banners === 1 ? 'banner' : 'banners'} turned down`}
@@ -699,7 +699,7 @@ function GetStarted({ onCustomise }: { onCustomise: () => void }) {
                   {!done && (
                     <span className="mt-0.5 text-xs font-medium text-link group-hover:text-link-hover">
                       {step.action}
-                      {step.shortcut && <span className="font-normal text-text-faint"> · {step.shortcut}</span>}
+                      {step.shortcut && <span className="font-regular text-text-faint"> · {step.shortcut}</span>}
                     </span>
                   )}
                 </span>
@@ -885,7 +885,7 @@ function FocusWidget() {
     <Card title="Focus timer" more={{ label: 'Open the timer', page: 'sc://focus' }}>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="text-2xl leading-none font-light tracking-[-0.03em] tabular-nums">{stopwatch(today)}</span>
+          <span className="text-[24px] leading-none font-[300] tracking-[-0.03em] tabular-nums">{stopwatch(today)}</span>
           <span className="truncate text-xs text-text-muted">{goal > 0 ? `of ${state.prefs.goalMinutes / 60} h today` : 'today'}</span>
         </div>
         {goal > 0 && (

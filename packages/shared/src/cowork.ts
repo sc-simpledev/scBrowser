@@ -39,6 +39,8 @@ export interface CoworkOutputs {
 }
 
 export const MAX_COWORK_FILES_SHOWN = 60
+/** Files one reply's list keeps, so a saved chat always passes the check on its turns. Undo still covers every change. */
+export const MAX_COWORK_OUTPUT_FILES = 500
 /** Text read from one file, at most. */
 export const MAX_COWORK_READ_CHARS = 60_000
 /** Text written to one file, at most. */
@@ -51,8 +53,11 @@ export const COWORK_UNDO_DAYS = 7
 /**
  * Files that run when opened (programs, scripts, shortcuts). The assistant never writes them in a
  * folder: a click on Open could start one. Code belongs to Terra Code, which asks before running anything.
+ * Some are plain text that names a program to start (a .terminal or .webloc file on a Mac), and some
+ * install an app or carry macros, so they're here too.
  */
-const RUNS_WHEN_OPENED = /\.(exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|pif|cpl|hta|lnk|reg|jar|app|command|sh|bash|zsh|csh|fish|run|bin|appimage|desktop|deb|rpm|apk|dmg|pkg|py|pyw|pl|rb|php|url|scf|inf|gadget|msc|application|workflow|action|scpt|applescript|chm|iso|img|vhd|vhdx|xll|docm|xlsm|pptm|appref-ms|settingcontent-ms|library-ms|mht|mhtml|ws)$/i
+const RUNS_WHEN_OPENED =
+  /\.(exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|wsc|sct|msi|msp|scr|pif|cpl|hta|lnk|reg|jar|jnlp|app|command|terminal|fileloc|webloc|inetloc|sh|bash|zsh|csh|fish|run|bin|appimage|desktop|flatpakref|deb|rpm|apk|dmg|pkg|mobileconfig|py|pyw|pl|rb|php|url|website|scf|inf|gadget|msc|application|workflow|action|scpt|applescript|chm|iso|img|vhd|vhdx|xll|xla|xlam|xltm|docm|dotm|xlsm|pptm|potm|ppam|ppsm|sldm|iqy|slk|rdp|msix|msixbundle|appx|appxbundle|appinstaller|diagcab|appref-ms|settingcontent-ms|library-ms|searchconnector-ms|mht|mhtml|ws)$/i
 
 export const runsWhenOpened = (path: string) => RUNS_WHEN_OPENED.test(path.trim())
 
@@ -115,7 +120,7 @@ export function isCoworkOutputs(value: unknown): value is CoworkOutputs {
     /^[\w-]+$/.test(outputs.undoId!) &&
     (outputs.undone === undefined || typeof outputs.undone === 'boolean') &&
     Array.isArray(outputs.files) &&
-    outputs.files.length <= 500 &&
+    outputs.files.length <= MAX_COWORK_OUTPUT_FILES &&
     outputs.files.every((file) => !!file && short(file.path) && typeof file.kind === 'string' && Object.hasOwn(COWORK_CHANGE_WORDS, file.kind) && (file.from === undefined || short(file.from)))
   )
 }

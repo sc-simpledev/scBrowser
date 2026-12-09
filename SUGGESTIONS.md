@@ -76,7 +76,8 @@ Cowork in the Claude desktop app takes a task rather than a conversation. The ow
 
 ## After 1.1.2: apps, thinking and photos
 
-246. **Thinking level in the side panel.** The level picked on the assistant page is ignored by the side panel, which always answers without a level (`AssistantPanel.tsx`, `assistantEffort` sent with its messages). *Cost: small, plus a little room under its box.*
+246 (the thinking level in the side panel) was built after 1.1.3, in the reply style menu.
+
 247. **Apps in native Wayland windows.** Apps now open on XWayland in a Wayland session (1.1.3), so an app that only runs on Wayland, or one already open as a Wayland window, can't be used. Still open: the XDG desktop portal's RemoteDesktop and ScreenCast, which ask the person once per session and capture through PipeWire (`desktopApps/drivers.ts`, a new driver). *Cost: large, and KDE and GNOME portals differ.*
 248. **Vision from the provider, not the name.** Read whether a model takes pictures from what the provider lists (OpenRouter's input modalities, Ollama's capabilities) before falling back to `visionGuess` (`shared/ai.ts`, the model lists in `AssistantParts.tsx`). *Cost: small to medium, one request per provider, cached.*
 249. **Apps tested on real Windows and Mac machines.** The PowerShell and macOS JavaScript for Automation drivers have only been reasoned through, not run (`desktopApps/drivers.ts`). *Cost: medium, and needs both machines.*
@@ -84,12 +85,29 @@ Cowork in the Claude desktop app takes a task rather than a conversation. The ow
 
 ## After 1.1.3: files, documents and temporary chats
 
+259 (the export lists the changes) was built after 1.1.3.
+
 251. **Drop a folder on the box to work in it.** Dragging a folder from the file manager onto the chat box picks it, as the + menu does. The page can't be trusted with a path, so main confirms the folder with a small native prompt before granting it (`AssistantPage.tsx`'s drop handler, `cowork:pick`). *Cost: small to medium; one extra prompt per drop.*
 252. **A project's own folder.** A project keeps a folder, and its new chats start working in it (`ProjectsView.tsx`, `cowork:remember`). *Cost: small. A folder that has moved needs a clear "pick it again".*
 253. **Undo one file.** The changes card undoes the whole reply only. Undo per row, for a file that wasn't touched again later in the same reply (`CoworkFiles.undo`, the journal under `<userData>/cowork`). *Cost: small to medium; a file renamed and then edited needs both steps undone together.*
-254. **Documents and temporary chats in the side panel.** The side panel's box takes neither (`AssistantPanel.tsx`, `withDocuments`, `temporary` on the request). *Cost: small to medium, and the panel is narrow for a strip of documents.*
+254. **Documents in the side panel.** Temporary chats came to the side panel after 1.1.3; its box still takes no documents (`AssistantPanel.tsx`, `withDocuments`). *Cost: small to medium, and the panel is narrow for a strip of documents.*
 255. **Scanned PDFs.** A PDF with no text layer is sent as "no text", so its pages could go as pictures to a model that can see (`documentText.ts`, `parsePdf`, `newestPictures`). *Cost: medium; rendering pages needs a canvas in main or a hidden window, and pictures cost the model more.*
 256. **Forget a recent folder.** The + menu's recent folders can't be taken off the list one at a time (`cowork:recent`, the + menu in `AssistantPage.tsx`). *Cost: small.*
 257. **The stop key on Wayland apps.** Ctrl+Alt+Shift+S only works while an app on XWayland has the keyboard. Electron's GlobalShortcutsPortal feature would make it work everywhere on KDE and newer GNOME (`desktopApps/index.ts`, a Chromium feature switch at start). *Cost: medium; the desktop asks the person to approve the shortcut once, and older GNOME has no portal.*
 258. **Save an artifact as PDF.** Beside Copy as Markdown and Save as a Word document on an artifact's card (`ArtifactsView.tsx`, `printToPDF` on a hidden window). *Cost: small to medium.*
-259. **Export keeps the changes list.** Exporting a chat as Markdown lists which files each reply changed in a folder (`chatMarkdown` in `shared/chatExport.ts`, `SavedTurn.outputs`). *Cost: small.*
+
+## The assistant and the side panel (brainstormed 9 December 2026)
+
+Checked against the code first. Built in the same round: the side panel's thinking level and reasoning (246), temporary chats in the side panel (half of 254), the export's changes list (259), long sent messages folding with Show more, Esc to stop a reply, a draft kept per chat on the assistant page, Copy on a sent message in the side panel, and the side panel's button back to the newest message. Still open:
+
+260. **A long paste becomes a document.** Pasting more than a few thousand characters into the assistant page's box attaches it as "Pasted text" (as Claude does), so the box stays short and the text goes as a document (`AssistantPage.tsx`'s paste handler, `addDocuments` with a `File` made from the text). *Cost: small, but the pasted text can't be edited in the box; it needs "Put it in the box instead" on the chip.*
+261. **Retry with another model.** Retry under the newest reply gets a small menu of the models already set up, for one reply only (`RetryReply` in `ReplyContent.tsx`, `model` on the request). *Cost: small to medium; a menu where there was one click, and the reply should name the model it came from.*
+262. **Which model answered.** Each reply keeps the model that wrote it, shown faintly on hover and in the export, which matters once models change mid-chat (`SavedTurn`, `chatMarkdown`). *Cost: small; one short field on every saved turn, and older chats have none.*
+263. **Edit and resend in the side panel.** ↑ in an empty box brings the last message back to change, as on the assistant page (`AssistantPanel.tsx`, the store's `retry`). *Cost: small.*
+264. **Quote part of a reply.** Selecting words in a reply offers "Ask about this", which puts them in the box as a quote, as Claude and ChatGPT do (`ReplyContent.tsx`, a small button over the selection). *Cost: small to medium; one more floating button, and it mustn't get in the way of copying.*
+265. **Read a reply aloud.** A Read aloud button beside Copy, with the `useSpeak` hook briefs and the new tab already use (`shared/speak.ts`). *Cost: small; Linux voices depend on speech-dispatcher being installed.*
+266. **The side panel follows the tab.** Switching tabs with a chat open adds a quiet line "Now on: <page>" with New chat about it, instead of silently answering about the new page (`AssistantPanel.tsx`, `useActiveTab`). *Cost: small; one more line in the conversation.*
+267. **Draft kept per chat in the side panel.** The assistant page keeps an unsent message per chat (after 1.1.3); the side panel has one box for every chat (`state/assistant.ts`). *Cost: small.*
+268. **How big a message is before it goes.** With documents or a long paste, the box shows "about 40k tokens" next to the context meter, so a message too big for the model is caught before it's sent (`StatusLine`, `contextWindowFor`). *Cost: small; an estimate, not an exact count.*
+269. **Suggested follow-ups.** Two or three short next questions as chips under a reply, asked of the model with the reply and off by default (`ReplyContent.tsx`, a line in the system prompt). *Cost: medium; longer replies and more tokens on every reply.*
+270. **A chat as PDF.** The chat menu's export gets Save as PDF beside Markdown (`chatExport.ts`, `printToPDF` on a hidden window, as 258 would for artifacts). *Cost: small to medium.*
