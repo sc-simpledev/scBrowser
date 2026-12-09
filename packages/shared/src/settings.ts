@@ -251,6 +251,8 @@ export interface Settings {
   assistantHistory: boolean
   /** The permission picker under the assistant's box: how much it may do in the browser without asking. */
   assistantPermission: ChatPermission
+  /** The assistant may open desktop apps and work in them when asked, behind the fixed controls in apps.ts. Off until turned on. */
+  appControl: boolean
   /** How hard the assistant's model thinks, picked under its box. Null is the model's quick default, with no reasoning shown. */
   assistantEffort: CoderEffort | null
   /** A microphone button in the assistant, sending speech to the chosen model's transcription. */
@@ -475,6 +477,7 @@ export const DEFAULT_SETTINGS: Settings = {
   assistantHistory: true,
   assistantPermission: 'ask',
   assistantEffort: null,
+  appControl: false,
   voiceInput: true,
   agentPlanFirst: false,
   vpnAutoFastest: false,
@@ -635,6 +638,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   assistantHistory: (v) => typeof v === 'boolean',
   assistantPermission: isChatPermission,
   assistantEffort: (v) => v === null || isCoderEffort(v),
+  appControl: (v) => typeof v === 'boolean',
   voiceInput: (v) => typeof v === 'boolean',
   agentPlanFirst: (v) => typeof v === 'boolean',
   vpnAutoFastest: (v) => typeof v === 'boolean',

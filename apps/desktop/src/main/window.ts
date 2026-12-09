@@ -1,4 +1,5 @@
 import { studySession } from './focusTimer'
+import { sharedAppControl } from './desktopApps'
 import { trackPageErrors } from './pageErrors'
 import { certificateOf } from './certificates'
 import { extractContext } from './ai/pageText'
@@ -1162,6 +1163,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       // Pages on sites the person keeps away from AI aren't listed.
       history: (words, days) => history.searchTerms(words, days > 0 ? Date.now() - days * 86_400_000 : null, null, 40).filter((entry) => !(URL.canParse(entry.url) && aiStore.disabledHosts().includes(new URL(entry.url).host))).slice(0, 25),
       historyAllowed: () => settings.get().assistantHistory && !isPrivate,
+      // Not from a private window, which leaves nothing behind.
+      ...(isPrivate ? {} : { apps: sharedAppControl(() => settings.get().appControl) }),
       agentPlanFirst: () => settings.get().agentPlanFirst,
       // The chat's browser tools reach this window only, so a chat in one window acts on that window.
       chatBrowser: {

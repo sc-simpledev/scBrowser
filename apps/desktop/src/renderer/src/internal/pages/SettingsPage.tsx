@@ -33,7 +33,7 @@ import {
   type UpdateState,
   type WebApp
 } from '@scbrowser/shared'
-import { drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
+import { APPS_CONTROLS, APPS_DISCLAIMER, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
 import { PageHeader } from '../PageHeader'
 import { api, applyPerformance, applyTint } from '../api'
 import { ConfirmButton } from '../ConfirmButton'
@@ -1264,6 +1264,40 @@ function InstalledApps() {
   )
 }
 
+/**
+ * The assistant using apps. Turning it on goes through the main process, which asks with the
+ * warning first; turning it off is a plain switch.
+ */
+function AppsRow({ on, update }: { on: boolean; update: Update }) {
+  const [unsupported, setUnsupported] = useState<string | null>(null)
+  useEffect(() => {
+    void api().invoke('apps:support').then(setUnsupported)
+  }, [])
+  return (
+    <Row
+      setting="appControl"
+      label="Let it use apps"
+      hint={
+        <>
+          When you ask, the assistant can open an app on this computer and click and type in it, with your yes for each app. {APPS_CONTROLS} Stop key: {APPS_STOP_KEY_LABEL}.
+          <span className="mt-1.5 block font-medium text-text">{APPS_DISCLAIMER}</span>
+          {unsupported && <span className="mt-1.5 block">{unsupported}</span>}
+        </>
+      }
+      keywords="apps desktop computer use control click type open programs automation agent"
+    >
+      <Switch
+        label="Let it use apps"
+        checked={on}
+        onChange={(next) => {
+          if (next) void api().invoke('apps:enable')
+          else update({ appControl: false })
+        }}
+      />
+    </Row>
+  )
+}
+
 function AiPage({ settings, update }: { settings: Settings; update: Update }) {
   return (
     <>
@@ -1284,6 +1318,7 @@ function AiPage({ settings, update }: { settings: Settings; update: Update }) {
         <Row setting="assistantHistory" label="Let it look through my history" hint="When you ask about something you read before, the assistant can search your history by itself. Only page titles and addresses go to the model, never the pages, and sites with AI off are left out." keywords="browsing history search remember article">
           <Switch label="Let it look through my history" checked={settings.assistantHistory} onChange={(assistantHistory) => update({ assistantHistory })} />
         </Row>
+        <AppsRow on={settings.appControl} update={update} />
         <Row setting="voiceInput" label="Microphone button" hint="Speak instead of typing. The recording goes only to an AI service you set up here (OpenAI, Gemini, Groq or a Whisper server of your own), and only while you hold it on." keywords="voice speech dictation whisper transcribe talk">
           <Switch label="Microphone button" checked={settings.voiceInput} onChange={(voiceInput) => update({ voiceInput })} />
         </Row>

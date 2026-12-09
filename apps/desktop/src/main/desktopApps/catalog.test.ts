@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import { execProgram, findApp, isStartAppId, parseDesktopEntry } from './catalog'
+import { macKey, windowsKeys, xdotoolKey } from './drivers'
+
+describe('installed apps', () => {
+  it('reads the program a desktop entry really runs', () => {
+    expect(execProgram('libreoffice --writer %U')).toBe('libreoffice')
+    expect(execProgram('env GTK_THEME=Adwaita BAMF_DESKTOP_FILE_HINT=x /usr/bin/gedit %F')).toBe('/usr/bin/gedit')
+    expect(execProgram('/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=gnome-calculator org.gnome.Calculator')).toBe('org.gnome.Calculator')
+    expect(execProgram('sh -c "konsole -e top"')).toBe('sh')
+    expect(execProgram('"/opt/My App/app" --flag')).toBe('/opt/My App/app')
+  })
+
+  it('takes apps, and counts one that runs in a terminal as a terminal', () => {
+    const entry = parseDesktopEntry('/x/htop.desktop', '[Desktop Entry]\nType=Application\nName=Htop\nName[de]=Htop\nExec=htop\nTerminal=true\n')
+    expect(entry?.program).toBe('terminal')
+    expect(parseDesktopEntry('/x/a.desktop', '[Desktop Entry]\nType=Application\nName=Hidden\nExec=a\nNoDisplay=true\n')).toBeNull()
+    expect(parseDesktopEntry('/x/l.desktop', '[Desktop Entry]\nType=Link\nName=Link\nURL=https://x\n')).toBeNull()
+    expect(parseDesktopEntry('/x/w.desktop', '[Desktop Entry]\nType=Application\nName=LibreOffice Writer\nExec=libreoffice --writer %U\nStartupWMClass=libreoffice-writer\n[Desktop Action new]\nName=New\nExec=bash\n')).toEqual({ id: '/x/w.desktop', name: 'LibreOffice Writer', program: 'libreoffice', wmClass: 'libreoffice-writer' })
+  })
+
+  it('finds the app meant by a name', () => {
+    const apps = [{ id: '/a/libreoffice-writer.desktop', name: 'LibreOffice Writer', program: 'libreoffice' }, { id: '/a/libreoffice-calc.desktop', name: 'LibreOffice Calc', program: 'libreoffice' }, { id: '/a/gnome-calculator.desktop', name: 'Calculator', program: 'gnome-calculator' }]
+    expect(findApp(apps, 'LibreOffice Calc')?.name).toBe('LibreOffice Calc')
+    expect(findApp(apps, 'calc')?.name).toBe('Calculator')
+    expect(findApp(apps, 'writer')?.name).toBe('LibreOffice Writer')
+    expect(findApp(apps, 'nothing like it')).toBeNull()
+  })
+
+  it('opens Windows Start menu apps only by an id that is plainly one', () => {
+    expect(isStartAppId('Microsoft.WindowsCalculator_8wekyb3d8bbwe!App')).toBe(true)
+    expect(isStartAppId('{6D809377-6AF0-444B-8957-A3773F02200E}\\LibreOffice\\program\\swriter.exe')).toBe(true)
+    expect(isStartAppId('x" & calc')).toBe(false)
+  })
+})
+
+describe('keys for each system', () => {
+  it('names them as each one does', () => {
+    expect(xdotoolKey('ctrl+shift+z')).toBe('ctrl+shift+z')
+    expect(xdotoolKey('enter')).toBe('Return')
+    expect(xdotoolKey('pagedown')).toBe('Next')
+    expect(windowsKeys('ctrl+s')).toEqual([0x11, 0x53])
+    expect(macKey('ctrl+s')).toEqual({ code: 1, flags: 1 << 20 })
+    expect(macKey('shift+tab')).toEqual({ code: 48, flags: 1 << 17 })
+  })
+})

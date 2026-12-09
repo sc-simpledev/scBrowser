@@ -43,7 +43,7 @@ import { availableSources, readSource } from './import/browsers'
 import { isPrivate } from './private'
 import type { PrivacyService } from './privacy/service'
 import type { PasswordEntry, ReportThemeId } from '@scbrowser/shared'
-import { isCustomPreset, MAX_CUSTOM_PRESETS, MAX_QUIZ_CARDS, REPORT_THEMES, schedule, type QuizProgress, type ReportPreset } from '@scbrowser/shared'
+import { APPS_CONTROLS, APPS_DISCLAIMER, appsUnsupported, isCustomPreset, MAX_CUSTOM_PRESETS, MAX_QUIZ_CARDS, REPORT_THEMES, schedule, type QuizProgress, type ReportPreset } from '@scbrowser/shared'
 import type { KeyValueRepo } from './storage/kv'
 import { isReportSave, saveReport } from './reportExport'
 import { isFileSave, isPreviewRequest, saveFile, storePreview } from './filePreview'
@@ -238,6 +238,21 @@ export function registerInternalIpc(services: InternalServices): () => void {
       if (previous.imageVersion > 0 && settings.get().newTab.imageVersion === 0) void removeBackground()
     },
     'settings:changed-at': () => settings.changedAt(),
+    'apps:enable': async () => {
+      const { response } = await dialog.showMessageBox(window as Electron.BrowserWindow, {
+        type: 'warning',
+        buttons: ['Let it use apps', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+        message: 'Let the assistant use apps on this computer?',
+        detail: `When you ask, it can open an app and click and type in it. ${APPS_CONTROLS}\n\n${APPS_DISCLAIMER}`
+      })
+      if (response !== 0) return false
+      settings.allowApps()
+      return true
+    },
+    'apps:support': () => appsUnsupported(process.platform, process.env),
     'settings:pick-download-dir': async () => {
       const result = await dialog.showOpenDialog(window as Electron.BrowserWindow, { properties: ['openDirectory', 'createDirectory'] })
       return result.canceled ? null : (result.filePaths[0] ?? null)

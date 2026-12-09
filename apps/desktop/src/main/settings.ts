@@ -34,6 +34,18 @@ export class SettingsStore {
 
   set(patch: unknown): void {
     const clean = sanitizeSettings(patch)
+    // Apps are turned on only by allowApps, after the person's yes in a dialog of the main
+    // process: never by a page, a settings file or sync. Turning them off works from anywhere.
+    if (clean.appControl === true) delete clean.appControl
+    this.apply(clean)
+  }
+
+  /** Turns on the assistant's use of apps. Only for after the person has said yes to the warning. */
+  allowApps(): void {
+    this.apply({ appControl: true })
+  }
+
+  private apply(clean: Partial<Settings>): void {
     const now = Date.now()
     const changed = Object.keys(clean).filter((key) => JSON.stringify(clean[key as keyof Settings]) !== JSON.stringify(this.settings[key as keyof Settings]))
     this.settings = { ...this.settings, ...clean }

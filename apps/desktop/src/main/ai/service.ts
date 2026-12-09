@@ -1,7 +1,7 @@
 import { session, type WebContents } from 'electron'
 import { Agent } from './agent'
 import { AiError, ASK_TOOL, ASK_TOOL_PROMPT, type ChatEffort, type ChatMessage, createProvider, type ToolOutput, historyQueryPrompt, MAX_PAGE_CHARS, parseHistoryQuery, REPORT_TOOL, REPORT_TOOL_PROMPT, SYSTEM_PROMPT, trimPage, withContext, WORKSPACE_PROMPT, type FetchLike, type HistoryQuery, type PageContext, type Provider, type ToolUse } from '@scbrowser/ai'
-import { chatPermission, ruleCovers, CHAT_COMPACT_PROMPT, estimateCost, REMEMBER_INSTRUCTIONS, localDay, memoryPrompt, replyStylePrompt, effectiveUrl, QUESTION_FENCE, QUESTION_INSTRUCTIONS, MAX_MENTIONED_TABS, type AssistantEvent, type AssistantMessage, type AssistantRequest, type CoderCloudModel, type CoderModelChoice, type CoderStatus, type CoderStyle, type ModelRef, type ReplyStyle } from '@scbrowser/shared'
+import { chatPermission, visionGuess, ruleCovers, CHAT_COMPACT_PROMPT, estimateCost, REMEMBER_INSTRUCTIONS, localDay, memoryPrompt, replyStylePrompt, effectiveUrl, QUESTION_FENCE, QUESTION_INSTRUCTIONS, MAX_MENTIONED_TABS, type AssistantEvent, type AssistantMessage, type AssistantRequest, type CoderCloudModel, type CoderModelChoice, type CoderStatus, type CoderStyle, type ModelRef, type ReplyStyle } from '@scbrowser/shared'
 import { extractContext, UnreadablePdfError } from './pageText'
 import { readResult, webContext } from './webSearch'
 import { Coder, git, type CoderBrowserHost, type CoderGithubHost, type CoderMcpHost } from './coder'
@@ -9,7 +9,7 @@ import { parsePdf } from './pdfText'
 import { devContainerAvailable, sandboxAvailable, type SandboxMode } from './coderTools'
 import type { CoderTrust } from './coderTrust'
 import { reportCallText } from './reportCall'
-import { chatToolsPrompt, ChatTools, LAST_ROUND_NOTE, MAX_CHAT_TOOL_ROUNDS, ROUND_LIMIT_NOTE, type ChatBrowserHost, type ChatToolContext } from './chatTools'
+import { chatToolsPrompt, ChatTools, LAST_ROUND_NOTE, MAX_CHAT_TOOL_ROUNDS, ROUND_LIMIT_NOTE, type ChatBrowserHost, type ChatToolContext, type ChatToolHost } from './chatTools'
 import { CoderLsp } from './coderLsp'
 import { CoderCheckpoints, CoderSnapshots } from './coderStorage'
 import { join } from 'node:path'
@@ -93,6 +93,7 @@ export class AiService {
           readUrl,
           screenshot: (tabId) => this.screenshot(tabId),
           isSiteOff: (url) => this.siteOff(url),
+          ...(coderHome.apps ? { apps: coderHome.apps } : {}),
           ...(coderHome.history ? { history: coderHome.history, historyAllowed: coderHome.historyAllowed } : {}),
           ...(browser ? { browser, actOnPage: (tabId: number, task: string, context: ChatToolContext) => this.actOnPage(browser, tabId, task, context) } : {}),
           // The rules Terra Code keeps for the folder the chat's MCP servers come from.
@@ -409,7 +410,7 @@ export class AiService {
       // The hosted server takes tools only once its Worker with tool support is deployed.
       const hosted = !!this.store.provider(chat.providerId)?.hosted
       const sharedTab = request.includePage && request.tabId !== null && this.contentsFor(request.tabId) && !this.siteOff(this.contentsFor(request.tabId)!.getURL()) ? request.tabId : null
-      const extra = this.chatTools && (!hosted || HOSTED_NATIVE_TOOLS) ? await this.chatTools.specs(sharedTab) : { specs: [], mcp: [], browser: false }
+      const extra = this.chatTools && (!hosted || HOSTED_NATIVE_TOOLS) ? await this.chatTools.specs(sharedTab, hosted ? null : visionGuess(chat.model)) : { specs: [], mcp: [], browser: false, apps: false }
       // Anything missing or unknown is the safest mode, whoever sent it.
       const permission = chatPermission(request.permission)
       const allowed = new Set<string>()
@@ -438,7 +439,7 @@ export class AiService {
           try {
             const stream = provider.chat({
               model: chat.model,
-              system: withTool ? `${system}\n\n${REPORT_TOOL_PROMPT}\n\n${ASK_TOOL_PROMPT}${tools.length > 2 ? `\n\n${chatToolsPrompt(permission, extra.browser)}` : ''}` : `${system}\n\n${QUESTION_INSTRUCTIONS}`,
+              system: withTool ? `${system}\n\n${REPORT_TOOL_PROMPT}\n\n${ASK_TOOL_PROMPT}${tools.length > 2 ? `\n\n${chatToolsPrompt(permission, extra.browser, extra.apps)}` : ''}` : `${system}\n\n${QUESTION_INSTRUCTIONS}`,
               messages: convo,
               maxTokens: MAX_OUTPUT_TOKENS,
               signal: controller.signal,
@@ -497,7 +498,7 @@ export class AiService {
         }
         if (work.length === 0) break
         convo.push({ role: 'assistant', content: said, toolUses: uses, ...(blocks ? { blocks } : {}) })
-        const ran = await this.chatTools.runAll(work, extra.mcp, { streamId, tabId: sharedTab, emit, signal: controller.signal, permission, chatTabId: chatTab }, allowed)
+        const ran = await this.chatTools.runAll(work, extra.mcp, { streamId, tabId: sharedTab, emit, signal: controller.signal, permission, chatTabId: chatTab, stop: () => controller.abort() }, allowed)
         if (controller.signal.aborted) break
         const results: ToolOutput[] = uses.map((use) => (use.name === REPORT_TOOL.name || use.name === ASK_TOOL.name ? { id: use.id, tool: use.name, output: 'Shown to the person.' } : ran.shift()!))
         convo.push({ role: 'user', content: round === MAX_CHAT_TOOL_ROUNDS - 1 ? LAST_ROUND_NOTE : '', toolResults: results })
@@ -509,6 +510,7 @@ export class AiService {
       else emit({ streamId, type: 'error', ...errorDetails(error) })
     } finally {
       this.running.delete(streamId)
+      this.chatTools?.endReply(streamId)
     }
   }
 
@@ -580,4 +582,6 @@ export interface CoderHome {
   historyAllowed?: () => boolean
   /** The window's tabs, bookmarks and reading list, for the chat's browser tools. */
   chatBrowser?: ChatBrowserHost
+  /** Desktop apps for the chat, when the person turns them on. */
+  apps?: ChatToolHost['apps']
 }

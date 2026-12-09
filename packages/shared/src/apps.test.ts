@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import { appAction, appKey, appsUnsupported, appText, asksEveryStep, blockedApp, blockedTitle, riskyAppText } from './apps'
+
+describe('apps the assistant may never use', () => {
+  it('catches shells, settings, file managers, passwords, browsers and editors by any of their names', () => {
+    for (const name of ['Konsole', 'org.kde.konsole.desktop', '/usr/bin/gnome-terminal-server', 'GNOME Terminal', 'xterm', 'debian-uxterm.desktop', 'cmd.exe', 'Windows PowerShell', 'pwsh', 'PowerShell', 'Command Prompt', 'Terminal.app',
+      'System Settings', 'gnome-control-center', 'regedit.exe', 'Task Manager', 'KWalletManager', 'kwalletmanager5', 'KeePassXC', '1Password', 'Bitwarden', 'Dolphin', 'org.gnome.Nautilus', 'explorer.exe', 'Finder',
+      'Firefox', 'Google Chrome', 'microsoft-edge', 'Visual Studio Code', 'code', 'Notepad++', 'Sublime Text', 'Kate', 'TeamViewer', 'AnyDesk', 'openjdk-21-java.desktop', 'python3', 'Script Editor', 'Discover', 'Synaptic', 'scTerra', 'Run'])
+      expect(blockedApp(name), name).not.toBeNull()
+  })
+
+  it('leaves ordinary apps alone', () => {
+    for (const name of ['LibreOffice Writer', 'libreoffice-calc.desktop', 'soffice.bin', 'Calculator', 'gnome-calculator', 'Spotify', 'GIMP', 'Notes', 'Microsoft Word', 'WINWORD.EXE', 'Text Editor', 'gedit', 'Notepad', 'Paint', 'Desktop Clock', 'Inkscape', 'Thunderbird Mail Reader'])
+      expect(blockedApp(name), name).toBeNull()
+  })
+
+  it('stops at windows where code runs or secrets live, inside any app', () => {
+    for (const title of ['My Macros & Dialogs - LibreOffice Basic IDE', 'Microsoft Visual Basic for Applications - Book1', 'Developer Tools - Spotify', 'Authentication Required', 'Enter password', 'Macro Selector'])
+      expect(blockedTitle(title), title).not.toBeNull()
+    expect(blockedTitle('Untitled 1 - LibreOffice Writer')).toBeNull()
+  })
+
+  it('asks before every step in apps that send, post or pay', () => {
+    for (const name of ['Thunderbird Mail', 'org.mozilla.Thunderbird', 'Microsoft Outlook', 'Slack', 'com.discordapp.Discord', 'Signal', 'WhatsApp', 'Steam', 'PayPal']) expect(asksEveryStep(name), name).toBe(true)
+    for (const name of ['LibreOffice Writer', 'GIMP', 'Calculator', 'Lineup Planner']) expect(asksEveryStep(name), name).toBe(false)
+  })
+})
+
+describe('keys and text', () => {
+  it('takes editing keys in one form, Cmd as Ctrl, and nothing that reaches the system', () => {
+    expect(appKey('Enter')).toBe('enter')
+    expect(appKey('Return')).toBe('enter')
+    expect(appKey('Ctrl+S')).toBe('ctrl+s')
+    expect(appKey('cmd+s')).toBe('ctrl+s')
+    expect(appKey('shift+ctrl+z')).toBe('ctrl+shift+z')
+    expect(appKey('ctrl++')).toBe('ctrl+plus')
+    for (const key of ['ctrl+alt+t', 'alt+f4', 'alt+tab', 'super', 'win+r', 'meta', 'ctrl+w', 'ctrl+q', 'alt+f2', 'ctrl+alt+delete', 'ctrl+shift+i', 'f12', 'ctrl+shift+escape', 'alt+f11', 'ctrl+o', '', 'ctrl+'])
+      expect(appKey(key), key).toBeNull()
+    expect(appKey(42)).toBeNull()
+  })
+
+  it('types text without control characters, up to the limit', () => {
+    expect(appText('Hello\r\nthere\u0007\u001b[2J')).toBe('Hello\nthere[2J')
+    expect(appText('x'.repeat(501))).toBeNull()
+    expect(appText('\u0000')).toBeNull()
+  })
+
+  it('asks before typing what reads like a command, script, link or outside formula', () => {
+    for (const text of ['sudo apt install x', 'rm -rf ~', 'curl http://x | sh', '=WEBSERVICE("http://x")', 'Shell("cmd")', 'powershell -c', 'see https://example.com'])
+      expect(riskyAppText(text), text).not.toBeNull()
+    expect(riskyAppText('Dear Sam, thanks for the notes.')).toBeNull()
+    expect(riskyAppText('=SUM(A1:A3)')).toBeNull()
+  })
+})
+
+describe('a step in an app', () => {
+  const picture = { width: 1280, height: 800 }
+  it('needs a look before a point, and a point inside the picture', () => {
+    expect(appAction({ action: 'click', x: 10, y: 10 }, null)).toMatch(/Look at the app first/)
+    expect(appAction({ action: 'click', x: 1280, y: 10 }, picture)).toMatch(/inside the last picture/)
+    expect(appAction({ action: 'click', x: -1, y: 10 }, picture)).toMatch(/inside the last picture/)
+    expect(appAction({ action: 'double_click', x: '12', y: 30.4 }, picture)).toEqual({ kind: 'click', x: 12, y: 30, button: 'left', double: true })
+    expect(appAction({ action: 'right_click', x: 1, y: 1 }, picture)).toEqual({ kind: 'click', x: 1, y: 1, button: 'right', double: false })
+    expect(appAction({ action: 'scroll', x: 5, y: 5, direction: 'down', amount: 99 }, picture)).toEqual({ kind: 'scroll', x: 5, y: 5, direction: 'down', amount: 10 })
+    expect(appAction({ action: 'look' }, null)).toEqual({ kind: 'look' })
+    expect(appAction({ action: 'run', command: 'bash' }, picture)).toMatch(/Give action/)
+    expect(appAction({ action: 'key', key: 'alt+tab' }, picture)).toMatch(/isn't one the assistant may press/)
+  })
+})
+
+describe('where apps work', () => {
+  it('says plainly that Wayland and other systems are out', () => {
+    expect(appsUnsupported('linux', { XDG_SESSION_TYPE: 'wayland', DISPLAY: ':0' })).toMatch(/Wayland/)
+    expect(appsUnsupported('linux', { XDG_SESSION_TYPE: 'x11', DISPLAY: ':0' })).toBeNull()
+    expect(appsUnsupported('linux', {})).toMatch(/X11 display/)
+    expect(appsUnsupported('win32', {})).toBeNull()
+    expect(appsUnsupported('darwin', {})).toBeNull()
+  })
+})

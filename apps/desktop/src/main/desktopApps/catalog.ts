@@ -1,0 +1,143 @@
+import { readdir, readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { basename, join } from 'node:path'
+
+/** An app installed on this computer, as the assistant can ask for it. */
+export interface AppEntry {
+  /** Its desktop file, Start menu id or bundle path: what opens it. */
+  id: string
+  name: string
+  /** The program it runs, for the check against apps the assistant may never use. */
+  program: string
+  /** The window class it says its windows have (Linux), to find a window it opened in one already running. */
+  wmClass?: string
+}
+
+/** Splits an Exec line into words, keeping quoted parts whole, as the desktop entry spec does. */
+export function execWords(exec: string): string[] {
+  const words: string[] = []
+  let word = ''
+  let quoted = false
+  let any = false
+  for (let index = 0; index < exec.length; index++) {
+    const char = exec[index]!
+    if (char === '\\' && quoted && index + 1 < exec.length) {
+      word += exec[++index]
+      continue
+    }
+    if (char === '"') {
+      quoted = !quoted
+      any = true
+      continue
+    }
+    if (/\s/.test(char) && !quoted) {
+      if (word || any) words.push(word)
+      word = ''
+      any = false
+      continue
+    }
+    word += char
+  }
+  if (word || any) words.push(word)
+  return words
+}
+
+/**
+ * The program an Exec line really runs: past `env` and its settings, and for a Flatpak or Snap,
+ * the app's own id. A shell given a line to run counts as the shell, which is never allowed.
+ */
+export function execProgram(exec: string): string {
+  const words = execWords(exec).filter((word) => !/^%[a-zA-Z]$/.test(word))
+  let at = 0
+  if (basename(words[0] ?? '') === 'env') {
+    at = 1
+    while (at < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[at]!) || words[at]!.startsWith('-'))) at++
+  }
+  const program = words[at] ?? ''
+  const name = basename(program)
+  if (name === 'flatpak' && words[at + 1] === 'run') return words.slice(at + 2).find((word) => !word.startsWith('-')) ?? program
+  if (name === 'snap' && words[at + 1] === 'run') return words[at + 2] ?? program
+  return program
+}
+
+/** The `[Desktop Entry]` group of a desktop file, as an app, or null for one that isn't an app to show. */
+export function parseDesktopEntry(id: string, text: string): AppEntry | null {
+  const fields: Record<string, string> = {}
+  let inEntry = false
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (line.startsWith('[')) {
+      inEntry = line === '[Desktop Entry]'
+      continue
+    }
+    if (!inEntry || line.startsWith('#')) continue
+    const eq = line.indexOf('=')
+    if (eq <= 0) continue
+    const key = line.slice(0, eq).trim()
+    // The plain name, not a translation, so the assistant and the person mean the same app.
+    if (!(key in fields)) fields[key] = line.slice(eq + 1).trim()
+  }
+  if (fields.Type !== 'Application' || !fields.Name || !fields.Exec) return null
+  if (fields.NoDisplay === 'true' || fields.Hidden === 'true') return null
+  // Apps that run in a terminal bring a terminal with them.
+  const program = fields.Terminal === 'true' ? 'terminal' : execProgram(fields.Exec)
+  return { id, name: fields.Name.slice(0, 120), program, ...(fields.StartupWMClass ? { wmClass: fields.StartupWMClass } : {}) }
+}
+
+const LINUX_DIRS = () => {
+  const data = (process.env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':').filter(Boolean)
+  const home = process.env.XDG_DATA_HOME || join(homedir(), '.local/share')
+  return [...new Set([join(home, 'applications'), ...data.map((dir) => join(dir, 'applications')), '/var/lib/flatpak/exports/share/applications', join(homedir(), '.local/share/flatpak/exports/share/applications'), '/var/lib/snapd/desktop/applications'])]
+}
+
+async function linuxApps(): Promise<AppEntry[]> {
+  const found = new Map<string, AppEntry>()
+  for (const dir of LINUX_DIRS()) {
+    const names = await readdir(dir).catch(() => [] as string[])
+    for (const name of names) {
+      // The first one found for an id wins, as the spec says: the person's own come first.
+      if (!name.endsWith('.desktop') || found.has(name)) continue
+      const text = await readFile(join(dir, name), 'utf8').catch(() => null)
+      const entry = text && parseDesktopEntry(join(dir, name), text)
+      if (entry) found.set(name, entry)
+    }
+  }
+  return [...found.values()]
+}
+
+async function macApps(): Promise<AppEntry[]> {
+  const dirs = ['/Applications', '/Applications/Utilities', '/System/Applications', '/System/Applications/Utilities', join(homedir(), 'Applications')]
+  const found: AppEntry[] = []
+  for (const dir of dirs) {
+    for (const name of await readdir(dir).catch(() => [] as string[])) {
+      if (name.endsWith('.app')) found.push({ id: join(dir, name), name: name.slice(0, -4), program: join(dir, name) })
+    }
+  }
+  return found
+}
+
+/** A Start menu app id as Get-StartApps gives it: a path, a known folder and path, or a packaged app's id. */
+export const isStartAppId = (id: string) => id.length <= 400 && /^[\w .\-{}\\!:()&',+~[\]]+$/.test(id)
+
+/** Lists apps installed here. `startApps` gives Windows' Start menu apps, from PowerShell. */
+export async function listApps(platform: NodeJS.Platform, startApps?: () => Promise<{ name: string; id: string }[]>): Promise<AppEntry[]> {
+  if (platform === 'linux') return linuxApps()
+  if (platform === 'darwin') return macApps()
+  if (platform === 'win32' && startApps) return (await startApps()).filter((app) => isStartAppId(app.id)).map((app) => ({ id: app.id, name: app.name.slice(0, 120), program: app.id }))
+  return []
+}
+
+const simple = (text: string) => text.toLowerCase().replace(/[^a-z0-9+]+/g, ' ').trim()
+
+/** The app the model means by a name: the same name, then one starting with it, then one containing it. */
+export function findApp(apps: AppEntry[], wanted: string): AppEntry | null {
+  const name = simple(wanted)
+  if (!name) return null
+  return (
+    apps.find((app) => simple(app.name) === name) ??
+    apps.find((app) => simple(app.name).startsWith(name)) ??
+    apps.find((app) => simple(app.name).includes(name)) ??
+    apps.find((app) => simple(basename(app.id).replace(/\.(desktop|app)$/, '')) === name) ??
+    null
+  )
+}

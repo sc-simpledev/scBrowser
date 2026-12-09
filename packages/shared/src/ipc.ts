@@ -522,6 +522,10 @@ export interface InternalCommands {
   /** When each setting was last changed, by key, for Changed lately. */
   'settings:changed-at': () => Record<string, number>
   'settings:pick-download-dir': () => string | null
+  /** Asks, with the warning, before letting the assistant use apps. True if the person said yes. */
+  'apps:enable': () => boolean
+  /** Why apps can't be used on this computer, or null. */
+  'apps:support': () => string | null
   /** Saves the settings to a file the person picks. False if they cancel. */
   'settings:export': () => boolean
   /** Reads settings from a file the person picks, and applies them. Returns how many, or null if they cancel. */
@@ -1055,6 +1059,8 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'settings:set',
   'settings:changed-at',
   'settings:pick-download-dir',
+  'apps:enable',
+  'apps:support',
   'settings:export',
   'settings:import',
   'history:list',
