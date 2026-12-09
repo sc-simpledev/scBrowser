@@ -185,6 +185,8 @@ test('a commit that would include a key stops and offers to go ahead anyway', as
   const panel = await showPanel(page)
   await panel.getByRole('button', { name: 'Commit' }).click()
   const commit = page.getByRole('region', { name: 'Commit' })
+  // The suggested message arrives first, or typing into the box as it lands doubles it.
+  await expect(commit.getByRole('textbox', { name: 'Commit message' })).toHaveAttribute('placeholder', 'What changed, and why')
   await commit.getByRole('textbox', { name: 'Commit message' }).fill('Add config')
   await commit.getByRole('button', { name: 'Commit', exact: true }).click()
   await expect(commit).toContainText('Possible secret in what would be committed: config.ts:1 (an AI provider key)')
@@ -204,6 +206,8 @@ test('in a narrow window the floating session panel steps aside for the commit i
   await panel.getByRole('button', { name: 'Commit' }).click()
   await expect(panel).toHaveCount(0)
   const commit = page.getByRole('region', { name: 'Commit' })
+  // The suggested message arrives first, or typing into the box as it lands doubles it.
+  await expect(commit.getByRole('textbox', { name: 'Commit message' })).toHaveAttribute('placeholder', 'What changed, and why')
   await commit.getByRole('textbox', { name: 'Commit message' }).fill('Add notes')
   await commit.getByRole('button', { name: 'Commit', exact: true }).click()
   // A real git commit, which a busy CI runner can take a few seconds over.
