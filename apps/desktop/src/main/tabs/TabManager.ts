@@ -25,7 +25,7 @@ import {
   type TabSearchRow,
   type TabState,
   type TabsSnapshot,
-  type Workspace, PDF_PAGE_URL, MAX_TREE_DEPTH, MAX_BLOCKED_POPUPS, POPUP_GRACE_MS } from '@scbrowser/shared'
+  type Workspace, PDF_PAGE_URL, MAX_BLOCKED_POPUPS, POPUP_GRACE_MS } from '@scbrowser/shared'
 import { guardPreviewFrames, isPreviewUrl } from '../filePreview'
 import { tabIcon } from '../siteIcons'
 import { runMedia, setMediaSpeed } from '../media'
@@ -43,16 +43,17 @@ export interface SavedTab {
   lastActiveAt?: number
   pinned?: boolean
   muted?: boolean
-  /** Where in the saved list the tab that opened this one is, for the tab tree. */
-  parent?: number
-  /** Its branch is folded in the tab tree. */
-  collapsed?: boolean
 }
 
 interface Tab {
   state: TabState
   /** The tab whose page opened this one as a popup. */
   openerId?: TabId
+  /**
+   * The tab a link opened this one from, only to place the next link from it after this one, as
+   * Chrome does. Never shown, saved or nested: tabs are a flat list.
+   */
+  openedFrom?: TabId
   /** The side bar with developer tools in it, while they're open. */
   devTools?: WebContentsView
   /** Null while asleep: the page is unloaded and only `saved` remains. */
@@ -365,7 +366,7 @@ export class TabManager {
 
   create(
     url: string = NEW_TAB_URL,
-    { activate = true, afterId, container = null, parentId = null }: { activate?: boolean; afterId?: TabId; container?: string | null; parentId?: TabId | null } = {}
+    { activate = true, afterId, container = null, openedFrom }: { activate?: boolean; afterId?: TabId; container?: string | null; openedFrom?: TabId } = {}
   ): TabId {
     if (this.options.otherWindow && this.order.length > 0) {
       this.options.otherWindow(url, container)
@@ -378,7 +379,7 @@ export class TabManager {
     const routed = activate ? this.routedWorkspace(url) : null
     tab.state.container = container
     tab.state.workspace = routed ?? this.workspaceId
-    tab.state.parentId = routed ? null : parentId
+    if (!routed && openedFrom !== undefined) tab.openedFrom = openedFrom
     this.wake(tab)
     if (routed) this.switchWorkspace(routed)
     if (activate || this.activeId === null) this.activate(tab.state.id)
@@ -398,10 +399,6 @@ export class TabManager {
     if (splitRatio) this.splitRatio = clampSplitRatio(splitRatio)
     const known = (id: string | undefined) => this.workspaces.some((w) => w.id === id)
     const ids = saved.map((tab) => this.addTab(tab.url, { ...tab, workspace: known(tab.workspace) ? tab.workspace : DEFAULT_WORKSPACE.id }).state.id)
-    saved.forEach((tab, index) => {
-      const parent = Number.isInteger(tab.parent) ? ids[tab.parent!] : undefined
-      if (parent !== undefined && parent !== ids[index]) this.tabs.get(ids[index]!)!.state.parentId = parent
-    })
     const active = ids[activeIndex] ?? ids[0]
     if (active === undefined) return
     this.activate(active)
@@ -448,8 +445,7 @@ export class TabManager {
     this.tabs.delete(id)
     this.previews.delete(id)
     this.blockedHosts.delete(id)
-    // Its branches move up to where it hung, so the tree keeps its shape.
-    for (const other of this.tabs.values()) if (other.state.parentId === id) other.state.parentId = tab.state.parentId ?? null
+    for (const other of this.tabs.values()) if (other.openedFrom === id) other.openedFrom = undefined
     if (remember && !isNewTabUrl(tab.state.url)) {
       this.closed = [this.toSaved(tab), ...this.closed].slice(0, CLOSED_TABS_LIMIT)
       this.rememberedTotal++
@@ -664,7 +660,7 @@ export class TabManager {
     for (const id of moving) {
       const tab = this.tabs.get(id)!
       tab.state.workspace = workspaceId
-      tab.state.parentId = null
+      tab.openedFrom = undefined
       if (this.split?.includes(id)) this.endSplit()
     }
     if (leaving) {
@@ -782,7 +778,7 @@ export class TabManager {
     const [saved] = this.closed.splice(index, 1)
     if (!saved) return
     // A tab comes back unfolded, as the branch it folded didn't come with it.
-    const tab = this.addTab(saved.url, { ...saved, workspace: this.workspaceId, collapsed: undefined }, this.activeId ?? undefined)
+    const tab = this.addTab(saved.url, { ...saved, workspace: this.workspaceId }, this.activeId ?? undefined)
     this.activate(tab.state.id)
   }
 
@@ -812,7 +808,7 @@ export class TabManager {
     for (const one of saved) {
       // A tab from a group still open goes back in with the others, so the group stays in one piece.
       const mates = one.group ? this.visible.filter((id) => this.tabs.get(id)?.state.group === one.group) : []
-      after = this.addTab(one.url, { ...one, workspace: this.workspaceId, collapsed: undefined }, mates.at(-1) ?? after).state.id
+      after = this.addTab(one.url, { ...one, workspace: this.workspaceId }, mates.at(-1) ?? after).state.id
     }
     if (saved.length > 0) this.emitChange()
   }
@@ -825,48 +821,6 @@ export class TabManager {
   /** The newest closed tabs, for the Recently closed menu. */
   recentlyClosed(limit = 10): { title: string; url: string }[] {
     return this.closed.slice(0, limit).map(({ title, url }) => ({ title, url }))
-  }
-
-  /**
-   * Folds or unfolds the branch under a tab in the tab tree. Folding away the open tab
-   * moves to the folded one, so the page in view is never hidden in the list.
-   */
-  toggleCollapsed(id: TabId): void {
-    const tab = this.tabs.get(id)
-    if (!tab) return
-    const branch = this.branch(id)
-    if (!tab.state.collapsed && branch.length === 0) return
-    tab.state.collapsed = !tab.state.collapsed || undefined
-    if (tab.state.collapsed && this.activeId !== null && branch.includes(this.activeId)) this.activate(id)
-    else this.emitChange()
-  }
-
-  /** The tabs hanging under this one, however deep. */
-  private branch(id: TabId): TabId[] {
-    const shown = this.visible
-    const depths = this.depths(shown)
-    const start = shown.indexOf(id)
-    if (start === -1) return []
-    const found: TabId[] = []
-    for (let index = start + 1; index < shown.length && depths.get(shown[index]!)! > depths.get(id)!; index++) found.push(shown[index]!)
-    return found
-  }
-
-  /** Unfolds whatever branches hide this tab, so a tab picked from anywhere shows in the list. */
-  private unfoldTo(id: TabId): void {
-    const shown = this.visible
-    const depths = this.depths(shown)
-    let index = shown.indexOf(id)
-    let depth = depths.get(id) ?? 0
-    for (index--; index >= 0 && depth > 0; index--) {
-      const other = shown[index]!
-      const otherDepth = depths.get(other)!
-      if (otherDepth < depth) {
-        const state = this.tabs.get(other)!.state
-        if (state.collapsed) state.collapsed = undefined
-        depth = otherDepth
-      }
-    }
   }
 
   /** `index` counts the tabs in view, which may have others in between them. */
@@ -935,7 +889,6 @@ export class TabManager {
       }
     }
     this.activeId = id
-    this.unfoldTo(id)
     // Back on a page whose video was floated: it comes back into the page.
     if (next.view && this.options.autoPictureInPicture?.()) void runMedia(next.view.webContents, 'leavePip')
     this.wake(next)
@@ -1512,42 +1465,20 @@ export class TabManager {
     return null
   }
 
-  /** The last tab of the branch hanging from this one, which is where its next link opens. */
-  private lastInBranch(id: TabId): TabId {
+  /**
+   * Where a link from this tab opens: after it, and after the tabs its links already opened that
+   * still sit right behind it, so several links open in the order they were clicked.
+   */
+  private afterOpened(id: TabId): TabId {
     const shown = this.visible
-    const depths = this.depths(shown)
-    const start = shown.indexOf(id)
     let last = id
-    for (let index = start + 1; index < shown.length && depths.get(shown[index]!)! > depths.get(id)!; index++) last = shown[index]!
+    for (let index = shown.indexOf(id) + 1; index > 0 && index < shown.length && this.tabs.get(shown[index]!)?.openedFrom === id; index++) last = shown[index]!
     return last
   }
 
-  /**
-   * How far in each tab sits under the tab that opened it. A tab only counts as a branch while it's
-   * still below its parent with nothing but the parent's other branches between them, so dragging
-   * one away, pinning it or putting it in another group sets it back at the top level.
-   */
-  private depths(shown: TabId[]): Map<TabId, number> {
-    const depths = new Map<TabId, number>()
-    shown.forEach((id, index) => {
-      const { parentId, pinned, group } = this.tabs.get(id)!.state
-      const parent = parentId == null ? undefined : this.tabs.get(parentId)
-      const at = parentId == null ? -1 : shown.indexOf(parentId)
-      let depth = 0
-      if (parent && at !== -1 && at < index && !pinned && !parent.state.pinned && parent.state.group === group) {
-        const base = depths.get(parentId!)!
-        if (shown.slice(at + 1, index).every((between) => depths.get(between)! > base)) depth = Math.min(MAX_TREE_DEPTH, base + 1)
-      }
-      depths.set(id, depth)
-    })
-    return depths
-  }
-
   snapshot(): TabsSnapshot {
-    const shown = this.visible
-    const depths = this.depths(shown)
     return {
-      tabs: shown.map((id) => ({ ...this.tabs.get(id)!.state, depth: depths.get(id) ?? 0 })),
+      tabs: this.visible.map((id) => ({ ...this.tabs.get(id)!.state })),
       activeId: this.activeId,
       splitIds: this.split ? [...this.split] : [],
       splitRatio: this.splitRatio,
@@ -1563,13 +1494,8 @@ export class TabManager {
     const kept = this.order.filter((id) => !isIntro(this.tabs.get(id)!.state.url))
     const left = this.split ? kept.indexOf(this.split[0]) : -1
     const right = this.split ? kept.indexOf(this.split[1]) : -1
-    const parentOf = (id: TabId) => {
-      const parent = this.tabs.get(id)!.state.parentId
-      const index = parent == null ? -1 : kept.indexOf(parent)
-      return index === -1 ? {} : { parent: index }
-    }
     return {
-      tabs: kept.map((id) => ({ ...this.toSaved(this.tabs.get(id)!), ...parentOf(id) })),
+      tabs: kept.map((id) => this.toSaved(this.tabs.get(id)!)),
       activeIndex: this.activeId === null ? 0 : Math.max(0, kept.indexOf(this.activeId)),
       split: left === -1 || right === -1 ? null : [left, right],
       splitRatio: this.splitRatio
@@ -1708,8 +1634,7 @@ export class TabManager {
         workspace: saved?.workspace ?? this.workspaceId,
         pinned: saved?.pinned ?? false,
         audible: false,
-        muted: saved?.muted ?? false,
-        collapsed: saved?.collapsed || undefined
+        muted: saved?.muted ?? false
       },
       view: null,
       saved,
@@ -1731,10 +1656,10 @@ export class TabManager {
 
   /** A window a page opened, shown as a tab beside it. Pages with `noopener` give us no window to adopt. */
   private adoptPopup(url: string, opener: TabState, options: BrowserWindowConstructorOptions): WebContents {
-    const tab = this.addTab(url, null, this.lastInBranch(opener.id))
+    const tab = this.addTab(url, null, this.afterOpened(opener.id))
     tab.state.container = opener.container
     tab.state.workspace = opener.workspace
-    tab.state.parentId = opener.id
+    tab.openedFrom = opener.id
     tab.openerId = opener.id
     const { webContents } = options as { webContents?: WebContents }
     this.wake(tab, webContents ? { webContents } : undefined)
@@ -1847,8 +1772,10 @@ export class TabManager {
   private toSaved(tab: Tab): SavedTab {
     // What was saved when it fell asleep has the page, but a tab can be pinned or moved in its sleep.
     if (tab.saved) {
-      const { container, group, workspace, pinned, muted, collapsed } = tab.state
-      return { ...tab.saved, container, group, workspace, pinned, muted, collapsed, lastActiveAt: tab.lastActiveAt }
+      const { container, group, workspace, pinned, muted } = tab.state
+      // Older versions saved where a tab hung in the tab tree; that goes with it.
+      const { parent: _parent, collapsed: _collapsed, ...kept } = tab.saved as SavedTab & { parent?: number; collapsed?: boolean }
+      return { ...kept, container, group, workspace, pinned, muted, lastActiveAt: tab.lastActiveAt }
     }
     const { url, title, faviconUrl } = tab.state
     const contents = tab.view?.webContents
@@ -1867,8 +1794,7 @@ export class TabManager {
       workspace: tab.state.workspace,
       lastActiveAt: tab.lastActiveAt,
       pinned: tab.state.pinned,
-      muted: tab.state.muted,
-      collapsed: tab.state.collapsed
+      muted: tab.state.muted
     }
   }
 
@@ -2066,7 +1992,7 @@ export class TabManager {
       // Addresses like these have no `origin` to compare, as far as `URL` is concerned.
       const sameExtension = /^chrome-extension:/i.test(url) && /^chrome-extension:/i.test(opener) && URL.canParse(url) && URL.canParse(opener) && new URL(url).host === new URL(opener).host
       const allowed = /^https?:/i.test(url) || (isInternal(url) && mayOpenInternal(opener)) || sameExtension
-      if (allowed) this.create(url, { activate: disposition !== 'background-tab', afterId: this.lastInBranch(state.id), container: state.container, parentId: state.id })
+      if (allowed) this.create(url, { activate: disposition !== 'background-tab', afterId: this.afterOpened(state.id), container: state.container, openedFrom: state.id })
       else if (appScheme(url)) this.options.onAppLink(contents, url, opener)
       return { action: 'deny' }
     })
@@ -2138,7 +2064,7 @@ export class TabManager {
   detach(id: TabId): SavedTab | null {
     const tab = this.tabs.get(id)
     if (!tab) return null
-    const saved = { ...this.toSaved(tab), group: null, workspace: undefined, parent: undefined }
+    const saved = { ...this.toSaved(tab), group: null, workspace: undefined }
     this.close(id, { remember: false })
     return saved
   }
@@ -2182,7 +2108,7 @@ export class TabManager {
     if (!tab || !/^https?:/i.test(url)) return
     tab.state.blockedPopups = tab.state.blockedPopups?.filter((other) => other !== url)
     if (tab.state.blockedPopups?.length === 0) tab.state.blockedPopups = undefined
-    this.create(url, { afterId: this.lastInBranch(id), container: tab.state.container, parentId: id })
+    this.create(url, { afterId: this.afterOpened(id), container: tab.state.container, openedFrom: id })
   }
 
   /** Forgets what the blocker stopped on a page, as when its site is allowed from now on. */

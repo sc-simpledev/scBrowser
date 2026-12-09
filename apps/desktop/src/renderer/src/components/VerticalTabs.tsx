@@ -1,7 +1,7 @@
 import { BrushCleaning, Copy, Layers, Minus, PanelLeftClose, PanelLeftOpen, Plus, Search, Square, X } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { cx, IconButton } from '@scbrowser/ui'
-import { sidebarBackground, treeFolds } from '@scbrowser/shared'
+import { sidebarBackground } from '@scbrowser/shared'
 import { ResizeHandle } from '../shared/ResizeHandle'
 import { useApp } from '../state/app'
 import { useTabs } from '../state/tabs'
@@ -118,8 +118,6 @@ export function VerticalTabs() {
   const showTimer = useApp((s) => s.settings.sidebarTimer)
   const folded = useApp((s) => s.settings.collapsedTabGroups)
   // The rail has no tree to fold, so everything shows there.
-  const tabTree = useApp((s) => s.settings.tabTree)
-  const folds = useMemo(() => (tabTree && !collapsed ? treeFolds(tabs) : null), [tabTree, collapsed, tabs])
   const autoHide = useApp((s) => s.settings.sidebarAutoHide)
   const color = useApp((s) => s.settings.sidebarColor)
   const peek = useAutoHide(autoHide)
@@ -198,8 +196,8 @@ export function VerticalTabs() {
                 // Out of a group again: a hairline says so, without a heading to read.
                 <div role="presentation" className="mx-2 my-1.5 shrink-0 border-t border-border" />
               ))}
-            {/* A folded group or branch still shows its open tab, so the page in view is never hidden. */}
-            {!(tab.group && folded.includes(tab.group) && tab.id !== activeId && !collapsed) && !(folds?.hidden.has(tab.id) && tab.id !== activeId) && <Tab
+            {/* A folded group still shows its open tab, so the page in view is never hidden. */}
+            {!(tab.group && folded.includes(tab.group) && tab.id !== activeId && !collapsed) && <Tab
               tab={tab}
               index={index}
               active={tab.id === activeId}
@@ -207,7 +205,6 @@ export function VerticalTabs() {
               layout={collapsed ? 'rail' : 'vertical'}
               draggingId={draggingId}
               onDragState={setDraggingId}
-              fold={folds?.parents.has(tab.id) ? { collapsed: !!tab.collapsed, count: folds.counts.get(tab.id) ?? 0 } : undefined}
               grouped={!!tab.group && !collapsed}
             />}
           </Fragment>

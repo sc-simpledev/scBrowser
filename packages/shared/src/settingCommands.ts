@@ -12,7 +12,6 @@ const SWITCHES: [keyof Settings, string][] = [
   ['linkPreview', 'link preview with Shift-click'],
   ['memorySaver', 'memory saver'],
   ['tabSleepButton', 'sleep button on tabs'],
-  ['tabTree', 'the tab tree in side tabs'],
   ['spellCheck', 'spell checking'],
   ['searchSuggestions', 'search suggestions'],
   ['addressAutofill', 'completing addresses as you type'],

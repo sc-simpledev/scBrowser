@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { buildSuggestions, completeDomain, scopeFromInput } from './omnibox'
 import { tooltipBox, tooltipSize } from './overlay'
-import { treeFolds, type TabState } from './tabs'
+import type { TabState } from './tabs'
 import { convertUnits } from './units'
 
-const tab = (id: number, depth = 0, extra: Partial<TabState> = {}): TabState => ({
+const tab = (id: number): TabState => ({
   id, url: `https://site${id}.test/`, title: `Site ${id}`, faviconUrl: null, isLoading: false, canGoBack: false, canGoForward: false,
-  isSleeping: false, zoomPercent: 100, blockedCount: 0, container: null, group: null, workspace: 'main', pinned: false, audible: false, muted: false,
-  depth, ...extra
+  isSleeping: false, zoomPercent: 100, blockedCount: 0, container: null, group: null, workspace: 'main', pinned: false, audible: false, muted: false
 })
 
 describe('unit conversions', () => {
@@ -61,20 +60,6 @@ describe('Ctrl+Enter', () => {
     expect(completeDomain('Example')).toBe('https://www.example.com/')
     expect(completeDomain('example.org')).toBeNull()
     expect(completeDomain('two words')).toBeNull()
-  })
-})
-
-describe('tab tree folds', () => {
-  it('hides a folded branch and counts it', () => {
-    const tabs = [tab(1), tab(2, 1, { collapsed: true }), tab(3, 2), tab(4, 2), tab(5, 1), tab(6)]
-    const folds = treeFolds(tabs)
-    expect([...folds.parents]).toEqual([1, 2])
-    expect([...folds.hidden]).toEqual([3, 4])
-    expect(folds.counts.get(2)).toBe(2)
-  })
-
-  it('ignores a fold on a tab with nothing under it', () => {
-    expect(treeFolds([tab(1, 0, { collapsed: true }), tab(2)]).hidden.size).toBe(0)
   })
 })
 

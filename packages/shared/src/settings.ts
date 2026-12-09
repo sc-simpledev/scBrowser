@@ -204,8 +204,6 @@ export interface Settings {
   bookmarksLayout: 'horizontal' | 'vertical'
   /** A moon button beside each tab's close button, to put it to sleep and free its memory. */
   tabSleepButton: boolean
-  /** Side tabs are drawn as a tree: a tab opened from a link sits indented under the tab it came from. */
-  tabTree: boolean
   /** The focus timer under the side tabs. Only shown with vertical tabs. */
   sidebarTimer: boolean
   /** A small Now playing control for sound or video in a tab you aren't looking at. */
@@ -448,7 +446,6 @@ export const DEFAULT_SETTINGS: Settings = {
   extensionSidePanels: 'beside',
   bookmarksLayout: 'horizontal',
   tabSleepButton: false,
-  tabTree: true,
   sidebarTimer: false,
   mediaControls: true,
   autoPictureInPicture: false,
@@ -604,7 +601,6 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   extensionSidePanels: (v) => v === 'beside' || v === 'popover',
   bookmarksLayout: (v) => v === 'horizontal' || v === 'vertical',
   tabSleepButton: (v) => typeof v === 'boolean',
-  tabTree: (v) => typeof v === 'boolean',
   sidebarTimer: (v) => typeof v === 'boolean',
   mediaControls: (v) => typeof v === 'boolean',
   autoPictureInPicture: (v) => typeof v === 'boolean',

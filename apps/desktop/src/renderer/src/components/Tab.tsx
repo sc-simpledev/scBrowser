@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Moon, Volume2, VolumeX, X } from 'lucide-react'
+import { Moon, Volume2, VolumeX, X } from 'lucide-react'
 import { type CSSProperties, useCallback, useEffect, useRef } from 'react'
 import { cx } from '@scbrowser/ui'
 import { CONTAINERS, isNewTabUrl, type TabState } from '@scbrowser/shared'
@@ -83,8 +83,6 @@ interface TabProps {
   index: number
   draggingId: number | null
   onDragState: (id: number | null) => void
-  /** Its place in the tab tree: whether it has a branch, folded or not, and how many tabs the fold holds. */
-  fold?: { collapsed: boolean; count: number }
   /** In a group down the side: set in under the group's name, with a line down the group's edge. */
   grouped?: boolean
 }
@@ -132,36 +130,14 @@ function FaviconCloseButton({ tab, onClose }: { tab: TabState; onClose: () => vo
   )
 }
 
-/** A tab's icon that folds its branch: the icon until the pointer is on it, then which way it'll go. */
-function FoldButton({ tab, collapsed }: { tab: TabState; collapsed: boolean }) {
-  const Chevron = collapsed ? ChevronRight : ChevronDown
-  return (
-    <button
-      type="button"
-      aria-label={collapsed ? 'Expand branch' : 'Collapse branch'}
-      aria-expanded={!collapsed}
-      onMouseDown={(e) => e.stopPropagation()}
-      onClick={() => void window.scb.invoke('tabs:collapse', tab.id)}
-      className="group/fold relative grid size-5 shrink-0 place-items-center rounded-sm hover:bg-surface-active"
-    >
-      <span className="grid place-items-center group-hover/fold:opacity-0 group-focus-visible/fold:opacity-0">
-        <Favicon url={tab.faviconUrl} pageUrl={tab.url} isLoading={tab.isLoading} />
-      </span>
-      <Chevron aria-hidden size={13} strokeWidth={2} className="absolute text-text-muted opacity-0 group-hover/fold:opacity-100 group-focus-visible/fold:opacity-100" />
-    </button>
-  )
-}
-
-export function Tab({ tab, active, split, layout, index, draggingId, onDragState, fold, grouped = false }: TabProps) {
+export function Tab({ tab, active, split, layout, index, draggingId, onDragState, grouped = false }: TabProps) {
   const close = () => void window.scb.invoke('tabs:close', tab.id)
   const side = layout !== 'horizontal'
   const iconOnly = tab.pinned || layout === 'rail'
   const container = CONTAINERS.find((c) => c.id === tab.container)
   const sleepButton = useApp((s) => s.settings.tabSleepButton) && !iconOnly && !tab.isSleeping
-  // The tab tree: branches step in under the tab they were opened from. Only where there's room for it.
   const groupColour = useApp((s) => (tab.group && Object.hasOwn(s.settings.tabGroupColours, tab.group) ? s.settings.tabGroupColours[tab.group] : undefined))
-  const depth = useApp((s) => s.settings.tabTree) && layout === 'vertical' && !tab.pinned ? (tab.depth ?? 0) : 0
-  const inset = depth * 12 + (grouped && layout === 'vertical' && !tab.pinned ? 14 : 0)
+  const inset = grouped && layout === 'vertical' && !tab.pinned ? 14 : 0
   // Side tabs get a hover card; across the top, the title is already most of what's there, unless it brings a picture of the page.
   const previews = useApp((s) => s.settings.tabPreviews)
   const card = useHoverCard(tab, side || previews, side ? 'right' : 'below', previews)
@@ -225,7 +201,6 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
       }}
       data-picked={picked || undefined}
       data-active={active || undefined}
-      data-depth={depth || undefined}
       data-grouped={(grouped && layout === 'vertical' && !tab.pinned) || undefined}
       style={{
         ...(inset > 0 ? { marginLeft: inset, width: `calc(100% - ${inset}px)` } : {}),
@@ -260,8 +235,6 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
     >
       {layout === 'rail' && !tab.pinned ? (
         <FaviconCloseButton tab={tab} onClose={close} />
-      ) : layout === 'vertical' && !tab.pinned && fold ? (
-        <FoldButton tab={tab} collapsed={fold.collapsed} />
       ) : layout === 'vertical' && !tab.pinned ? (
         // The same box as the New tab row's icon, so the two line up.
         <span className="grid size-5 shrink-0 place-items-center">
@@ -273,11 +246,6 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
       {!iconOnly && (
         <span className={cx('min-w-0 flex-1 truncate @max-[64px]:hidden', tab.isSleeping && 'text-text-faint')}>
           {tabTitle(tab)}
-        </span>
-      )}
-      {fold?.collapsed && fold.count > 0 && (
-        <span aria-label={`${fold.count} more in this branch`} className="shrink-0 px-0.5 text-2xs font-medium tabular-nums text-text-faint @max-[96px]:hidden">
-          +{fold.count}
         </span>
       )}
       {container && (

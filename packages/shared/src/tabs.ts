@@ -31,12 +31,6 @@ export interface TabState {
   mediaSpeed?: number
   /** When `media` last changed, so a player paused long ago stops being offered. */
   mediaAt?: number
-  /** The tab whose link opened this one, while that tab is still open. */
-  parentId?: TabId | null
-  /** How far in to draw it under the tabs it came from, for the tab tree. 0 is the top level. */
-  depth?: number
-  /** Its branch is folded away in the tab tree. */
-  collapsed?: boolean
   /** Pop-ups this page tried to open with no click or key press behind them, newest last. */
   blockedPopups?: string[]
   /** The page has stopped answering (Chromium's hang monitor), until it does again or is started again. */
@@ -47,39 +41,6 @@ export interface TabState {
 export const POPUP_GRACE_MS = 5000
 /** Blocked pop-ups kept per page, to offer from the address bar. */
 export const MAX_BLOCKED_POPUPS = 5
-
-export interface TreeFolds {
-  /** Tabs inside a folded branch. */
-  hidden: Set<TabId>
-  /** Tabs with a branch under them, folded or not. */
-  parents: Set<TabId>
-  /** How many tabs each folded tab is holding. */
-  counts: Map<TabId, number>
-}
-
-/** Reads the tab tree from tabs in order with their depths: which have branches, and what folding hides. */
-export function treeFolds(tabs: readonly Pick<TabState, 'id' | 'depth' | 'collapsed'>[]): TreeFolds {
-  const hidden = new Set<TabId>()
-  const parents = new Set<TabId>()
-  const counts = new Map<TabId, number>()
-  let folder: { id: TabId; depth: number } | null = null
-  tabs.forEach((tab, index) => {
-    const depth = tab.depth ?? 0
-    if (folder && depth > folder.depth) {
-      hidden.add(tab.id)
-      counts.set(folder.id, (counts.get(folder.id) ?? 0) + 1)
-    } else folder = null
-    const next = tabs[index + 1]
-    if (next && (next.depth ?? 0) > depth) {
-      parents.add(tab.id)
-      if (tab.collapsed && !folder) folder = { id: tab.id, depth }
-    }
-  })
-  return { hidden, parents, counts }
-}
-
-/** Deeper branches are drawn at this level, so titles keep their room. */
-export const MAX_TREE_DEPTH = 3
 
 /** A separate set of tabs, such as work or study. */
 export interface Workspace {

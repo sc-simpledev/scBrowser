@@ -469,9 +469,6 @@ function TabsPage({ settings, update }: { settings: Settings; update: Update }) 
             <SidebarColors value={settings.sidebarColor} onChange={(sidebarColor) => update({ sidebarColor })} />
           </Row>
         )}
-        <Row setting="tabTree" label="Tab tree" hint="With tabs down the side, a tab opened from a link sits indented under the tab it came from." keywords="nested tree indent children">
-          <Switch label="Tab tree" checked={settings.tabTree} onChange={(tabTree) => update({ tabTree })} />
-        </Row>
         <Row
           setting="sidebarTimer"
           label={settings.tabLayout === 'vertical' ? 'Focus timer in the sidebar' : 'Focus timer in the toolbar'}

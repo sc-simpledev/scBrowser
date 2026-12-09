@@ -7,7 +7,7 @@ let site: Site
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const main = <T, A = undefined>(fn: (g: any, arg: A) => T, arg?: A) => h.app.evaluate((_, [source, value]) => eval(source as string)(globalThis, value), [fn.toString(), arg] as const) as Promise<Awaited<T>>
 interface Snap {
-  tabs: { id: number; url: string; title: string; group: string | null; depth?: number; parentId?: number | null }[]
+  tabs: { id: number; url: string; title: string; group: string | null }[]
   activeId: number
   splitIds: number[]
   splitLinked: boolean
@@ -60,26 +60,25 @@ test('a tab dragged into a group joins it, and one dragged out leaves it', async
   await expect(h.chrome.getByRole('button', { name: /^Work group/ })).toHaveCount(1)
 })
 
-test('tabs opened from a link sit under the tab they came from', async () => {
+test('tabs opened from a link sit beside the tab they came from, as plain tabs', async () => {
   h = await launch()
   await go(h, site.url('/alpha'))
   await expect(activeTab(h)).toContainText('Alpha page')
   const alpha = (await snapshot()).activeId
   await clickLink(alpha, '#blank')
   await expect(activeTab(h)).toContainText('Gamma page')
-  const gamma = (await snapshot()).activeId
-  await clickLink(gamma, '#blank')
-  await expect(activeTab(h)).toContainText('Delta page')
-  const tabs = (await snapshot()).tabs
-  expect(tabs.map((tab) => [tab.title, tab.depth])).toEqual([
-    ['Alpha page', 0],
-    ['Gamma page', 1],
-    ['Delta page', 2]
-  ])
-  await expect(h.chrome.locator('[role="tab"][data-depth="2"]')).toContainText('Delta page')
-  // Closing the middle one moves its branch up, rather than dropping it to the top level.
-  await main((g, id: number) => g.scbTabs.close(id), gamma)
-  await expect.poll(async () => (await snapshot()).tabs.map((tab) => tab.depth)).toEqual([0, 1])
+  // A second link from the same page goes after the first, not before it, as in Chrome.
+  await main((g, id: number) => g.scbTabs.activate(id), alpha)
+  await clickLink(alpha, '#blank')
+  await expect(activeTab(h)).toContainText('Gamma page')
+  const titles = async () => (await snapshot()).tabs.map((tab) => tab.title)
+  await expect.poll(titles).toEqual(['Alpha page', 'Gamma page', 'Gamma page'])
+  // Nothing is nested or folded: every tab is a row of its own, at the same inset.
+  await expect(h.chrome.locator('[role="tab"][data-depth]')).toHaveCount(0)
+  expect(await main((g) => g.scbTabs.snapshot().tabs.some((tab: Record<string, unknown>) => 'depth' in tab || 'parentId' in tab || 'collapsed' in tab))).toBe(false)
+  // Closing the first leaves the rest in order.
+  await main((g, id: number) => g.scbTabs.close(id), (await snapshot()).tabs[1]!.id)
+  await expect.poll(titles).toEqual(['Alpha page', 'Gamma page'])
 })
 
 test('in a linked split, links on the left open on the right', async () => {

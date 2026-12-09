@@ -7,7 +7,7 @@ let site: Site
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const main = <T, A = undefined>(fn: (g: any, arg: A) => T, arg?: A) => h.app.evaluate((_, [source, value]) => eval(source as string)(globalThis, value), [fn.toString(), arg] as const) as Promise<Awaited<T>>
 interface Snap {
-  tabs: { id: number; url: string; title: string; depth?: number; collapsed?: boolean }[]
+  tabs: { id: number; url: string; title: string }[]
   activeId: number
   splitIds: number[]
   splitRatio: number
@@ -128,11 +128,11 @@ test('tabs: Recently closed lists closed tabs to pick from', async () => {
   await expect(activeTab(h)).toContainText('Beta page')
 })
 
-test('tabs: hover cards, and a branch of the tree folds away', async () => {
+test('tabs: hover cards on side tabs', async () => {
   await go(h, site.url('/alpha'))
   const alpha = (await snapshot()).activeId
-  for (const path of ['/beta', '/gamma']) await main((g, [url, parent]: [string, number]) => g.scbTabs.create(url, { activate: false, parentId: parent, afterId: parent }), [site.url(path), alpha] as [string, number])
-  await expect.poll(async () => (await snapshot()).tabs.map((tab) => tab.depth)).toEqual([0, 1, 1])
+  for (const path of ['/beta', '/gamma']) await main((g, [url, after]: [string, number]) => g.scbTabs.create(url, { activate: false, afterId: after }), [site.url(path), alpha] as [string, number])
+  await expect.poll(async () => (await snapshot()).tabs.length).toBe(3)
 
   // A side tab shows its whole title, site and memory beside it.
   await h.chrome.getByRole('tab', { name: 'Alpha page' }).dispatchEvent('pointerover')
@@ -142,14 +142,6 @@ test('tabs: hover cards, and a branch of the tree folds away', async () => {
   await expect(card).toContainText(/127\.0\.0\.1:\d+ · \d+ MB memory/)
   await h.chrome.getByRole('tab', { name: 'Alpha page' }).dispatchEvent('pointerout')
   await expect(card).toHaveCount(0)
-
-  await h.chrome.getByRole('button', { name: 'Collapse branch' }).click()
-  await expect(h.chrome.getByRole('tab')).toHaveCount(1)
-  await expect(h.chrome.getByLabel('2 more in this branch')).toBeVisible()
-  expect((await snapshot()).tabs[0]!.collapsed).toBe(true)
-  // Picking a folded tab from anywhere unfolds its branch.
-  await main((g, id: number) => g.scbTabs.activate(id), (await snapshot()).tabs[2]!.id)
-  await expect(h.chrome.getByRole('tab')).toHaveCount(3)
 })
 
 test('split view: double-clicking the divider evens it out, and a tab dropped on the page splits', async () => {
