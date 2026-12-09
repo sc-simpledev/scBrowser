@@ -22,10 +22,11 @@ describe('a change asked for in a brief’s chat', () => {
 describe('What’s New for 1.1.1', () => {
   it('leads the list, with the briefs reader and the permission picker, ahead of 1.1.0', async () => {
     const { WHATS_NEW } = await import('./updates')
-    expect(WHATS_NEW[0]!.version).toBe('1.1.1')
-    expect(WHATS_NEW[0]!.items.some((item) => item.includes('Briefs open on a screen of their own'))).toBe(true)
-    expect(WHATS_NEW[0]!.items.some((item) => item.includes('Ask first, Auto-edit'))).toBe(true)
-    expect(WHATS_NEW[0]!.items.some((item) => item.includes('--admin-rights on'))).toBe(true)
-    expect(WHATS_NEW[1]!.version).toBe('1.1.0')
+    const at = WHATS_NEW.findIndex((notes) => notes.version === '1.1.1')
+    expect(at).toBeGreaterThanOrEqual(0)
+    expect(WHATS_NEW[at]!.items.some((item) => item.includes('Briefs open on a screen of their own'))).toBe(true)
+    expect(WHATS_NEW[at]!.items.some((item) => item.includes('Ask first, Auto-edit'))).toBe(true)
+    expect(WHATS_NEW[at]!.items.some((item) => item.includes('--admin-rights on'))).toBe(true)
+    expect(WHATS_NEW[at + 1]!.version).toBe('1.1.0')
   })
 })

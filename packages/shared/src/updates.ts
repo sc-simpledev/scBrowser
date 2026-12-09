@@ -42,6 +42,18 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.1.2',
+    date: '2026-12-09',
+    items: [
+      'The assistant can open an app on your computer and work in it when you ask, in the chat or in Terra Code: write a letter in LibreOffice, fill in a spreadsheet. It’s off until you turn it on in Settings › AI, asks before it opens each app, works only in that app’s own window while it’s in front, and can’t open terminals, settings, file managers, password managers, other browsers or code editors. Mail, chat, shopping and payment apps ask before every step. A bar at the top of the screen shows while it works, with Stop, and Ctrl+Alt+Shift+S stops it from anywhere. Very capable models can, rarely, try to get around limits like these, so watch it while it works. On Linux it needs an X11 session and xdotool.',
+      'Choose how hard the assistant thinks, from Auto to Max, beside the permissions under the box. Its reasoning shows folded above the reply.',
+      'Attach photos with the + in the box, or by pasting or dropping them, when the chosen model can see them.',
+      'Longer jobs: the assistant can read your other open tabs, and take up to 25 steps in one reply. A job of several steps keeps a plan that ticks off as it goes, and Continue in Terra Code hands the job over with its plan.',
+      'A link opened in a new tab is an ordinary tab again, not nested under the page that opened it. This also ends the tabs that sometimes stopped working until closed and opened again.',
+      'Also: “@” in the box picks tabs or a whole group, Group by site, Ask about these tabs from a group’s menu, Copy as Markdown link, Try again on a failed download, “/” to search History, Bookmarks, Highlights and Archived tabs, Forget a site from History, and Terra Code’s changes copied or saved as a patch.'
+    ]
+  },
+  {
     version: '1.1.1',
     date: '2026-12-08',
     items: [

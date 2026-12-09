@@ -71,7 +71,6 @@ export interface ChromeCommands {
   'tabs:home': () => void
   /** Reader view's font, size, width and colours, as a menu at this point. */
   'reader:menu': (x: number, y: number) => void
-  /** Folds or unfolds the branch under a tab in the tab tree. */
   /** Opens split view with this tab on the given side of the active one. */
   'tabs:split-with': (id: TabId, side: 'left' | 'right') => void
   /** A picture of the page in view, to stand in for it while a tab is dragged over it. */

@@ -27,7 +27,7 @@ All sixteen (186 to 201) were built in 1.0.4; CONTEXT.md says how.
 
 ## New ideas (brainstormed 1 December 2026)
 
-203 (tabs opened from a page sitting under it) was taken out: the tab tree (`tabTree`) already does it. 204, 205 and 208 were built after 1.1.1.
+203 (tabs opened from a page sitting under it) was taken out, and the tab tree itself was removed in 1.1.2 at the owner's request: tabs nested under their opener sometimes stopped working until closed. Don't bring it back. 204, 205 and 208 were built after 1.1.1.
 
 202. **A note on a tab.** One line of your own on any tab ("reply by Friday"), shown in its hover card and found by tab search, kept through sleep, archive and restart (`Tab.tsx`'s hover card, `TabManager` snapshot).
 206. **Let a site keep its own shortcuts.** In the padlock: "Let this site use its own keys", so Ctrl K in Slack or GitHub reaches the page instead of scTerra's palette; Ctrl T, Ctrl W and Ctrl L always stay scTerra's (`shortcuts.ts`, `before-input-event`, a per-site setting).
@@ -78,6 +78,14 @@ Cowork in the Claude desktop app takes a task rather than a conversation: you ha
 242. **Repeat on a timetable.** "Every Monday at 8, gather my newsletters into one document." It uses the same timer as briefs and workspace hours, and runs only while scTerra is open (`briefs.ts` scheduling, `isWorkspaceSchedule`). *Cost: medium. Missed runs while closed need a clear note, not a silent skip.*
 243. **Connected apps through MCP.** Mail, calendar and drive servers set up once in Settings, shared with Terra Code's MCP host, so a task can read a calendar or file a draft (`CoderMcpHost`, `mcp` in `coder.ts`). *Cost: small to reuse. The keys need the same care as Terra Code's.*
 244. **Spreadsheets as an output.** An .xlsx writer for tables the task builds, beside .docx and .pptx (a dependency such as exceljs, about 1 MB, or a small writer of its own). *Cost: medium, plus the download size.*
-245. **A limit on a long job.** The plan now shows the tokens a reply has used (after 1.1.1). Still open: an optional cap ("stop and ask after 50 steps") in place of the fixed eight rounds of tools (`MAX_CHAT_TOOL_ROUNDS` in `chatTools.ts`). *Cost: small.*
+245. **A limit on a long job.** The plan now shows the tokens a reply has used (after 1.1.1). Still open: an optional cap ("stop and ask after 50 steps") in place of the fixed 25 rounds of tools (`MAX_CHAT_TOOL_ROUNDS` in `chatTools.ts`, raised from eight in 1.1.2). *Cost: small.*
 
 Suggested order: 231 to 235 with 238 and 239 make a usable first version. 236, 237 and 241 make it trustworthy for longer jobs. The rest can follow.
+
+## After 1.1.2: apps, thinking and photos
+
+246. **Thinking level in the side panel.** The level picked on the assistant page is ignored by the side panel, which always answers without a level (`AssistantPanel.tsx`, `assistantEffort` sent with its messages). *Cost: small, plus a little room under its box.*
+247. **Apps on Wayland.** Through the XDG desktop portal's RemoteDesktop and ScreenCast, which ask the person once per session and capture through PipeWire (`desktopApps/drivers.ts`, a new driver). *Cost: large, and KDE and GNOME portals differ.*
+248. **Vision from the provider, not the name.** Read whether a model takes pictures from what the provider lists (OpenRouter's input modalities, Ollama's capabilities) before falling back to `visionGuess` (`shared/ai.ts`, the model lists in `AssistantParts.tsx`). *Cost: small to medium, one request per provider, cached.*
+249. **Apps tested on real Windows and Mac machines.** The PowerShell and macOS JavaScript for Automation drivers have only been reasoned through, not run (`desktopApps/drivers.ts`). *Cost: medium, and needs both machines.*
+250. **A replay of what it did in an app.** Keep the pictures each step sent to the model, shown in the reply as a strip the person can step through, deleted with the chat (`chatTools.ts`, `SavedTurn`). *Cost: medium, plus disk space for the pictures.*

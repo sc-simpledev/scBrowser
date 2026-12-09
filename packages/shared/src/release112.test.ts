@@ -167,3 +167,13 @@ describe('photos in the assistant', () => {
     expect(messages[0]!.images).toHaveLength(3)
   })
 })
+
+describe('What’s New for 1.1.2', () => {
+  it('comes first, with apps and their warning, thinking, photos and plain tabs', async () => {
+    const { WHATS_NEW } = await import('./updates')
+    expect(WHATS_NEW[0]!.version).toBe('1.1.2')
+    const all = WHATS_NEW[0]!.items.join(' ')
+    for (const said of ['open an app on your computer', 'Ctrl+Alt+Shift+S', 'try to get around limits', 'how hard the assistant thinks', 'Attach photos', 'ordinary tab again']) expect(all).toContain(said)
+    expect(WHATS_NEW[1]!.version).toBe('1.1.1')
+  })
+})
