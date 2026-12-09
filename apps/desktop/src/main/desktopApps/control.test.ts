@@ -314,3 +314,41 @@ describe('the controls the bug scan asked for', () => {
 
 const control_deps = (desk: ReturnType<typeof fakeDesktop>) => desk.control['deps']
 
+
+describe('opening an app for a model that reads only text (bug scan after 1.1.3)', () => {
+  it('asks, opens it and leaves it to the person: no window found, looked at or held', async () => {
+    const desk = fakeDesktop()
+    let readied = false
+    const control = new AppControl({
+      unavailable: () => null,
+      driver: () => {
+        throw new Error('A hand-over never needs the driver.')
+      },
+      apps: async () => [WRITER],
+      launch: async () => undefined,
+      capture: async () => null,
+      banner: desk.banner,
+      ownPids: () => [1],
+      ready: async () => ((readied = true), 'Using apps on Linux needs xdotool.')
+    })
+    const { ctx, asked, steps } = context('auto')
+    const result = await control.open('Writer', { ...ctx, handOver: true })
+    expect(asked).toEqual(['Let the assistant open LibreOffice Writer?'])
+    expect(steps).toEqual(['Opened LibreOffice Writer'])
+    expect(result.output).toContain('starting on the person')
+    expect(result.images).toBeUndefined()
+    expect(readied).toBe(false)
+    expect(desk.banner.show).not.toHaveBeenCalled()
+    // Nothing was held for the reply, so use_app has nothing to work in.
+    expect((await control.use({ action: 'look' }, ctx)).output).toContain('No app is open for this reply')
+  })
+
+  it('still keeps to the blocked list, and does nothing when the person says no', async () => {
+    const { control } = fakeDesktop()
+    const blocked = context('auto')
+    expect((await control.open('Konsole', { ...blocked.ctx, handOver: true })).output).toContain('may never use')
+    expect(blocked.asked).toHaveLength(0)
+    const no = context('auto', [false])
+    expect((await control.open('Writer', { ...no.ctx, handOver: true })).output).toContain('declined')
+  })
+})

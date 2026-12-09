@@ -30,7 +30,7 @@ export function PasswordSuggest({ suggest, x, y }: { suggest: PasswordSuggestSta
             <button key={login.id} type="button" role="option" aria-selected={false} style={row} className={ROW} onClick={() => pick(`login:${login.id}`)}>
               <UserRound aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-text-muted" />
               <span className="min-w-0 flex-1 truncate">{login.username || 'No username'}</span>
-              <span aria-hidden className="shrink-0 font-mono text-2xs tracking-widest text-text-faint">••••••</span>
+              <span aria-hidden className="shrink-0 font-mono text-2xs tracking-[0.1em] text-text-faint">••••••</span>
             </button>
           ))}
           {suggest.generate && (

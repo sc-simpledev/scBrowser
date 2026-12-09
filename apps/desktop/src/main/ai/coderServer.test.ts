@@ -143,4 +143,5 @@ describe('runs on the person’s own server', () => {
     const server = new CoderServer({ runner: async () => STUB_RUNNER, ssh: refusing })
     expect((await server.check('me@box')).message).toMatch(/didn’t accept this computer’s SSH key/)
   })
-})
+  // These run real git and shells, about 2 s on Linux and over 3.5 s on a Mac runner.
+}, 30_000)

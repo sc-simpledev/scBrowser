@@ -86,7 +86,7 @@ export function FindBar() {
         size="sm"
         label="Match case"
         aria-pressed={matchCase}
-        className={cx('font-sans text-xs font-medium tracking-tight', matchCase ? 'bg-accent-soft text-link hover:bg-accent-soft' : 'text-text-muted')}
+        className={cx('font-sans text-xs font-medium tracking-[-0.02em]', matchCase ? 'bg-accent-soft text-link hover:bg-accent-soft' : 'text-text-muted')}
         onClick={() => {
           matchCaseRef.current = !matchCase
           setMatchCase(!matchCase)

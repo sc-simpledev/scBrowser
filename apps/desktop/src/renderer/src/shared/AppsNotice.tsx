@@ -20,10 +20,10 @@ export function AppsNotice({ onTurnOff }: { onTurnOff: () => void }) {
         <AppWindow aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
         The assistant can use apps on this computer
       </div>
-      <p className="leading-relaxed text-text-muted">
+      <p className="leading-[1.6] text-text-muted">
         When you ask, it can open an app and click and type in it, and it asks before opening each one. {APPS_CONTROLS} Stop key: {APPS_STOP_KEY_LABEL}.
       </p>
-      <p className="leading-relaxed font-medium text-text">{APPS_DISCLAIMER}</p>
+      <p className="leading-[1.6] font-medium text-text">{APPS_DISCLAIMER}</p>
       {answered === 'off' ? (
         <p role="status" className="text-text-muted">
           Settings is open at the switch. Turn it off there.

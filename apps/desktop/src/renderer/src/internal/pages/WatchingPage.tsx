@@ -98,7 +98,7 @@ function ChangedLines({ added, removed }: { added: string[]; removed: string[] }
     else pairs.push({ before: line, after: fresh[at]!, words: wordChanges(line, fresh.splice(at, 1)[0]!)! })
   }
   return (
-    <div aria-label="What changed" className="flex max-h-72 flex-col overflow-y-auto rounded-md border border-border text-xs leading-relaxed select-text">
+    <div aria-label="What changed" className="flex max-h-72 flex-col overflow-y-auto rounded-md border border-border text-xs leading-[1.6] select-text">
       {pairs.map(({ words }, i) => (
         <div key={`p${i}`} className="border-l-2 border-border-strong px-2 py-1 text-text">
           {words.map((part, k) =>

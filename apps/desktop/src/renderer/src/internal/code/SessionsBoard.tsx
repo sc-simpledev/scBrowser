@@ -62,7 +62,7 @@ export function SessionsBoard({ chats, onClose }: { chats: ChatSummary[]; onClos
               >
                 <span className="flex items-start gap-2">
                   <span aria-hidden className={cx('mt-1.5 size-1.5 shrink-0 rounded-full', column.tone === 'waiting' ? 'bg-accent ring-2 ring-accent/25' : column.tone === 'running' ? 'animate-pulse bg-accent' : 'bg-border-strong')} />
-                  <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug">{chat.name ?? chat.title}</span>
+                  <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-[1.35]">{chat.name ?? chat.title}</span>
                 </span>
                 <span className="flex min-w-0 items-center gap-1.5 pl-3.5 text-2xs text-text-faint">
                   <span className="truncate font-mono">{folderName(chat.folder)}</span>

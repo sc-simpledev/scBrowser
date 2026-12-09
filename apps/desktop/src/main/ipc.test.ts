@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({}))
-const { isAssistantRequest } = await import('./ipc')
+const { isAssistantRequest, isTurns } = await import('./ipc')
 
 const request = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({ messages: [{ role: 'user', content: 'Tidy my tabs' }], tabId: null, includePage: false, extraTabIds: [], selection: null, ...extra })
 
@@ -35,5 +35,24 @@ describe('the assistant’s request, as the main process checks it', () => {
     expect(isAssistantRequest(request({ messages: [{ role: 'user', content: 'What is this?', images: Array(7).fill(photo) }] }))).toBe(false)
     expect(isAssistantRequest(request({ messages: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b', images: [photo] }, { role: 'user', content: 'c' }] }))).toBe(false)
     expect(isAssistantRequest(request({ messages: [{ role: 'user', content: 'a', images: ['data:image/svg+xml;base64,PHN2Zz4='] }] }))).toBe(false)
+  })
+})
+
+describe('a long chat still saves and answers (bug scan after 1.1.3)', () => {
+  const turns = (count: number, content = 'A short message') => Array.from({ length: count }, (_, index) => ({ role: index % 2 ? 'assistant' : 'user', content }))
+
+  it('takes far more than the old 500 messages, to save and to send', () => {
+    expect(isTurns(turns(600))).toBe(true)
+    expect(isAssistantRequest(request({ messages: turns(601) }))).toBe(true)
+    expect(isTurns(turns(2000))).toBe(true)
+  })
+
+  it('still has a bound, on the count and on everything the messages carry together', () => {
+    expect(isTurns(turns(2001))).toBe(false)
+    expect(isAssistantRequest(request({ messages: turns(2001) }))).toBe(false)
+    const long = 'x'.repeat(1_500_000)
+    expect(isTurns(turns(13, long))).toBe(true)
+    expect(isTurns(turns(14, long))).toBe(false)
+    expect(isAssistantRequest(request({ messages: turns(15, long) }))).toBe(false)
   })
 })

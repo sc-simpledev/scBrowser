@@ -1,7 +1,7 @@
-import { AlignLeft, ArrowUp, AtSign, Check, Columns2, Download, FileText, Globe, Hand, History, Lightbulb, ListChecks, Maximize2, MessageSquare, PenLine, Quote, Square, SquarePen, Trash2, X } from 'lucide-react'
+import { AlignLeft, ArrowUp, AtSign, Check, Columns2, Download, FileText, Globe, Hand, History, Lightbulb, ListChecks, Maximize2, MessageCircleDashed, MessageSquare, PenLine, Quote, Square, SquarePen, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, Chip, cx, IconButton } from '@scbrowser/ui'
-import { calendarDaysBetween, CONTINUE_PROMPT, isCodeChat, REPLY_STYLES, contextWindowFor, type ChatSummary, isHttpUrl, noteMarkdown, reportVersions, shortCount, shownMessage, splitRemember, SUMMARISE_PROMPT, effectiveUrl, PDF_PAGE_URL, summarisePromptFor, VIDEO_SUMMARY_PROMPT } from '@scbrowser/shared'
+import { calendarDaysBetween, CODER_EFFORTS, CONTINUE_PROMPT, isCodeChat, REPLY_STYLES, contextWindowFor, type ChatSummary, isHttpUrl, noteMarkdown, reportVersions, shortCount, shownMessage, splitRemember, SUMMARISE_PROMPT, effectiveUrl, PDF_PAGE_URL, summarisePromptFor, VIDEO_SUMMARY_PROMPT } from '@scbrowser/shared'
 import { splitPartner, useAssistant, type Turn } from '../state/assistant'
 import { useActiveTab, useTabs } from '../state/tabs'
 import { CopyReply, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, Thinking, type OpenSource } from '../shared/ReplyContent'
@@ -12,6 +12,9 @@ import { isComposing } from '../shared/composing'
 import { pictureData, pictureFile } from '../shared/pastedPicture'
 import { ResizeHandle } from '../shared/ResizeHandle'
 import { PlanCard } from '../shared/PlanCard'
+import { ReasoningBlock } from '../shared/ReasoningBlock'
+import { ScrollToEnd } from '../shared/ScrollToEnd'
+import { SentText } from '../shared/SentText'
 import { AppsNotice, APPS_SETTING_ADDRESS } from '../shared/AppsNotice'
 import { useApp } from '../state/app'
 import { AiNetworkHelp } from '../shared/AiNetworkHelp'
@@ -190,9 +193,12 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
   const { showReport } = useAssistant.getState()
   if (turn.role === 'user') {
     return (
-      <div className="ml-8 flex flex-col items-end gap-1.5 self-end">
+      <div className="group/ask ml-8 flex flex-col items-end gap-1.5 self-end">
         {turn.image && <img src={turn.image} alt="Picture you sent" draggable={false} className="max-h-40 max-w-full rounded-lg border border-border object-contain" />}
-        <div className="rounded-lg bg-surface-hover px-3 py-2 whitespace-pre-wrap select-text [overflow-wrap:anywhere]">{shownMessage(turn.content)}</div>
+        <SentText text={shownMessage(turn.content)} className="rounded-lg bg-surface-hover px-3 py-2" />
+        <div className="-mt-1 flex h-6 opacity-0 transition-opacity group-focus-within/ask:opacity-100 group-hover/ask:opacity-100">
+          <CopyReply text={shownMessage(turn.content)} label="Copy message" />
+        </div>
       </div>
     )
   }
@@ -209,6 +215,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
       )}
       {turn.notice === 'apps' && <AppsNotice onTurnOff={() => void window.scb.invoke('tabs:create', APPS_SETTING_ADDRESS)} />}
       {turn.plan && <PlanCard steps={turn.plan} working={streaming} tokens={turn.tokens} />}
+      {turn.thinking?.trim() && <ReasoningBlock text={turn.thinking} live={streaming && !turn.content} />}
       {turn.steps?.map((step, index) => (
         <div key={index} className="flex items-center gap-1 text-xs text-text-muted">
           <Check aria-hidden size={12} strokeWidth={2} className="shrink-0 text-accent" />
@@ -270,9 +277,10 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
 const loadHasVpn = () => window.scb.invoke('vpn:summary').then((summary) => (summary.installed ? summary.available : ('removed' as const)))
 
 export function AssistantPanel() {
-  const { open, status, turns, streamId, includePage, selection, image, focusRequest, chats, mentions, agentMode, approval, webSearch, chatId } = useAssistant()
-  const { close, reset, send, stop, setIncludePage, clearSelection, clearImage, toggleChats, mention, unmention, setAgentMode, answerApproval, setWebSearch } = useAssistant.getState()
+  const { open, status, turns, streamId, includePage, selection, image, focusRequest, chats, mentions, agentMode, approval, webSearch, chatId, temporary } = useAssistant()
+  const { close, reset, send, stop, setIncludePage, clearSelection, clearImage, toggleChats, mention, unmention, setAgentMode, answerApproval, setWebSearch, setTemporary } = useAssistant.getState()
   const replyStyle = useApp((s) => s.settings.replyStyle)
+  const effort = useApp((s) => s.settings.assistantEffort)
   const statusLine = useApp((s) => s.settings.assistantStatusLine)
   const voiceInput = useApp((s) => s.settings.voiceInput)
   const [voiceError, setVoiceError] = useState<string | null>(null)
@@ -356,7 +364,7 @@ export function AssistantPanel() {
   const ready = !!draft.trim() || !!image
   // A picture pasted or dropped into the box goes with the next message.
   const takePicture = (file: File) => void pictureData(file).then((picture) => picture && useAssistant.setState({ image: picture, agentMode: false }))
-  const saved = turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}) }))
+  const saved = turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}) }))
 
   return (
     <aside aria-label="Assistant" className="relative flex shrink-0 flex-col border-l border-border bg-surface" style={{ width }}>
@@ -375,7 +383,13 @@ export function AssistantPanel() {
         <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-3">
           <div className="flex min-w-0 flex-1 items-baseline gap-2">
             <span className="shrink-0 font-medium">Assistant</span>
-            {status.model && (
+            {temporary ? (
+              // Said plainly for as long as it lasts, as on the assistant page.
+              <span className="flex min-w-0 items-center gap-1 self-center text-xs text-text-muted" title="Temporary chat: not saved, and memory isn’t used. It’s gone when you start a new chat or close scTerra.">
+                <MessageCircleDashed aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+                <span className="truncate">Temporary</span>
+              </span>
+            ) : status.model && (
               <button type="button" title="The model it uses. Change it in AI settings." onClick={() => void window.scb.invoke('ai:open-settings')} className="min-w-0 truncate text-xs text-text-faint transition-colors hover:text-text-muted">
                 {status.model}
               </button>
@@ -384,6 +398,21 @@ export function AssistantPanel() {
           {/* Chat tools wait for a model to chat with; Open in a tab still leads to projects and saved chats. */}
           {status.ready && (
             <>
+              {/* Before the first message only: a chat can't turn temporary once it's been kept. */}
+              {turns.length === 0 && !chats && (
+                <IconButton
+                  size="sm"
+                  label={temporary ? 'Keep this chat after all' : 'Temporary chat: not saved, memory off'}
+                  aria-pressed={temporary}
+                  onClick={() => {
+                    setTemporary(!temporary)
+                    inputRef.current?.focus()
+                  }}
+                  className={temporary ? 'bg-surface-active! text-text!' : undefined}
+                >
+                  <MessageCircleDashed size={14} strokeWidth={1.75} />
+                </IconButton>
+              )}
               <IconButton size="sm" label="New chat" disabled={turns.length === 0} onClick={reset}>
                 <SquarePen size={14} strokeWidth={1.75} />
               </IconButton>
@@ -396,7 +425,7 @@ export function AssistantPanel() {
             </>
           )}
           {/* The whole assistant page has room for reports, projects and the chat list. */}
-          <IconButton size="sm" label="Open in a tab" onClick={() => void window.scb.invoke('tabs:create', chatId && saved.length > 0 ? `sc://assistant/?chat=${encodeURIComponent(chatId)}` : 'sc://assistant/')}>
+          <IconButton size="sm" label="Open in a tab" onClick={() => void window.scb.invoke('tabs:create', chatId && saved.length > 0 && !temporary ? `sc://assistant/?chat=${encodeURIComponent(chatId)}` : 'sc://assistant/')}>
             <Maximize2 size={13} strokeWidth={1.75} />
           </IconButton>
           <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
@@ -431,69 +460,73 @@ export function AssistantPanel() {
           <ChatList />
         ) : (
           <>
-            <div ref={logRef} role="log" aria-label="Conversation" className="sc-scroll-quiet flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3.5 py-3">
-              {turns.length === 0 && (
-                <div className="flex flex-1 flex-col justify-end gap-4 pb-1">
-                  <h2 className="text-md font-medium">{canRead && !siteOff ? 'What do you want to know about this page?' : 'What can I help with?'}</h2>
-                  {canRead && !siteOff && tab && (
-                    <section aria-label="This page" className="flex flex-col overflow-hidden rounded-lg border border-border">
-                      {/* The page the questions are about, so it's clear what gets read. */}
-                      <div className="flex items-center gap-2.5 border-b border-border bg-bg px-3 py-2.5">
-                        <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-surface-active text-2xs font-semibold text-text-muted uppercase">
-                          {(tab.title || host || '?').trim().charAt(0)}
-                        </span>
-                        <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                          <span className="truncate text-sm">{tab.title || pageUrl}</span>
-                          <span className="truncate text-2xs text-text-faint">{host ?? 'This file'}</span>
-                        </span>
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <div ref={logRef} role="log" aria-label="Conversation" className="sc-scroll-quiet flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3.5 py-3">
+                {turns.length === 0 && (
+                  <div className="flex flex-1 flex-col justify-end gap-4 pb-1">
+                    <h2 className="text-md font-medium">{canRead && !siteOff ? 'What do you want to know about this page?' : 'What can I help with?'}</h2>
+                    {temporary && <p className="-mt-2 text-xs text-text-muted">Temporary chat: not saved to your chats, and memory isn’t used or added to.</p>}
+                    {canRead && !siteOff && tab && (
+                      <section aria-label="This page" className="flex flex-col overflow-hidden rounded-lg border border-border">
+                        {/* The page the questions are about, so it's clear what gets read. */}
+                        <div className="flex items-center gap-2.5 border-b border-border bg-bg px-3 py-2.5">
+                          <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-surface-active text-2xs font-semibold text-text-muted uppercase">
+                            {(tab.title || host || '?').trim().charAt(0)}
+                          </span>
+                          <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                            <span className="truncate text-sm">{tab.title || pageUrl}</span>
+                            <span className="truncate text-2xs text-text-faint">{host ?? 'This file'}</span>
+                          </span>
+                        </div>
+                        <div className="flex flex-col p-1">
+                          {(tab && summarisePromptFor(tab.url) === VIDEO_SUMMARY_PROMPT ? [{ label: 'Summarise with key moments', prompt: VIDEO_SUMMARY_PROMPT }, ...PAGE_STARTERS.slice(1)] : PAGE_STARTERS).map(({ label, prompt }, index) => {
+                            const Icon = STARTER_ICONS[index] ?? AlignLeft
+                            return (
+                              <button
+                                key={label}
+                                type="button"
+                                onClick={() => {
+                                  setIncludePage(true)
+                                  send(prompt)
+                                }}
+                                className="flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+                              >
+                                <Icon aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+                                {label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </section>
+                    )}
+                    {recent.length > 0 && (
+                      <section aria-label="Recent chats" className="-mx-1.5 flex flex-col">
+                        <PanelLabel>Recent chats</PanelLabel>
+                        {recent.map((chat) => (
+                          <button key={chat.id} type="button" onClick={() => useAssistant.getState().openChat(chat.id)} className="group flex h-8 items-center gap-2.5 rounded-md px-1.5 text-left text-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
+                            <MessageSquare aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+                            <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+                            <span className="shrink-0 text-2xs text-text-faint">{when(chat.updatedAt)}</span>
+                          </button>
+                        ))}
+                      </section>
+                    )}
+                  </div>
+                )}
+                {turns.map((turn, index) => (
+                  <Fragment key={index}>
+                    {summary && index === summary.upTo && (
+                      <div role="separator" className="flex items-center gap-2 text-2xs text-text-faint">
+                        <span className="h-px flex-1 bg-border" />
+                        Earlier messages summed up to make room
+                        <span className="h-px flex-1 bg-border" />
                       </div>
-                      <div className="flex flex-col p-1">
-                        {(tab && summarisePromptFor(tab.url) === VIDEO_SUMMARY_PROMPT ? [{ label: 'Summarise with key moments', prompt: VIDEO_SUMMARY_PROMPT }, ...PAGE_STARTERS.slice(1)] : PAGE_STARTERS).map(({ label, prompt }, index) => {
-                          const Icon = STARTER_ICONS[index] ?? AlignLeft
-                          return (
-                            <button
-                              key={label}
-                              type="button"
-                              onClick={() => {
-                                setIncludePage(true)
-                                send(prompt)
-                              }}
-                              className="flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-                            >
-                              <Icon aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" />
-                              {label}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </section>
-                  )}
-                  {recent.length > 0 && (
-                    <section aria-label="Recent chats" className="-mx-1.5 flex flex-col">
-                      <PanelLabel>Recent chats</PanelLabel>
-                      {recent.map((chat) => (
-                        <button key={chat.id} type="button" onClick={() => useAssistant.getState().openChat(chat.id)} className="group flex h-8 items-center gap-2.5 rounded-md px-1.5 text-left text-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-                          <MessageSquare aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />
-                          <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-                          <span className="shrink-0 text-2xs text-text-faint">{when(chat.updatedAt)}</span>
-                        </button>
-                      ))}
-                    </section>
-                  )}
-                </div>
-              )}
-              {turns.map((turn, index) => (
-                <Fragment key={index}>
-                  {summary && index === summary.upTo && (
-                    <div role="separator" className="flex items-center gap-2 text-2xs text-text-faint">
-                      <span className="h-px flex-1 bg-border" />
-                      Earlier messages summed up to make room
-                      <span className="h-px flex-1 bg-border" />
-                    </div>
-                  )}
-                  <Message turn={turn} index={index} question={turn.role === 'assistant' ? (turns.slice(0, index).findLast((one) => one.role === 'user')?.content ?? null) : null} streaming={!!streamId && index === turns.length - 1} newest={index === turns.length - 1} />
-                </Fragment>
-              ))}
+                    )}
+                    <Message turn={turn} index={index} question={turn.role === 'assistant' ? (turns.slice(0, index).findLast((one) => one.role === 'user')?.content ?? null) : null} streaming={!!streamId && index === turns.length - 1} newest={index === turns.length - 1} />
+                  </Fragment>
+                ))}
+              </div>
+              <ScrollToEnd log={logRef} watch={turns} />
             </div>
 
             <div className="flex shrink-0 flex-col gap-2 px-3 pt-1 pb-2">
@@ -581,11 +614,16 @@ export function AssistantPanel() {
                     } else if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault()
                       submit()
+                    } else if (e.key === 'Escape' && streamId) {
+                      // As in Claude: Esc in the box stops the reply that's coming in.
+                      e.preventDefault()
+                      stop()
                     }
                   }}
                   className="max-h-40 min-h-13 w-full resize-none bg-transparent px-2.5 pt-2 text-sm text-text outline-none select-text [field-sizing:content] placeholder:text-text-faint"
                 />
-                <div className="flex items-center gap-1 p-1.5 text-xs">
+                {/* At the panel's usual width the three chips and the buttons don't all fit: Web keeps only its globe, so This page isn't cut to "This …". */}
+                <div className="@container flex items-center gap-1 p-1.5 text-xs">
                   {canRead && !siteOff && (
                     <Chip size="sm" on={sharing} title={sharing ? `Page text is sent to ${status.providerName}. Press to leave it out.` : 'Page text is not sent. Press to send it with your message.'} onClick={() => setIncludePage(!includePage)} className="min-w-0 shrink!" aria-label={`${splitOn ? 'Both pages' : tab?.title || 'This page'}: page text ${sharing ? 'goes with your message' : 'stays here'}`}>
                       {splitOn ? <Columns2 aria-hidden size={12} strokeWidth={1.75} className="shrink-0" /> : <FileText aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />}
@@ -601,7 +639,7 @@ export function AssistantPanel() {
                   {!agentMode && (
                     <Chip size="sm" on={webSearch} title={webSearch ? 'Searches DuckDuckGo for each message and sends the top results to the model' : 'Search the web for each message'} onClick={() => setWebSearch(!webSearch)}>
                       <Globe aria-hidden size={12} strokeWidth={1.75} />
-                      Web
+                      <span className="@max-[350px]:sr-only">Web</span>
                     </Chip>
                   )}
                   <div className="ml-auto flex shrink-0 items-center gap-0.5 pl-1">
@@ -618,8 +656,8 @@ export function AssistantPanel() {
                     {!agentMode && (
                       <IconButton
                         size="sm"
-                        label={`Reply style: ${style?.name ?? 'Normal'}`}
-                        className={replyStyle === 'normal' ? 'text-text-faint' : 'bg-surface-active text-text'}
+                        label={`Reply style: ${style?.name ?? 'Normal'}${effort ? `. Thinking: ${CODER_EFFORTS.find((level) => level.id === effort)?.label ?? effort}` : ''}`}
+                        className={replyStyle === 'normal' && !effort ? 'text-text-faint' : 'bg-surface-active text-text'}
                         onClick={(e) => {
                           const rect = e.currentTarget.getBoundingClientRect()
                           void window.scb.invoke('ai:style-menu', rect.left, rect.top)
@@ -629,7 +667,7 @@ export function AssistantPanel() {
                       </IconButton>
                     )}
                     {streamId ? (
-                      <IconButton label="Stop" onClick={stop} className="size-7 bg-surface-active! text-text!">
+                      <IconButton label="Stop" shortcut="Esc" onClick={stop} className="size-7 bg-surface-active! text-text!">
                         <Square size={11} strokeWidth={2} className="fill-current" />
                       </IconButton>
                     ) : (

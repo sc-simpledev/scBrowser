@@ -62,7 +62,7 @@ export function PhotoStrip({ photos, onRemove }: { photos: string[]; onRemove: (
             type="button"
             aria-label={`Remove photo ${index + 1}`}
             onClick={() => onRemove(index)}
-            className="absolute top-1 right-1 grid size-5 place-items-center rounded-sm bg-surface/90 text-text opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+            className="absolute top-1 right-1 grid size-5 place-items-center rounded-sm bg-surface/90 text-text opacity-0 shadow-1 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
           >
             <X size={11} strokeWidth={2.25} />
           </button>

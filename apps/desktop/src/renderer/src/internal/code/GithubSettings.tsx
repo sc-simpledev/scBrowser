@@ -96,7 +96,7 @@ export function GithubSettings({ prefs, onPrefs, github }: { prefs: Settings; on
           <div role="status" className="flex flex-col gap-1.5 rounded-md border border-border bg-surface p-2.5">
             <span className="text-2xs text-text-muted">Type this code on the GitHub page that opened:</span>
             <span className="flex items-center gap-2">
-              <code className="font-mono text-base font-semibold tracking-[0.15em]">{deviceCode}</code>
+              <code className="font-mono text-md font-semibold tracking-[0.15em]">{deviceCode}</code>
               <CopyButton text={deviceCode} label="Copy the code" />
             </span>
             <span className="flex items-center gap-1.5 text-2xs text-text-faint">

@@ -18,7 +18,11 @@ export function ConfirmButton({ onConfirm, confirmLabel = 'Are you sure?', class
       data-asking={asking ? '' : undefined}
       // The caller's own classes (its size, its colour) stay, and while it asks it is red over any colour of theirs.
       className={cx(className, 'data-asking:text-danger!')}
-      onBlur={() => setAsking(false)}
+      onBlur={(event) => {
+        // A tooltip around it hides on blur too.
+        rest.onBlur?.(event)
+        setAsking(false)
+      }}
       onClick={() => {
         if (asking) onConfirm()
         setAsking(!asking)

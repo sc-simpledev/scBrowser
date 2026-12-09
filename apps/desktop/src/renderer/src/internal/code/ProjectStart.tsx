@@ -313,7 +313,7 @@ export function IssuePicker({ session, onPick, onClose, onConnect }: { session: 
               <button type="button" onClick={() => onPick(issue)} className="flex w-full min-w-0 items-start gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-surface-hover">
                 <CircleDot aria-hidden size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-success" />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-sm leading-snug">{issue.title}</span>
+                  <span className="text-sm leading-[1.35]">{issue.title}</span>
                   <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-text-faint">
                     <span className="tabular-nums">#{issue.number}</span>
                     {issue.author && <span>by {issue.author}</span>}

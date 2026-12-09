@@ -3,7 +3,7 @@ import { sharedAppControl } from './desktopApps'
 import { trackPageErrors } from './pageErrors'
 import { certificateOf } from './certificates'
 import { extractContext } from './ai/pageText'
-import { type Settings, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported } from '@scbrowser/shared'
+import { type Settings, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, CODER_EFFORTS } from '@scbrowser/shared'
 import { pictureAt, pictureOfRegion } from './imageAsk'
 import { tabTextMatches } from './tabText'
 import { randomFillSync } from 'node:crypto'
@@ -905,14 +905,23 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       ]).popup({ window, x: Math.round(x), y: Math.round(y) })
     },
     styleMenu: (x, y) => {
-      const current = settings.get().replyStyle
+      const { replyStyle, assistantEffort } = settings.get()
       Menu.buildFromTemplate([
         { label: 'Reply style', enabled: false },
         ...REPLY_STYLES.map((style) => ({
           label: `${style.name}: ${style.description}`,
           type: 'radio' as const,
-          checked: current === style.id,
+          checked: replyStyle === style.id,
           click: () => settings.set({ replyStyle: style.id })
+        })),
+        // The side panel has no room for the assistant page's Thinking picker, so its level is chosen here; it's the same setting.
+        { type: 'separator' },
+        { label: 'Thinking', enabled: false },
+        ...[{ id: null, label: 'Auto: quick answers, with no reasoning shown' }, ...CODER_EFFORTS].map((level) => ({
+          label: level.label,
+          type: 'radio' as const,
+          checked: assistantEffort === level.id,
+          click: () => settings.set({ assistantEffort: level.id })
         }))
       ]).popup({ window, x: Math.round(x), y: Math.round(y) })
     },
@@ -2032,12 +2041,12 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     }
     Menu.buildFromTemplate([
       ...(logins.length === 0 && framed.length === 0 ? [{ label: origin ? 'No saved logins for this site' : 'Nothing to fill on this page', enabled: false }] : []),
-      ...logins.map((login) => ({ label: login.username || 'No username', click: () => fill(login.id) })),
-      ...framed.map(({ login, frame, frameOrigin }) => ({ label: `${login.username || 'No username'} · in a frame from ${new URL(frameOrigin).host}`, click: () => fillFrame(login.id, frame, frameOrigin) })),
+      ...logins.map((login) => ({ label: login.username ? literal(login.username) : 'No username', click: () => fill(login.id) })),
+      ...framed.map(({ login, frame, frameOrigin }) => ({ label: `${login.username ? literal(login.username) : 'No username'} · in a frame from ${new URL(frameOrigin).host}`, click: () => fillFrame(login.id, frame, frameOrigin) })),
       ...logins
         .filter((login) => login.totp)
         .map((login) => ({
-          label: logins.filter((other) => other.totp).length > 1 ? `Copy two-step code for ${login.username || 'no username'}` : 'Copy two-step code',
+          label: logins.filter((other) => other.totp).length > 1 ? `Copy two-step code for ${login.username ? literal(login.username) : 'no username'}` : 'Copy two-step code',
           click: () => {
             const { code, remaining } = passwords.totp(login.id)
             copySecret(code)

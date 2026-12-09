@@ -164,7 +164,7 @@ export function MenuItem({
       {icon && <span className={cx('flex size-4 shrink-0 items-center justify-center', danger ? 'text-danger' : 'text-text-muted')}>{icon}</span>}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{label}</span>
-        {hint && <span className="text-2xs leading-snug text-text-faint">{hint}</span>}
+        {hint && <span className="text-2xs leading-[1.35] text-text-faint">{hint}</span>}
       </span>
       {trailing}
       {checked && (

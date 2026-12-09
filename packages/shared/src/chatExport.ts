@@ -2,6 +2,7 @@ import { splitDocuments } from './documents'
 import { ASSISTANT_NAME, type SavedTurn } from './ai'
 import { splitQuestion } from './questions'
 import { reportMarkdown, shownMessage, splitReply } from './report'
+import { COWORK_CHANGE_WORDS, MAX_COWORK_FILES_SHOWN, type CoworkOutputs } from './cowork'
 
 /** A reply as plain Markdown: reports written out, questions as a list, nothing left as raw JSON. */
 function replyMarkdown(content: string): string {
@@ -38,7 +39,15 @@ export function chatTitle(turns: Pick<SavedTurn, 'role' | 'content'>[]): string 
 }
 
 /** A conversation as a Markdown document, for "Save chat". */
-export function chatMarkdown(turns: Pick<SavedTurn, 'role' | 'content' | 'pageTitle'>[], savedAt: Date): string {
+/** What a reply did in the chat's folder, as the list under it shows, so the export says which files it touched. */
+function outputsMarkdown({ folder, files, undone }: CoworkOutputs): string[] {
+  if (files.length === 0) return []
+  const shown = files.slice(0, MAX_COWORK_FILES_SHOWN).map((file) => `- ${file.kind === 'moved' && file.from ? `Moved from \`${file.from}\` to` : COWORK_CHANGE_WORDS[file.kind]} \`${file.path}\``)
+  const more = files.length - MAX_COWORK_FILES_SHOWN
+  return ['', `_In the folder ${folder.name}${undone ? ', since put back with Undo' : ''}:_`, '', ...shown, ...(more > 0 ? [`- and ${more} more`] : [])]
+}
+
+export function chatMarkdown(turns: Pick<SavedTurn, 'role' | 'content' | 'pageTitle' | 'outputs'>[], savedAt: Date): string {
   const lines = [`# ${chatTitle(turns)}`, '', `_Saved from scTerra on ${savedAt.toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}_`]
   for (const turn of turns) {
     if (!turn.content.trim()) continue
@@ -46,7 +55,7 @@ export function chatMarkdown(turns: Pick<SavedTurn, 'role' | 'content' | 'pageTi
       const attached = splitDocuments(turn.content).documents.map((document) => document.name)
       lines.push('', '## You', ...(attached.length ? ['', `_Attached: ${attached.join(', ')}_`] : []), '', shownMessage(turn.content).trim())
     } else {
-      lines.push('', `## ${ASSISTANT_NAME}`, ...(turn.pageTitle ? ['', `_About: ${turn.pageTitle}_`] : []), '', replyMarkdown(turn.content))
+      lines.push('', `## ${ASSISTANT_NAME}`, ...(turn.pageTitle ? ['', `_About: ${turn.pageTitle}_`] : []), '', replyMarkdown(turn.content), ...(turn.outputs ? outputsMarkdown(turn.outputs) : []))
     }
   }
   return `${lines.join('\n')}\n`

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { copyFile, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { addChange, COWORK_UNDO_DAYS, coworkPath, markdownReport, MAX_COWORK_LIST, MAX_COWORK_READ_CHARS, MAX_COWORK_WRITE_CHARS, runsWhenOpened, sheetTables, type CoworkChange, type CoworkFolder, type CoworkOutputs, type Report } from '@scbrowser/shared'
+import { addChange, COWORK_UNDO_DAYS, coworkPath, markdownReport, MAX_COWORK_LIST, MAX_COWORK_OUTPUT_FILES, MAX_COWORK_READ_CHARS, MAX_COWORK_WRITE_CHARS, runsWhenOpened, sheetTables, type CoworkChange, type CoworkFolder, type CoworkOutputs, type Report } from '@scbrowser/shared'
 import { docxText, pptxText, xlsxFile, xlsxText } from './officeFiles'
 
 /**
@@ -66,6 +66,7 @@ const inside = (root: string, path: string) => {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
 }
 const exists = (path: string) => lstat(path).then(() => true, () => false)
+const privatePath = (rel: string) => rel.split('/').some((part, index, parts) => PRIVATE_NAMES.has(part) || PRIVATE_NAMES.has(parts.slice(index, index + 3).join('/')))
 const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
 
 /** An undo id names a folder under home, so it can only ever be a plain id. */
@@ -167,9 +168,11 @@ export class CoworkFiles {
       if (real) {
         if (!inside(root, real)) throw new Error('That path leads out of the folder, which isn’t allowed.')
         const abs = join(real, ...rest.reverse())
-        if (rel.split('/').some((part, index, parts) => PRIVATE_NAMES.has(part) || PRIVATE_NAMES.has(parts.slice(index, index + 3).join('/')))) throw new Error('That folder holds keys or passwords, which the assistant doesn’t touch.')
+        // Both the path given and where it really leads, so a link to the folder's own .ssh is refused too.
+        const realRel = relative(root, abs).split(sep).join('/')
+        if ([rel, realRel].some(privatePath)) throw new Error('That folder holds keys or passwords, which the assistant doesn’t touch.')
         for (const refused of this.deps.refused) if (inside(await realpath(refused).catch(() => refused), abs)) throw new Error('That’s scTerra’s own folder, which the assistant can’t reach.')
-        return { abs, rel: relative(root, abs).split(sep).join('/') }
+        return { abs, rel: realRel }
       }
       if (probe === root) throw new Error('The folder isn’t there any more.')
       rest.push(basename(probe))
@@ -259,7 +262,9 @@ export class CoworkFiles {
   private async record(undoId: string, folder: CoworkFolder, op: Op, change: CoworkChange): Promise<CoworkOutputs> {
     const journal = this.journal(undoId, folder)
     journal.ops.push(op)
-    journal.files = addChange(journal.files, change)
+    // A list longer than a saved turn may hold would stop the whole chat from saving: the newest
+    // past it go unlisted (and can't be opened from it), but Undo still puts every one back.
+    journal.files = addChange(journal.files, change).slice(0, MAX_COWORK_OUTPUT_FILES)
     await mkdir(join(this.deps.home, undoId), { recursive: true })
     await writeFile(join(this.deps.home, undoId, 'journal.json'), JSON.stringify(journal))
     return this.outputsOf(undoId, journal)
@@ -320,11 +325,14 @@ export class CoworkFiles {
     plainId(undoId)
     const { abs, rel, replaces } = await this.checkWrite(folder, path, content)
     const bytes = this.bytesFor(rel, content as string)
+    // A file it replaces keeps who may read it (a private 0600 note stays private), but never runs.
+    const mode = replaces && process.platform !== 'win32' ? ((await stat(abs)).mode & 0o666) : null
     const backup = replaces ? await this.backup(undoId, abs) : null
     await this.makeParents(undoId, folder, abs)
     // Written beside it first, then put in place, so a failure never leaves half a file.
     const temporary = join(dirname(abs), `.${basename(abs)}.${randomUUID().slice(0, 8)}.part`)
-    await writeFile(temporary, bytes, { mode: 0o644 })
+    await writeFile(temporary, bytes, { mode: mode ?? 0o644 })
+    if (mode !== null) await chmod(temporary, mode)
     await rename(temporary, abs).catch(async (error: unknown) => {
       await unlink(temporary).catch(() => undefined)
       throw error
@@ -450,11 +458,12 @@ export class CoworkFiles {
         } else if (op.op === 'mkdir') {
           await rmdir(at(op.path)).then(() => undone++, () => undefined)
         } else if (op.op === 'delete') {
+          // Something there again, or a copy already cleared, is named rather than skipped.
           if (op.backup && !(await exists(at(op.path))) && (await exists(copy(op.backup)))) {
             await mkdir(dirname(at(op.path)), { recursive: true })
             await copyFile(copy(op.backup), at(op.path))
             undone++
-          } else if (!op.backup) kept.push(`${op.path} (in the bin)`)
+          } else kept.push(op.backup && (await exists(at(op.path))) ? op.path : `${op.path} (in the bin)`)
         }
       } catch {
         kept.push('path' in op ? op.path : op.to)

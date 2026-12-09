@@ -69,7 +69,7 @@ export function PluginsSettings({ onChanged }: { onChanged: () => void }) {
                 <Package aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
                 <span className="min-w-0 flex-1 truncate text-xs font-medium" title={plugin.source}>
                   {plugin.name}
-                  {plugin.version && <span className="font-normal text-text-faint"> {plugin.version}</span>}
+                  {plugin.version && <span className="font-regular text-text-faint"> {plugin.version}</span>}
                 </span>
                 <Switch label={`${plugin.name} on`} checked={plugin.enabled} disabled={busy} onChange={(on) => run(api().invoke('coder:plugin-toggle', plugin.name, on), changed)} />
                 <IconButton size="sm" label={`Remove ${plugin.name}`} disabled={busy} onClick={() => run(api().invoke('coder:plugin-remove', plugin.name), changed)}>
@@ -94,7 +94,7 @@ export function PluginsSettings({ onChanged }: { onChanged: () => void }) {
               <div className="flex items-center gap-1.5">
                 <span className="min-w-0 flex-1 truncate text-xs font-medium">
                   {plugin.name}
-                  {plugin.version && <span className="font-normal text-text-faint"> {plugin.version}</span>}
+                  {plugin.version && <span className="font-regular text-text-faint"> {plugin.version}</span>}
                 </span>
                 <Button
                   variant="primary"

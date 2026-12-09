@@ -35,7 +35,7 @@ function RenameField({ chat, onDone }: { chat: ChatSummary; onDone: (name: strin
           e.currentTarget.blur()
         }
       }}
-      className="h-7 min-w-0 flex-1 rounded-md border border-border-strong bg-field px-2 text-sm outline-none"
+      className="h-7 min-w-0 flex-1 rounded-md border border-border-strong bg-field px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
     />
   )
 }
@@ -290,7 +290,7 @@ export function ChatSidebar({
           // Quiet, as Claude's empty list is: a heading and a line, no box.
           <div className="flex flex-col">
             <div className="px-2 pt-4 pb-1 text-xs font-medium text-text-faint">Recents</div>
-            <p className="px-2 text-xs leading-relaxed text-text-faint">Your chats show here, kept on this device.</p>
+            <p className="px-2 text-xs leading-[1.6] text-text-faint">Your chats show here, kept on this device.</p>
           </div>
         ) : shown.length === 0 ? (
           words.length > 0 && <p className="px-2 pt-4 text-xs text-text-faint">No chats match that.</p>
@@ -310,7 +310,7 @@ export function ChatSidebar({
             <button type="button" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)} className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-xs font-medium text-text-faint transition-colors hover:bg-surface-hover hover:text-text-muted">
               <ChevronRight aria-hidden size={12} strokeWidth={2} className={cx('transition-transform duration-(--sc-duration-fast)', showArchived && 'rotate-90')} />
               Archived
-              <span className="ml-auto font-normal tabular-nums">{archived.length}</span>
+              <span className="ml-auto font-regular tabular-nums">{archived.length}</span>
             </button>
             {showArchived && <ul aria-label="Archived chats" className="flex flex-col gap-px pt-1">{archived.map(row)}</ul>}
           </div>

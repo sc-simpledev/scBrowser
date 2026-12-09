@@ -122,4 +122,5 @@ describe('agent mode', () => {
     expect(select.value).toBe('l')
     expect(select.fired).toEqual(['input', 'change'])
   })
-})
+  // The run in Auto waits for each page to settle, about 3.6 s however fast the computer is.
+}, 30_000)

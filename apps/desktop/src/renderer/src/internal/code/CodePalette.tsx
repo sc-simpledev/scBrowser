@@ -63,7 +63,7 @@ export function CodePalette({ entries, onClose, searchMessages, onOpenMessage }:
   }
   return (
     <div className="absolute inset-0 z-50 flex justify-center bg-bg/60 px-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Command palette" className="sc-glass-strong flex max-h-[min(30rem,70vh)] w-full max-w-xl flex-col overflow-hidden rounded-lg text-text shadow-3">
+      <div role="dialog" aria-modal="true" aria-label="Command palette" className="sc-glass-strong flex max-h-[min(30rem,70vh)] w-full max-w-144 flex-col overflow-hidden rounded-lg text-text shadow-3">
         <label className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
           <Search aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-text-faint" />
           <input

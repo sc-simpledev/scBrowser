@@ -2,7 +2,7 @@ import { ChevronRight, Shield, ShieldAlert, ShieldCheck, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, cx, IconButton, Input, Select, Switch } from '@scbrowser/ui'
 import {
-  CONTAINERS, STARTING_VPN_NOTE, type TunCheck, byPing, parseBypassList, type Settings, type VpnAddResult, type VpnConnection, type VpnGroup, type VpnMethod, type VpnPingProgress, type VpnPings, type VpnScope, type VpnState } from '@scbrowser/shared'
+  CONTAINERS, containerColour, STARTING_VPN_NOTE, type TunCheck, byPing, parseBypassList, type Settings, type VpnAddResult, type VpnConnection, type VpnGroup, type VpnMethod, type VpnPingProgress, type VpnPings, type VpnScope, type VpnState } from '@scbrowser/shared'
 import { Card } from '../Card'
 import { api } from '../api'
 import { RemoveVpn, VpnRemoved } from '../VpnInstall'
@@ -72,7 +72,7 @@ function ConnectionList({ title, group, connections, state, pings, progress, sta
       label={title}
       title={
         <>
-          {title} <span className="font-normal text-text-faint tabular-nums">{connections.length}</span>
+          {title} <span className="font-regular text-text-faint tabular-nums">{connections.length}</span>
         </>
       }
       bodyClassName="flex flex-col gap-2 pt-2"
@@ -241,7 +241,7 @@ function Conveniences({ usesTun, computerWide }: { usesTun: boolean; computerWid
                 onClick={() => change({ vpnDirectContainers: on ? [...settings.vpnDirectContainers, container.id] : settings.vpnDirectContainers.filter((id) => id !== container.id) })}
                 className={`flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors ${on ? 'border-border-strong bg-surface-active text-text' : 'border-border text-text-muted hover:bg-surface-hover hover:text-text'}`}
               >
-                <span aria-hidden className="size-2 rounded-full" style={{ background: `oklch(0.65 0.14 ${container.hue})` }} />
+                <span aria-hidden className="size-2 rounded-full" style={{ background: containerColour(container.hue) }} />
                 {container.name}
               </button>
             )

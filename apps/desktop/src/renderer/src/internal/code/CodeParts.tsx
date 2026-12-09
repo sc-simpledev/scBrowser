@@ -1,4 +1,4 @@
-import { Bot, Brain, Check, ChevronRight, Circle, CircleAlert, Compass, Copy, ListChecks, Pencil, Plus, Split, X } from 'lucide-react'
+import { Bot, Check, ChevronRight, Circle, CircleAlert, Compass, Copy, ListChecks, Pencil, Plus, Split, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cx, IconButton, Spinner } from '@scbrowser/ui'
 import { CODER_MAX_TODO, CODER_MAX_TODO_CHARS, type CoderAgentRun, type CoderTodo } from '@scbrowser/shared'
@@ -7,6 +7,8 @@ import { isComposing } from '../../shared/composing'
 
 /** The shared spinner, also offered from here for the code pages. */
 export { Spinner }
+/** The model's reasoning lives with the side panel's parts, so the chrome doesn't load the code pages for it. */
+export { ReasoningBlock } from '../../shared/ReasoningBlock'
 
 /** Shades for the parts of the model's memory: teal for what Terra Code adds, greys for the rest. */
 export const CONTEXT_SHADES = ['bg-accent', 'bg-accent/70', 'bg-accent/45', 'bg-text-muted', 'bg-text-faint', 'bg-border-strong', 'bg-text-muted/60', 'bg-text-faint/60']
@@ -46,33 +48,6 @@ export function CopyButton({ text, label = 'Copy', className }: { text: string; 
   )
 }
 
-/** The model's reasoning, folded to one line. Open while it's still arriving, so it can be followed. */
-export function ReasoningBlock({ text, live = false }: { text: string; live?: boolean }) {
-  const [chosen, setChosen] = useState<boolean | null>(null)
-  const open = chosen ?? false
-  const body = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (live && body.current) body.current.scrollTop = body.current.scrollHeight
-  }, [text, live])
-  // The last line written is the best one-line idea of what it's thinking about.
-  const gist = text.trim().split('\n').filter(Boolean).at(-1)?.replace(/^[#*\s-]+|\*+$/g, '') ?? ''
-  return (
-    <section aria-label={live ? 'Thinking' : 'Reasoning'} className="flex flex-col">
-      <button type="button" aria-expanded={open} onClick={() => setChosen(!open)} className="group flex h-7 max-w-full min-w-0 items-center gap-2 self-start rounded-md px-1.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-hover">
-        <ChevronRight aria-hidden size={12} strokeWidth={1.75} className={cx('shrink-0 text-text-faint transition-transform', open && 'rotate-90')} />
-        <Brain aria-hidden size={13} strokeWidth={1.75} className={cx('shrink-0', live ? 'text-accent' : 'text-text-faint')} />
-        <span className={cx('shrink-0', live ? 'sc-shimmer text-text' : 'text-text')}>{live ? 'Thinking' : 'Thought'}</span>
-        {!open && <span className="min-w-0 truncate text-text-faint">{gist}</span>}
-      </button>
-      {open && (
-        <div ref={body} className="sc-scroll-quiet ml-[13px] max-h-72 overflow-y-auto border-l border-border py-1 pr-2 pl-3 text-xs leading-relaxed whitespace-pre-wrap text-text-muted select-text [overflow-wrap:anywhere]">
-          {text}
-        </div>
-      )}
-    </section>
-  )
-}
-
 const RUN_WORDS: Record<CoderAgentRun['state'], string> = { running: 'Working', done: 'Done', failed: 'Stopped' }
 
 /** A helper sent off with a task: what it's doing, and what it reported. Its own steps fold inside. */
@@ -89,7 +64,7 @@ export function AgentCard({ run, children }: { run: CoderAgentRun; children?: Re
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-2 text-xs">
-            <span className="shrink-0 font-medium capitalize">{run.name}</span>
+            <span className="shrink-0 font-medium">{run.name.charAt(0).toUpperCase() + run.name.slice(1)}</span>
             <span className="min-w-0 flex-1 truncate text-text-muted">{run.task}</span>
           </span>
           <span className="flex min-w-0 items-center gap-1.5 text-2xs text-text-faint">
@@ -161,7 +136,7 @@ export function ChecklistItems({ items, working, className, onChange, onParallel
     <div className={cx('flex flex-col gap-1.5', className)}>
       <ul className="flex flex-col gap-1.5">
         {items.map((item, i) => (
-          <li key={i} className={cx('group flex min-w-0 items-start gap-2 text-xs leading-snug', item.done ? 'text-text-faint line-through decoration-text-faint/60' : item.active ? 'font-medium text-text' : 'text-text-muted')}>
+          <li key={i} className={cx('group flex min-w-0 items-start gap-2 text-xs leading-[1.35]', item.done ? 'text-text-faint line-through decoration-text-faint/60' : item.active ? 'font-medium text-text' : 'text-text-muted')}>
             {editable ? (
               <button type="button" aria-label={item.done ? `Mark not done: ${item.text}` : `Mark done: ${item.text}`} onClick={() => toggle(i)} className="mt-px flex rounded-full transition-opacity hover:opacity-70">
                 <StepMark item={item} working={working} />
@@ -184,7 +159,7 @@ export function ChecklistItems({ items, working, className, onChange, onParallel
                   if (event.key === 'Enter' && !isComposing(event)) rename(i)
                   if (event.key === 'Escape') setEditing(null)
                 }}
-                className="-my-0.5 h-5 min-w-0 flex-1 rounded-sm border border-border-strong bg-surface px-1 text-xs text-text no-underline outline-none"
+                className="-my-0.5 h-5 min-w-0 flex-1 rounded-sm border border-border-strong bg-surface px-1 text-xs text-text no-underline outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
               />
             ) : (
               <span

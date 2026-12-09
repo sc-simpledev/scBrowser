@@ -111,3 +111,6 @@ export interface ImportResult {
   bookmarks: number
   history: number
 }
+
+/** A container's dot, the same wherever it shows (a tab, the VPN page). */
+export const containerColour = (hue: number) => `oklch(0.65 0.15 ${hue})`

@@ -9,7 +9,7 @@ import { parsePdf } from './pdfText'
 import { devContainerAvailable, sandboxAvailable, type SandboxMode } from './coderTools'
 import type { CoderTrust } from './coderTrust'
 import { reportCallText } from './reportCall'
-import { chatToolsPrompt, ChatTools, LAST_ROUND_NOTE, MAX_CHAT_TOOL_ROUNDS, ROUND_LIMIT_NOTE, type ChatBrowserHost, type ChatToolContext, type ChatToolHost } from './chatTools'
+import { appsAbsentPrompt, chatToolsPrompt, ChatTools, HOSTED_APPS_NOTE, LAST_ROUND_NOTE, NO_TOOLS_APPS_NOTE, MAX_CHAT_TOOL_ROUNDS, ROUND_LIMIT_NOTE, type ChatBrowserHost, type ChatToolContext, type ChatToolHost } from './chatTools'
 import { CoderLsp } from './coderLsp'
 import { CoderCheckpoints, CoderSnapshots } from './coderStorage'
 import { join } from 'node:path'
@@ -419,9 +419,11 @@ export class AiService {
       // The hosted server takes tools only once its Worker with tool support is deployed.
       const hosted = !!this.store.provider(chat.providerId)?.hosted
       const sharedTab = request.includePage && request.tabId !== null && this.contentsFor(request.tabId) && !this.siteOff(this.contentsFor(request.tabId)!.getURL()) ? request.tabId : null
-      const extra = this.chatTools && (!hosted || HOSTED_NATIVE_TOOLS) ? await this.chatTools.specs(sharedTab, hosted ? null : visionGuess(chat.model), folder) : { specs: [], mcp: [], browser: false, apps: false, folder: false }
+      const extra = this.chatTools && (!hosted || HOSTED_NATIVE_TOOLS) ? await this.chatTools.specs(sharedTab, hosted ? null : visionGuess(chat.model), folder) : { specs: [], mcp: [], browser: false, apps: false, appsOpenOnly: false, folder: false }
       // The hosted model has no tools yet, so a folder handed over can't be worked in.
       if (folder && !extra.folder) emit({ streamId, type: 'step', text: `${folder.name} isn’t used: this model can’t work with files. Pick a model from your own key under the box.` })
+      // Apps can't be used this time (turned off, scTerra AI, or no X display): the model is told why.
+      const appsUnavailable = this.chatTools?.appsUnavailable()
       // Anything missing or unknown is the safest mode, whoever sent it.
       const permission = chatPermission(request.permission)
       const allowed = new Set<string>()
@@ -437,6 +439,9 @@ export class AiService {
           const withTool = (!hosted || HOSTED_NATIVE_TOOLS) && !this.noReportTool.has(key)
           const tools = withTool ? [REPORT_TOOL, ASK_TOOL, ...(offerExtra ? extra.specs : [])] : []
           const call = reportCallText()
+          // Why apps aren't offered, while they could be asked for: off or unsupported here, or no tools for this model at all.
+          const appsNote = !offerExtra || appsUnavailable === undefined ? null : appsUnavailable ?? (withTool ? null : hosted ? HOSTED_APPS_NOTE : NO_TOOLS_APPS_NOTE)
+          const base = appsNote ? `${system}\n\n${appsAbsentPrompt(appsNote)}` : system
           let sent = false
           const text = (piece: string) => {
             if (!piece) return
@@ -450,7 +455,7 @@ export class AiService {
           try {
             const stream = provider.chat({
               model: chat.model,
-              system: withTool ? `${system}\n\n${REPORT_TOOL_PROMPT}\n\n${ASK_TOOL_PROMPT}${tools.length > 2 ? `\n\n${chatToolsPrompt(permission, extra.browser, extra.apps, extra.folder ? folder : null)}` : ''}` : `${system}\n\n${QUESTION_INSTRUCTIONS}`,
+              system: withTool ? `${base}\n\n${REPORT_TOOL_PROMPT}\n\n${ASK_TOOL_PROMPT}${tools.length > 2 ? `\n\n${chatToolsPrompt(permission, extra.browser, extra.appsOpenOnly ? 'open' : extra.apps, extra.folder ? folder : null)}` : ''}` : `${base}\n\n${QUESTION_INSTRUCTIONS}`,
               messages: convo,
               maxTokens: MAX_OUTPUT_TOKENS,
               signal: controller.signal,
@@ -509,7 +514,7 @@ export class AiService {
         }
         if (work.length === 0) break
         convo.push({ role: 'assistant', content: said, toolUses: uses, ...(blocks ? { blocks } : {}) })
-        const ran = await this.chatTools.runAll(work, extra.mcp, { streamId, tabId: sharedTab, emit, signal: controller.signal, permission, chatTabId: chatTab, folder: extra.folder ? folder : null, stop: () => controller.abort() }, allowed)
+        const ran = await this.chatTools.runAll(work, extra.mcp, { streamId, tabId: sharedTab, emit, signal: controller.signal, permission, chatTabId: chatTab, folder: extra.folder ? folder : null, appsOpenOnly: extra.appsOpenOnly, stop: () => controller.abort() }, allowed)
         if (controller.signal.aborted) break
         const results: ToolOutput[] = uses.map((use) => (use.name === REPORT_TOOL.name || use.name === ASK_TOOL.name ? { id: use.id, tool: use.name, output: 'Shown to the person.' } : ran.shift()!))
         convo.push({ role: 'user', content: round === MAX_CHAT_TOOL_ROUNDS - 1 ? LAST_ROUND_NOTE : '', toolResults: results })

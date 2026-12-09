@@ -38,7 +38,7 @@ export function Card({
       {named && (
         <header className={cx('flex items-start justify-between gap-3 px-5 pt-4', filled ? 'border-b border-border pb-3.5' : 'pb-4')}>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 className="text-md leading-snug font-semibold tracking-[-0.005em]">{title}</h2>
+            <h2 className="text-md leading-[1.35] font-semibold tracking-[-0.005em]">{title}</h2>
             {description && <p className="text-xs leading-normal text-text-muted">{description}</p>}
           </div>
           {actions && <div className="-mt-0.5 -mr-1.5 flex shrink-0 items-center gap-1">{actions}</div>}

@@ -9,3 +9,6 @@ export const STOP_NOTES: Record<string, string> = {
   content_filter: 'The provider filtered this reply.',
   cancelled: 'Stopped.'
 }
+
+/** Said when a chat couldn't be kept, so it doesn't quietly stop saving. */
+export const CHAT_NOT_SAVED = 'This chat couldn’t be saved. Save it as Markdown to keep a copy.'

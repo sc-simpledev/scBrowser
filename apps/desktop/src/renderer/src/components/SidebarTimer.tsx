@@ -130,7 +130,7 @@ export function SidebarTimer({ rail }: { rail: boolean }) {
       </div>
       <div className="mt-1 flex items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-col">
-          <span role="timer" className={cx('text-[22px] leading-none font-light tracking-[-0.04em] tabular-nums', breakUntil && 'text-text-muted')}>
+          <span role="timer" className={cx('text-[22px] leading-none font-[300] tracking-[-0.04em] tabular-nums', breakUntil && 'text-text-muted')}>
             {big}
           </span>
           <span className="mt-1 truncate text-2xs text-text-faint tabular-nums">{under}</span>

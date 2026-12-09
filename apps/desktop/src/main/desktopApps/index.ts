@@ -227,7 +227,7 @@ function createAppControl(enabled: () => boolean): AppControl {
   let cached: { at: number; apps: AppEntry[] } | null = null
   const banner = stopBanner()
   return new AppControl({
-    unavailable: () => (enabled() ? appsUnsupported(process.platform, process.env) : 'Using apps is turned off. The person can turn it on in Settings, under Assistant.'),
+    unavailable: () => (enabled() ? appsUnsupported(process.platform, process.env) : 'Using apps is turned off. The person can turn it on in Settings › AI › Let it use apps.'),
     driver: getDriver,
     apps: async () => {
       if (cached && Date.now() - cached.at < 60_000) return cached.apps

@@ -1,7 +1,8 @@
 import { create } from 'zustand'
-import { isCompactCommand, withSummary, MAX_CHAT_IMAGES, MAX_TWEAK_REQUEST, tweakCommand, conversationReports, REPAIR_PROMPT, settleReply, MAX_MENTIONED_TABS, reviseReportPrompt, type AiStatus, type AssistantEvent, type AssistantPrompt, type ChatSummary, type Report, type SavedTurn } from '@scbrowser/shared'
+import { isCompactCommand, withSummary, MAX_CHAT_IMAGES, MAX_TWEAK_REQUEST, tweakCommand, conversationReports, REPAIR_PROMPT, settleReply, MAX_MENTIONED_TABS, MAX_SAVED_THINKING, reviseReportPrompt, type AiStatus, type AssistantEvent, type AssistantPrompt, type ChatSummary, type Report, type SavedTurn } from '@scbrowser/shared'
 import { useTabs } from './tabs'
-import { STOP_NOTES } from '../shared/stopNotes'
+import { useApp } from './app'
+import { CHAT_NOT_SAVED, STOP_NOTES } from '../shared/stopNotes'
 
 /** In split view the page being read is both halves, so the other one goes along with the active one. */
 export function splitPartner(activeId: number | null, splitIds: number[]): number | null {
@@ -67,6 +68,9 @@ interface AssistantStore {
   mentions: number[]
   /** Messages become goals for the agent to carry out in this tab. */
   agentMode: boolean
+  /** A temporary chat, as on the assistant page: not saved, and memory is neither used nor added to. Chosen before the first message. */
+  temporary: boolean
+  setTemporary: (temporary: boolean) => void
   approval: { id: string; text: string; reason: string } | null
   /** Bumped to pull focus into the composer. */
   focusRequest: number
@@ -120,6 +124,7 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
   image: null,
   mentions: [],
   agentMode: false,
+  temporary: false,
   approval: null,
   focusRequest: 0,
   usage: NO_USAGE,
@@ -146,6 +151,8 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
     set({ agentMode })
   },
   setIncludePage: (includePage) => set({ includePage }),
+  // Once a message has gone, the chat has been kept (or not) and can't change its mind.
+  setTemporary: (temporary) => set((s) => (s.turns.length === 0 ? { temporary } : s)),
   setWebSearch: (webSearch) => set({ webSearch }),
   clearSelection: () => set({ selection: null }),
   clearImage: () => set({ image: null }),
@@ -160,7 +167,7 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
   unmention: (id) => set((s) => ({ mentions: s.mentions.filter((m) => m !== id) })),
   reset: () => {
     get().stop()
-    set({ turns: [], chatId: null, chats: null, report: null, selection: null, image: null, includePage: true, streamId: null, usage: NO_USAGE, summary: null })
+    set({ turns: [], chatId: null, chats: null, report: null, selection: null, image: null, includePage: true, streamId: null, usage: NO_USAGE, summary: null, temporary: false })
   },
 
   compact: () => {
@@ -194,7 +201,7 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
   openChat: (id) => {
     get().stop()
     void window.scb.invoke('chats:get', id).then((chat) => {
-      if (chat) set({ turns: chat.turns, chatId: chat.id, chats: null, report: null, streamId: null, selection: null, usage: NO_USAGE, summary: null })
+      if (chat) set({ turns: chat.turns, chatId: chat.id, chats: null, report: null, streamId: null, selection: null, usage: NO_USAGE, summary: null, temporary: false })
     })
   },
 
@@ -231,6 +238,7 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
     const sent: Turn[] = [...turns.filter((t) => t.content && !t.error), { role: 'user', content: words, ...(image ? { image } : {}) }]
     set({ turns: [...sent, { role: 'assistant', content: '' }], streamId: id, selection: null, image: null, chatId: chatId ?? crypto.randomUUID(), chats: null, mentions: [] })
     const tabId = useTabs.getState().activeId
+    const effort = useApp.getState().settings.assistantEffort
     if (agentMode && tabId !== null && !image) {
       void window.scb.invoke('ai:agent-start', id, text.trim(), tabId)
       return
@@ -242,7 +250,10 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
       extraTabIds: withSplitPartner(mentions, includePage ? tabId : null),
       selection,
       webSearch,
-      notices: true
+      notices: true,
+      ...(get().temporary ? { temporary: true } : {}),
+      // The thinking level is the assistant page's, picked here from the reply style menu.
+      ...(effort ? { effort } : {})
     })
   },
 
@@ -274,19 +285,28 @@ function withPictures(turns: Turn[]) {
 }
 
 function saveChat() {
-  const { chatId, turns } = useAssistant.getState()
+  const { chatId, turns, temporary } = useAssistant.getState()
+  if (temporary) return
   const saved = turns
     .filter((turn) => turn.content && !turn.error)
-    .map(({ role, content, pageTitle, source, truncated, sources, plan }) => ({
+    // A chat begun on the assistant page keeps what the page saved with it (its reasoning, photo count and folder changes, for Undo).
+    .map(({ role, content, pageTitle, source, truncated, sources, plan, thinking, pictures, outputs, image }) => ({
       role,
       content,
       ...(sources === undefined ? {} : { sources }),
       ...(plan === undefined ? {} : { plan }),
+      ...(thinking?.trim() ? { thinking: thinking.slice(0, MAX_SAVED_THINKING) } : {}),
+      ...(pictures !== undefined ? { pictures } : image ? { pictures: 1 } : {}),
+      ...(outputs === undefined ? {} : { outputs }),
       ...(pageTitle === undefined ? {} : { pageTitle }),
       ...(source === undefined ? {} : { source }),
       ...(truncated === undefined ? {} : { truncated })
     }))
-  if (chatId && saved.length > 0) void window.scb.invoke('chats:save', chatId, saved)
+  if (chatId && saved.length > 0)
+    void window.scb.invoke('chats:save', chatId, saved).catch(() =>
+      // Said under the newest reply, so a chat that stopped saving doesn't go unnoticed.
+      useAssistant.setState((s) => ({ turns: s.turns.map((turn, index) => (index === s.turns.length - 1 && turn.role === 'assistant' && !turn.note ? { ...turn, note: CHAT_NOT_SAVED } : turn)) }))
+    )
 }
 
 function onEvent(event: AssistantEvent) {
@@ -298,6 +318,8 @@ function onEvent(event: AssistantEvent) {
 
   if (event.type === 'text') {
     useAssistant.setState({ turns: update({ content: last.content + event.text }) })
+  } else if (event.type === 'reasoning') {
+    useAssistant.setState({ turns: update({ thinking: (last.thinking ?? '') + event.text }) })
   } else if (event.type === 'context') {
     useAssistant.setState({ turns: update({ pageTitle: event.title, truncated: event.truncated, source: event.source, ...(event.sources ? { sources: event.sources } : {}) }) })
   } else if (event.type === 'error') {
@@ -314,7 +336,7 @@ function onEvent(event: AssistantEvent) {
   } else if (event.type === 'notice') {
     useAssistant.setState({ turns: update({ notice: event.notice }) })
   } else if (event.type === 'done') {
-    // Anything else (reasoning, a folder's outputs) is the assistant page's: the side panel asks for neither.
+    // A folder's outputs are the assistant page's: the side panel never hands over a folder.
     const note = event.stopReason ? STOP_NOTES[event.stopReason] : undefined
     // A continued reply joins the one it carried on, and a report asked for again replaces the unreadable one.
     const settled = settleReply(update({}))

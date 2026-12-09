@@ -597,7 +597,7 @@ export function Omnibox() {
         <IconButton
           size="sm"
           label="Text size, font and colours"
-          className="font-sans text-xs font-medium tracking-tight text-text-muted"
+          className="font-sans text-xs font-medium tracking-[-0.02em] text-text-muted"
           onClick={(e) => {
             const { left, bottom } = e.currentTarget.getBoundingClientRect()
             void window.scb.invoke('reader:menu', left, bottom + 4)

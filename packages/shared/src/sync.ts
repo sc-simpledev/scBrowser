@@ -78,8 +78,12 @@ export function inSyncedOrder<T>(items: readonly T[], keyOf: (item: T) => string
 
 export const EMPTY_SYNC: SyncData = { bookmarks: {}, history: {}, settings: {} }
 
-/** These describe this computer, not the person. */
-export const LOCAL_SETTINGS: (keyof Settings)[] = ['vpnInstalled', 'vpnFailover', 'secureDns', 'vpnScope', 'vpnMethod', 'vpnAutoConnect', 'vpnAutoFastest', 'assistantWidth', 'extensionPanelWidth', 'reportWidth', 'sidebarWidth', 'passwordLockMinutes', 'passwordOfferSave', 'downloadDir', 'verticalTabsCollapsed', 'syncHistory', 'crashReports', 'usageStats', 'focusMode', 'autoUpdate', 'performanceMode', 'devToolsWidth', 'passwordOfferLocked', 'sidebarSiteWidth', 'coderFolder', 'coderMode', 'coderSandbox', 'coderPanel', 'coderGithub', 'coderServer', 'coderServerPush', 'notesFolder', 'memorySaver', 'downloadRules', 'focusUntil', 'vpnDirectContainers', 'coderStatusLine', 'assistantPermission']
+/**
+ * These describe this computer, not the person. Using apps is about this computer's apps, and sync could only ever
+ * turn it off (only `allowApps` turns it on), so one computer left off kept switching the others off. The thinking
+ * level goes with the model, which is chosen per computer.
+ */
+export const LOCAL_SETTINGS: (keyof Settings)[] = ['vpnInstalled', 'vpnFailover', 'secureDns', 'vpnScope', 'vpnMethod', 'vpnAutoConnect', 'vpnAutoFastest', 'assistantWidth', 'extensionPanelWidth', 'reportWidth', 'sidebarWidth', 'passwordLockMinutes', 'passwordOfferSave', 'downloadDir', 'verticalTabsCollapsed', 'syncHistory', 'crashReports', 'usageStats', 'focusMode', 'autoUpdate', 'performanceMode', 'devToolsWidth', 'passwordOfferLocked', 'sidebarSiteWidth', 'coderFolder', 'coderMode', 'coderSandbox', 'coderPanel', 'coderGithub', 'coderServer', 'coderServerPush', 'notesFolder', 'memorySaver', 'downloadRules', 'focusUntil', 'vpnDirectContainers', 'coderStatusLine', 'assistantPermission', 'appControl', 'assistantEffort']
 
 export const MAX_SYNCED_HISTORY = 5000
 

@@ -185,7 +185,7 @@ function FolderHeading({ group, groups, count, folded, onFold, onAddInside, relo
           <ChevronRight aria-hidden size={13} strokeWidth={2} className={cx('shrink-0 text-text-faint transition-transform duration-(--sc-duration-fast)', !folded && 'rotate-90')} />
           <Folder aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
           <span className="truncate">{group.name}</span>
-          <span className="shrink-0 text-xs font-normal text-text-faint tabular-nums">{count}</span>
+          <span className="shrink-0 text-xs font-regular text-text-faint tabular-nums">{count}</span>
         </button>
       )}
       <div className={cx('ml-auto flex shrink-0 items-center gap-0.5', ON_HOVER)}>
@@ -482,7 +482,7 @@ export function BookmarksPage() {
                 <Heading>
                   <BookmarkIcon aria-hidden size={14} strokeWidth={1.75} className="text-text-muted" />
                   Not in a folder
-                  <span className="text-xs font-normal text-text-faint tabular-nums">{loose.length}</span>
+                  <span className="text-xs font-regular text-text-faint tabular-nums">{loose.length}</span>
                 </Heading>
               )}
               <ul className={LIST}>

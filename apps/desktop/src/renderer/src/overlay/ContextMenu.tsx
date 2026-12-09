@@ -230,7 +230,7 @@ function Panel({
               )}
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate">{row.label}</span>
-                {row.hint && <span className="truncate text-2xs leading-snug text-text-faint">{row.hint}</span>}
+                {row.hint && <span className="truncate text-2xs leading-[1.35] text-text-faint">{row.hint}</span>}
               </span>
               {row.accelerator && <span className="ml-6 shrink-0 text-xs text-text-faint tabular-nums">{row.accelerator}</span>}
               {row.kind === 'submenu' && <ChevronRight aria-hidden size={14} strokeWidth={1.75} className="-mr-0.5 ml-4 shrink-0 text-text-faint" />}

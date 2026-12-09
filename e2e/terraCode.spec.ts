@@ -350,7 +350,7 @@ test('reasoning folds above a step, a helper reports back, and the session panel
   // The panel, with the checklist and the helper.
   const panel = page.getByRole('complementary', { name: 'Session' })
   await expect(panel.getByRole('region', { name: 'Checklist' })).toContainText('0 of 2')
-  await expect(panel.getByRole('region', { name: 'Agents' })).toContainText('explore')
+  await expect(panel.getByRole('region', { name: 'Agents' })).toContainText('Explore')
   await expect(panel.getByRole('region', { name: 'Activity' })).toContainText(/\d steps?/)
   await panel.getByRole('button', { name: 'Hide the session panel' }).click()
   await expect(panel).toHaveCount(0)

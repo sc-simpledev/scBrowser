@@ -514,7 +514,7 @@ export function popupBookmarkMenu(bookmark: Bookmark, { repo, onChange, actions,
       label: 'Move to folder',
       submenu: [
         { label: 'None', type: 'radio', checked: bookmark.groupId === null, click: () => move(null) },
-        ...folderTree(groups).map(({ group, path }) => ({ label: path, type: 'radio' as const, checked: bookmark.groupId === group.id, click: () => move(group.id) })),
+        ...folderTree(groups).map(({ group, path }) => ({ label: literal(path), type: 'radio' as const, checked: bookmark.groupId === group.id, click: () => move(group.id) })),
         { type: 'separator' },
         { label: 'Manage folders…', click: () => actions.openPage('bookmarks') }
       ]

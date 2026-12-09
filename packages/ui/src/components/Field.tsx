@@ -21,7 +21,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
     <textarea
       ref={ref}
       className={cx(
-        'min-h-16 resize-y rounded-md border border-border bg-field px-2.5 py-2 text-sm leading-relaxed text-text outline-none placeholder:text-text-faint',
+        'min-h-16 resize-y rounded-md border border-border bg-field px-2.5 py-2 text-sm leading-[1.6] text-text outline-none placeholder:text-text-faint',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring',
         className
       )}
