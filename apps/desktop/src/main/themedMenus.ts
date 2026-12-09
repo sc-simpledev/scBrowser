@@ -148,8 +148,11 @@ export function useThemedMenus(themed: () => boolean): void {
     // One already up goes first, handing the keys back to what had them: with it still open, that
     // would be the overlay, and this menu's Paste would land there.
     if (host.menuOpen) host.closeMenu()
-    // What a role such as Paste works on, before the overlay takes focus to read the keys.
-    const focused = allContents.getFocusedWebContents()
+    // What a role such as Paste works on, before the overlay takes focus to read the keys: the page a
+    // page's own menu is for, as its window can have lost the keys (to a new window, on a desktop
+    // with no window manager), otherwise what has them.
+    const frame = options.frame && !options.frame.isDestroyed() ? options.frame : null
+    const focused = (frame ? allContents.fromFrame(frame) : undefined) ?? allContents.getFocusedWebContents()
     host.openMenu({ ...at, rows }, (id) => {
       const item = id === null ? undefined : items.get(id)
       if (focused && !focused.isDestroyed()) focused.focus()

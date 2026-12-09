@@ -32,7 +32,9 @@ export function attachPageMenu(
     added.forEach((item) => menu.append(item))
     // At the click, which the pointer's place in the window may not match: a page can be zoomed, and a test clicks without moving it.
     const origin = viewOrigin(window, contents)
-    menu.popup(origin ? { window, x: Math.round(origin.x + params.x), y: Math.round(origin.y + params.y) } : { window })
+    // Its frame, so Copy and Paste work on this page even if its window has lost the keys.
+    const frame = params.frame ?? undefined
+    menu.popup(origin ? { window, frame, x: Math.round(origin.x + params.x), y: Math.round(origin.y + params.y) } : { window, frame })
   })
 }
 

@@ -14,7 +14,7 @@ vi.mock('electron', () => {
     Menu,
     WebContentsView: class {},
     screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
-    webContents: { getFocusedWebContents: () => system.focused }
+    webContents: { getFocusedWebContents: () => system.focused, fromFrame: (frame: { contents?: unknown }) => frame.contents }
   }
 })
 
@@ -118,6 +118,25 @@ describe('Menu.popup, drawn by scTerra', () => {
     expect(tab.focus).toHaveBeenCalled()
     expect(click).toHaveBeenCalledWith(expect.anything(), window, tab)
     expect(callback).toHaveBeenCalledTimes(1)
+  })
+
+  it('a page’s own menu works on that page, even when its window has lost the keys', () => {
+    const host = makeHost()
+    setMenuHost(window as never, host)
+    const tab = page('tab')
+    system.focused = null
+    const click = vi.fn()
+    const frame = { contents: tab, isDestroyed: () => false }
+    build([item({ label: 'Copy', click })]).popup({ window: window as never, frame: frame as never, x: 5, y: 6 })
+    host.pick(0)
+    expect(tab.focus).toHaveBeenCalled()
+    expect(click).toHaveBeenCalledWith(expect.anything(), window, tab)
+    // A frame that has gone falls back to what has the keys.
+    const other = page('other')
+    system.focused = other
+    build([item({ label: 'Paste', click })]).popup({ window: window as never, frame: { contents: tab, isDestroyed: () => true } as never })
+    host.pick(0)
+    expect(click).toHaveBeenLastCalledWith(expect.anything(), window, other)
   })
 
   it('closed with nothing picked, or on a row that’s off, runs nothing but still says it has closed', () => {

@@ -334,6 +334,7 @@ The Cowork work (1.1.1) fixed nine tool-calling faults with tests (a model that 
 - Native menus and save dialogs can't be driven: replace `Menu.buildFromTemplate` or `dialog.showSaveDialog` through `h.app.evaluate`, as `phase8.spec.ts` and `phase5.spec.ts` do.
 - `h.page(text)` matches any part of a page's address, including the app's own path. `go(h, ...)` reuses the current tab, so an older page object now points at the new page.
 - Tests run in parallel with their own app and profile, but share the system clipboard. Windows CI runs one at a time.
+- They also share one X display with no window manager, so a new app window takes the keys from the others: `getFocusedWebContents()` can be null in a test's window. Page right-click menus pass their `frame` to `popup()` for that (1.1.3; Copy did nothing about one run in eight under load).
 - A controlled radio that only updates after an IPC reply fails Playwright's `check()`, so update local state first.
 - Playwright doesn't list `view-source:` tabs as pages: ask the tab with `executeJavaScript`.
 - A waking tab's title lags behind the page's: check `document.title` once it has stopped loading. A closed tab's `WebContents` is destroyed a moment later, not at once.
