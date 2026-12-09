@@ -1189,7 +1189,12 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
           list.add(url, title)
           return true
         },
-        page: (id) => tabs.wakeInBackground(id)
+        page: (id) => tabs.wakeInBackground(id),
+        read: async (id) => {
+          const contents = await tabs.wakeInBackground(id)
+          const page = contents && (await extractContext(contents).catch(() => null))
+          return page ? { title: page.title, url: page.url, text: page.text } : null
+        }
       }
     },
     () => (settings.get().aiMemory ? (settings.get().memorySuggestions ? 'suggest' : true) : false),

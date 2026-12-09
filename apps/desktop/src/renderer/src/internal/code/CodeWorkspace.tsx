@@ -2,6 +2,7 @@ import {
   ArrowDown,
   ArrowLeft,
   BookOpen,
+  AppWindow,
   Braces,
   FlaskConical,
   PackageOpen,
@@ -141,7 +142,8 @@ const TOOL_ICONS: Record<CoderToolName, LucideIcon> = {
   hook: Webhook,
   ask: MessageCircleQuestion,
   github: GitPullRequest,
-  lsp: Braces
+  lsp: Braces,
+  app: AppWindow
 }
 
 /** Starting points, each a task with a brief good enough to do well without more said. */

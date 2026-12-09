@@ -6,6 +6,7 @@ import { homedir } from 'node:os'
 import {
   agentToolSpec,
   AiError,
+  APP_TOOL_SPEC,
   CHANGING_TOOLS,
   closeToolTurns,
   CODER_BAD_BLOCK,
@@ -85,6 +86,7 @@ import { CoderJobs } from './coderJobs'
 import { detectDiagnostics, formatterFor, loadDefs, type Formatter, loadHooks, loadSkills, projectSettings, type HookSet, type MarkdownDef } from './coderProject'
 import { asText, MAX_COMMAND_FILES, type CoderCheckpoints, type CoderMark, type CoderSnapshots } from './coderStorage'
 import { applyEdits, clip, commandEnv, deleteFile, globFiles, inside, lineDiff, listFiles, moveFile, readLines, readText, runCommand, searchFiles, setExtraRoots, shown, ToolError, writeText, type SandboxMode } from './coderTools'
+import type { AppControl } from '../desktopApps/control'
 import { MemoryCoderTrust, type CoderTrust } from './coderTrust'
 
 /** Older tool output is emptied once the conversation grows past this, keeping recent work whole. */
@@ -296,6 +298,8 @@ export interface CoderDependencies {
   autoFormat?: () => boolean
   mcp?: CoderMcpHost
   browser?: CoderBrowserHost
+  /** Desktop apps, when the person has turned them on: the same controls as the chat's. */
+  apps?: Pick<AppControl, 'unavailable' | 'open' | 'use' | 'end'>
   /** Whether the person wants to see the model's reasoning. */
   showReasoning?: () => boolean
   /** The model helpers use instead of the session's, such as the quick model. Null: the session's. */
@@ -1103,6 +1107,8 @@ export class Coder {
       emit({ sessionId, type: 'error', message: error instanceof Error ? error.message : 'Something went wrong.', ...(network ? { network: true } : {}) })
     } finally {
       session.controller = null
+      // The run is over, so any app it was using is let go.
+      this.deps.apps?.end(`code:${sessionId}`)
       if (project && !signal.aborted && !stopHooksRan) await this.runHooks('afterTurn', session, project, {}, new AbortController().signal, emit, sessionId).catch(() => undefined)
       await this.persist(sessionId, session)
     }
@@ -1187,6 +1193,7 @@ export class Coder {
     const base = looking ? CODER_PLAN_TOOLS : CODER_TOOLS
     const browser = this.deps.browser ? base : base.filter((tool) => tool.name !== 'preview' && tool.name !== 'tabs')
     const extra: ToolSpec[] = []
+    if (this.appsOffered(mode)) extra.push(APP_TOOL_SPEC)
     if (project?.agents.length) extra.push(agentToolSpec(project.agents))
     if (project?.skills.length) extra.push(skillToolSpec(project.skills))
     for (const tool of project?.mcp ?? []) if (!looking || tool.readOnly) extra.push(tool.spec)
@@ -1203,7 +1210,12 @@ export class Coder {
     const modeText = mode === 'plan' ? CODER_PLAN_PROMPT : mode === 'review' ? CODER_REVIEW_PROMPT : ''
     if (native || !project) return base + modeText
     const github = project.github && { repo: project.github.repo, write: project.github.write && !looking }
-    return base + modeText + extraToolsPrompt({ agents: project.agents, skills: project.skills, mcp: project.mcp.filter((tool) => !looking || tool.readOnly).map((tool) => tool.spec), github, lsp: project.lsp })
+    return base + modeText + extraToolsPrompt({ agents: project.agents, skills: project.skills, mcp: project.mcp.filter((tool) => !looking || tool.readOnly).map((tool) => tool.spec), github, lsp: project.lsp, apps: this.appsOffered(mode) })
+  }
+
+  /** Apps are offered when they're on and work here, and never while only looking or with nobody to ask. */
+  private appsOffered(mode: CoderRunMode): boolean {
+    return !!this.deps.apps && mode !== 'plan' && mode !== 'review' && !this.deps.unattended && this.deps.apps.unavailable() === null
   }
 
   /** Asks the model, trying again a few times if it's busy or a connection drops. */
@@ -1854,6 +1866,24 @@ export class Coder {
           if (call.action === 'type' && !(await approve('tool', `Type into ${call.target} in the preview`, call.text!))) return report(false, 'The person declined typing that.', true)
           const result = await browser.preview(sessionId, call, signal)
           return report(true, clip(result.output, 30_000), false, call.action === 'click' || call.action === 'type', result.images)
+        }
+        case 'app': {
+          const apps = this.deps.apps
+          const action = typeof call.input.action === 'string' ? call.input.action : ''
+          announce(action === 'open' ? `Open ${typeof call.input.name === 'string' ? call.input.name.slice(0, 60) : 'an app'}` : `App: ${action}`)
+          if (!apps || !this.appsOffered(mode)) return report(false, looking ? `${mode === 'review' ? 'Reviewing' : 'Plan mode'}: apps can't be used.` : 'Using apps is turned off. The person can turn it on in Settings, under Assistant.')
+          const context = {
+            streamId: `code:${sessionId}`,
+            signal,
+            // Terra Code's modes map onto the chat's: only Auto lets steps run without asking.
+            permission: mode === 'auto' ? ('auto' as const) : mode === 'edits' ? ('edits' as const) : ('ask' as const),
+            ask: (summary: string, detail: string) => this.ask(sessionId, 'tool', by ? `${summary} · ${by.name} agent` : summary, detail, signal, emit).then((answer) => answer !== 'deny', () => false),
+            step: () => undefined,
+            stop: () => this.stop(sessionId)
+          }
+          const result = action === 'open' ? await apps.open(call.input.name, context) : await apps.use(call.input, context)
+          const declined = /declined/.test(result.output)
+          return report(!declined && !/^(No |The assistant may never|Using apps|Not run)/.test(result.output), result.output, declined, action !== 'open' && action !== 'look', result.images)
         }
         case 'tabs': {
           const browser = this.deps.browser

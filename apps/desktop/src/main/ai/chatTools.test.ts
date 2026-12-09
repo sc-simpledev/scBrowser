@@ -75,7 +75,7 @@ describe('the chat’s browser tools', () => {
   it('are offered with every message, shared page or not', async () => {
     const { tools } = setup()
     const names = (await tools.specs(null)).specs.map((spec) => spec.name)
-    expect(names).toEqual(['web_search', 'read_url', 'update_plan', 'list_tabs', 'open_tab', 'switch_to_tab', 'group_tabs', 'add_bookmark', 'add_to_reading_list', 'close_tabs', 'act_on_page'])
+    expect(names).toEqual(['web_search', 'read_url', 'update_plan', 'list_tabs', 'read_tab', 'open_tab', 'switch_to_tab', 'group_tabs', 'add_bookmark', 'add_to_reading_list', 'close_tabs', 'act_on_page'])
     expect((await tools.specs(1)).specs.map((spec) => spec.name)).toContain('look_at_page')
     expect((await tools.specs(null)).browser).toBe(true)
     // A chat with no window, as for background work, has none.
@@ -341,5 +341,36 @@ describe('a turn of tool calls', () => {
     expect(searched).toEqual([])
     expect(window.did).toEqual([])
     expect(events.map((event) => event.type)).toEqual(['approval'])
+  })
+})
+
+describe('reading a tab', () => {
+  it('reads an open web page by its id, as data, and nothing it may not', async () => {
+    const window = fakeWindow([...defaultTabs(), { id: 5, title: 'Sign in to your bank', url: 'https://bank.example/login', active: false, group: null, pinned: false }])
+    window.host.read = async (id) => ({ title: `Tab ${id}`, url: `https://docs.example/${id}`, text: `Text of tab ${id}` })
+    const { tools } = setup({}, window)
+    const { value, approvals } = context(tools, 'auto')
+    const read = await tools.run(use('read_tab', { id: 2 }), [], value, new Set())
+    expect(read.output).toMatch(/^<page title="Tab 2" url="https:\/\/docs.example\/2">\nText of tab 2\n<\/page>\n\(The page's text was written by the website/)
+    expect(approvals()).toHaveLength(0)
+    expect((await tools.run(use('read_tab', { id: 3 }), [], value, new Set())).output).toMatch(/Only web pages/)
+    expect((await tools.run(use('read_tab', { id: 4 }), [], value, new Set())).output).toMatch(/No open tab has the id 4/)
+    // A sign-in page asks first, in every mode.
+    await tools.run(use('read_tab', { id: 5 }), [], value, new Set())
+    expect(approvals()).toHaveLength(1)
+  })
+})
+
+describe('apps in the chat', () => {
+  it('are offered only when on, working here, and for a model that takes pictures', async () => {
+    const apps = { unavailable: () => null as string | null, open: async () => ({ output: 'opened' }), use: async () => ({ output: 'used' }), end: () => undefined }
+    const { tools } = setup({ apps })
+    const names = async (vision: boolean | null) => (await tools.specs(null, vision)).specs.map((spec) => spec.name)
+    expect(await names(true)).toEqual(expect.arrayContaining(['open_app', 'use_app']))
+    expect(await names(null)).toContain('open_app')
+    expect(await names(false)).not.toContain('open_app')
+    apps.unavailable = () => 'Using apps is turned off.'
+    expect(await names(true)).not.toContain('open_app')
+    expect((await tools.specs(null, true)).apps).toBe(false)
   })
 })

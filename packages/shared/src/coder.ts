@@ -40,6 +40,7 @@ export type CoderToolName =
   | 'ask'
   | 'github'
   | 'lsp'
+  | 'app'
 
 export interface CoderTodo {
   text: string

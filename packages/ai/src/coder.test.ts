@@ -164,3 +164,11 @@ describe('MCP calls', () => {
     expect(toCall({ name: 'mcp__fs__read', arguments: { path: 'x' } })).toEqual({ tool: 'mcp', name: 'mcp__fs__read', input: { path: 'x' } })
   })
 })
+
+describe('the app tool', () => {
+  it('passes a step on whole, to be checked by app control, and needs an action', () => {
+    expect(toCall({ tool: 'app', action: 'open', name: 'LibreOffice Writer' })).toEqual({ tool: 'app', input: { action: 'open', name: 'LibreOffice Writer' } })
+    expect(toCall({ tool: 'computer_use', action: 'click', x: 3, y: 4 })).toEqual({ tool: 'app', input: { action: 'click', x: 3, y: 4 } })
+    expect(toCall({ tool: 'app', name: 'Writer' })).toBeNull()
+  })
+})
