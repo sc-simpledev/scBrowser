@@ -10,6 +10,8 @@ export interface Config {
   concurrentPerIp: number
   maxBodyBytes: number
   maxInputChars: number
+  /** Pictures in one request, across the whole conversation sent. */
+  maxImages: number
   maxOutputTokens: number
 }
 
@@ -30,8 +32,11 @@ export function loadConfig(env: (name: string) => string | undefined): Config {
     tokensPerDay: number(env, 'TOKENS_PER_DAY', 2_400_000),
     globalTokensPerDay: number(env, 'GLOBAL_TOKENS_PER_DAY', 5_000_000),
     concurrentPerIp: number(env, 'CONCURRENT_PER_IP', 2),
-    maxBodyBytes: number(env, 'MAX_BODY_BYTES', 1_000_000),
+    // Room for the app's photos (up to 6, each at most 1568 pixels across) and its newest pictures of an app.
+    maxBodyBytes: number(env, 'MAX_BODY_BYTES', 8_000_000),
     maxInputChars: number(env, 'MAX_INPUT_CHARS', 300_000),
+    // The app sends up to 6 photos, plus the pictures from its newest 3 rounds of tools.
+    maxImages: number(env, 'MAX_IMAGES', 20),
     // What the app asks for. A lower cap cuts long reports off part-way.
     maxOutputTokens: number(env, 'MAX_OUTPUT_TOKENS', 16_000)
   }

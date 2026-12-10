@@ -1,11 +1,17 @@
 import type { Config } from './config.ts'
 import { clientAddress, type Limiter } from './limits.ts'
-import type { Upstream, UpstreamMessage, UpstreamTool, UpstreamToolCall } from './upstream.ts'
+import { hasImages, NoVisionError, type Upstream, type UpstreamImage, type UpstreamMessage, type UpstreamTool, type UpstreamToolCall } from './upstream.ts'
 
 /** The only model apps can name; which real model runs is our choice. */
 export const PUBLIC_MODEL = 'scterra-chat'
 
 const CHARS_PER_TOKEN = 4
+/** About what one picture costs a model, for a reply cut short before the provider said. */
+const IMAGE_TOKENS = 1_600
+/** Pictures are only ever sent inline. An address to fetch would make this a proxy for anything. */
+const IMAGE_URL = /^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=]+)$/
+/** The most a provider takes in one picture (Anthropic's limit), decoded. */
+const MAX_IMAGE_BYTES = 5_000_000
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
@@ -45,6 +51,28 @@ function parseToolCalls(value: unknown): UpstreamToolCall[] | null {
   return calls
 }
 
+/** A message's text and pictures, from a string or the OpenAI format's list of parts. */
+function readContent(content: unknown, picturesAllowed: boolean): { text: string; images: UpstreamImage[] } | string {
+  if (typeof content === 'string') return { text: content, images: [] }
+  if (!Array.isArray(content)) return 'Each message needs text content.'
+  const texts: string[] = []
+  const images: UpstreamImage[] = []
+  for (const part of content as { type?: unknown; text?: unknown; image_url?: unknown }[]) {
+    if (part?.type === 'text' && typeof part.text === 'string') {
+      texts.push(part.text)
+      continue
+    }
+    if (part?.type !== 'image_url') return 'A message part is not text or a picture.'
+    if (!picturesAllowed) return 'Only the person’s messages can hold pictures.'
+    const url = typeof part.image_url === 'string' ? part.image_url : (part.image_url as { url?: unknown } | null)?.url
+    const match = typeof url === 'string' ? IMAGE_URL.exec(url) : null
+    if (!match) return 'Pictures must be sent inline, as data: addresses of PNG, JPEG, GIF or WebP.'
+    if ((match[2]!.length * 3) / 4 > MAX_IMAGE_BYTES) return 'A picture is too large.'
+    images.push({ mediaType: match[1] as UpstreamImage['mediaType'], data: match[2]! })
+  }
+  return { text: texts.join('\n\n'), images }
+}
+
 function parseChat(text: string, config: Config): ChatBody | string {
   let body: unknown
   try {
@@ -58,6 +86,7 @@ function parseChat(text: string, config: Config): ChatBody | string {
   const system: string[] = []
   const conversation: UpstreamMessage[] = []
   let characters = 0
+  let pictures = 0
   const tools = rawTools === undefined ? undefined : parseTools(rawTools)
   if (tools === null) return 'tools is not valid.'
   if (tools) characters += JSON.stringify(tools).length
@@ -80,13 +109,24 @@ function parseChat(text: string, config: Config): ChatBody | string {
       conversation.push({ role: 'assistant', content: content as string, toolCalls })
       continue
     }
-    if (typeof message?.content !== 'string') return 'Each message needs text content.'
-    characters += message.content.length
-    if (message.role === 'system') system.push(message.content)
-    else if (message.role === 'user' || message.role === 'assistant') conversation.push({ role: message.role, content: message.content })
-    else return 'Unknown message role.'
+    if (message?.role !== 'system' && message?.role !== 'user' && message?.role !== 'assistant') return 'Unknown message role.'
+    const read = readContent(message.content, message.role === 'user')
+    if (typeof read === 'string') return read
+    characters += read.text.length
+    pictures += read.images.length
+    if (message.role === 'system') system.push(read.text)
+    else if (message.role === 'assistant') conversation.push({ role: 'assistant', content: read.text })
+    else {
+      const last = conversation.at(-1)
+      // Pictures a tool brought back come as the person's turn after its results: they stay in that turn.
+      if (last?.toolResults && !last.content && !last.images?.length) {
+        last.content = read.text
+        if (read.images.length) last.images = read.images
+      } else conversation.push({ role: 'user', content: read.text, ...(read.images.length ? { images: read.images } : {}) })
+    }
   }
   if (characters > config.maxInputChars) return 'This request is too long.'
+  if (pictures > config.maxImages) return `Send at most ${config.maxImages} pictures at once.`
   if (conversation[0]?.role !== 'user' || conversation.at(-1)?.role !== 'user') return 'The conversation must start and end with a user message.'
 
   const requested = typeof maxTokens === 'number' && maxTokens > 0 ? Math.floor(maxTokens) : config.maxOutputTokens
@@ -123,7 +163,9 @@ function streamReply(chat: ChatBody, upstream: Upstream, finish: (tokens: number
       const send = (data: unknown) => out.enqueue(encoder.encode(chunk(data)))
       // If the reply is cut short there's no usage report, so charge an estimate:
       // otherwise cancelling every reply would dodge the daily limits.
-      const inputChars = chat.system.length + chat.messages.reduce((sum, m) => sum + m.content.length + (m.toolResults ?? []).reduce((n, r) => n + r.content.length, 0), 0)
+      const inputChars =
+        chat.system.length +
+        chat.messages.reduce((sum, m) => sum + m.content.length + (m.toolResults ?? []).reduce((n, r) => n + r.content.length, 0) + (m.images?.length ?? 0) * IMAGE_TOKENS * CHARS_PER_TOKEN, 0)
       let outputChars = 0
       let toolIndex = 0
       let tokens: number | null = null
@@ -142,8 +184,8 @@ function streamReply(chat: ChatBody, upstream: Upstream, finish: (tokens: number
           }
         }
         out.enqueue(encoder.encode('data: [DONE]\n\n'))
-      } catch {
-        if (!controller.signal.aborted) send({ ...base, error: { message: 'The AI service had a problem.' } })
+      } catch (error) {
+        if (!controller.signal.aborted) send({ ...base, error: { message: error instanceof NoVisionError ? 'scTerra AI can’t see pictures right now.' : 'The AI service had a problem.' } })
       } finally {
         // A route that sends no usage report says 0, which would make every reply free.
         finish(tokens || Math.ceil((inputChars + outputChars) / CHARS_PER_TOKEN))
@@ -216,7 +258,8 @@ export function createHandler({ config, limiter, upstream }: Dependencies, recor
       return json({ ok: true })
     }
     if (request.method === 'GET' && pathname === '/health') return json({ ok: true })
-    if (request.method === 'GET' && pathname === '/v1/models') return json({ object: 'list', data: [{ id: PUBLIC_MODEL, object: 'model' }] })
+    // What the app may offer: tool calls always, pictures when a route can see them. Older servers say neither.
+    if (request.method === 'GET' && pathname === '/v1/models') return json({ object: 'list', data: [{ id: PUBLIC_MODEL, object: 'model', capabilities: { tools: true, vision: !!upstream.vision } }] })
     if (pathname !== '/v1/chat/completions') return failure(404, 'not_found', 'Not found.')
     if (request.method !== 'POST') return failure(405, 'method_not_allowed', 'Use POST.')
 
@@ -224,6 +267,7 @@ export function createHandler({ config, limiter, upstream }: Dependencies, recor
     if (text === null) return failure(413, 'too_large', 'This request is too large.')
     const chat = parseChat(text, config)
     if (typeof chat === 'string') return failure(400, 'bad_request', chat)
+    if (hasImages(chat) && !upstream.vision) return failure(400, 'no_vision', 'scTerra AI can’t see pictures right now.')
 
     const ip = clientAddress(request, remoteAddress, config.trustedProxyHops)
     const decision = await limiter.admit(ip)

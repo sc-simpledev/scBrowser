@@ -42,3 +42,48 @@ describe('AiStore roles', () => {
     expect(store.roles()).toEqual({ chat: { providerId: a, model: 'big' } })
   })
 })
+
+describe('AiStore and scTerra AI’s server (1.1.6)', () => {
+  const hostedStore = (capabilities?: object) => {
+    process.env.SCTERRA_AI_URL = 'https://ai.example/v1'
+    const db = new DatabaseSync(':memory:')
+    migrate(db)
+    const asked: string[] = []
+    const store = new AiStore(new KeyValueRepo(db), async (url) => {
+      asked.push(url)
+      return { data: [{ id: 'scterra-chat', ...(capabilities ? { capabilities } : {}) }] }
+    })
+    return { store, asked }
+  }
+
+  it('says photos are unknown until the server answers, then what it said, and tells pages', async () => {
+    const { store, asked } = hostedStore({ tools: true, vision: true })
+    const told = vi.fn()
+    store.subscribe(told)
+    store.enableHosted()
+    told.mockClear()
+    expect(store.status().vision).toBeNull()
+    await vi.waitFor(() => expect(store.status().vision).toBe(true))
+    expect(told).toHaveBeenCalled()
+    expect(await store.hostedFeaturesFresh()).toEqual({ tools: true, vision: true })
+    expect(asked).toEqual(['https://ai.example/v1/models'])
+    delete process.env.SCTERRA_AI_URL
+  })
+
+  it('gives an older server, which says nothing, no tools and no photos', async () => {
+    const { store } = hostedStore()
+    store.enableHosted()
+    expect(await store.hostedFeaturesFresh()).toEqual({ tools: false, vision: false })
+    expect(store.status().vision).toBe(false)
+    delete process.env.SCTERRA_AI_URL
+  })
+
+  it('never asks when scTerra AI isn’t set up', async () => {
+    const { store, asked } = hostedStore({ tools: true, vision: true })
+    expect(store.hostedFeatures()).toBeNull()
+    expect(await store.hostedFeaturesFresh()).toBeNull()
+    store.status()
+    expect(asked).toEqual([])
+    delete process.env.SCTERRA_AI_URL
+  })
+})

@@ -1,6 +1,6 @@
 import { MAX_MEMORY_NOTES, visionGuess, type MemoryNote } from '@scbrowser/shared'
 import { randomUUID } from 'node:crypto'
-import { safeStorage } from 'electron'
+import { safeStorage, session } from 'electron'
 import type { ProviderSecret } from '@scbrowser/ai'
 import {
   DEFAULT_SKILLS,
@@ -14,6 +14,7 @@ import {
   type Skill
 } from '@scbrowser/shared'
 import type { KeyValueRepo } from '../storage/kv'
+import { AI_PARTITION, HostedFeatures, type HostedCapabilities } from './hostedFeatures'
 
 const MEMORY_KEY = 'ai:memory'
 const PROVIDERS = 'ai:providers'
@@ -81,7 +82,18 @@ export class AiStore {
 
   private readonly listeners = new Set<() => void>()
 
-  constructor(private readonly kv: KeyValueRepo) {
+  /** What scTerra AI's server says it can do, asked over the AI session, which has no cookies. */
+  private readonly hosted: HostedFeatures
+
+  constructor(
+    private readonly kv: KeyValueRepo,
+    fetchJson: (url: string, signal: AbortSignal) => Promise<unknown> = async (url, signal) => {
+      const response = await session.fromPartition(AI_PARTITION).fetch(url, { signal })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      return response.json()
+    }
+  ) {
+    this.hosted = new HostedFeatures(fetchJson, () => this.notify())
     // Without a keyring Linux would refuse to store keys at all. Allow it, and let the
     // AI settings page warn that they're only obfuscated (see `keysProtected`).
     if (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text') {
@@ -155,9 +167,24 @@ export class AiStore {
       disabledHosts: this.disabledHosts(),
       hostedAvailable: this.hostedUrl() !== null,
       skills: this.skills(),
-      // The hosted service picks its own model, so it can't be told from here.
-      vision: provider && !provider.hosted ? visionGuess(chat.model) : null
+      // The hosted service picks its own model, but says whether it takes pictures.
+      vision: !provider ? null : provider.hosted ? (this.hosted.current(provider.baseUrl)?.vision ?? null) : visionGuess(chat.model)
     }
+  }
+
+  /**
+   * What scTerra AI's server can do, or null before it has answered (then: no tools). Never waits;
+   * a check starts in the background when the answer is over an hour old.
+   */
+  hostedFeatures(): HostedCapabilities | null {
+    const provider = this.provider(HOSTED_PROVIDER_ID)
+    return provider ? this.hosted.current(provider.baseUrl) : null
+  }
+
+  /** As `hostedFeatures`, but waits a few seconds for the first answer. For sending a chat. */
+  async hostedFeaturesFresh(): Promise<HostedCapabilities | null> {
+    const provider = this.provider(HOSTED_PROVIDER_ID)
+    return provider ? this.hosted.fresh(provider.baseUrl) : null
   }
 
   private hostedUrl(): string | null {

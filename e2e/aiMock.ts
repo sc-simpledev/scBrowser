@@ -26,6 +26,8 @@ export interface AiMock {
   toolText: string
   /** The one model it lists. */
   model: string
+  /** What `/models` says the server can do, as scTerra AI's server does from 1.1.6; null leaves it out, as older ones do. */
+  capabilities: { tools: boolean; vision: boolean } | null
   /** Turn down any request that offers tools, as a model without tool support does. */
   rejectTools: boolean
   /** Why each reply ends, one per request, for replies that hit their length limit. */
@@ -44,7 +46,7 @@ const anthropicEvent = (type: string, data: object) => `event: ${type}\ndata: ${
 
 /** Speaks both the OpenAI and Anthropic streaming formats. */
 export async function startAiMock(): Promise<AiMock> {
-  const mock: AiMock = { url: '', requests: [], strayHits: [], reply: ['Hello ', 'there'], queue: [], thinking: [], toolQueue: [], toolNames: [], toolText: 'Here is your report.', model: 'mock-model', rejectTools: false, finish: [], status: 200, hang: false, audio: [], transcript: 'hello from the microphone', server: null! }
+  const mock: AiMock = { url: '', requests: [], strayHits: [], reply: ['Hello ', 'there'], queue: [], thinking: [], toolQueue: [], toolNames: [], toolText: 'Here is your report.', model: 'mock-model', capabilities: null, rejectTools: false, finish: [], status: 200, hang: false, audio: [], transcript: 'hello from the microphone', server: null! }
 
   mock.server = createServer((req, res) => {
     const chunks: Buffer[] = []
@@ -54,7 +56,7 @@ export async function startAiMock(): Promise<AiMock> {
       const path = url.split('?')[0] ?? ''
       if (path.endsWith('/models')) {
         res.writeHead(mock.status === 200 ? 200 : mock.status, { 'content-type': 'application/json' })
-        res.end(JSON.stringify({ data: [{ id: mock.model, type: 'model', display_name: 'Mock', created_at: '2026-01-01T00:00:00Z' }], has_more: false }))
+        res.end(JSON.stringify({ data: [{ id: mock.model, type: 'model', display_name: 'Mock', created_at: '2026-01-01T00:00:00Z', ...(mock.capabilities ? { capabilities: mock.capabilities } : {}) }], has_more: false }))
         return
       }
       // A Whisper-style server, for the assistant's microphone.

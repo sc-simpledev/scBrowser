@@ -283,9 +283,23 @@ test.describe('hosted scTerra AI', () => {
     await ask('Hello')
     await expect(panel().getByText('Hello there')).toBeVisible()
     expect(mock.requests.at(-1)?.headers.authorization).toBeUndefined()
+    // This server says nothing about what it can do, as before 1.1.6: no tools are sent.
+    expect(mock.requests.at(-1)?.body.tools ?? []).toHaveLength(0)
 
     mock.status = 429
     await ask('Again')
     await expect(panel().getByRole('alert')).toContainText('free scTerra AI limit')
+  })
+
+  test('uses tools once its server says it takes them (1.1.6)', async () => {
+    mock.capabilities = { tools: true, vision: true }
+    await h.chrome.getByRole('button', { name: 'Assistant' }).click()
+    await panel().getByRole('button', { name: 'Use scTerra AI' }).click()
+    await ask('Hello')
+    await expect(panel().getByText('Hello there')).toBeVisible()
+    const names = mock.requests.at(-1)?.body.tools?.map((tool) => tool.function?.name) ?? []
+    expect(names).toEqual(expect.arrayContaining(['write_report', 'ask_user', 'web_search', 'read_url']))
+    // A server that sees pictures gets the whole app tool, not only opening apps.
+    if (names.includes('open_app')) expect(names).toContain('use_app')
   })
 })

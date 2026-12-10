@@ -16,19 +16,12 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { transcribe, voiceRoute } from './voice'
 import type { AiStore } from './store'
-
-/**
- * Whether the hosted server takes real tool calls. Turn on in a release after the Worker with tool
- * support (server/src/app.ts) is deployed: the older one ignores `tools`, and the model would be
- * told to use tools it hasn't got.
- */
-const HOSTED_NATIVE_TOOLS = false
+import { AI_PARTITION } from './hostedFeatures'
 
 const MAX_OUTPUT_TOKENS = 16_000
 const TASK_OUTPUT_TOKENS = 4_000
 
-/** AI traffic gets an in-memory session, so browsing cookies are never attached. */
-export const AI_PARTITION = 'scb-ai'
+export { AI_PARTITION }
 
 const aiFetch: FetchLike = (input, init) => session.fromPartition(AI_PARTITION).fetch(input as string, init)
 
@@ -116,7 +109,8 @@ export class AiService {
         available: (model) => {
           const chat = model ?? this.store.roles().chat
           const provider = chat && this.store.provider(chat.providerId)
-          return !!provider && (!provider.hosted || HOSTED_NATIVE_TOOLS)
+          // scTerra AI's server says whether it takes tools (from 1.1.6's Worker on); until it has, Terra Code uses text.
+          return !!provider && (!provider.hosted || !!this.store.hostedFeatures()?.tools)
         },
         chat: async (messages, system, tools, signal, options) => {
           const ref = this.coderRef(options?.model)
@@ -416,11 +410,13 @@ export class AiService {
       const firstParty = !!this.store.provider(chat.providerId)?.firstParty
       const convo: ChatMessage[] = [...withContext(request.messages, pages, request.selection)]
       const key = `${chat.providerId}\n${chat.model}`
-      // The hosted server takes tools only once its Worker with tool support is deployed.
+      // scTerra AI's server says whether it takes tools and pictures; one that hasn't said gets neither.
       const hosted = !!this.store.provider(chat.providerId)?.hosted
+      const features = hosted ? await this.store.hostedFeaturesFresh() : null
+      const toolsHere = !hosted || !!features?.tools
       const sharedTab = request.includePage && request.tabId !== null && this.contentsFor(request.tabId) && !this.siteOff(this.contentsFor(request.tabId)!.getURL()) ? request.tabId : null
-      const extra = this.chatTools && (!hosted || HOSTED_NATIVE_TOOLS) ? await this.chatTools.specs(sharedTab, hosted ? null : visionGuess(chat.model), folder) : { specs: [], mcp: [], browser: false, apps: false, appsOpenOnly: false, folder: false }
-      // The hosted model has no tools yet, so a folder handed over can't be worked in.
+      const extra = this.chatTools && toolsHere ? await this.chatTools.specs(sharedTab, hosted ? (features?.vision ?? null) : visionGuess(chat.model), folder) : { specs: [], mcp: [], browser: false, apps: false, appsOpenOnly: false, folder: false }
+      // Without tools, a folder handed over can't be worked in.
       if (folder && !extra.folder) emit({ streamId, type: 'step', text: `${folder.name} isn’t used: this model can’t work with files. Pick a model from your own key under the box.` })
       // Apps can't be used this time (turned off, scTerra AI, or no X display): the model is told why.
       const appsUnavailable = this.chatTools?.appsUnavailable()
@@ -439,7 +435,7 @@ export class AiService {
         let said = ''
         let asked = false
         for (;;) {
-          const withTool = (!hosted || HOSTED_NATIVE_TOOLS) && !this.noReportTool.has(key)
+          const withTool = toolsHere && !this.noReportTool.has(key)
           const tools = withTool ? [REPORT_TOOL, ASK_TOOL, ...(offerExtra ? extra.specs : [])] : []
           const call = reportCallText()
           // Why apps aren't offered, while they could be asked for: off or unsupported here, or no tools for this model at all.

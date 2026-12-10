@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto'
 import { branchFor, type CloudTask } from '../ai/coderCloud'
 import { Coder } from '../ai/coder'
 import { CoderGithub } from '../ai/coderGithub'
+import { readCapabilities } from '../ai/hostedFeatures'
 
 const MAX_OUTPUT_TOKENS = 16_000
 /** Long tool output is cut in the log: the app shows a summary of each step, not all of it. */
@@ -39,6 +40,16 @@ const PROGRESS_EVERY_MS = 15_000
 
 function sh(command: string, args: string[], quiet = false): string {
   return execFileSync(command, args, { encoding: 'utf8', stdio: quiet ? ['ignore', 'pipe', 'ignore'] : ['ignore', 'pipe', 'inherit'], maxBuffer: 50_000_000 }).trim()
+}
+
+/** Whether scTerra AI's server takes tool calls, from its `/v1/models`. False if it can't be asked. */
+async function hostedTakesTools(baseUrl: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/models`, { signal: AbortSignal.timeout(15_000) })
+    return response.ok && readCapabilities(await response.json()).tools
+  } catch {
+    return false
+  }
 }
 
 /** One of the person's scheduled tasks, written into the installed workflow by scTerra. */
@@ -129,8 +140,9 @@ async function main(): Promise<number> {
   const config: ProviderConfig = { id: 'cloud', name: spec.model.name ?? (spec.model.needsKey ? 'The model' : 'scTerra AI'), protocol: spec.model.protocol, baseUrl: spec.model.baseUrl, models: [spec.model.model], firstParty: spec.model.firstParty, ...(spec.model.needsKey ? {} : { hosted: true }) }
   const provider = createProvider({ config, secret, fetch })
   const model = spec.model.model
-  // The hosted service doesn't take tool calls yet, so it uses the text protocol, as in the app.
-  const native = spec.model.needsKey
+  // scTerra AI's server says whether it takes tool calls. One that doesn't, or can't be asked, gets the
+  // text protocol, as in the app.
+  const native = spec.model.needsKey || (await hostedTakesTools(spec.model.baseUrl))
 
   // The job's own token can look at this repository, so the model can read its issues and pull requests.
   const github = new CoderGithub({

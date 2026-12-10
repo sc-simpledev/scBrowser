@@ -1,18 +1,21 @@
 import { assertEquals, assertRejects, assertThrows } from 'jsr:@std/assert@1'
 import { loadRoutes, shuffleByWeight, type Route } from './routes.ts'
-import { createRouteUpstream, createRouter, type Upstream, type UpstreamEvent } from './upstream.ts'
+import { createRouteUpstream, createRouter, NoVisionError, type Upstream, type UpstreamEvent, type UpstreamRequest } from './upstream.ts'
 
 const fromEnv = (values: Record<string, string>) => (name: string) => values[name]
 
-const route = (id: number, weight = 1): Route => ({ id, apiKey: `k${id}`, model: `m${id}`, format: 'openai', weight })
+const route = (id: number, weight = 1, vision = false): Route => ({ id, apiKey: `k${id}`, model: `m${id}`, format: 'openai', weight, vision })
 
 const request = { system: '', messages: [{ role: 'user' as const, content: 'Hi' }], maxTokens: 10 }
 
-const collect = async (upstream: Upstream) => {
+const collect = async (upstream: Upstream, sent: UpstreamRequest = request) => {
   const events: UpstreamEvent[] = []
-  for await (const event of upstream.stream(request, new AbortController().signal)) events.push(event)
+  for await (const event of upstream.stream(sent, new AbortController().signal)) events.push(event)
   return events
 }
+
+const PICTURE = { mediaType: 'image/png' as const, data: 'iVBORw0KGgo=' }
+const withPicture = { ...request, messages: [{ role: 'user' as const, content: 'What is this?', images: [PICTURE] }] }
 
 const named = (text: string): Upstream => ({
   async *stream() {
@@ -39,8 +42,45 @@ Deno.test('reads numbered routes with gaps and defaults', () => {
     WEIGHTING_3: '4'
   }))
   assertEquals(routes, [
-    { id: 1, apiKey: 'a', model: 'claude-opus-5-5', format: 'anthropic', weight: 1, reasoning: 'low' },
-    { id: 3, apiKey: 'b', model: 'gpt', format: 'openai', weight: 4, baseUrl: 'https://gateway.dev/v1' }
+    { id: 1, apiKey: 'a', model: 'claude-opus-5-5', format: 'anthropic', weight: 1, vision: true, reasoning: 'low' },
+    { id: 3, apiKey: 'b', model: 'gpt', format: 'openai', weight: 4, vision: false, baseUrl: 'https://gateway.dev/v1' }
+  ])
+})
+
+Deno.test('a route takes pictures if its model is Claude, or VISION_n says so', () => {
+  const routes = loadRoutes(fromEnv({ API_KEY_1: 'a', MODEL_1: 'claude', API_KEY_2: 'b', MODEL_2: 'gpt', BASE_URL_2: 'https://gw.dev/v1', VISION_2: 'true', API_KEY_3: 'c', MODEL_3: 'claude', VISION_3: 'false' }))
+  assertEquals(routes.map((r) => r.vision), [true, true, false])
+  assertThrows(() => loadRoutes(fromEnv({ API_KEY_1: 'a', MODEL_1: 'm', VISION_1: 'yes' })), Error, 'VISION_1')
+})
+
+Deno.test('a request with pictures only goes to routes that see them, and fails if none does', async () => {
+  const router = createRouter([route(1, 100), route(2, 1, true)], (r) => named(`route ${r.id}`), () => 0)
+  assertEquals(router.vision, true)
+  assertEquals((await collect(router, withPicture))[0], { type: 'text', text: 'route 2' })
+  assertEquals((await collect(router))[0], { type: 'text', text: 'route 1' })
+  const blind = createRouter([route(1), route(2)], (r) => named(`route ${r.id}`))
+  assertEquals(blind.vision, false)
+  await assertRejects(() => collect(blind, withPicture), NoVisionError)
+})
+
+Deno.test('OpenAI-format routes send pictures inline, and a tool’s pictures after its results', async () => {
+  let body: { messages?: unknown[] } = {}
+  const fake = ((_url: string, init: RequestInit) => {
+    body = JSON.parse(init.body as string)
+    return Promise.resolve(new Response('data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'))
+  }) as typeof fetch
+  const messages = [
+    { role: 'user' as const, content: 'What is this?', images: [PICTURE] },
+    { role: 'assistant' as const, content: '', toolCalls: [{ id: 'c1', name: 'use_app', arguments: '{"action":"look"}' }] },
+    { role: 'user' as const, content: '(Pictures from the tool results above.)', images: [PICTURE], toolResults: [{ id: 'c1', content: 'Here it is.' }] }
+  ]
+  await collect(createRouteUpstream(route(1, 1, true), fake), { ...request, messages })
+  const picture = { type: 'image_url', image_url: { url: 'data:image/png;base64,iVBORw0KGgo=' } }
+  assertEquals(body.messages, [
+    { role: 'user', content: [{ type: 'text', text: 'What is this?' }, picture] },
+    { role: 'assistant', content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'use_app', arguments: '{"action":"look"}' } }] },
+    { role: 'tool', tool_call_id: 'c1', content: 'Here it is.' },
+    { role: 'user', content: [{ type: 'text', text: '(Pictures from the tool results above.)' }, picture] }
   ])
 })
 
@@ -146,7 +186,9 @@ Deno.test('Claude routes leave out a turn where the model said nothing, which Cl
       { role: 'assistant' as const, content: '' },
       { role: 'user' as const, content: 'Well?' },
       { role: 'assistant' as const, content: '\n\n', toolCalls: [{ id: 'c1', name: 'read', arguments: '{"path":"a"}' }] },
-      { role: 'user' as const, content: '', toolResults: [{ id: 'c1', content: 'text' }] }
+      { role: 'user' as const, content: '', toolResults: [{ id: 'c1', content: 'text' }], images: [PICTURE] },
+      { role: 'assistant' as const, content: 'A chart.' },
+      { role: 'user' as const, content: 'And this?', images: [PICTURE] }
     ]
     for await (const _ of upstream.stream({ ...request, messages }, new AbortController().signal)) {
       // Only the request matters here.
@@ -158,6 +200,9 @@ Deno.test('Claude routes leave out a turn where the model said nothing, which Cl
     { role: 'user', content: 'Fix it' },
     { role: 'user', content: 'Well?' },
     { role: 'assistant', content: [{ type: 'tool_use', id: 'c1', name: 'read', input: { path: 'a' } }] },
-    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'c1', content: 'text' }] }
+    // Pictures go as base64 blocks: in the results' own turn, after them, and beside the person's words.
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'c1', content: 'text' }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' } }] },
+    { role: 'assistant', content: 'A chart.' },
+    { role: 'user', content: [{ type: 'text', text: 'And this?' }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' } }] }
   ])
 })

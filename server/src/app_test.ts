@@ -225,3 +225,68 @@ Deno.test('refuses malformed tools', async () => {
   const response = await handle(chat({ messages: [{ role: 'user', content: 'Hi' }], tools: [{ type: 'nope' }] }), '1.1.1.1')
   assertEquals(response.status, 400)
 })
+
+const PNG = 'data:image/png;base64,iVBORw0KGgo='
+const seeing = (log: unknown[] = []): Upstream => ({ ...replying(log), vision: true })
+
+Deno.test('takes pictures inline in the person’s messages, and keeps a tool’s pictures in its results’ turn', async () => {
+  const log: { messages: { role: string; content: string; images?: unknown[]; toolResults?: unknown[] }[] }[] = []
+  const { handle } = setup({}, seeing(log))
+  const messages = [
+    { role: 'user', content: [{ type: 'text', text: 'What is this?' }, { type: 'image_url', image_url: { url: PNG } }] },
+    { role: 'assistant', content: null, tool_calls: [{ id: 'c0', type: 'function', function: { name: 'use_app', arguments: '{"action":"look"}' } }] },
+    { role: 'tool', tool_call_id: 'c0', content: 'Here is the window.' },
+    { role: 'user', content: [{ type: 'text', text: '(Pictures from the tool results above.)' }, { type: 'image_url', image_url: { url: PNG } }] }
+  ]
+  const response = await handle(chat({ messages }), '1.1.1.1')
+  assertEquals(response.status, 200)
+  await response.text()
+  const picture = { mediaType: 'image/png', data: 'iVBORw0KGgo=' }
+  assertEquals(log[0]!.messages[0], { role: 'user', content: 'What is this?', images: [picture] })
+  assertEquals(log[0]!.messages.length, 3)
+  assertEquals(log[0]!.messages[2], { role: 'user', content: '(Pictures from the tool results above.)', images: [picture], toolResults: [{ id: 'c0', content: 'Here is the window.' }] })
+})
+
+Deno.test('fetches no picture from an address, and keeps pictures to the person’s turns, few and small', async () => {
+  const { handle } = setup({ MAX_IMAGES: '2' }, seeing())
+  const asking = (content: unknown, role = 'user') => handle(chat({ messages: [{ role, content }, ...(role === 'user' ? [] : [{ role: 'user', content: 'Hi' }])] }), '1.1.1.1')
+  const picture = (url: unknown) => [{ type: 'text', text: 'Look' }, { type: 'image_url', image_url: { url } }]
+  for (const url of ['https://example.com/cat.png', 'file:///etc/passwd', 'data:text/html;base64,PGgxPg==', 'data:image/svg+xml;base64,PHN2Zz4=', 42])
+    assertEquals((await asking(picture(url))).status, 400, String(url))
+  assertEquals((await asking(picture(PNG), 'assistant')).status, 400)
+  assertEquals((await asking(picture(PNG), 'system')).status, 400)
+  assertEquals((await asking([{ type: 'audio', data: 'x' }])).status, 400)
+  const three = [{ type: 'text', text: 'Look' }, ...[1, 2, 3].map(() => ({ type: 'image_url', image_url: { url: PNG } }))]
+  const many = await asking(three)
+  assertEquals(many.status, 400)
+  assertStringIncludes(await many.text(), 'at most 2 pictures')
+  assertEquals((await asking(picture(`data:image/jpeg;base64,${'A'.repeat(6_800_000)}`))).status, 400)
+  // Text in parts, with no picture, is fine in any turn.
+  assertEquals((await asking([{ type: 'text', text: 'Be brief.' }], 'system')).status, 200)
+})
+
+Deno.test('says what it supports, and turns pictures away before counting them when no route sees them', async () => {
+  const listed = async (upstream: Upstream) => (await (await setup({}, upstream).handle(new Request('http://server/v1/models'), '1.1.1.1')).json()).data[0].capabilities
+  assertEquals(await listed(seeing()), { tools: true, vision: true })
+  assertEquals(await listed(replying()), { tools: true, vision: false })
+  const { handle, limiter } = setup({ REQUESTS_PER_DAY: '1' })
+  const refused = await handle(chat({ messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: PNG } }] }] }), '1.1.1.1')
+  assertEquals(refused.status, 400)
+  assertEquals(((await refused.json()) as { error: { code: string } }).error.code, 'no_vision')
+  assertEquals((await limiter.admit('1.1.1.1')).allowed, true)
+})
+
+Deno.test('charges pictures in the estimate when a route reports no usage', async () => {
+  const charged: number[] = []
+  const silent: Upstream = {
+    vision: true,
+    async *stream() {
+      yield { type: 'text', text: 'ok' }
+      yield { type: 'done', inputTokens: 0, outputTokens: 0, stopReason: 'end_turn' }
+    }
+  }
+  const config = loadConfig(() => undefined)
+  const handle = createHandler({ config, limiter: { admit: () => Promise.resolve({ allowed: true }), finish: (_ip, tokens) => (charged.push(tokens), Promise.resolve()) }, upstream: silent })
+  await (await handle(chat({ messages: [{ role: 'user', content: [{ type: 'text', text: 'Hi' }, { type: 'image_url', image_url: { url: PNG } }] }] }), '1.1.1.1')).text()
+  assertEquals(charged[0]! >= 1_600, true)
+})

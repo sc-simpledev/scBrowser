@@ -101,6 +101,13 @@ async function startWorker(vars) {
   }
 }
 
+/** A 1-pixel PNG, as the app sends a photo: inline, never a link. */
+const PICTURE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+const withPicture = [
+  { type: 'text', text: 'What is this?' },
+  { type: 'image_url', image_url: { url: PICTURE } }
+]
+
 const chat = (base, ip = '1.1.1.1', content = 'Hi') =>
   fetch(`${base}/v1/chat/completions`, {
     method: 'POST',
@@ -134,7 +141,17 @@ describe('Workers server with OpenAI-format routes', () => {
     assert.deepEqual(await (await fetch(`${worker.base}/health`)).json(), { ok: true })
     const models = await (await fetch(`${worker.base}/v1/models`)).json()
     assert.deepEqual(models.data.map((model) => model.id), ['scterra-chat'])
+    // No VISION_n and no Claude route: tools, but no pictures.
+    assert.deepEqual(models.data[0].capabilities, { tools: true, vision: false })
     assert.equal((await fetch(`${worker.base}/nowhere`)).status, 404)
+  })
+
+  test('refuses pictures when no route sees them, before anything upstream', async () => {
+    const before = provider.calls.length
+    const refused = await chat(worker.base, '4.4.4.4', withPicture)
+    assert.equal(refused.status, 400)
+    assert.equal((await refused.json()).error.code, 'no_vision')
+    assert.equal(provider.calls.length, before)
   })
 
   test('streams a reply in OpenAI format, sending the route key and model upstream', async () => {
@@ -256,6 +273,26 @@ describe('Workers server with an Anthropic-format route', () => {
     // SDK 1.x sends the key as a bearer token.
     assert.ok(call.headers['x-api-key'] === 'fake-anthropic-key' || call.headers.authorization === 'Bearer fake-anthropic-key')
     assert.equal(call.body.model, 'fake-claude')
+  })
+
+  test('says it sees pictures, and passes them on as Claude image blocks', async () => {
+    const models = await (await fetch(`${worker.base}/v1/models`)).json()
+    assert.deepEqual(models.data[0].capabilities, { tools: true, vision: true })
+    const response = await chat(worker.base, '3.3.3.3', withPicture)
+    assert.equal(response.status, 200)
+    assert.match(await response.text(), /"content":"From Anthropic format"/)
+    const sent = provider.calls.at(-1).body.messages.at(-1)
+    assert.equal(sent.role, 'user')
+    assert.deepEqual(sent.content.find((part) => part.type === 'image'), {
+      type: 'image',
+      source: { type: 'base64', media_type: 'image/png', data: PICTURE.split(',')[1] }
+    })
+    assert.ok(sent.content.some((part) => part.type === 'text' && part.text === 'What is this?'))
+  })
+
+  test('never fetches a picture link', async () => {
+    const refused = await chat(worker.base, '3.3.3.3', [{ type: 'image_url', image_url: { url: 'https://example.com/a.png' } }])
+    assert.equal(refused.status, 400)
   })
 
   test('charges tokens to the daily limit', async () => {

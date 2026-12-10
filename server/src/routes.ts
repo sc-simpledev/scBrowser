@@ -11,13 +11,15 @@ export interface Route {
   reasoning?: string
   /** Share of traffic relative to other routes. */
   weight: number
+  /** Whether its model takes pictures: requests with pictures only go to routes that do. */
+  vision: boolean
 }
 
 const MAX_ROUTES = 50
 
 /**
- * Reads API_KEY_1, MODEL_1, REASONING_1, BASE_URL_1, WEIGHTING_1 and FORMAT_1, then _2 and
- * so on. Numbers may have gaps, so a key can be removed without renumbering the rest.
+ * Reads API_KEY_1, MODEL_1, REASONING_1, BASE_URL_1, WEIGHTING_1, FORMAT_1 and VISION_1, then _2
+ * and so on. Numbers may have gaps, so a key can be removed without renumbering the rest.
  */
 export function loadRoutes(env: (name: string) => string | undefined): Route[] {
   const routes: Route[] = []
@@ -35,7 +37,11 @@ export function loadRoutes(env: (name: string) => string | undefined): Route[] {
     if (!Number.isFinite(weight) || weight < 0) throw new Error(`WEIGHTING_${id} must be zero or more.`)
 
     const reasoning = env(`REASONING_${id}`) || undefined
-    if (weight > 0) routes.push({ id, apiKey, model, format, weight, ...(baseUrl ? { baseUrl } : {}), ...(reasoning ? { reasoning } : {}) })
+    // Every Claude model takes pictures; for other providers it depends on the model, so it's said.
+    const seeing = env(`VISION_${id}`)
+    if (seeing !== undefined && seeing !== 'true' && seeing !== 'false') throw new Error(`VISION_${id} must be true or false.`)
+    const vision = seeing === undefined ? format === 'anthropic' : seeing === 'true'
+    if (weight > 0) routes.push({ id, apiKey, model, format, weight, vision, ...(baseUrl ? { baseUrl } : {}), ...(reasoning ? { reasoning } : {}) })
   }
   if (routes.length === 0) throw new Error('Set API_KEY_1 and MODEL_1 before starting the server.')
   return routes

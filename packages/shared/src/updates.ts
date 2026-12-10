@@ -42,6 +42,15 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.1.6',
+    date: '2026-12-10',
+    items: [
+      'scTerra AI can now use tools, as models from your own key do: web search, reading pages and tabs, reports, questions back to you, folders you hand over, desktop apps and Terra Code’s own tools, in the app and in cloud runs.',
+      'scTerra AI can see photos you add and pictures of apps it works in, once its server says it can. If it can’t right now, the photos button says so.',
+      'scTerra asks scTerra AI’s server what it can do at most once an hour, so a change there reaches you without an update. A server that doesn’t say gets no tools, as before.'
+    ]
+  },
+  {
     version: '1.1.5',
     date: '2026-12-10',
     items: [

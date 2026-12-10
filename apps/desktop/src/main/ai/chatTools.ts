@@ -246,8 +246,8 @@ export function chatToolsPrompt(permission: ChatPermission, browser: boolean, ap
   return folder ? `${withApps}\n\n${coworkPrompt(folder)} ${FOLDER_MODE_LINES[permission]}` : withApps
 }
 
-/** Why apps can't be used with scTerra AI, whose server takes no tools yet. */
-export const HOSTED_APPS_NOTE = 'scTerra AI can’t open apps yet. A model from the person’s own key can: they can pick one under the box.'
+/** Why apps can't be used with scTerra AI when its server takes no tools (one from 1.1.5 or earlier, or not reached). */
+export const HOSTED_APPS_NOTE = 'scTerra AI can’t open apps right now. A model from the person’s own key can: they can pick one under the box.'
 
 /** Why apps can't be used with a model that turned tools down. */
 export const NO_TOOLS_APPS_NOTE = 'This model doesn’t take tools, which opening an app needs. Another model can: the person can pick one under the box.'

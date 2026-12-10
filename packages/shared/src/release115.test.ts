@@ -22,10 +22,11 @@ describe('1.1.5', () => {
     expect(APPS_CONTROLS).toContain('Esc')
   })
 
-  it('has What’s New first, with scTerminal, its sudo, risky apps, Esc and the fixes', () => {
-    expect(WHATS_NEW[0]!.version).toBe('1.1.5')
-    const all = WHATS_NEW[0]!.items.join(' ')
+  it('has What’s New after 1.1.6, with scTerminal, its sudo, risky apps, Esc and the fixes', () => {
+    const at = WHATS_NEW.findIndex((notes) => notes.version === '1.1.5')
+    expect(WHATS_NEW[at - 1]!.version).toBe('1.1.6')
+    const all = WHATS_NEW[at]!.items.join(' ')
     for (const said of ['scTerminal', 'sc:terminal', 'Ctrl+Shift+`', 'terra', 'Nothing is sent', 'Remember admin rights', 'turn sudo off', 'risky apps', 'password managers', 'several apps', 'Esc stops', 'trackers', 'Retry', 'master password', 'same name', 'Terra Code chat', 'VPN', 'Search suggestions', '64 MB']) expect(all).toContain(said)
-    expect(WHATS_NEW[1]!.version).toBe('1.1.4')
+    expect(WHATS_NEW[at + 1]!.version).toBe('1.1.4')
   })
 })

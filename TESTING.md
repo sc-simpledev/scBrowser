@@ -52,7 +52,8 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 - [ ] Review: Keep and Put back on separate changes in one file
 
 **Hosted AI**
-- [ ] After the Worker is deployed and `HOSTED_NATIVE_TOOLS` is on: Terra Code on scTerra AI uses real tools
+- [ ] After the Worker with tools is deployed: `curl https://scterra-ai.scspace-dev.workers.dev/v1/models` shows `capabilities`, and within an hour 1.1.6 on scTerra AI searches the web, writes a report, and Terra Code uses real tools
+- [ ] With a route that sees pictures: a photo in the chat is described, and the assistant can work in an app. With none: the photos button says scTerra AI doesn’t take photos
 
 **Everything else**
 - [ ] KDE taskbar shows the right icon with `desktopName` set

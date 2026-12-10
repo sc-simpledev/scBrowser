@@ -14,9 +14,18 @@ export interface UpstreamTool {
   parameters: Record<string, unknown>
 }
 
+/** A picture sent inline: never an address to fetch. */
+export interface UpstreamImage {
+  mediaType: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'
+  /** Base64. */
+  data: string
+}
+
 export interface UpstreamMessage {
   role: 'user' | 'assistant'
   content: string
+  /** Only on the person's turns, after any tool results and text. */
+  images?: UpstreamImage[]
   toolCalls?: UpstreamToolCall[]
   toolResults?: { id: string; content: string }[]
 }
@@ -35,7 +44,15 @@ export interface UpstreamRequest {
 
 export interface Upstream {
   stream(request: UpstreamRequest, signal: AbortSignal): AsyncIterable<UpstreamEvent>
+  /** Whether it can take a request with pictures. Left out, it can't. */
+  vision?: boolean
 }
+
+/** Whether a request carries any picture. */
+export const hasImages = ({ messages }: Pick<UpstreamRequest, 'messages'>) => messages.some((message) => !!message.images?.length)
+
+/** Thrown when a request has pictures and no route can see them. */
+export class NoVisionError extends Error {}
 
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 const SUPPORTS_FALLBACKS = /^claude-(opus-5|sonnet-5-5|fable-5-1)/
@@ -53,20 +70,28 @@ function anthropicMessages(messages: UpstreamMessage[]) {
   // empty (or blank) assistant turn anywhere but last, so one kept would fail every later request
   // in that chat on every route; the user turns either side of it are simply read as one.
   const sendable = messages.filter(({ role, content, toolCalls }) => role !== 'assistant' || content.trim() || toolCalls?.length)
-  return sendable.map(({ role, content, toolCalls, toolResults }) => {
+  return sendable.map(({ role, content, images, toolCalls, toolResults }) => {
     // A blank text block beside a tool call is refused too.
     const said = content.trim() ? [{ type: 'text' as const, text: content }] : []
+    const shown = (images ?? []).map(({ mediaType, data }) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: mediaType, data } }))
     if (toolCalls?.length) return { role, content: [...said, ...toolCalls.map((call) => ({ type: 'tool_use' as const, id: call.id, name: call.name, input: parsedArguments(call.arguments) }))] }
-    if (toolResults?.length) return { role, content: [...toolResults.map((result) => ({ type: 'tool_result' as const, tool_use_id: result.id, content: result.content })), ...said] }
+    if (toolResults?.length) return { role, content: [...toolResults.map((result) => ({ type: 'tool_result' as const, tool_use_id: result.id, content: result.content })), ...said, ...shown] }
+    if (shown.length) return { role, content: [...said, ...shown] }
     return { role, content }
   })
 }
 
 function openAiMessages(messages: UpstreamMessage[]): unknown[] {
-  return messages.flatMap(({ role, content, toolCalls, toolResults }): unknown[] => {
+  // The person's words and pictures as one turn; plain text when there's no picture.
+  const turn = (role: string, content: string, images: UpstreamImage[] = []) =>
+    images.length
+      ? { role, content: [...(content ? [{ type: 'text', text: content }] : []), ...images.map(({ mediaType, data }) => ({ type: 'image_url', image_url: { url: `data:${mediaType};base64,${data}` } }))] }
+      : { role, content }
+  return messages.flatMap(({ role, content, images, toolCalls, toolResults }): unknown[] => {
     if (toolCalls?.length) return [{ role, content: content || null, tool_calls: toolCalls.map((call) => ({ id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments } })) }]
-    if (toolResults?.length) return [...toolResults.map((result) => ({ role: 'tool', tool_call_id: result.id, content: result.content })), ...(content ? [{ role, content }] : [])]
-    return [{ role, content }]
+    // A tool message holds only text, so pictures from tools follow as the person's turn.
+    if (toolResults?.length) return [...toolResults.map((result) => ({ role: 'tool', tool_call_id: result.id, content: result.content })), ...(content || images?.length ? [turn(role, content, images)] : [])]
+    return [turn(role, content, images)]
   })
 }
 
@@ -187,10 +212,14 @@ export const createRouteUpstream = (route: Route, fetchImpl: typeof fetch = fetc
  * the next if one fails before sending any text, so a rate-limited key doesn't fail the reply.
  */
 export function createRouter(routes: Route[], make: (route: Route) => Upstream = createRouteUpstream, random?: () => number): Upstream {
-  const upstreams = routes.map((route) => ({ weight: route.weight, upstream: make(route) }))
+  const upstreams = routes.map((route) => ({ weight: route.weight, vision: route.vision, upstream: make(route) }))
   return {
+    vision: upstreams.some((one) => one.vision),
     async *stream(request, signal) {
-      const order = upstreams.length > 1 ? shuffleByWeight(upstreams, random) : upstreams
+      // A request with pictures only goes to routes whose model can see them.
+      const able = hasImages(request) ? upstreams.filter((one) => one.vision) : upstreams
+      if (able.length === 0) throw new NoVisionError('No route takes pictures.')
+      const order = able.length > 1 ? shuffleByWeight(able, random) : able
       let failure: unknown
       for (const { upstream } of order) {
         let started = false

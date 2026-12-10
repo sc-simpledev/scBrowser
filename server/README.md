@@ -103,11 +103,27 @@ Each numbered set of variables is one route. Numbers can have gaps.
 | `BASE_URL_1` | no | Provider address. Left out, Anthropic's API is used |
 | `WEIGHTING_1` | no | Share of traffic, default 1. `3` gets three times the traffic of `1`; `0` switches it off |
 | `FORMAT_1` | no | `anthropic` or `openai`. Worked out from `BASE_URL_1` if left out |
+| `VISION_1` | no | `true` if the model takes pictures. Left out: `true` for `anthropic` routes, `false` for `openai` ones |
 
 Add `API_KEY_2`, `MODEL_2` and so on for more. With one route it's always used. With two
 or more, each request goes to a random route by weight, and if that route fails before
 sending any text, the next one takes over. Give keys with higher provider limits a higher
 weight.
+
+### Tools and pictures
+
+Every route gets the app's tools (chat tools, the report tool, Terra Code's tools and
+desktop apps), so every model you route to must support tool calls. A request with pictures
+(photos, or pictures of an app) only goes to routes with `VISION_n` true; with none, it's
+refused with 400, `no_vision`, before it counts towards any limit. Pictures must be sent
+inline as `data:` addresses (PNG, JPEG, GIF or WebP, at most 5 MB each): the server never
+fetches a link. Each picture is counted as about 1,600 tokens when a route reports no usage.
+
+`/v1/models` says what the server can do, as
+`"capabilities": { "tools": true, "vision": true }`. The app reads this to decide whether
+to offer tools and photos, so changing `VISION_n` takes effect in the app within an hour,
+with no app update. A server from before this change answers without `capabilities`, and
+the app then keeps tools off.
 
 ## Limits
 
@@ -120,7 +136,8 @@ weight.
 | `CONCURRENT_PER_IP` | 2 | Requests at once, per IP address; per instance on Deno. A reply that never finishes frees its slot after 15 minutes |
 | `MAX_INPUT_CHARS` | 300000 | Per request |
 | `MAX_OUTPUT_TOKENS` | 16000 | Per reply |
-| `MAX_BODY_BYTES` | 1000000 | Per request |
+| `MAX_BODY_BYTES` | 8000000 | Per request; room for the app's photos |
+| `MAX_IMAGES` | 20 | Pictures per request; the app sends up to 6 photos plus pictures from its newest 3 rounds of tools |
 | `TRUSTED_PROXY_HOPS` | 0 | Proxies in front of the server; see below. Leave at 0 on Workers |
 | `USE_KV` | off | Deno only: `true` shares limits between instances with Deno KV |
 
@@ -133,6 +150,7 @@ weight.
   this is free usage, a cheaper `MODEL_1` stretches it much further.
 - **Abuse:** IP limits slow people down but don't stop someone with many addresses, or
   someone using this as a free AI API from outside the browser. Add sign-in before
-  relying on it at scale.
+  relying on it at scale. Pictures make it a free vision API as well, and each step of
+  an app task sends a picture of the app, so app tasks use up the limits faster.
 - **Several instances:** on Deno, use `USE_KV=true`; its concurrency limit is always per
   instance. On Workers, limits are always shared.
