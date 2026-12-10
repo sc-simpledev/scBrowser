@@ -100,12 +100,35 @@ export class AiError extends Error {
   }
 }
 
-export function errorForStatus(status: number, name: string, hosted = false): AiError {
+/**
+ * The reason a server gave with an error, short enough to show: its JSON `error.message` (OpenAI,
+ * Anthropic, scTerra AI) or a short line of plain text. Never a web page.
+ */
+export function serverReason(body: unknown): string {
+  let found: unknown = body
+  if (typeof body === 'string') {
+    const text = body.trim()
+    if (!text || text.startsWith('<')) return ''
+    try {
+      found = JSON.parse(text)
+    } catch {
+      return text.length <= 200 && !text.includes('\n') ? text : ''
+    }
+  }
+  const record = found && typeof found === 'object' ? (found as { error?: unknown; message?: unknown }) : null
+  const inner = record?.error && typeof record.error === 'object' ? (record.error as { message?: unknown }).message : record?.error
+  const message = typeof inner === 'string' ? inner : typeof record?.message === 'string' ? record.message : ''
+  const line = message.replace(/\s+/g, ' ').trim()
+  return line.length > 300 ? `${line.slice(0, 300)}…` : line
+}
+
+export function errorForStatus(status: number, name: string, hosted = false, said = ''): AiError {
   if (hosted && status === 429) return new AiError('rate-limit', `You've reached the free ${name} limit for now. Add your own API key in AI settings to keep going.`)
   if (hosted && status === 503) return new AiError('server', `${name} has reached its limit for today. Add your own API key in AI settings to keep going.`)
   if (status === 401 || status === 403) return new AiError('auth', `${name} rejected the API key. Check it in AI settings.`)
   if (status === 404) return new AiError('not-found', `${name} couldn't find that model or address. Check AI settings.`)
   if (status === 429) return new AiError('rate-limit', `${name} is rate limiting requests, or the account is out of credit.`)
   if (status >= 500) return new AiError('server', `${name} had a problem. Try again in a moment.`)
-  return new AiError('bad-request', `${name} rejected the request (error ${status}).`)
+  // What the server said is kept, so "too long for this model" or "can't see pictures" isn't lost (1.1.6).
+  return new AiError('bad-request', `${name} rejected the request (error ${status}).${said ? ` It said: ${said}` : ''}`)
 }

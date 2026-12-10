@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { isCompactCommand, withSummary, MAX_CHAT_IMAGES, MAX_TWEAK_REQUEST, tweakCommand, conversationReports, REPAIR_PROMPT, settleReply, MAX_MENTIONED_TABS, MAX_SAVED_THINKING, reviseReportPrompt, type AiStatus, type AssistantEvent, type AssistantPrompt, type ChatSummary, type Report, type SavedTurn } from '@scbrowser/shared'
+import { isCompactCommand, withSummary, MAX_CHAT_IMAGES, MAX_TWEAK_REQUEST, tweakCommand, conversationReports, REPAIR_PROMPT, settleReply, MAX_MENTIONED_TABS, MAX_SAVED_THINKING, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type AssistantPrompt, type ChatSummary, type Report, type SavedTurn } from '@scbrowser/shared'
 import { useTabs } from './tabs'
 import { useApp } from './app'
 import { CHAT_NOT_SAVED, STOP_NOTES } from '../shared/stopNotes'
@@ -106,6 +106,8 @@ interface AssistantStore {
   answer: (text: string) => void
   /** Sends the last message again, after a failure. */
   retry: () => void
+  /** Takes the last message back out of the chat, with the reply to it, to change and send again. Returns its words. */
+  editLast: () => string | null
   stop: () => void
   applyPrompt: (prompt: AssistantPrompt) => void
 }
@@ -167,7 +169,8 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
   unmention: (id) => set((s) => ({ mentions: s.mentions.filter((m) => m !== id) })),
   reset: () => {
     get().stop()
-    set({ turns: [], chatId: null, chats: null, report: null, selection: null, image: null, includePage: true, streamId: null, usage: NO_USAGE, summary: null, temporary: false })
+    // A step waiting for approval, tabs brought in and a summing-up under way all belonged to the chat that's gone.
+    set({ turns: [], chatId: null, chats: null, report: null, selection: null, image: null, includePage: true, streamId: null, usage: NO_USAGE, summary: null, temporary: false, approval: null, mentions: [], compacting: false })
   },
 
   compact: () => {
@@ -179,9 +182,15 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
     const upTo = kept.length - 2
     if (upTo < 2) return note('There’s too little in this chat to sum up yet.')
     set({ compacting: true, turns: kept })
+    // A summary that comes back after the chat was changed, left or started again belongs to nothing.
+    const still = () => get().compacting && get().turns.length >= kept.length && get().turns[upTo] === kept[upTo]
     void window.scb.invoke('ai:compact', kept.slice(0, upTo).map(({ role, content }) => ({ role, content }))).then(
-      (text) => set((s) => ({ compacting: false, summary: { text, upTo }, usage: { ...s.usage, context: Math.round((text.length + kept.slice(upTo).reduce((sum, turn) => sum + turn.content.length, 0)) / 4) } })),
+      (text) => {
+        if (!still()) return
+        set((s) => ({ compacting: false, summary: { text, upTo }, usage: { ...s.usage, context: Math.round((text.length + kept.slice(upTo).reduce((sum, turn) => sum + turn.content.length, 0)) / 4) } }))
+      },
       (error: Error) => {
+        if (!still()) return
         set({ compacting: false })
         note(`Couldn’t sum up the chat: ${error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`)
       }
@@ -201,15 +210,17 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
   openChat: (id) => {
     get().stop()
     void window.scb.invoke('chats:get', id).then((chat) => {
-      if (chat) set({ turns: chat.turns, chatId: chat.id, chats: null, report: null, streamId: null, selection: null, usage: NO_USAGE, summary: null, temporary: false })
+      if (chat) set({ turns: chat.turns, chatId: chat.id, chats: null, report: null, streamId: null, selection: null, usage: NO_USAGE, summary: null, temporary: false, approval: null, mentions: [], compacting: false })
     })
   },
 
   deleteChat: (id) => {
+    // A reply still coming in to the chat being deleted is stopped, or the panel would wait for it for good.
+    if (get().chatId === id) get().stop()
     void window.scb.invoke('chats:delete', id)
     set((s) => ({
       chats: s.chats?.filter((chat) => chat.id !== id) ?? null,
-      ...(s.chatId === id ? { chatId: null, turns: [], report: null } : {})
+      ...(s.chatId === id ? { chatId: null, turns: [], report: null, streamId: null, approval: null, summary: null, usage: NO_USAGE } : {})
     }))
   },
 
@@ -236,7 +247,8 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
     if (streamId || !status.ready || !words) return
     const id = crypto.randomUUID()
     const sent: Turn[] = [...turns.filter((t) => t.content && !t.error), { role: 'user', content: words, ...(image ? { image } : {}) }]
-    set({ turns: [...sent, { role: 'assistant', content: '' }], streamId: id, selection: null, image: null, chatId: chatId ?? crypto.randomUUID(), chats: null, mentions: [] })
+    // The reply keeps the model it came from, shown faintly under it and in the export.
+    set({ turns: [...sent, { role: 'assistant', content: '', ...(status.model ? { model: status.model } : {}) }], streamId: id, selection: null, image: null, chatId: chatId ?? crypto.randomUUID(), chats: null, mentions: [] })
     const tabId = useTabs.getState().activeId
     const effort = useApp.getState().settings.assistantEffort
     if (agentMode && tabId !== null && !image) {
@@ -267,6 +279,16 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
     get().send(text)
   },
 
+  editLast: () => {
+    const { turns, streamId, summary } = get()
+    const last = turns.findLastIndex((turn) => turn.role === 'user')
+    if (streamId || last === -1) return null
+    const { content, image } = turns[last]!
+    const kept = turns.slice(0, last)
+    set({ turns: kept, summary: summary && kept.filter((turn) => turn.content && !turn.error).length >= summary.upTo ? summary : null, ...(image ? { image } : {}) })
+    return shownMessage(content)
+  },
+
   stop: () => {
     const { streamId } = get()
     if (streamId) void window.scb.invoke('ai:cancel', streamId)
@@ -290,9 +312,10 @@ function saveChat() {
   const saved = turns
     .filter((turn) => turn.content && !turn.error)
     // A chat begun on the assistant page keeps what the page saved with it (its reasoning, photo count and folder changes, for Undo).
-    .map(({ role, content, pageTitle, source, truncated, sources, plan, thinking, pictures, outputs, image }) => ({
+    .map(({ role, content, pageTitle, source, truncated, sources, plan, thinking, pictures, outputs, image, model }) => ({
       role,
       content,
+      ...(model ? { model } : {}),
       ...(sources === undefined ? {} : { sources }),
       ...(plan === undefined ? {} : { plan }),
       ...(thinking?.trim() ? { thinking: thinking.slice(0, MAX_SAVED_THINKING) } : {}),
@@ -313,7 +336,11 @@ function onEvent(event: AssistantEvent) {
   const { streamId, turns } = useAssistant.getState()
   if (event.streamId !== streamId) return
   const last = turns.at(-1)
-  if (!last) return
+  if (!last) {
+    // Nothing left to show it in (the chat was cleared): the reply is over all the same.
+    if (event.type === 'done' || event.type === 'error') useAssistant.setState({ streamId: null, approval: null })
+    return
+  }
   const update = (patch: Partial<Turn>) => turns.slice(0, -1).concat({ ...last, ...patch })
 
   if (event.type === 'text') {

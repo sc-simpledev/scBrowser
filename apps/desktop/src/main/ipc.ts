@@ -1,6 +1,6 @@
 import { clipboard, Menu, type BaseWindow, type WebContents } from 'electron'
 import { tweakSite } from './ai/siteTweak'
-import { TAB_GROUP_COLOURS, TAB_GROUP_COLOUR_NAMES, type TabGroupColour, MAX_TWEAK_REQUEST, READER_CHOICES, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, isCoderEffort, isCoworkOutputs, MAX_SAVED_THINKING, type ReaderStyle } from '@scbrowser/shared'
+import { TAB_GROUP_COLOURS, TAB_GROUP_COLOUR_NAMES, type TabGroupColour, MAX_TWEAK_REQUEST, READER_CHOICES, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, isCoderEffort, isCoworkOutputs, MAX_SAVED_THINKING, MAX_MODEL_NAME, type ReaderStyle } from '@scbrowser/shared'
 import { keyFor } from './shortcuts'
 import {
   chatPermission,
@@ -136,7 +136,8 @@ export const isTurns = (value: unknown): value is SavedTurn[] =>
       (t.plan === undefined || isPlan(t.plan)) &&
       (t.thinking === undefined || isShortString(t.thinking, MAX_SAVED_THINKING)) &&
       (t.pictures === undefined || (Number.isInteger(t.pictures) && (t.pictures as number) > 0 && (t.pictures as number) <= MAX_CHAT_IMAGES)) &&
-      (t.outputs === undefined || isCoworkOutputs(t.outputs))
+      (t.outputs === undefined || isCoworkOutputs(t.outputs)) &&
+      (t.model === undefined || isShortString(t.model, MAX_MODEL_NAME))
   )
 
 const chatIdArg = (args: unknown[]): args is [string] => args.length === 1 && isShortString(args[0], 64)

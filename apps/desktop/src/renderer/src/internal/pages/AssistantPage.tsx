@@ -1,8 +1,9 @@
 import { ArrowUp, Check, FileText, FolderClosed, FolderOpen, GitBranch, MessageCircleDashed, Pencil, Globe, ImagePlus, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
-import { codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments } from '@scbrowser/shared'
-import { CopyReply, latestReport, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
+import { codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount } from '@scbrowser/shared'
+import { CopyReply, latestReport, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
+import { QuoteSelection } from '../../shared/QuoteSelection'
 import { CHAT_NOT_SAVED, CUT_OFF, STOP_NOTES } from '../../shared/stopNotes'
 import { ReportPane, type QuizMemory, type SaveReport } from '../../shared/ReportPane'
 import { CodePane, type PreviewFile, type SaveFile } from '../../shared/CodePane'
@@ -44,15 +45,19 @@ interface Turn extends SavedTurn {
   notice?: 'apps'
 }
 
+/** From here the box says how big the message is. */
+const BIG_MESSAGE_TOKENS = 2_000
+
 const toSave = (turns: Turn[]) =>
   turns
     // A reply that changed files is kept even if it failed or stopped before saying anything, so its Undo isn't lost.
     .filter((t) => (t.content && !t.error) || t.outputs)
-    .map(({ role, content, sources, plan, thinking, images, pictures, outputs }) => {
+    .map(({ role, content, sources, plan, thinking, images, pictures, outputs, model }) => {
       const photos = images?.length ?? pictures ?? 0
       return {
         role,
         content,
+        ...(model ? { model } : {}),
         ...(sources ? { sources } : {}),
         ...(plan ? { plan } : {}),
         ...(outputs ? { outputs } : {}),
@@ -98,7 +103,8 @@ const saveFile: SaveFile = (name, content) => api().invoke('files:save', name, c
 const coworkActions: OutputsActions = {
   open: (undoId, path) => api().invoke('cowork:open', undoId, path),
   show: (undoId, path) => void api().invoke('cowork:show', undoId, path),
-  undo: (undoId) => api().invoke('cowork:undo', undoId)
+  undo: (undoId) => api().invoke('cowork:undo', undoId),
+  undoFile: (undoId, path) => api().invoke('cowork:undo-file', undoId, path)
 }
 
 /** Below this, a report and the chat list don't both leave room for the conversation. */
@@ -114,6 +120,9 @@ const draftKey = (chatId: string | null) => `scb-draft:${chatId ?? 'new'}`
 
 export function AssistantPage() {
   const [status, setStatus] = useState<AiStatus | null>(null)
+  // `send` is made once, so it reads the model chosen now from here.
+  const statusRef = useRef(status)
+  statusRef.current = status
   /** After the model is changed from the box. */
   const refreshStatus = useCallback(() => void api().invoke('ai:status').then(setStatus), [])
   const [turns, setTurnsState] = useState<Turn[]>([])
@@ -386,7 +395,8 @@ export function AssistantPage() {
     const asking = { role: 'user' as const, content: question, ...(images.length ? { images } : {}) }
     // A failed reply that changed files stays in view with its Undo; the model is sent only what was said.
     const history: Turn[] = [...turnsRef.current.filter((t) => t.content && !t.error), asking]
-    setTurns([...turnsRef.current.filter((t) => (t.content && !t.error) || t.outputs), asking, { role: 'assistant', content: '' }])
+    // The reply keeps the model it came from, shown faintly under it and in the export.
+    setTurns([...turnsRef.current.filter((t) => (t.content && !t.error) || t.outputs), asking, { role: 'assistant', content: '', ...(statusRef.current?.model ? { model: statusRef.current.model } : {}) }])
     void api().invoke('ai:send', id, {
       // Photos stay with the chat so a follow-up can still see them, the newest few that fit.
       messages: withSummary(newestPictures(history.map(({ role, content, images: sent }) => ({ role, content, ...(sent?.length ? { images: sent } : {}) }))), summary.current),
@@ -749,7 +759,7 @@ export function AssistantPage() {
     </>
   )
   const openChat = chats.find((chat) => chat.id === chatId.current) ?? null
-  const exportChat = () => void api().invoke('chats:export', turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}) })))
+  const exportChat = () => void api().invoke('chats:export', turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs, model }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}), ...(model ? { model } : {}) })))
   const empty = turns.length === 0
   // Saved chats can still be read with no AI set up.
   if (view === 'chat' && !codeOpened && !section && status && !status.ready && turns.length === 0) {
@@ -775,6 +785,16 @@ export function AssistantPage() {
     )
   }
 
+  // How big the message is before it goes, once it's big, so one too big for the model is caught here (1.1.6).
+  const outgoing = estimateTokens(draft.length + documents.reduce((sum, document) => sum + Math.min(document.text.length, MAX_DOCUMENT_CHARS), 0))
+  const room = status?.model ? contextWindowFor(status.model) : null
+  const messageSize =
+    outgoing >= BIG_MESSAGE_TOKENS ? (
+      <p role="status" className={cx('px-1 pt-1.5 text-2xs tabular-nums', room && outgoing > room * 0.8 ? 'text-danger' : 'text-text-faint')}>
+        About {shortCount(outgoing)} tokens
+        {room && outgoing > room * 0.8 ? `: more than ${status?.model ?? 'this model'} can comfortably take (about ${shortCount(room)}). Take some out, or pick a model with more room.` : ''}
+      </p>
+    ) : null
   const composer = (
     <div className="relative mx-auto flex w-full max-w-180 shrink-0 flex-col gap-2 px-8 pb-6" hidden={!status?.ready}>
       {gallery && (
@@ -809,7 +829,16 @@ export function AssistantPage() {
         {(preset || researchTabs.length > 0 || photos.length > 0 || documents.length > 0 || folder) && (
           <div className="flex flex-col gap-1.5 px-2.5 pt-2.5">
             <PhotoStrip photos={photos} onRemove={(at) => setPhotos(photos.filter((_, index) => index !== at))} />
-            <DocumentStrip documents={documents} onRemove={(at) => setDocuments(documents.filter((_, index) => index !== at))} />
+            <DocumentStrip
+              documents={documents}
+              onRemove={(at) => setDocuments(documents.filter((_, index) => index !== at))}
+              onUnpaste={(at) => {
+                const text = documents[at]?.text ?? ''
+                setDocuments(documents.filter((_, index) => index !== at))
+                setDraft((current) => (current.trim() ? `${current.trimEnd()}\n\n${text}` : text))
+                focusBox()
+              }}
+            />
             {folder && (
               // The folder stays with the chat, for every message, until it's taken off.
               <div className="flex">
@@ -842,6 +871,13 @@ export function AssistantPage() {
               e.preventDefault()
               if (pictures.length) void addPhotos(pictures)
               if (papers.length) void addDocuments(papers)
+              return
+            }
+            // A long paste goes as a document, as in the Claude app, so the box stays short (1.1.6).
+            const pasted = e.clipboardData.getData('text/plain')
+            if (pasted.length > LONG_PASTE_CHARS && documentsRef.current.length < MAX_ATTACHED_DOCUMENTS) {
+              e.preventDefault()
+              setDocuments([...documentsRef.current, { name: PASTED_TEXT_NAME, text: pasted }])
               return
             }
             pasteCleanly(e)
@@ -960,16 +996,30 @@ export function AssistantPage() {
                   .filter((one) => one.path !== folder?.path)
                   .slice(0, 3)
                   .map((one) => (
-                    <MenuItem
-                      key={one.path}
-                      icon={<FolderClosed size={14} strokeWidth={1.75} />}
-                      label={one.name}
-                      hint={one.path}
-                      onClick={() => {
-                        close()
-                        void api().invoke('cowork:grant-recent', one.path).then(tookFolder)
-                      }}
-                    />
+                    // Each recent folder can be taken off the list with the X beside it (1.1.6).
+                    <div key={one.path} className="group/recent relative">
+                      <MenuItem
+                        icon={<FolderClosed size={14} strokeWidth={1.75} />}
+                        label={one.name}
+                        hint={one.path}
+                        trailing={<span aria-hidden className="block w-5" />}
+                        onClick={() => {
+                          close()
+                          void api().invoke('cowork:grant-recent', one.path).then(tookFolder)
+                        }}
+                      />
+                      <IconButton
+                        size="sm"
+                        label={`Take ${one.name} off this list`}
+                        className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 group-focus-within/recent:opacity-100 group-hover/recent:opacity-100"
+                        onClick={() => {
+                          void api().invoke('cowork:forget-recent', one.path)
+                          setRecentFolders((current) => current.filter((other) => other.path !== one.path))
+                        }}
+                      >
+                        <X size={11} strokeWidth={2} />
+                      </IconButton>
+                    </div>
                   ))}
                 <MenuSeparator />
                 <MenuItem
@@ -1034,6 +1084,7 @@ export function AssistantPage() {
           )}
         </div>
       </div>
+      {messageSize}
       {!empty && <AiCaveat />}
     </div>
   )
@@ -1174,7 +1225,7 @@ export function AssistantPage() {
                       </div>
                     </div>
                   ) : (
-                    <div key={index} data-turn={index} className="group/reply flex flex-col gap-1.5">
+                    <div key={index} data-turn={index} data-reply className="group/reply flex flex-col gap-1.5">
                       {turn.notice === 'apps' && <AppsNotice onTurnOff={() => void api().invoke('browser:open', APPS_SETTING_ADDRESS)} />}
                       {turn.thinking?.trim() && <ReasoningBlock text={turn.thinking} live={streaming && !turn.content} />}
                       {turn.plan && <PlanCard steps={turn.plan} working={streaming} tokens={turn.tokens} />}
@@ -1252,6 +1303,7 @@ export function AssistantPage() {
                             <div className={cx('-ml-1 flex h-6 transition-opacity', newest ? 'opacity-100' : 'opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100 [@media(hover:none)]:opacity-100')}>
                               <CopyReply text={offered.text} />
                               <SaveNoteReply onSave={() => api().invoke('notes:save', noteMarkdown(offered.text, { question, page: null, date: new Date() }), question ?? turn.pageTitle ?? 'Answer')} />
+                              <SpeakReply id={`page:${chatId.current ?? 'new'}:${index}`} text={offered.text} />
                               {newest && status?.ready && !turn.error && <RetryReply onRetry={retry} />}
                               {newest && !streamId && (
                                 <IconButton
@@ -1272,6 +1324,11 @@ export function AssistantPage() {
                                   <GitBranch size={12} strokeWidth={1.75} />
                                 </IconButton>
                               )}
+                              {turn.model && (
+                                <span className="ml-auto min-w-0 self-center truncate pl-2 text-2xs text-text-faint opacity-0 transition-opacity group-focus-within/reply:opacity-100 group-hover/reply:opacity-100" title="The model that wrote this reply">
+                                  {turn.model}
+                                </span>
+                              )}
                             </div>
                           </>
                         )
@@ -1282,6 +1339,13 @@ export function AssistantPage() {
               </div>
             </div>
             <ScrollToEnd log={logRef} watch={turns} />
+            <QuoteSelection
+              log={logRef}
+              onQuote={(quote) => {
+                setDraft((current) => (current.trim() ? `${current.trimEnd()}\n\n${quote}` : quote))
+                boxRef.current?.focus()
+              }}
+            />
             </div>
             {composer}
           </>

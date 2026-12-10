@@ -9,7 +9,7 @@ import { parsePdf } from './pdfText'
 import { devContainerAvailable, sandboxAvailable, type SandboxMode } from './coderTools'
 import type { CoderTrust } from './coderTrust'
 import { reportCallText } from './reportCall'
-import { APP_TOOL_NAMES, appsAbsentPrompt, chatToolsPrompt, ChatTools, HOSTED_APPS_NOTE, keepNewestPictures, LAST_ROUND_NOTE, NO_TOOLS_APPS_NOTE, MAX_CHAT_TOOL_ROUNDS, ROUND_LIMIT_NOTE, type ChatBrowserHost, type ChatToolContext, type ChatToolHost } from './chatTools'
+import { APP_TOOL_NAMES, appsAbsentPrompt, chatToolKind, chatToolsPrompt, ChatTools, HOSTED_APPS_NOTE, keepNewestPictures, LAST_ROUND_NOTE, NO_TOOLS_APPS_NOTE, MAX_CHAT_TOOL_ROUNDS, ROUND_LIMIT_NOTE, type ChatBrowserHost, type ChatToolContext, type ChatToolHost } from './chatTools'
 import { CoderLsp } from './coderLsp'
 import { CoderCheckpoints, CoderSnapshots } from './coderStorage'
 import { join } from 'node:path'
@@ -422,11 +422,16 @@ export class AiService {
       const appsUnavailable = this.chatTools?.appsUnavailable()
       // Anything missing or unknown is the safest mode, whoever sent it.
       const permission = chatPermission(request.permission)
+      // Plan only offers just the tools that read; the plan itself is one of them (1.1.6).
+      const planOnly = permission === 'plan'
+      const offered = planOnly ? extra.specs.filter((spec) => chatToolKind(spec.name, extra.mcp) === 'read') : extra.specs
       const allowed = new Set<string>()
       let wrote = false
       // Rounds of app steps alone don't count towards the rounds of tools, as a task in an app takes
       // many steps; they have their own, larger cap in app control, and Esc or Stop end them.
       let counted = 0
+      // Tools left off for this reply after a refusal, until it's known that going without them works.
+      let toolsOff = false
       for (let round = 0; ; round++) {
         // The last round answers with what it has.
         const offerExtra = counted < MAX_CHAT_TOOL_ROUNDS && round < MAX_CHAT_TOOL_ROUNDS + MAX_APP_ACTIONS
@@ -435,8 +440,8 @@ export class AiService {
         let said = ''
         let asked = false
         for (;;) {
-          const withTool = toolsHere && !this.noReportTool.has(key)
-          const tools = withTool ? [REPORT_TOOL, ASK_TOOL, ...(offerExtra ? extra.specs : [])] : []
+          const withTool = toolsHere && !toolsOff && !this.noReportTool.has(key)
+          const tools = withTool ? [REPORT_TOOL, ASK_TOOL, ...(offerExtra ? offered : [])] : []
           const call = reportCallText()
           // Why apps aren't offered, while they could be asked for: off or unsupported here, or no tools for this model at all.
           const appsNote = !offerExtra || appsUnavailable === undefined ? null : appsUnavailable ?? (withTool ? null : hosted ? HOSTED_APPS_NOTE : NO_TOOLS_APPS_NOTE)
@@ -454,7 +459,7 @@ export class AiService {
           try {
             const stream = provider.chat({
               model: chat.model,
-              system: withTool ? `${base}\n\n${REPORT_TOOL_PROMPT}\n\n${ASK_TOOL_PROMPT}${tools.length > 2 ? `\n\n${chatToolsPrompt(permission, extra.browser, extra.appsOpenOnly ? 'open' : extra.apps, extra.folder ? folder : null)}` : ''}` : `${base}\n\n${QUESTION_INSTRUCTIONS}`,
+              system: withTool ? `${base}\n\n${REPORT_TOOL_PROMPT}\n\n${ASK_TOOL_PROMPT}${tools.length > 2 ? `\n\n${chatToolsPrompt(permission, extra.browser, planOnly ? false : extra.appsOpenOnly ? 'open' : extra.apps, extra.folder ? folder : null)}` : ''}` : `${base}\n\n${QUESTION_INSTRUCTIONS}`,
               messages: convo,
               maxTokens: MAX_OUTPUT_TOKENS,
               signal: controller.signal,
@@ -481,6 +486,8 @@ export class AiService {
               if (event.type === 'stop') stopReason = event.reason
             }
             text(call.end())
+            // Going without tools worked where asking with them was refused: this model goes without for the session.
+            if (toolsOff) this.noReportTool.add(key)
             break
           } catch (error) {
             const refused = withTool && !sent && !controller.signal.aborted && error instanceof AiError && error.kind === 'bad-request'
@@ -497,8 +504,10 @@ export class AiService {
               continue
             }
             // A provider or model that doesn't take tools says so at once. The report is then written as text.
+            // It's only remembered once the same request goes through without them: a 400 for a message too
+            // long for the model would otherwise turn tools off for it until scTerra restarts.
             if (refused && round === 0) {
-              this.noReportTool.add(key)
+              toolsOff = true
               continue
             }
             throw error

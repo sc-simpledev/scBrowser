@@ -4,8 +4,9 @@ import { DEFAULT_SETTINGS, sanitizeSettings } from './settings'
 import { LOCAL_SETTINGS } from './sync'
 
 describe('the assistant’s permission modes', () => {
-  it('offers Ask first, Auto-edit and Auto, each with a hint', () => {
+  it('offers Plan only, Ask first, Auto-edit and Auto, each with a hint', () => {
     expect(CHAT_PERMISSIONS.map((mode) => [mode.id, mode.label])).toEqual([
+      ['plan', 'Plan only'],
       ['ask', 'Ask first'],
       ['edits', 'Auto-edit'],
       ['auto', 'Auto']
@@ -16,6 +17,7 @@ describe('the assistant’s permission modes', () => {
   it('reads anything missing or unknown as Ask first', () => {
     expect(chatPermission('auto')).toBe('auto')
     expect(chatPermission('edits')).toBe('edits')
+    expect(chatPermission('plan')).toBe('plan')
     for (const odd of [undefined, null, '', 'yolo', 'AUTO', 1, {}, ['auto']]) expect(chatPermission(odd)).toBe('ask')
   })
 

@@ -1030,6 +1030,10 @@ export interface InternalCommands {
   'cowork:open-folder': (folderId: string) => void
   /** Puts the folder back as it was before a reply. */
   'cowork:undo': (undoId: string) => { undone: number; kept: string[]; outputs: CoworkOutputs | null }
+  /** Puts back one file a reply made, changed or deleted (1.1.6). */
+  'cowork:undo-file': (undoId: string, path: string) => { undone: number; kept: string[]; outputs: CoworkOutputs | null }
+  /** Takes a folder off the recent list (1.1.6). */
+  'cowork:forget-recent': (path: string) => void
   /** Keeps a page the assistant wrote as an app of its own. Returns its name. */
   'mini-apps:keep': (name: string, content: string) => string
   'mini-apps:list': () => { id: string; name: string; createdAt: number }[]
@@ -1437,6 +1441,8 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'cowork:show',
   'cowork:open-folder',
   'cowork:undo',
+  'cowork:undo-file',
+  'cowork:forget-recent',
   'mini-apps:keep',
   'mini-apps:list',
   'mini-apps:open',

@@ -247,6 +247,23 @@ describe('apps, and why they aren’t there (bug scan after 1.1.3)', () => {
     expect(last.filter((message) => message.toolResults?.some((result) => /left out to save room/.test(result.output))).length).toBe(steps + 1 - 3)
   })
 
+  it('only goes without tools for the session once going without works (1.1.6)', async () => {
+    const { AiError } = await import('@scbrowser/ai')
+    const { apps } = appsFake(null)
+    const { ai } = service(undefined, undefined, { apps, model: 'too-long' })
+    // A 400 that isn't about tools: the retry without them fails too, so the next reply still offers them.
+    const tooLong = () => {
+      throw new AiError('bad-request', 'Rejected. It said: maximum context length exceeded')
+    }
+    model.turns = [tooLong, tooLong]
+    await send(ai, ask('A very long question.'))
+    expect(model.requests[0]!.tools?.length).toBeGreaterThan(0)
+    expect(model.requests[1]!.tools).toBeUndefined()
+    model.turns = []
+    await send(ai, ask('A short one.'))
+    expect(model.requests.at(-1)!.tools?.length).toBeGreaterThan(0)
+  })
+
   it('tells a model that turned tools down why it can’t open apps', async () => {
     const { AiError } = await import('@scbrowser/ai')
     const { apps } = appsFake(null)

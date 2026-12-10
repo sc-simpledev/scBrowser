@@ -65,6 +65,10 @@ describe('handing a folder over', () => {
     files.rememberForChat('chat-1', null)
     expect(await files.forChat('chat-1')).toBeNull()
     expect(files.folder('not-an-id')).toBeNull()
+    // Taken off the list, a folder can't be granted from it any more, only picked again (1.1.6).
+    files.forgetRecent(work)
+    expect(await files.recent()).toEqual([])
+    await expect(files.grantRecent(work)).rejects.toThrow(/picked before/)
   })
 })
 
@@ -160,6 +164,39 @@ describe('changing, and Undo', () => {
     expect(result.outputs?.undone).toBe(true)
     // Twice does nothing more.
     expect((await files.undo('r1')).undone).toBe(0)
+  })
+
+  it('puts back one file on its own, leaving the rest, and Undo of the whole reply after it (1.1.6)', async () => {
+    writeFileSync(join(work, 'keep.md'), 'mine')
+    writeFileSync(join(work, 'old.txt'), 'old')
+    await files.write(folder, 'keep.md', 'replaced', 'r9')
+    await files.write(folder, 'made.md', 'new', 'r9')
+    await files.move(folder, 'old.txt', 'moved.txt', 'r9')
+    const one = await files.undoFile('r9', 'keep.md')
+    expect(one).toMatchObject({ undone: 1, kept: [] })
+    expect(readFileSync(join(work, 'keep.md'), 'utf8')).toBe('mine')
+    expect(readFileSync(join(work, 'made.md'), 'utf8')).toBe('new')
+    expect(one.outputs?.files.find((file) => file.path === 'keep.md')?.undone).toBe(true)
+    expect(isCoworkOutputs(one.outputs)).toBe(true)
+    // A move only goes back with the whole reply.
+    expect((await files.undoFile('r9', 'moved.txt')).undone).toBe(0)
+    expect(existsSync(join(work, 'moved.txt'))).toBe(true)
+    // The file put back isn't taken for one changed since.
+    const rest = await files.undo('r9')
+    expect(rest.kept).toEqual([])
+    expect(existsSync(join(work, 'made.md'))).toBe(false)
+    expect(readFileSync(join(work, 'old.txt'), 'utf8')).toBe('old')
+    expect(readFileSync(join(work, 'keep.md'), 'utf8')).toBe('mine')
+  })
+
+  it('leaves a file changed since alone when put back on its own', async () => {
+    await files.write(folder, 'draft.md', 'from the assistant', 'r10')
+    writeFileSync(join(work, 'draft.md'), 'the person’s own edit')
+    const result = await files.undoFile('r10', 'draft.md')
+    expect(result.kept).toEqual(['draft.md'])
+    expect(readFileSync(join(work, 'draft.md'), 'utf8')).toBe('the person’s own edit')
+    expect(result.outputs?.files[0]?.undone).toBeUndefined()
+    expect((await files.undoFile('r10', '../outside.md')).outputs).toBeNull()
   })
 
   it('leaves a file the person changed since, and names it', async () => {

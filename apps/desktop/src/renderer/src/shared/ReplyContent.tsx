@@ -1,11 +1,12 @@
 import { createContext, memo, useContext, useMemo, useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { BookmarkPlus, Brain, Check, ChevronRight, Copy, FileCode2, FileText, MessageCircleQuestion, NotebookPen, RotateCcw, TriangleAlert } from 'lucide-react'
+import { BookmarkPlus, Brain, Check, ChevronRight, Copy, FileCode2, FileText, MessageCircleQuestion, NotebookPen, RotateCcw, Square, TriangleAlert, Volume2 } from 'lucide-react'
 import { Button, cx, IconButton } from '@scbrowser/ui'
 import { QuestionCard } from './QuestionCard'
-import { splitRemember, conversationReports, formatTimestamp, isHttpUrl, languageOf, linkCitations, parseCitationHref, questionAnswerMessage, splitFiles, splitQuestion, splitReply, type CoderQuestion, type CoderQuestionAnswer, type BlockChange, type CitationSource, type CitationTarget, type FileChange, type Report, type ReportBlock } from '@scbrowser/shared'
+import { speechText, splitRemember, conversationReports, formatTimestamp, isHttpUrl, languageOf, linkCitations, parseCitationHref, questionAnswerMessage, splitFiles, splitQuestion, splitReply, type CoderQuestion, type CoderQuestionAnswer, type BlockChange, type CitationSource, type CitationTarget, type FileChange, type Report, type ReportBlock } from '@scbrowser/shared'
 import { siteLabel } from './urls'
+import { useSpeak } from './speak'
 
 /** Follows a citation to its page, or a time to its moment in the video. */
 export type OpenSource = (source: CitationSource, target: CitationTarget) => void
@@ -442,6 +443,33 @@ export function RememberOffer({ text, onAnswer }: { text: string; onAnswer: (kee
         </Button>
       </span>
     </div>
+  )
+}
+
+/** A reply's words to say aloud: its report and files are left out, as they'd be read symbol by symbol. */
+export function spokenReply(text: string): string {
+  const parts = splitReply(text, true)
+  const words = [parts.before, parts.after].filter(Boolean).join('\n\n')
+  return speechText(
+    splitFiles(words, true)
+      .flatMap((segment) => (segment.kind === 'text' ? [segment.text] : []))
+      .join('\n\n')
+  )
+}
+
+/** Reads a reply aloud with the computer's own voices (1.1.6); pressed again, it stops. Reports and files are left out. */
+export function SpeakReply({ id, text }: { id: string; text: string }) {
+  const speech = useSpeak(id)
+  return (
+    <IconButton
+      size="sm"
+      label={speech.problem ?? (speech.speaking ? 'Stop reading aloud' : 'Read aloud')}
+      side="bottom"
+      aria-pressed={speech.speaking}
+      onClick={() => speech.toggle(spokenReply(text))}
+    >
+      {speech.speaking ? <Square size={10} strokeWidth={2} className="fill-current" /> : <Volume2 size={12} strokeWidth={1.75} />}
+    </IconButton>
   )
 }
 

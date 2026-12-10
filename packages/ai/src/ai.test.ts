@@ -7,7 +7,7 @@ import { formatTranscript, MAX_PAGE_CHARS, SYSTEM_PROMPT, trimPage, withContext 
 import { AGENT_PROMPT } from './tasks'
 import { createOpenAiProvider } from './openai'
 import { readServerEvents } from './sse'
-import { AiError, type ChatEvent } from './types'
+import { AiError, serverReason, type ChatEvent } from './types'
 
 const streamOf = (...chunks: string[]) =>
   new Blob(chunks).stream() as ReadableStream<Uint8Array>
@@ -85,6 +85,19 @@ describe('OpenAI-compatible provider', () => {
     expect(error).toBeInstanceOf(AiError)
     expect((error as AiError).kind).toBe('auth')
     expect((error as AiError).message).not.toContain('secret detail')
+  })
+
+  it('keeps what the server said when it turns a request down, but never a web page (1.1.6)', async () => {
+    const fails = (body: string) =>
+      createOpenAiProvider({ config, secret, fetch: (async () => new Response(body, { status: 400 })) as typeof fetch })
+    const said = await collect(
+      fails(JSON.stringify({ error: { message: 'This model\'s maximum context length is 8192 tokens.' } })).chat({ model: 'm', system: 's', messages: [{ role: 'user', content: 'hi' }], maxTokens: 10 })
+    ).catch((e: unknown) => e)
+    expect((said as AiError).kind).toBe('bad-request')
+    expect((said as AiError).message).toContain('It said: This model\'s maximum context length is 8192 tokens.')
+    const page = await collect(fails('<html><body>Bad gateway</body></html>').chat({ model: 'm', system: 's', messages: [{ role: 'user', content: 'hi' }], maxTokens: 10 })).catch((e: unknown) => e)
+    expect((page as AiError).message).not.toContain('html')
+    expect((page as AiError).message).not.toContain('It said')
   })
 
   it('omits the auth header when there is no key', async () => {
@@ -250,5 +263,17 @@ describe('tool turns', () => {
     for (const tool of CODER_TOOLS) expect(nativeCall({ id: 'a', name: tool.name, input: samples[tool.name] }), tool.name).not.toBeNull()
     expect(nativeCall({ id: 'a', name: 'edit', input: { path: 'x', edits: [{ find: 'a', replace: 'b' }] } })).toMatchObject({ tool: 'edit' })
     expect(nativeCall({ id: 'a', name: 'edit', input: null })).toBeNull()
+  })
+})
+
+describe('serverReason', () => {
+  it('finds the message in the shapes servers use, and caps it', () => {
+    expect(serverReason({ error: { message: 'too long' } })).toBe('too long')
+    expect(serverReason({ error: 'no tools here' })).toBe('no tools here')
+    expect(serverReason('{"message":"bad  \\n input"}')).toBe('bad input')
+    expect(serverReason('Plain words')).toBe('Plain words')
+    expect(serverReason('<!doctype html><p>no</p>')).toBe('')
+    expect(serverReason(undefined)).toBe('')
+    expect(serverReason({ error: { message: 'x'.repeat(400) } })).toHaveLength(301)
   })
 })

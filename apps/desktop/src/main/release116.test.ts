@@ -17,4 +17,9 @@ describe('1.1.6', () => {
     for (const said of ['scTerra AI can now use tools', 'desktop apps', 'Terra Code', 'cloud runs', 'photos', 'once an hour', 'no tools, as before']) expect(all).toContain(said)
     expect(WHATS_NEW[1]!.version).toBe('1.1.5')
   })
+
+  it('lists the assistant’s new modes, panel and fixes', () => {
+    const all = WHATS_NEW[0]!.items.join(' ')
+    for (const said of ['Plan only', 'put back one of them', 'Ask about this', 'read aloud', 'as a document', 'tokens', '↑ in the empty box', 'until scTerra restarted', 'its own reason']) expect(all).toContain(said)
+  })
 })

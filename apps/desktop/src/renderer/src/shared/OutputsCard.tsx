@@ -1,7 +1,7 @@
 import { ArrowRight, ExternalLink, FilePen, FilePlus2, FileX2, FolderOpen, FolderPlus, Undo2, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Button, IconButton } from '@scbrowser/ui'
-import { COWORK_CHANGE_WORDS, MAX_COWORK_FILES_SHOWN, type CoworkChangeKind, type CoworkOutputs } from '@scbrowser/shared'
+import { COWORK_CHANGE_WORDS, MAX_COWORK_FILES_SHOWN, undoableAlone, type CoworkChangeKind, type CoworkOutputs } from '@scbrowser/shared'
 
 const KIND_ICONS: Record<CoworkChangeKind, LucideIcon> = {
   created: FilePlus2,
@@ -15,6 +15,8 @@ export interface OutputsActions {
   open: (undoId: string, path: string) => Promise<string | null>
   show: (undoId: string, path: string) => void
   undo: (undoId: string) => Promise<{ undone: number; kept: string[]; outputs: CoworkOutputs | null }>
+  /** Puts back one file (1.1.6). */
+  undoFile?: (undoId: string, path: string) => Promise<{ undone: number; kept: string[]; outputs: CoworkOutputs | null }>
 }
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
@@ -39,6 +41,17 @@ export function OutputsCard({ outputs, working, actions, onUndone }: { outputs: 
     if (!result?.outputs) return setSaid('There’s nothing left to undo: the copies for it may have been cleared.')
     const done = result.undone ? `Put back ${plural(result.undone, 'change')}.` : result.kept.length ? 'Nothing could be put back.' : 'Nothing needed putting back.'
     setSaid(result.kept.length ? `${done} Left as they are, as they changed since or are in the bin: ${result.kept.join(', ')}.` : `${done} The folder is as it was.`)
+    onUndone(result.outputs)
+  }
+  // One file at a time only where there's more than one to choose from: with one, Undo above does the same (1.1.6).
+  const oneByOne = !!actions.undoFile && !working && !outputs.undone && outputs.files.filter(undoableAlone).length > 1
+  const undoOne = async (path: string) => {
+    if (!actions.undoFile) return
+    setBusy(true)
+    const result = await actions.undoFile(outputs.undoId, path).catch(() => null)
+    setBusy(false)
+    if (!result?.outputs) return setSaid('That couldn’t be put back: the copy for it may have been cleared.')
+    setSaid(result.kept.length ? `${path} was left as it is: it changed since, or is in the bin.` : `Put back ${path}.`)
     onUndone(result.outputs)
   }
   const open = async (path: string) => {
@@ -79,7 +92,7 @@ export function OutputsCard({ outputs, working, actions, onUndone }: { outputs: 
       <ul className="flex flex-col border-t border-border py-1">
         {shown.map((file) => {
           const Icon = KIND_ICONS[file.kind]
-          const gone = file.kind === 'deleted' || outputs.undone
+          const gone = file.kind === 'deleted' || outputs.undone || file.undone
           return (
             <li key={`${file.kind}:${file.path}`} className="group/file flex min-h-7 items-center gap-2 pr-1 pl-3">
               <Icon aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-muted" />
@@ -91,8 +104,14 @@ export function OutputsCard({ outputs, working, actions, onUndone }: { outputs: 
                     {file.path}
                   </button>
                 )}
-                <span className="shrink-0 text-text-faint">{file.kind === 'moved' && file.from ? `from ${file.from}` : COWORK_CHANGE_WORDS[file.kind]}</span>
+                <span className="shrink-0 text-text-faint">{file.undone ? 'put back' : file.kind === 'moved' && file.from ? `from ${file.from}` : COWORK_CHANGE_WORDS[file.kind]}</span>
               </span>
+              {/* One file put back on its own, leaving the rest of the reply's changes. */}
+              {oneByOne && undoableAlone(file) && (
+                <IconButton size="sm" label={`Undo ${file.path}`} disabled={busy} className="opacity-0 group-focus-within/file:opacity-100 group-hover/file:opacity-100 [@media(hover:none)]:opacity-100" onClick={() => void undoOne(file.path)}>
+                  <Undo2 size={12} strokeWidth={1.75} />
+                </IconButton>
+              )}
               {!gone && (
                 <IconButton size="sm" label="Show in folder" className="opacity-0 group-focus-within/file:opacity-100 group-hover/file:opacity-100 [@media(hover:none)]:opacity-100" onClick={() => actions.show(outputs.undoId, file.path)}>
                   <ExternalLink size={12} strokeWidth={1.75} />

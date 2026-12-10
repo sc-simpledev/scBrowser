@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import type { ChatMessage, ToolOutput, ToolSpec, ToolUse } from '@scbrowser/ai'
-import { alwaysAsks, coworkPrompt, MAX_PLAN_STEPS, needsApproval, planSteps, type AssistantEvent, type ChatPermission, type ChatToolKind, type CoworkFolder, type CoworkOutputs } from '@scbrowser/shared'
+import { alwaysAsks, coworkPrompt, MAX_PLAN_STEPS, needsApproval, PLAN_ONLY_NOTE, planSteps, type AssistantEvent, type ChatPermission, type ChatToolKind, type CoworkFolder, type CoworkOutputs } from '@scbrowser/shared'
 import type { CoworkFiles } from './coworkFiles'
 import type { CoderMcpHost, McpTool } from './coder'
 import { APPS_OPEN_PROMPT, APPS_PROMPT, type AppControl } from '../desktopApps/control'
@@ -218,6 +218,7 @@ export function chatToolKind(name: string, mcp: McpTool[] = []): ChatToolKind {
 }
 
 const MODE_LINES: Record<ChatPermission, string> = {
+  plan: 'The person chose Plan only: read, look and make a plan with update_plan, but change nothing. Tools that would change something are not offered; say what you would do instead.',
   ask: 'The person chose Ask first: every tool that changes something asks them before it runs. Reading and looking never ask.',
   edits: 'The person chose Auto-edit: opening, switching, grouping, bookmarking and saving to the reading list run without asking; closing tabs, acting on a page and other changes ask them first.',
   auto: 'The person chose Auto: tools run without asking, except anything with passwords or payment details, buying, or sending something to another person, which always asks them.'
@@ -230,6 +231,7 @@ const BROWSER_PROMPT = `In the person's browser window: list_tabs shows their ta
 For a job of three or more steps, first show your plan with update_plan, then carry it out with the tools, calling update_plan again as each step is done, and end by saying plainly what you did and anything you couldn't do. For a quick question or a single action, skip the plan.`
 
 const FOLDER_MODE_LINES: Record<ChatPermission, string> = {
+  plan: 'Under Plan only, read the folder and plan, but don’t make, change, move or delete anything in it.',
   ask: 'In the folder, every change asks the person first.',
   edits: 'In the folder, making, changing, moving and renaming files run without asking; deleting asks.',
   auto: 'In the folder, making, changing, moving and renaming files run without asking; deleting asks.'
@@ -241,7 +243,7 @@ const FOLDER_MODE_LINES: Record<ChatPermission, string> = {
  * the mode the person picked.
  */
 export function chatToolsPrompt(permission: ChatPermission, browser: boolean, apps: boolean | 'open' = false, folder: CoworkFolder | null = null): string {
-  const base = browser ? `${CHAT_TOOLS_PROMPT}\n\n${BROWSER_PROMPT}\n\n${MODE_LINES[permission]}` : CHAT_TOOLS_PROMPT
+  const base = browser || permission === 'plan' ? `${CHAT_TOOLS_PROMPT}${browser ? `\n\n${BROWSER_PROMPT}` : ''}\n\n${MODE_LINES[permission]}` : CHAT_TOOLS_PROMPT
   const withApps = apps === 'open' ? `${base}\n\n${APPS_OPEN_PROMPT}` : apps ? `${base}\n\n${APPS_PROMPT}` : base
   return folder ? `${withApps}\n\n${coworkPrompt(folder)} ${FOLDER_MODE_LINES[permission]}` : withApps
 }
@@ -562,6 +564,8 @@ export class ChatTools {
   }
 
   async run(use: ToolUse, mcp: McpTool[], context: ChatToolContext, allowed: Set<string>): Promise<ToolOutput> {
+    // Plan only: nothing that changes something runs, whatever the model asks for or was allowed before.
+    if (context.permission === 'plan' && chatToolKind(use.name, mcp) !== 'read') return { id: use.id, tool: use.name, output: PLAN_ONLY_NOTE }
     const step = (text: string) => {
       if (!context.signal.aborted) context.emit({ streamId: context.streamId, type: 'step', text })
     }

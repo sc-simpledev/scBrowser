@@ -47,7 +47,7 @@ function outputsMarkdown({ folder, files, undone }: CoworkOutputs): string[] {
   return ['', `_In the folder ${folder.name}${undone ? ', since put back with Undo' : ''}:_`, '', ...shown, ...(more > 0 ? [`- and ${more} more`] : [])]
 }
 
-export function chatMarkdown(turns: Pick<SavedTurn, 'role' | 'content' | 'pageTitle' | 'outputs'>[], savedAt: Date): string {
+export function chatMarkdown(turns: Pick<SavedTurn, 'role' | 'content' | 'pageTitle' | 'outputs' | 'model'>[], savedAt: Date): string {
   const lines = [`# ${chatTitle(turns)}`, '', `_Saved from scTerra on ${savedAt.toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}_`]
   for (const turn of turns) {
     if (!turn.content.trim()) continue
@@ -55,7 +55,9 @@ export function chatMarkdown(turns: Pick<SavedTurn, 'role' | 'content' | 'pageTi
       const attached = splitDocuments(turn.content).documents.map((document) => document.name)
       lines.push('', '## You', ...(attached.length ? ['', `_Attached: ${attached.join(', ')}_`] : []), '', shownMessage(turn.content).trim())
     } else {
-      lines.push('', `## ${ASSISTANT_NAME}`, ...(turn.pageTitle ? ['', `_About: ${turn.pageTitle}_`] : []), '', replyMarkdown(turn.content), ...(turn.outputs ? outputsMarkdown(turn.outputs) : []))
+      // Which model wrote it, once models can change mid-chat (1.1.6).
+      const about = [turn.pageTitle ? `About: ${turn.pageTitle}` : '', turn.model ? `Model: ${turn.model}` : ''].filter(Boolean).join(' · ')
+      lines.push('', `## ${ASSISTANT_NAME}`, ...(about ? ['', `_${about}_`] : []), '', replyMarkdown(turn.content), ...(turn.outputs ? outputsMarkdown(turn.outputs) : []))
     }
   }
   return `${lines.join('\n')}\n`

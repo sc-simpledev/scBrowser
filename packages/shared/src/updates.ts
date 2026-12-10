@@ -47,7 +47,13 @@ export const WHATS_NEW: ReleaseNotes[] = [
     items: [
       'scTerra AI can now use tools, as models from your own key do: web search, reading pages and tabs, reports, questions back to you, folders you hand over, desktop apps and Terra Code’s own tools, in the app and in cloud runs.',
       'scTerra AI can see photos you add and pictures of apps it works in, once its server says it can. If it can’t right now, the photos button says so.',
-      'scTerra asks scTerra AI’s server what it can do at most once an hour, so a change there reaches you without an update. A server that doesn’t say gets no tools, as before.'
+      'scTerra asks scTerra AI’s server what it can do at most once an hour, so a change there reaches you without an update. A server that doesn’t say gets no tools, as before.',
+      'Plan only, a new first choice under the box: the assistant reads and looks, and says what it would do, but changes nothing in your tabs, folder or apps.',
+      'A reply that changed several files in your folder can put back one of them on its own, from the arrow beside it. Recent folders in the + menu can be taken off the list.',
+      'Pick out words in a reply and press Ask about this to quote them in the box. Replies can be read aloud, and show the model that wrote them, also in a saved chat.',
+      'A paste longer than a few pages goes with the message as a document, which can be put back in the box. A big message says about how many tokens it is before it goes, in red when it’s too much for the model.',
+      'In the side panel: ↑ in the empty box brings your last message back to change, each chat keeps what you’d typed in it, the steps a reply took fold into one line, and moving to another page says so, with a new chat about it one press away.',
+      'Fixed: one request a model turned down could stop the assistant using tools with it until scTerra restarted. Terra Code gave up its tools on a conversation that was only too long, and now tries again without pictures a model won’t take. When a model turns a message down, its own reason is shown. Starting a new chat or deleting one while a step waited for approval, or a summing-up was under way, could leave the side panel stuck.'
     ]
   },
   {

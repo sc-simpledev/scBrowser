@@ -248,6 +248,28 @@ describe('native tools', () => {
     expect(texts[0]!.some((message) => message.toolUses || message.toolResults)).toBe(false)
   })
 
+  it('sends the turn again without pictures when they are turned down, keeping tools (1.1.6)', async () => {
+    const { coder, calls, texts } = nativeCoder([new AiError('bad-request', 'Rejected. It said: image input is not supported'), { text: 'Read it.', uses: [] }])
+    await coder.run('s', root, 'what is this?', 'ask', allow(coder), undefined, { images: ['data:image/png;base64,AAAA'] })
+    expect(calls).toHaveLength(2)
+    expect(calls[0]!.messages.at(-1)!.images).toHaveLength(1)
+    expect(calls[1]!.messages.at(-1)!.images).toBeUndefined()
+    expect(calls[1]!.messages.at(-1)!.content).toContain('couldn')
+    expect(texts).toEqual([])
+  })
+
+  it('says a too-long conversation is too long, rather than giving up its tools', async () => {
+    const events: CoderEvent[] = []
+    const { coder, calls, texts } = nativeCoder([new AiError('bad-request', 'Rejected. It said: maximum context length is 8192 tokens'), { text: 'Fine now.', uses: [] }])
+    await coder.run('s', root, 'go', 'ask', (event) => (events.push(event), allow(coder)(event))).catch(() => undefined)
+    expect(texts).toEqual([])
+    expect(JSON.stringify(events)).toContain('maximum context length')
+    // The next message still goes with tools.
+    await coder.run('s', root, 'shorter', 'ask', allow(coder))
+    expect(calls).toHaveLength(2)
+    expect(calls[1]!.tools.length).toBeGreaterThan(0)
+  })
+
   it('still accepts a tool written as text', async () => {
     const { coder, calls } = nativeCoder([{ text: tool({ tool: 'read', path: 'a.txt' }), uses: [] }])
     await coder.run('s', root, 'go', 'ask', allow(coder))

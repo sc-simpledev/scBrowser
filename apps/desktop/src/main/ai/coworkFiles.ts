@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { chmod, copyFile, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { addChange, COWORK_UNDO_DAYS, coworkPath, markdownReport, MAX_COWORK_LIST, MAX_COWORK_OUTPUT_FILES, MAX_COWORK_READ_CHARS, MAX_COWORK_WRITE_CHARS, runsWhenOpened, sheetTables, type CoworkChange, type CoworkFolder, type CoworkOutputs, type Report } from '@scbrowser/shared'
+import { addChange, COWORK_UNDO_DAYS, coworkPath, markdownReport, MAX_COWORK_LIST, MAX_COWORK_OUTPUT_FILES, MAX_COWORK_READ_CHARS, MAX_COWORK_WRITE_CHARS, runsWhenOpened, sheetTables, undoableAlone, type CoworkChange, type CoworkFolder, type CoworkOutputs, type Report } from '@scbrowser/shared'
 import { docxText, pptxText, xlsxFile, xlsxText } from './officeFiles'
 
 /**
@@ -121,6 +121,12 @@ export class CoworkFiles {
   async recent(): Promise<{ name: string; path: string }[]> {
     const found = await Promise.all(this.recentPaths().map(async (path) => ((await stat(path).catch(() => null))?.isDirectory() ? { name: basename(path) || path, path } : null)))
     return found.filter((one): one is { name: string; path: string } => !!one)
+  }
+
+  /** Takes a folder off the recent list. It stays usable by picking it again. */
+  forgetRecent(path: unknown): void {
+    if (typeof path !== 'string') return
+    this.deps.store.set(RECENT_KEY, this.recentPaths().filter((one) => one !== path))
   }
 
   /** A folder from the recent list, handed over again. Only paths the person picked before. */
@@ -433,43 +439,82 @@ export class CoworkFiles {
     if (!journal) return { undone: 0, kept: [], outputs: null }
     if (journal.undone) return { undone: 0, kept: [], outputs: this.outputsOf(undoId as string, journal) }
     const root = journal.root
-    const at = (rel: string) => join(root, ...rel.split('/'))
-    const copy = (name: string) => join(this.deps.home, undoId as string, 'copies', name)
     let undone = 0
     const kept: string[] = []
     for (const op of [...journal.ops].reverse()) {
-      try {
-        if (op.op === 'create') {
-          if ((await hashFile(at(op.path))) === op.hash) {
-            await unlink(at(op.path))
-            undone++
-          } else if (await exists(at(op.path))) kept.push(op.path)
-        } else if (op.op === 'replace') {
-          if (op.backup && (await hashFile(at(op.path))) === op.hash && (await exists(copy(op.backup)))) {
-            await copyFile(copy(op.backup), at(op.path))
-            undone++
-          } else kept.push(op.path)
-        } else if (op.op === 'move') {
-          if ((await exists(at(op.to))) && !(await exists(at(op.from)))) {
-            await mkdir(dirname(at(op.from)), { recursive: true })
-            await rename(at(op.to), at(op.from))
-            undone++
-          } else kept.push(op.to)
-        } else if (op.op === 'mkdir') {
-          await rmdir(at(op.path)).then(() => undone++, () => undefined)
-        } else if (op.op === 'delete') {
-          // Something there again, or a copy already cleared, is named rather than skipped.
-          if (op.backup && !(await exists(at(op.path))) && (await exists(copy(op.backup)))) {
-            await mkdir(dirname(at(op.path)), { recursive: true })
-            await copyFile(copy(op.backup), at(op.path))
-            undone++
-          } else kept.push(op.backup && (await exists(at(op.path))) ? op.path : `${op.path} (in the bin)`)
-        }
-      } catch {
-        kept.push('path' in op ? op.path : op.to)
-      }
+      if (await this.undoOp(op, root, undoId as string, kept)) undone++
     }
     journal.undone = true
+    await writeFile(join(this.deps.home, undoId as string, 'journal.json'), JSON.stringify(journal)).catch(() => undefined)
+    return { undone, kept: [...new Set(kept)], outputs: this.outputsOf(undoId as string, journal) }
+  }
+
+  /** Undoes one step of a reply's record. True if it was put back; what can't be is named in `kept`. */
+  private async undoOp(op: Op, root: string, undoId: string, kept: string[]): Promise<boolean> {
+    const at = (rel: string) => join(root, ...rel.split('/'))
+    const copy = (name: string) => join(this.deps.home, undoId, 'copies', name)
+    try {
+      if (op.op === 'create') {
+        if ((await hashFile(at(op.path))) === op.hash) {
+          await unlink(at(op.path))
+          return true
+        }
+        if (await exists(at(op.path))) kept.push(op.path)
+      } else if (op.op === 'replace') {
+        if (op.backup && (await hashFile(at(op.path))) === op.hash && (await exists(copy(op.backup)))) {
+          await copyFile(copy(op.backup), at(op.path))
+          return true
+        }
+        kept.push(op.path)
+      } else if (op.op === 'move') {
+        if ((await exists(at(op.to))) && !(await exists(at(op.from)))) {
+          await mkdir(dirname(at(op.from)), { recursive: true })
+          await rename(at(op.to), at(op.from))
+          return true
+        }
+        kept.push(op.to)
+      } else if (op.op === 'mkdir') {
+        return await rmdir(at(op.path)).then(() => true, () => false)
+      } else if (op.op === 'delete') {
+        // Something there again, or a copy already cleared, is named rather than skipped.
+        if (op.backup && !(await exists(at(op.path))) && (await exists(copy(op.backup)))) {
+          await mkdir(dirname(at(op.path)), { recursive: true })
+          await copyFile(copy(op.backup), at(op.path))
+          return true
+        }
+        kept.push(op.backup && (await exists(at(op.path))) ? op.path : `${op.path} (in the bin)`)
+      }
+    } catch {
+      kept.push('path' in op ? op.path : op.to)
+    }
+    return false
+  }
+
+  /**
+   * Puts back one file a reply made, changed or deleted, leaving the rest of the reply's changes
+   * (1.1.6). A file that was moved, or that a move started or ended at, only goes back with the
+   * whole reply, as the steps depend on each other. Its steps leave the record, so a later Undo of
+   * the whole reply doesn't take it for a file changed since.
+   */
+  async undoFile(undoId: unknown, path: unknown): Promise<{ undone: number; kept: string[]; outputs: CoworkOutputs | null }> {
+    const journal = await this.load(undoId)
+    const rel = coworkPath(path)
+    if (!journal || rel === null) return { undone: 0, kept: [], outputs: null }
+    const change = journal.files.find((file) => file.path === rel)
+    const moved = journal.ops.some((op) => op.op === 'move' && (op.from === rel || op.to === rel))
+    if (journal.undone || !change || !undoableAlone(change) || moved) return { undone: 0, kept: change && !change.undone ? [rel] : [], outputs: this.outputsOf(undoId as string, journal) }
+    const mine = journal.ops.filter((op) => op.op !== 'move' && op.op !== 'mkdir' && op.path === rel)
+    let undone = 0
+    const kept: string[] = []
+    for (const op of [...mine].reverse()) {
+      if (await this.undoOp(op, journal.root, undoId as string, kept)) undone++
+    }
+    // Only a file put back all the way counts as undone; one changed since stays as it is, and listed.
+    if (kept.length === 0) {
+      journal.ops = journal.ops.filter((op) => !mine.includes(op))
+      journal.files = journal.files.map((file) => (file === change ? { ...file, undone: true } : file))
+      if (journal.files.every((file) => file.undone || file.kind === 'folder') && !journal.ops.some((op) => op.op !== 'mkdir')) journal.undone = !journal.ops.length
+    }
     await writeFile(join(this.deps.home, undoId as string, 'journal.json'), JSON.stringify(journal)).catch(() => undefined)
     return { undone, kept: [...new Set(kept)], outputs: this.outputsOf(undoId as string, journal) }
   }

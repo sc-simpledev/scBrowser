@@ -1034,6 +1034,14 @@ export function registerInternalIpc(services: InternalServices): () => void {
       coderOnly()
       return (await core.cowork?.undo(undoId)) ?? { undone: 0, kept: [], outputs: null }
     },
+    'cowork:undo-file': async (undoId, path) => {
+      coderOnly()
+      return (await core.cowork?.undoFile(undoId, path)) ?? { undone: 0, kept: [], outputs: null }
+    },
+    'cowork:forget-recent': (path) => {
+      coderOnly()
+      core.cowork?.forgetRecent(path)
+    },
     'mini-apps:keep': (name, content) => {
       if (!isFileSave([name, content])) throw new Error('Invalid file')
       // Only sc://assistant writes files, so only it can keep one.

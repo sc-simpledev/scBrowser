@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ToolUse } from '@scbrowser/ai'
-import type { AssistantEvent, ChatPermission } from '@scbrowser/shared'
+import { needsApproval, PLAN_ONLY_NOTE, type AssistantEvent, type ChatPermission } from '@scbrowser/shared'
 import { ChatTools, chatToolsPrompt, MAX_CHAT_CALLS_PER_TURN, trimToolOutput, type ChatBrowserHost, type ChatTab, type ChatToolContext, type ChatToolHost } from './chatTools'
 import type { McpTool } from './coder'
 
@@ -454,5 +454,32 @@ describe('the chat’s folder tools (Cowork)', () => {
     const some = context(tools, 'auto', true, { folder })
     expect((await tools.run(use('read_file', { path: '../../etc/passwd' }), [], some.value, new Set())).output).toContain('inside the folder')
     expect((await tools.run(use('write_file', { path: 'go.sh', content: 'x' }), [], some.value, new Set())).output).toContain('Programs and scripts')
+  })
+
+  it('in Plan only, read and look but change nothing, and tell the model why (1.1.6)', async () => {
+    const { tools, folder, work, join, trashed } = await folderSetup()
+    const plan = context(tools, 'plan', true, { folder })
+    expect((await tools.run(use('read_file', { path: 'notes.md' }), [], plan.value, new Set())).output).toContain('write the brief')
+    expect((await tools.run(use('list_files', {}), [], plan.value, new Set())).output).toContain('notes.md')
+    expect((await tools.run(use('write_file', { path: 'Plan.md', content: '# Plan' }), [], plan.value, new Set())).output).toBe(PLAN_ONLY_NOTE)
+    expect((await tools.run(use('delete_file', { path: 'notes.md' }), [], plan.value, new Set())).output).toBe(PLAN_ONLY_NOTE)
+    const { existsSync } = await import('node:fs')
+    expect(existsSync(join(work, 'Plan.md'))).toBe(false)
+    expect(trashed).toEqual([])
+    // Nothing is asked either: Plan only never offers to change anything.
+    expect(plan.approvals()).toEqual([])
+    expect(plan.events.find((event) => event.type === 'outputs')).toBeUndefined()
+    expect(chatToolsPrompt('plan', false, false, folder)).toContain('Plan only')
+    expect(needsApproval('arrange', 'plan')).toBe(true)
+    expect(needsApproval('read', 'plan')).toBe(false)
+  })
+
+  it('in Plan only, leave the browser’s tabs as they are', async () => {
+    const window = fakeWindow()
+    const { tools } = setup({}, window)
+    const plan = context(tools, 'plan')
+    expect((await tools.run(use('list_tabs', {}), [], plan.value, new Set())).output).toContain('News')
+    expect((await tools.run(use('close_tabs', { ids: [2] }), [], plan.value, new Set())).output).toBe(PLAN_ONLY_NOTE)
+    expect(window.did).toEqual([])
   })
 })

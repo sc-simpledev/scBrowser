@@ -1,10 +1,11 @@
-import { AlignLeft, ArrowUp, AtSign, Check, Columns2, Download, FileText, Globe, Hand, History, Lightbulb, ListChecks, Maximize2, MessageCircleDashed, MessageSquare, PenLine, Quote, Square, SquarePen, Trash2, X } from 'lucide-react'
+import { AlignLeft, ArrowUp, AtSign, Columns2, Download, FileText, Globe, Hand, History, Lightbulb, ListChecks, Maximize2, MessageCircleDashed, MessageSquare, PenLine, Quote, Square, SquarePen, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, Chip, cx, IconButton } from '@scbrowser/ui'
 import { calendarDaysBetween, CODER_EFFORTS, CONTINUE_PROMPT, isCodeChat, REPLY_STYLES, contextWindowFor, type ChatSummary, isHttpUrl, noteMarkdown, reportVersions, shortCount, shownMessage, splitRemember, SUMMARISE_PROMPT, effectiveUrl, PDF_PAGE_URL, summarisePromptFor, VIDEO_SUMMARY_PROMPT } from '@scbrowser/shared'
 import { splitPartner, useAssistant, type Turn } from '../state/assistant'
 import { useActiveTab, useTabs } from '../state/tabs'
-import { CopyReply, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, Thinking, type OpenSource } from '../shared/ReplyContent'
+import { CopyReply, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../shared/ReplyContent'
+import { QuoteSelection } from '../shared/QuoteSelection'
 import { CUT_OFF } from '../shared/stopNotes'
 import { ReportPane } from '../shared/ReportPane'
 import { pasteCleanly } from '../shared/pasteCleanly'
@@ -12,6 +13,7 @@ import { isComposing } from '../shared/composing'
 import { pictureData, pictureFile } from '../shared/pastedPicture'
 import { ResizeHandle } from '../shared/ResizeHandle'
 import { PlanCard } from '../shared/PlanCard'
+import { ToolSteps } from '../shared/ToolSteps'
 import { ReasoningBlock } from '../shared/ReasoningBlock'
 import { ScrollToEnd } from '../shared/ScrollToEnd'
 import { SentText } from '../shared/SentText'
@@ -183,6 +185,7 @@ function StatusLine() {
 function Message({ turn, streaming, newest, index, question }: { turn: Turn; streaming: boolean; newest: boolean; index: number; question: string | null }) {
   const ready = useAssistant((s) => s.status.ready)
   const report = useAssistant((s) => s.report)
+  const chatId = useAssistant((s) => s.chatId)
   const waiting = useAssistant((s) => newest && streaming && s.approval !== null)
   const tab = useActiveTab()
   const offered = turn.role === 'assistant' && !streaming ? splitRemember(turn.content) : null
@@ -204,7 +207,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
     )
   }
   return (
-    <div className="group/reply flex flex-col gap-1.5 select-text">
+    <div data-reply className="group/reply flex flex-col gap-1.5 select-text">
       {turn.pageTitle && (
         <div className="flex items-center gap-1 text-xs text-text-faint">
           <FileText aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
@@ -217,12 +220,8 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
       {turn.notice === 'apps' && <AppsNotice onTurnOff={() => void window.scb.invoke('tabs:create', APPS_SETTING_ADDRESS)} />}
       {turn.plan && <PlanCard steps={turn.plan} working={streaming} tokens={turn.tokens} />}
       {turn.thinking?.trim() && <ReasoningBlock text={turn.thinking} live={streaming && !turn.content} />}
-      {turn.steps?.map((step, index) => (
-        <div key={index} className="flex items-center gap-1 text-xs text-text-muted">
-          <Check aria-hidden size={12} strokeWidth={2} className="shrink-0 text-accent" />
-          <span className="truncate">{step}</span>
-        </div>
-      ))}
+      {/* One quiet line for what it did, opening to the whole list: a long task in an app takes hundreds of steps (1.1.6). */}
+      {turn.steps && turn.steps.length > 0 && <ToolSteps steps={turn.steps} working={streaming && !turn.content} />}
       {turn.content && (
         <ReplyContent
           text={turn.content}
@@ -243,7 +242,13 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
         <div className="-ml-1 flex h-6 opacity-0 transition-opacity group-focus-within/reply:opacity-100 group-hover/reply:opacity-100">
           <CopyReply text={answer} />
           <SaveNoteReply onSave={saveNote} />
+          <SpeakReply id={`panel:${chatId ?? 'new'}:${index}`} text={answer} />
           {newest && ready && !turn.error && <RetryReply onRetry={() => useAssistant.getState().retry()} />}
+          {turn.model && (
+            <span className="ml-auto min-w-0 self-center truncate pr-1 pl-2 text-2xs text-text-faint" title="The model that wrote this reply">
+              {turn.model}
+            </span>
+          )}
         </div>
       )}
       {turn.note && (
@@ -275,6 +280,9 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
   )
 }
 
+/** Unsent messages by chat ('new' for a chat not started yet), so switching chats in the panel keeps each one's (1.1.6). */
+const drafts = new Map<string, string>()
+
 const loadHasVpn = () => window.scb.invoke('vpn:summary').then((summary) => (summary.installed ? summary.available : ('removed' as const)))
 
 export function AssistantPanel() {
@@ -291,6 +299,18 @@ export function AssistantPanel() {
   const [pickerIndex, setPickerIndex] = useState(0)
   const tab = useActiveTab()
   const [draft, setDraft] = useState('')
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  const draftChat = useRef<string | null>(chatId)
+  // Another chat brings back what was left typed in it; what was typed here waits for this one.
+  useEffect(() => {
+    if (draftChat.current === chatId) return
+    const before = draftChat.current ?? 'new'
+    if (draftRef.current.trim()) drafts.set(before, draftRef.current)
+    else drafts.delete(before)
+    draftChat.current = chatId
+    setDraft(drafts.get(chatId ?? 'new') ?? '')
+  }, [chatId])
   /** The last few chats, to carry on from the empty panel. */
   const [recent, setRecent] = useState<ChatSummary[]>([])
   const empty = turns.length === 0
@@ -313,6 +333,9 @@ export function AssistantPanel() {
   const canRead = /^(https?|file):/.test(pageUrl)
   const siteOff = !!host && status.disabledHosts.includes(host)
   const sharing = includePage && canRead && !siteOff
+  // The chat was about another page than the one in front now.
+  const aboutPage = turns.findLast((turn) => turn.role === 'assistant' && turn.pageTitle)?.pageTitle
+  const movedOn = !streamId && sharing && !!tab?.title && !!aboutPage && tab.title !== aboutPage
   // Split view sends both halves, so the chip says so.
   const splitOn = useTabs((s) => splitPartner(s.activeId, s.splitIds) !== null)
 
@@ -368,7 +391,7 @@ export function AssistantPanel() {
   const ready = !!draft.trim() || !!image
   // A picture pasted or dropped into the box goes with the next message.
   const takePicture = (file: File) => void pictureData(file).then((picture) => picture && useAssistant.setState({ image: picture, agentMode: false }))
-  const saved = turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}) }))
+  const saved = turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs, model }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}), ...(model ? { model } : {}) }))
 
   return (
     <aside ref={panelRef} aria-label="Assistant" className="relative flex shrink-0 flex-col border-l border-border bg-surface" style={{ width }}>
@@ -531,10 +554,29 @@ export function AssistantPanel() {
                 ))}
               </div>
               <ScrollToEnd log={logRef} watch={turns} />
+              <QuoteSelection
+                log={logRef}
+                onQuote={(quote) => {
+                  setDraft((current) => (current.trim() ? `${current.trimEnd()}\n\n${quote}` : quote))
+                  inputRef.current?.focus()
+                }}
+              />
             </div>
 
             <div className="flex shrink-0 flex-col gap-2 px-3 pt-1 pb-2">
               {pickerItems.length > 0 && <ComposerPicker items={pickerItems} selected={pickerSelected} />}
+              {movedOn && tab && (
+                // The next message reads the page in front now, not the one the chat was about: said, with a way to start afresh.
+                <div className="flex items-center gap-1.5 px-1 text-xs text-text-muted">
+                  <FileText aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+                  <span className="min-w-0 flex-1 truncate" title={tab.title}>
+                    Now on {tab.title}
+                  </span>
+                  <button type="button" onClick={reset} className="shrink-0 rounded-sm px-1 text-text-faint transition-colors hover:text-text">
+                    New chat about it
+                  </button>
+                </div>
+              )}
               {mentions.map((id) => {
                 const mentioned = allTabs.find((t) => t.id === id)
                 if (!mentioned) return null
@@ -618,6 +660,13 @@ export function AssistantPanel() {
                     } else if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault()
                       submit()
+                    } else if (e.key === 'ArrowUp' && !draft && !streamId && !image) {
+                      // As on the assistant page: ↑ in an empty box brings the last message back to change and send again.
+                      const text = useAssistant.getState().editLast()
+                      if (text !== null) {
+                        e.preventDefault()
+                        setDraft(text)
+                      }
                     } else if (e.key === 'Escape' && streamId) {
                       // As in Claude: Esc in the box stops the reply that's coming in.
                       e.preventDefault()

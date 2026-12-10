@@ -91,6 +91,9 @@ import type { AppControl } from '../desktopApps/control'
 import { MemoryCoderTrust, type CoderTrust } from './coderTrust'
 
 /** Older tool output is emptied once the conversation grows past this, keeping recent work whole. */
+/** A server's words for a request too big for the model, rather than one it can't take tools in. */
+const TOO_LONG = /context (length|window)|too (long|large|big)|maximum[^.]{0,40}tokens|token limit|prompt is too|request entity/i
+
 const MAX_CONTEXT_CHARS = 350_000
 /** Past this much, the start of the conversation is summarised before the next step. */
 const COMPACT_AT = 240_000
@@ -1233,12 +1236,26 @@ export class Coder {
     const reasoning = this.deps.showReasoning?.() ?? false
     // Medium suits agentic coding where the model takes a level and nobody chose one.
     const options: ChatOptions = { onText, model: session.model, effort: session.effort ?? 'medium', onUsage: (input, output) => this.addUsage(session, input, output), reasoning, ...(reasoning && onReasoning ? { onReasoning } : {}) }
+    let withoutPictures = false
     for (let attempt = 0; ; ) {
       try {
         if (session.native && this.deps.native) return await this.deps.native.chat(session.messages, this.systemPrompt(true, mode, project, session.model?.model), this.toolSpecs(mode, project, session.model?.model), signal, options)
         return { text: await this.deps.chat(session.messages, this.systemPrompt(false, mode, project, session.model?.model), signal, options), uses: [] }
       } catch (error) {
         if (session.native && !signal.aborted && error instanceof AiError && error.kind === 'bad-request') {
+          // Pictures the model or server won't take (a screenshot, a photo): the turn goes again with words in their place.
+          if (!withoutPictures && session.messages.some((message) => message.images?.length || message.toolResults?.some((result) => result.images?.length))) {
+            withoutPictures = true
+            session.messages = session.messages.map((message) => ({
+              ...message,
+              ...(message.images?.length ? { images: undefined, content: `${message.content}\n\n(A picture was attached, but it couldn't be sent: this model may not take pictures.)` } : {}),
+              ...(message.toolResults?.some((result) => result.images?.length) ? { toolResults: message.toolResults.map((result) => (result.images?.length ? { ...result, images: undefined, output: `${result.output}\n(The picture couldn't be sent: this model may not take pictures.)` } : result)) } : {})
+            }))
+            continue
+          }
+          // A conversation too long for the model isn't about tools: the text protocol wouldn't help, and
+          // the session would lose its tools for good. Said in the server's words, which the error now keeps.
+          if (TOO_LONG.test(error.message)) throw error
           // Most likely a model or gateway without tool calling. The text protocol works with anything.
           session.native = false
           session.messages = flattenToolTurns(session.messages)

@@ -203,9 +203,10 @@ export interface AssistantRequest {
 }
 
 /** How much the assistant may do in the browser without asking, picked under its box as in Claude. */
-export type ChatPermission = 'ask' | 'edits' | 'auto'
+export type ChatPermission = 'plan' | 'ask' | 'edits' | 'auto'
 
 export const CHAT_PERMISSIONS: { id: ChatPermission; label: string; hint: string }[] = [
+  { id: 'plan', label: 'Plan only', hint: 'Reads, looks and makes a plan, but changes nothing: no tabs, files, apps or page actions.' },
   { id: 'ask', label: 'Ask first', hint: 'Asks before anything that changes something.' },
   { id: 'edits', label: 'Auto-edit', hint: 'Opens, arranges and saves things on its own. Asks before anything that sends, submits, buys, deletes or closes.' },
   { id: 'auto', label: 'Auto', hint: 'Does everything on its own, except passwords, payments, buying and sending things to other people, which always ask.' }
@@ -251,9 +252,14 @@ export function alwaysAsks(detail: string): boolean {
  */
 export function needsApproval(kind: ChatToolKind, permission: ChatPermission, detail = ''): boolean {
   if (kind === 'read') return false
+  // Plan only changes nothing; a change that gets this far at least asks.
+  if (permission === 'plan') return true
   if (alwaysAsks(detail)) return true
   return kind === 'arrange' ? permission === 'ask' : permission !== 'auto'
 }
+
+/** What a tool that changes something hears under Plan only (1.1.6). */
+export const PLAN_ONLY_NOTE = 'Not run: the person chose Plan only, so nothing in the browser, the folder or an app is changed. Say what you would do, as a plan, and they can switch to another mode under the box to let it happen.'
 
 /** Shared with the one page budget, so more tabs means less of each. */
 export const MAX_MENTIONED_TABS = 8
@@ -339,7 +345,12 @@ export interface SavedTurn extends AssistantMessage {
   pictures?: number
   /** What this reply made, changed, moved or deleted in the chat's folder, for Open and Undo later. */
   outputs?: CoworkOutputs
+  /** The model that wrote this reply, as the person picked it (1.1.6). Older chats have none. */
+  model?: string
 }
+
+/** A model's name as kept with a reply. */
+export const MAX_MODEL_NAME = 200
 
 /** Saved reasoning is cut to this, so a long think doesn't swell the chat. */
 export const MAX_SAVED_THINKING = 20_000

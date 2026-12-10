@@ -20,6 +20,14 @@ export const MAX_DOCUMENT_BYTES = 40 * 1024 * 1024
 /** What the file picker offers: documents whose text can be read here. */
 export const DOCUMENT_ACCEPT = '.pdf,.docx,.xlsx,.pptx,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.xml,.yaml,.yml,.log,.rtf,.srt,.vtt,.ics,.tex'
 
+/** A paste longer than this goes with the message as a document, so the box stays short (1.1.6). */
+export const LONG_PASTE_CHARS = 4_000
+/** The name a long paste goes by, as in the Claude app. */
+export const PASTED_TEXT_NAME = 'Pasted text.txt'
+
+/** About how many tokens a message's words and documents come to, for the size shown before it goes: four characters a token. */
+export const estimateTokens = (chars: number) => Math.ceil(chars / 4)
+
 export const isDocumentName = (name: string) => /\.(pdf|docx|xlsx|pptx|txt|md|markdown|csv|tsv|json|html?|xml|ya?ml|log|rtf|srt|vtt|ics|tex)$/i.test(name.trim())
 
 const OPEN = /^<attached-document name="([^"\n]{1,200})"( cut="yes")?>\n/

@@ -26,6 +26,8 @@ export interface CoworkChange {
   kind: CoworkChangeKind
   /** Where a moved file was before. */
   from?: string
+  /** Put back on its own with its row's Undo (1.1.6). */
+  undone?: boolean
 }
 
 /** What one reply did in the folder: shown under it, and saved with the chat. */
@@ -95,6 +97,9 @@ export const COWORK_CHANGE_WORDS: Record<CoworkChangeKind, string> = {
 }
 
 /** A change to the list: a file changed twice is listed once, as what it is now. */
+/** Whether a row of a reply's changes can be undone on its own: a made, changed or deleted file, not a move or a folder (1.1.6). */
+export const undoableAlone = (change: CoworkChange) => !change.undone && (change.kind === 'created' || change.kind === 'changed' || change.kind === 'deleted')
+
 export function addChange(files: CoworkChange[], change: CoworkChange): CoworkChange[] {
   const earlier = files.find((file) => file.path === change.path || (change.kind === 'moved' && file.path === change.from))
   if (!earlier) return [...files, change]
@@ -121,7 +126,7 @@ export function isCoworkOutputs(value: unknown): value is CoworkOutputs {
     (outputs.undone === undefined || typeof outputs.undone === 'boolean') &&
     Array.isArray(outputs.files) &&
     outputs.files.length <= MAX_COWORK_OUTPUT_FILES &&
-    outputs.files.every((file) => !!file && short(file.path) && typeof file.kind === 'string' && Object.hasOwn(COWORK_CHANGE_WORDS, file.kind) && (file.from === undefined || short(file.from)))
+    outputs.files.every((file) => !!file && short(file.path) && typeof file.kind === 'string' && Object.hasOwn(COWORK_CHANGE_WORDS, file.kind) && (file.from === undefined || short(file.from)) && (file.undone === undefined || typeof file.undone === 'boolean'))
   )
 }
 

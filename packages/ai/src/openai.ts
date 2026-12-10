@@ -1,5 +1,5 @@
 import { readServerEvents } from './sse'
-import { AiError, errorForStatus, imageParts, type ChatEffort, type ChatEvent, type ChatMessage, type ChatRequest, type Provider, type ProviderOptions } from './types'
+import { AiError, errorForStatus, imageParts, serverReason, type ChatEffort, type ChatEvent, type ChatMessage, type ChatRequest, type Provider, type ProviderOptions } from './types'
 
 interface ChatChunk {
   choices?: { delta?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] }; finish_reason?: string | null }[]
@@ -64,7 +64,7 @@ export function createOpenAiProvider({ config, secret, fetch }: ProviderOptions)
     if (config.hosted && (page || response.status === 403 || response.status === 451)) {
       throw new AiError('network', `Your network seems to be blocking ${config.name}.`)
     }
-    if (!response.ok) throw errorForStatus(response.status, config.name, config.hosted)
+    if (!response.ok) throw errorForStatus(response.status, config.name, config.hosted, await response.text().then(serverReason, () => ''))
     return response
   }
 

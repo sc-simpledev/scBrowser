@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, Download, FolderClosed, MessageSquare, PanelLeft, Pencil, Plug, Plus, Settings2, Shield, SquareTerminal, Star, StarOff, Trash2, Wrench } from 'lucide-react'
+import { ChevronDown, Download, FolderClosed, MessageSquare, PanelLeft, Pencil, Plug, Plus, Settings2, Shield, SquareTerminal, Star, StarOff, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Button, cx, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
 import { CHAT_PERMISSIONS, CODER_EFFORTS, type AiState, type ChatPermission, type ChatSummary, type CoderEffort, type ProjectSummary } from '@scbrowser/shared'
@@ -62,7 +62,7 @@ export const footClass = 'flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 
 
 /** What the assistant may do in the browser without asking first, as Claude's mode picker is: one press, three choices. */
 export function PermissionPicker({ permission, onChange }: { permission: ChatPermission; onChange: (next: ChatPermission) => void }) {
-  const chosen = CHAT_PERMISSIONS.find((option) => option.id === permission) ?? CHAT_PERMISSIONS[0]!
+  const chosen = CHAT_PERMISSIONS.find((option) => option.id === permission) ?? CHAT_PERMISSIONS.find((option) => option.id === 'ask')!
   return (
     <Menu
       label="What the assistant may do"
@@ -353,34 +353,7 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onDelete,
   )
 }
 
-/**
- * What the reply did to answer (searches, pages read, tools used), as the Claude app shows tool use:
- * one quiet line naming the latest, which opens to the whole list.
- */
-export function ToolSteps({ steps, working }: { steps: string[]; working: boolean }) {
-  const [open, setOpen] = useState(false)
-  const last = steps.at(-1) ?? ''
-  return (
-    <div className="flex w-full max-w-120 flex-col overflow-hidden rounded-lg border border-border text-xs">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex h-9 items-center gap-2 px-3 text-left text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-        {working ? <span aria-hidden className="size-1.5 shrink-0 animate-pulse rounded-full bg-accent" /> : <Wrench aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />}
-        <span className="min-w-0 flex-1 truncate">{working ? last : steps.length === 1 ? last : `${steps.length} steps · ${last}`}</span>
-        <ChevronRight aria-hidden size={13} strokeWidth={1.75} className={cx('shrink-0 transition-transform duration-(--sc-duration-fast)', open && 'rotate-90')} />
-      </button>
-      {open && (
-        <ol className="flex flex-col gap-1 border-t border-border px-3 py-2 text-text-muted">
-          {steps.map((step, index) => (
-            <li key={index} className="flex min-w-0 items-center gap-2">
-              <Check aria-hidden size={12} strokeWidth={2} className="shrink-0 text-accent" />
-              <span className="min-w-0 [overflow-wrap:anywhere]">{step}</span>
-            </li>
-          ))}
-          {working && <Thinking label="Working" />}
-        </ol>
-      )}
-    </div>
-  )
-}
+export { ToolSteps } from '../../shared/ToolSteps'
 
 /** A reason written as sentences, rather than an address, a command or a tool's arguments, reads as text. */
 export const isProse = (reason: string) => !/[{}<>\n`$|]|^\w+:\/\//.test(reason) && /[a-z]{3,} [a-z]{2,} [a-z]{2,}/i.test(reason) && /[.?!]$/.test(reason.trim())

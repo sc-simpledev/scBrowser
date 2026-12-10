@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { AiError, errorForStatus, imageParts, type ChatEvent, type ChatMessage, type ChatRequest, type Provider, type ProviderOptions } from './types'
+import { AiError, errorForStatus, imageParts, serverReason, type ChatEvent, type ChatMessage, type ChatRequest, type Provider, type ProviderOptions } from './types'
 
 /** Current models, which accept `output_config.effort` and refusal fallbacks. */
 const SUPPORTS_FALLBACKS = /^claude-(opus-5|sonnet-5-5|fable-5-1)/
@@ -11,7 +11,7 @@ function toAiError(error: unknown, name: string): unknown {
   if (error instanceof Anthropic.APIConnectionError) {
     return new AiError('network', `Couldn't reach ${name}. Check the address and your connection.`)
   }
-  if (error instanceof Anthropic.APIError && error.status !== undefined) return errorForStatus(error.status, name)
+  if (error instanceof Anthropic.APIError && error.status !== undefined) return errorForStatus(error.status, name, false, serverReason(error.error))
   return error
 }
 

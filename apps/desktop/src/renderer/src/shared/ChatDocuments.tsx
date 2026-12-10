@@ -1,10 +1,10 @@
-import { FileText, X } from 'lucide-react'
-import { splitDocuments, type AttachedDocument } from '@scbrowser/shared'
+import { FileText, TextCursorInput, X } from 'lucide-react'
+import { PASTED_TEXT_NAME, splitDocuments, type AttachedDocument } from '@scbrowser/shared'
 
 const kindOf = (name: string) => (/\.([a-z0-9]+)$/i.exec(name)?.[1] ?? 'text').toUpperCase().slice(0, 4)
 const sizeOf = (chars: number) => (chars < 1000 ? `${chars} characters` : `${Math.round(chars / 1000).toLocaleString()}k characters`)
 
-function DocumentChip({ name, chars, cut, onRemove }: { name: string; chars: number; cut?: boolean; onRemove?: () => void }) {
+function DocumentChip({ name, chars, cut, onRemove, onUnpaste }: { name: string; chars: number; cut?: boolean; onRemove?: () => void; onUnpaste?: () => void }) {
   return (
     <li className="flex h-11 max-w-60 min-w-0 items-center gap-2 rounded-md border border-border bg-surface pr-1 pl-2 text-xs">
       <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-sm bg-surface-active text-text-muted">
@@ -17,6 +17,12 @@ function DocumentChip({ name, chars, cut, onRemove }: { name: string; chars: num
           {cut ? ' · only the start' : ''}
         </span>
       </span>
+      {onUnpaste && (
+        // A long paste became a document; it can go back in the box as words, to change.
+        <button type="button" aria-label="Put it in the box instead" title="Put it in the box instead" onClick={onUnpaste} className="grid size-6 shrink-0 place-items-center rounded-sm text-text-faint transition-colors hover:bg-surface-hover hover:text-text">
+          <TextCursorInput size={12} strokeWidth={1.75} />
+        </button>
+      )}
       {onRemove && (
         <button type="button" aria-label={`Remove ${name}`} onClick={onRemove} className="grid size-6 shrink-0 place-items-center rounded-sm text-text-faint transition-colors hover:bg-surface-hover hover:text-text">
           <X size={12} strokeWidth={2} />
@@ -27,12 +33,12 @@ function DocumentChip({ name, chars, cut, onRemove }: { name: string; chars: num
 }
 
 /** Documents waiting to go with the message, in the box above the words, each with a remove button. */
-export function DocumentStrip({ documents, onRemove }: { documents: AttachedDocument[]; onRemove: (index: number) => void }) {
+export function DocumentStrip({ documents, onRemove, onUnpaste }: { documents: AttachedDocument[]; onRemove: (index: number) => void; onUnpaste?: (index: number) => void }) {
   if (documents.length === 0) return null
   return (
     <ul aria-label="Documents to send" className="flex flex-wrap gap-1.5">
       {documents.map((document, index) => (
-        <DocumentChip key={`${document.name}-${index}`} name={document.name} chars={document.text.length} onRemove={() => onRemove(index)} />
+        <DocumentChip key={`${document.name}-${index}`} name={document.name} chars={document.text.length} onRemove={() => onRemove(index)} {...(onUnpaste && document.name === PASTED_TEXT_NAME ? { onUnpaste: () => onUnpaste(index) } : {})} />
       ))}
     </ul>
   )

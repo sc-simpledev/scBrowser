@@ -44,6 +44,14 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 - [ ] A password manager (KeePassXC, KWalletManager) opens only after a warning that says its pictures go to the model's provider
 - [ ] Esc stops it while it works in an app, and on the assistant page while a reply comes in
 
+**Assistant round (1.1.6), with a real model**
+- [ ] Plan only with a folder: ask it to tidy the folder. It lists and reads, then says what it would do, and nothing in the folder changes
+- [ ] A reply that changes two files: the arrow beside one puts back only that one
+- [ ] Select words in a reply with the mouse: Ask about this puts them in the box as a quote, and copying with Ctrl+C still works
+- [ ] Read aloud under a reply speaks it and stops when pressed again
+- [ ] Paste a long document into the assistant page's box: it goes as Pasted text.txt, and the reply reads it
+- [ ] In the side panel, ↑ in the empty box brings your last message back; switching tabs shows "Now on …"
+
 **Terra Code, with a real model** (only ever run against the mock)
 - [ ] With your own Anthropic or OpenAI key, tools run. Nothing should appear as JSON in the chat
 - [ ] With Ollama and a model without tool support, it still works, falling back to text
