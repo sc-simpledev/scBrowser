@@ -59,6 +59,7 @@ Most of these can be changed in Settings, under Keyboard shortcuts.
 | Ctrl Shift L | Fill a saved password |
 | Ctrl = / Ctrl - / Ctrl 0 | Zoom in / out / reset |
 | Ctrl Shift A | Assistant |
+| Ctrl Shift ` | scTerminal (also `sc:terminal`). In it, plain Ctrl keys go to the shell; Ctrl Shift C and V copy and paste |
 | Ctrl K | Command palette |
 | Ctrl . | Link hints: type the letters on a link or button to click it |
 | Ctrl or Shift click on tabs | Pick several tabs, then right-click to act on them together |

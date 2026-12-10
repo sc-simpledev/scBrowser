@@ -37,10 +37,11 @@ describe('a chat saved as Markdown keeps what each reply did in its folder', () 
 })
 
 describe('What’s New for 1.1.4', () => {
-  it('comes first, with the side panel’s thinking and temporary chats, the smaller refinements and the fixes', () => {
-    expect(WHATS_NEW[0]!.version).toBe('1.1.4')
-    const all = WHATS_NEW[0]!.items.join(' ')
+  it('follows 1.1.5, with the side panel’s thinking and temporary chats, the smaller refinements and the fixes', () => {
+    const at = WHATS_NEW.findIndex((notes) => notes.version === '1.1.4')
+    expect(WHATS_NEW[at - 1]!.version).toBe('1.1.5')
+    const all = WHATS_NEW[at]!.items.join(' ')
     for (const said of ['think before it answers', 'Temporary chats in the side panel', 'Show more', 'Esc stops', 'lists the files', 'open an app for you', 'off again after a restart', 'through sync', 'asks first', 'RTF']) expect(all).toContain(said)
-    expect(WHATS_NEW[1]!.version).toBe('1.1.3')
+    expect(WHATS_NEW[at + 1]!.version).toBe('1.1.3')
   })
 })

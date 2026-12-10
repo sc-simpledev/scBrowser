@@ -102,6 +102,19 @@ describe('resume after a restart', () => {
     expect(await deps.checkpoints.load('s')).toBeNull()
   })
 
+  it('forgets a chat deleted while it is still working', async () => {
+    const deps = storage()
+    let answer: (text: string) => void = () => undefined
+    const coder = new Coder({ ...deps, chat: () => new Promise<string>((resolve) => (answer = resolve)) })
+    const running = coder.run('s', root, 'go', 'edits', () => undefined)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    // Its last save comes as the run winds up, after the chat and its copy are gone.
+    await coder.forget('s')
+    answer('Fine.')
+    await running
+    expect(await deps.checkpoints.load('s')).toBeNull()
+  })
+
   it('drops files outside the folder from a tampered checkpoint', async () => {
     const deps = storage()
     await deps.checkpoints.save('s', { version: 1, folder: root, native: false, introduced: true, messages: [], originals: [['/etc/passwd', 'x']], opaque: [], seen: [] })

@@ -255,6 +255,8 @@ export class VpnService {
   private connecting = false
   private error: string | null = null
   private core: ChildProcess | null = null
+  /** Cores started to check connections. Each stops when its check ends, or with the browser. */
+  private readonly checking = new Set<ChildProcess>()
   private tunnel: TunnelHandle | null = null
   private tunCheck: TunCheck | null = null
   private proxyWatcher: { stop: () => void } | null = null
@@ -528,10 +530,16 @@ export class VpnService {
   /** One core tests a whole batch. If a bad link stops it starting, the batch is split to find it. */
   private async probeBatch(items: { id: string; link: ParsedLink }[], timeout: number, record: (id: string, result: number | null) => void): Promise<void> {
     const ports = await Promise.all(items.map(() => freePort()))
+    if (this.stopped) return
     const core = spawn(this.deps.corePath(), ['run', '-c', 'stdin:'], { stdio: ['pipe', 'ignore', 'ignore'] })
+    this.checking.add(core)
     let exited = false
-    core.on('exit', () => (exited = true))
-    core.on('error', () => (exited = true))
+    const gone = () => {
+      exited = true
+      this.checking.delete(core)
+    }
+    core.on('exit', gone)
+    core.on('error', gone)
     core.stdin?.on('error', () => undefined)
     core.stdin?.end(JSON.stringify(xrayTestConfig(items.map(({ link }, index) => ({ link, port: ports[index]! })))))
     const deadline = Date.now() + CORE_START_MS
@@ -542,7 +550,7 @@ export class VpnService {
     }
     if (!ready) {
       core.kill()
-      if (items.length === 1) return record(items[0]!.id, null)
+      if (items.length === 1 || this.stopped) return record(items[0]!.id, null)
       const middle = Math.ceil(items.length / 2)
       await this.probeBatch(items.slice(0, middle), timeout, record)
       await this.probeBatch(items.slice(middle), timeout, record)
@@ -941,6 +949,11 @@ export class VpnService {
     this.stopped = true
     this.releaseSystemProxy()
     this.stopCore()
+    // A check under way would otherwise leave its core running after the browser has gone, still
+    // listening and still signed in to the servers it was checking.
+    this.pingRun++
+    for (const core of this.checking) core.kill()
+    this.checking.clear()
     // The tunnel removes its own routes once this end of its pipe closes.
     void this.tunnel?.stop()
   }

@@ -145,6 +145,19 @@ describe('PasswordVault', () => {
     expect(reopened.state()).toMatchObject({ exists: false, unlocked: false })
   }, 60_000)
 
+  it('keeps a login saved while the master password is being changed', async () => {
+    const { vault, make } = setup()
+    await vault.create(MASTER)
+    // Working out both keys takes a second or two, and a page's save offer can be taken meanwhile.
+    const changing = vault.changeMaster(MASTER, 'another long password')
+    const id = vault.saveEntry({ url: 'https://example.com', username: 'sam', password: 'saved meanwhile', note: '' })
+    expect(await changing).toBe(true)
+    expect(vault.reveal(id)).toBe('saved meanwhile')
+    const reopened = make()
+    expect(await reopened.unlock('another long password')).toBe(true)
+    expect(reopened.reveal(id)).toBe('saved meanwhile')
+  }, 60_000)
+
   it('refuses a short master password', async () => {
     await expect(setup().vault.create('short')).rejects.toThrow('at least')
   })

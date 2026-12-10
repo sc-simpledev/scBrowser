@@ -20,6 +20,20 @@ vi.mock('node:fs/promises', async (original) => {
   }
 })
 
+// Lets a test cut short the write of what was last shared, as a crash or a full disk would.
+const base = vi.hoisted(() => ({ cutShort: false }))
+vi.mock('node:fs', async (original) => {
+  const actual = await original<typeof import('node:fs')>()
+  return {
+    ...actual,
+    writeFileSync: (...args: Parameters<typeof actual.writeFileSync>) => {
+      if (!base.cutShort || !String(args[0]).includes('base.json')) return actual.writeFileSync(...args)
+      actual.writeFileSync(args[0], String(args[1]).slice(0, 10))
+      throw Object.assign(new Error('No space left on device'), { code: 'ENOSPC' })
+    }
+  }
+})
+
 import { SettingsStore } from './settings'
 import { BookmarksRepo } from './storage/bookmarks'
 import { migrate } from './storage/database'
@@ -136,6 +150,29 @@ describe('SyncService', () => {
     expect(urls(one)).toEqual([])
     expect(one.history.find('https://gone.example/')).toBeNull()
     expect(two.history.find('https://gone.example/')).toBeNull()
+  })
+
+  it('keeps what was last shared when saving it is cut short, so a deletion elsewhere stays deleted', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'scb-folder-'))
+    const one = device(folder)
+    const two = device(folder)
+    one.bookmarks.toggle('https://kept.example/', 'Kept')
+    one.bookmarks.toggle('https://gone.example/', 'Gone')
+    await one.sync.enable(folder, PASS)
+    await two.sync.enable(folder, PASS)
+
+    base.cutShort = true
+    try {
+      await one.sync.run()
+    } finally {
+      base.cutShort = false
+    }
+    two.bookmarks.toggle('https://gone.example/', 'Gone')
+    await two.sync.run()
+    await one.sync.run()
+    await two.sync.run()
+    expect(urls(one)).toEqual(['https://kept.example/'])
+    expect(urls(two)).toEqual(['https://kept.example/'])
   })
 
   it('refuses a passphrase that differs from the folder, changing nothing', async () => {
@@ -256,5 +293,40 @@ describe('SyncService', () => {
     const two = device(second)
     await two.sync.enable(second, PASS)
     expect(urls(two)).toEqual(['https://moved.example/'])
+  })
+  it('leaves two folders of the same name where they are, and still takes a move from another device', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'scb-folder-'))
+    const one = device(folder)
+    const two = device(folder)
+    const work = one.bookmarks.addGroup('Work')
+    const home = one.bookmarks.addGroup('Home')
+    const workDocs = one.bookmarks.addGroup('Docs', work)
+    const homeDocs = one.bookmarks.addGroup('Docs', home)
+    one.bookmarks.toggle('https://work.example/', 'Work doc')
+    one.bookmarks.toggle('https://home.example/', 'Home doc')
+    one.bookmarks.toggle('https://loose.example/', 'Loose')
+    const id = (d: ReturnType<typeof device>, url: string) => d.bookmarks.list().find((b) => b.url === url)!.id
+    one.bookmarks.setGroup(id(one, 'https://work.example/'), workDocs)
+    one.bookmarks.setGroup(id(one, 'https://home.example/'), homeDocs)
+    const layout = (d: ReturnType<typeof device>) => {
+      const groups = d.bookmarks.groups()
+      const path = (groupId: number | null): string => {
+        const group = groups.find((candidate) => candidate.id === groupId)
+        return group ? `${path(group.parentId)}/${group.name}` : ''
+      }
+      return Object.fromEntries(d.bookmarks.list().map((b) => [b.url, path(b.groupId)]))
+    }
+    const before = layout(one)
+    // The synced data has one place for each folder name, which used to move the other Docs, and its bookmark, every time.
+    await one.sync.enable(folder, PASS)
+    await one.sync.run()
+    expect(layout(one)).toEqual(before)
+
+    // A plain change from the other device still arrives.
+    await two.sync.enable(folder, PASS)
+    two.bookmarks.setGroup(id(two, 'https://loose.example/'), two.bookmarks.groups().find((group) => group.name === 'Work')!.id)
+    await two.sync.run()
+    await one.sync.run()
+    expect(layout(one)).toEqual({ ...before, 'https://loose.example/': '/Work' })
   })
 })

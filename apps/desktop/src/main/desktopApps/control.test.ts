@@ -8,6 +8,8 @@ const WRITER: AppEntry = { id: '/usr/share/applications/libreoffice-writer.deskt
 const MAIL: AppEntry = { id: '/usr/share/applications/thunderbird.desktop', name: 'Thunderbird Mail', program: 'thunderbird' }
 const SNEAKY: AppEntry = { id: '/home/me/.local/share/applications/notes.desktop', name: 'Notes', program: 'notes' }
 const KONSOLE: AppEntry = { id: '/usr/share/applications/org.kde.konsole.desktop', name: 'Konsole', program: 'konsole' }
+const DOLPHIN: AppEntry = { id: '/usr/share/applications/org.kde.dolphin.desktop', name: 'Dolphin', program: 'dolphin', categories: ['Qt', 'KDE', 'System', 'FileTools', 'FileManager'] }
+const KEEPASS: AppEntry = { id: '/usr/share/applications/org.keepassxc.KeePassXC.desktop', name: 'KeePassXC', program: 'keepassxc' }
 
 const win = (id: string, pid: number, title: string, process: string[], extra: Partial<AppWindow> = {}): AppWindow => ({ id, pid, title, x: 100, y: 50, width: 1000, height: 600, process, ...extra })
 
@@ -34,12 +36,12 @@ function fakeDesktop() {
     sourceId: (window) => `window:${window.id}:0`,
     dispose: () => undefined
   }
-  const banner = { show: vi.fn(), hide: vi.fn() }
+  const banner = { show: vi.fn(), hide: vi.fn(), passEscape: vi.fn(async (send: () => Promise<void>) => send()) }
   let now = 1_000_000
   const control = new AppControl({
     unavailable: () => null,
     driver: () => driver,
-    apps: async () => [WRITER, MAIL, SNEAKY, KONSOLE],
+    apps: async () => [WRITER, MAIL, SNEAKY, KONSOLE, DOLPHIN, KEEPASS],
     launch: async (app) => {
       const opened = state.opens.get(app.id)
       if (opened) {
@@ -95,12 +97,79 @@ describe('opening an app', () => {
     expect(banner.hide).toHaveBeenCalled()
   })
 
-  it('never opens a blocked app, by the name asked for or the one installed', async () => {
+  it('never opens an admin prompt, by the name asked for or the one installed', async () => {
     const desk = fakeDesktop()
     const run = context('auto')
-    expect((await desk.control.open('Konsole', run.ctx)).output).toMatch(/may never use Konsole/)
-    expect((await desk.control.open('a terminal', run.ctx)).output).toMatch(/may never use/)
+    expect((await desk.control.open('pkexec', run.ctx)).output).toMatch(/may never use pkexec \(pkexec\): it hands out admin rights/)
     expect(run.asked).toEqual([])
+  })
+
+  it('opens a password manager after a warning, and works in its own password windows, but not an admin prompt (after 1.1.5)', async () => {
+    const desk = fakeDesktop()
+    let reason = ''
+    const run = context('auto')
+    run.ctx.ask = async (text, why) => {
+      run.asked.push(text)
+      reason = why
+      return true
+    }
+    desk.state.opens.set(KEEPASS.id, win('41', 800, 'Unlock Database - KeePassXC', ['keepassxc', '/usr/bin/keepassxc'], { wmClass: 'keepassxc KeePassXC' }))
+    expect((await desk.control.open('KeePassXC', run.ctx)).output).toMatch(/KeePassXC is open/)
+    expect(run.asked).toEqual(['Let the assistant open and use KeePassXC? It’s a risky app.'])
+    expect(reason).toMatch(/KeePassXC is a password manager or key store: .*every picture of its window, passwords shown included, goes to the AI model’s provider/)
+    desk.state.windows[0] = { ...desk.state.windows[0]!, title: 'Passwords.kdbx [Locked] - Enter master password - KeePassXC' }
+    expect((await desk.control.use({ action: 'key', key: 'ctrl+f' }, run.ctx)).output).toMatch(/Done: pressed ctrl\+f in KeePassXC/)
+    desk.state.windows[0] = { ...desk.state.windows[0]!, title: 'Authentication Required - KeePassXC' }
+    expect((await desk.control.use({ action: 'key', key: 'enter' }, run.ctx)).output).toMatch(/can't be used, as its title says authentication/)
+    expect(desk.state.sent).toEqual(['key ctrl+f'])
+  })
+
+  it('opens a risky app only after a yes to a warning that says what it can reach (after 1.1.4)', async () => {
+    const desk = fakeDesktop()
+    const no = context('auto', [false])
+    expect((await desk.control.open('Konsole', no.ctx)).output).toMatch(/declined/)
+    expect(no.asked).toEqual(['Let the assistant open and use Konsole? It’s a risky app.'])
+    expect(desk.state.sent).toEqual([])
+    // A yes: Dolphin opens, its own windows can be used, and its warning named the files.
+    let reason = ''
+    const yes = context('auto')
+    yes.ctx.ask = async (text, why) => {
+      reason = why
+      return true
+    }
+    desk.state.opens.set(DOLPHIN.id, win('31', 700, 'Home — Dolphin', ['dolphin', '/usr/bin/dolphin'], { wmClass: 'dolphin org.kde.dolphin' }))
+    expect((await desk.control.open('Dolphin', yes.ctx)).output).toMatch(/Dolphin is open\. This is the window “Home — Dolphin”/)
+    expect(reason).toMatch(/Dolphin is a file manager: from it, the assistant could open, move or delete any of your files/)
+    expect((await desk.control.use({ action: 'key', key: 'ctrl+f' }, yes.ctx)).output).toMatch(/Done: pressed ctrl\+f in Dolphin/)
+    // A password prompt is still where it stops, even in an app approved as risky.
+    desk.state.windows[0] = { ...desk.state.windows[0]!, title: 'Authentication Required — Dolphin' }
+    expect((await desk.control.use({ action: 'key', key: 'enter' }, yes.ctx)).output).toMatch(/can't be used, as its title says authentication/)
+    expect(desk.state.sent).toEqual(['key ctrl+f'])
+  })
+
+  it('keeps several apps open in one reply and works in the one named (after 1.1.4)', async () => {
+    const { control, ctx, state, banner } = await openWriter()
+    state.opens.set(MAIL.id, win('41', 800, 'Inbox - Thunderbird', ['thunderbird']))
+    const mail = await control.open('Thunderbird', ctx)
+    expect(mail.output).toMatch(/Thunderbird Mail is open\. Also open for this reply: LibreOffice Writer/)
+    expect(banner.show).toHaveBeenLastCalledWith('Thunderbird Mail', expect.any(Function))
+    // Writer by name: it comes to the front and gets the keys, and the banner names it.
+    await control.use({ action: 'look', app: 'writer' }, ctx)
+    expect(banner.show).toHaveBeenLastCalledWith('LibreOffice Writer', expect.any(Function))
+    expect((await control.use({ action: 'key', key: 'ctrl+b' }, ctx)).output).toMatch(/pressed ctrl\+b in LibreOffice Writer/)
+    expect(state.front).toBe('11')
+    expect((await control.use({ action: 'look', app: 'Calculator' }, ctx)).output).toMatch(/isn't open for this reply\. Open for it: LibreOffice Writer, Thunderbird Mail/)
+    // Opening Writer again only goes back to it, with no second question.
+    expect((await control.open('writer', ctx)).output).toMatch(/already open for this reply/)
+  })
+
+  it('sends its own Esc past the Esc stop key (after 1.1.4)', async () => {
+    const { control, ctx, state, banner } = await openWriter()
+    await control.use({ action: 'key', key: 'esc' }, ctx)
+    expect(banner.passEscape).toHaveBeenCalledTimes(1)
+    expect(state.sent).toEqual(['key escape'])
+    await control.use({ action: 'key', key: 'ctrl+s' }, ctx)
+    expect(banner.passEscape).toHaveBeenCalledTimes(1)
   })
 
   it('refuses a harmless-looking app that opens a terminal, and binds to nothing', async () => {
@@ -305,10 +374,24 @@ describe('the controls the bug scan asked for', () => {
     expect((await other.control.open('Notes', again.ctx)).output).toMatch(/didn't show a window/)
   })
 
-  it('never opens an app whose desktop file puts it among terminals or system tools', async () => {
+  it('warns before an app whose desktop file puts it among terminals or system tools, and never opens a security tool', async () => {
     const desk = fakeDesktop()
-    const control = new AppControl({ ...control_deps(desk), apps: async () => [{ id: '/x/p.desktop', name: 'Ptyx', program: 'ptyx', categories: ['System', 'TerminalEmulator'] }] })
-    expect((await control.open('Ptyx', context('auto').ctx)).output).toMatch(/may never use Ptyx \(System\)/)
+    const control = new AppControl({
+      ...control_deps(desk),
+      apps: async () => [
+        { id: '/x/p.desktop', name: 'Ptyx', program: 'ptyx', categories: ['System', 'TerminalEmulator'] },
+        { id: '/x/g.desktop', name: 'Guard', program: 'guard', categories: ['Security'] }
+      ]
+    })
+    let reason = ''
+    const run = context('auto', [false])
+    run.ctx.ask = async (_text, why) => {
+      reason = why
+      return false
+    }
+    expect((await control.open('Ptyx', run.ctx)).output).toMatch(/declined/)
+    expect(reason).toMatch(/Ptyx is a terminal: from it, the assistant could run any command/)
+    expect((await control.open('Guard', context('auto').ctx)).output).toMatch(/may never use Guard \(Security\)/)
   })
 })
 
@@ -343,11 +426,14 @@ describe('opening an app for a model that reads only text (bug scan after 1.1.3)
     expect((await control.use({ action: 'look' }, ctx)).output).toContain('No app is open for this reply')
   })
 
-  it('still keeps to the blocked list, and does nothing when the person says no', async () => {
+  it('still keeps to the lists, and does nothing when the person says no', async () => {
     const { control } = fakeDesktop()
     const blocked = context('auto')
-    expect((await control.open('Konsole', { ...blocked.ctx, handOver: true })).output).toContain('may never use')
+    expect((await control.open('pkexec', { ...blocked.ctx, handOver: true })).output).toContain('may never use')
     expect(blocked.asked).toHaveLength(0)
+    const risky = context('auto', [false])
+    expect((await control.open('Konsole', { ...risky.ctx, handOver: true })).output).toContain('declined')
+    expect(risky.asked).toEqual(['Let the assistant open Konsole? It’s a risky app.'])
     const no = context('auto', [false])
     expect((await control.open('Writer', { ...no.ctx, handOver: true })).output).toContain('declined')
   })

@@ -6,10 +6,13 @@ let site: Site
 
 const article = `<article><h2>The story</h2>${'<p>Reader view keeps the words and drops everything else around them, which makes long pieces easier to finish.</p>'.repeat(8)}<img src="x" onerror="if(location.protocol==='sc:')document.title='hacked'"><script>if(location.protocol==='sc:')document.title='hacked'</script></article>`
 
+const trackers = Array.from({ length: 20 }, (_, i) => `<script src="/tracker.js?${i}"></script>`).join('')
+
 test.beforeEach(async () => {
   site = await serveSite({
     '/tracked': titled('Tracked', '<script src="http://localhost:9/tracker.js"></script><img src="http://localhost:9/tracker.js?2">'),
-    '/story': titled('Story', article)
+    '/story': titled('Story', article),
+    '/many': `<!doctype html><head><title>Many trackers</title>${trackers}</head><body>Many trackers</body>`
   })
 })
 
@@ -26,6 +29,23 @@ test('blocks trackers, counts them, and can be turned off per site', async () =>
   await expect(shield).toBeVisible()
   await shield.click()
   await expect(h.chrome.getByRole('button', { name: 'Tracking protection is off here' })).toBeVisible()
+})
+
+test('a page opened from the new tab has its trackers blocked from the first one', async () => {
+  // A new page asks for what its head needs before news of it committing reaches the main process,
+  // and those first requests were judged against the page before (sc://newtab, where nothing is blocked).
+  const reached: string[] = []
+  site.server.on('request', (request) => {
+    if (request.url?.includes('tracker.js')) reached.push(request.url)
+  })
+  h = await launch()
+  for (let load = 0; load < 8; load++) {
+    if (load > 0) await h.chrome.evaluate(() => window.scb.invoke('tabs:create'))
+    await go(h, site.url('/many'))
+    await expect(activeTab(h)).toHaveText('Many trackers')
+    await expect(h.chrome.getByRole('button', { name: '20 blocked. Turn off for this site' })).toBeVisible()
+  }
+  expect(reached).toEqual([])
 })
 
 test('moves http pages to https, and offers plain http when that fails', async () => {

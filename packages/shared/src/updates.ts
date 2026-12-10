@@ -42,6 +42,19 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.1.5',
+    date: '2026-12-10',
+    items: [
+      'scTerminal: a terminal in a tab (cmd on Windows), from sc:terminal, Ctrl+Shift+` or the AI menu. It follows the folder you cd to, keeps Ctrl keys for the shell, and Terra Code’s own terminal is the same shell.',
+      'In scTerminal, type terra, or press Ask Terra Code, to open Terra Code in that folder with your words, or what you piped in, waiting in its box. Nothing is sent until you send it.',
+      'On Linux, with Remember admin rights on, sudo in scTerminal can run through scTerra as root, in the folder you’re in: with no password, after a yes, or with a password of its own. You can also turn sudo off there, or keep your computer’s own. Settings › About › scTerminal.',
+      'The assistant can open risky apps, such as terminals, file managers, system settings, code editors and password managers, after a warning that says what they can reach. It never opens admin prompts.',
+      'One reply can use several apps, in the chat and in Terra Code, and take as many steps as the task needs. Esc stops it, in an app or anywhere on the assistant page, the side panel and Terra Code.',
+      'Fixed: trackers on a page you opened from a new tab could get through while it loaded. Retry on a download that redirects now takes the failed one’s place, and pressing Retry twice no longer fetches it twice. Changing the master password just as the vault was reset brought it back, and a login saved during the change could be lost. Two bookmark folders with the same name were moved, with their bookmarks, at every sync, and a sync cut short could bring back what you’d deleted elsewhere. A deleted Terra Code chat could come back if a run was stopped as it was deleted. Quitting while VPN servers were being checked left a core running.',
+      'Search suggestions are no longer asked for addresses with a path, query or sign-in, or for local and file addresses, as in Chrome and Firefox. A PDF from a site that gives no size is read up to 64 MB.'
+    ]
+  },
+  {
     version: '1.1.4',
     date: '2026-12-09',
     items: [

@@ -24,7 +24,9 @@ describe.skipIf(process.platform === 'win32')('the admin helper', () => {
   })
 
   it('does nothing it wasn’t written to do', () => {
-    expect(bash(HELPER_SCRIPT, ['run', '/bin/sh'], { SUDO_UID: '1000', SUDO_GID: '1000' }).status).toBe(2)
+    expect(bash(HELPER_SCRIPT, ['shell', '/bin/sh'], { SUDO_UID: '1000', SUDO_GID: '1000' }).status).toBe(2)
+    // Running a command is scTerminal's sudo, which root's own file has to allow (scTerminal.test.ts).
+    expect(bash(HELPER_SCRIPT.replace('dir=/usr/local/libexec/scterra', 'dir=/nonexistent'), ['run', '/', '/bin/sh'], { SUDO_UID: '1000', SUDO_GID: '1000' }).status).toBe(40)
   })
 
   it('checks updates against scTerra’s own feed, over HTTPS only, and has the TUN values fixed', () => {

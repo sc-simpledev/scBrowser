@@ -107,6 +107,7 @@ export const PALETTE_COMMANDS: PaletteCommand[] = [
   { id: 'archived-tabs', label: 'Archived tabs' },
   { id: 'reopen-group', label: 'Reopen closed tab group' },
   { id: 'code', label: 'Terra Code: code with AI (beta)' },
+  { id: 'terminal', label: 'scTerminal: a terminal in a tab', shortcut: 'Ctrl Shift `' },
   { id: 'forget-site', label: 'Forget this site' },
   { id: 'save-page', label: 'Save page', shortcut: 'Ctrl S' },
   { id: 'clear-data', label: 'Clear browsing data', shortcut: 'Ctrl Shift Delete' },

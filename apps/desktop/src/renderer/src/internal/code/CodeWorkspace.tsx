@@ -1323,6 +1323,17 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, seedOnl
   const [commands, setCommands] = useState<CoderExtension[]>([])
   const [worktree, setWorktree] = useState<CoderWorktree | null>(null)
   const [seed, setSeed] = useState<{ text: string; at: number } | null>(null)
+  // What scTerminal handed over (Ask Terra Code, or `terra` in the shell): put in the box, never sent by itself.
+  useEffect(() => {
+    const url = new URL(location.href)
+    const key = url.searchParams.get('seed')
+    if (!key) return
+    url.searchParams.delete('seed')
+    window.history.replaceState(window.history.state, '', url)
+    void api()
+      .invoke('coder:take-seed', key)
+      .then((text) => text && setSeed({ text, at: Date.now() }), () => undefined)
+  }, [])
   /** The shell under the conversation (Ctrl `). */
   const [terminalOpen, setTerminalOpen] = useState(false)
   const [modelMenu, setModelMenu] = useState(0)

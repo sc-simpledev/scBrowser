@@ -3,18 +3,21 @@ import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import type { TerminalEvent } from '@scbrowser/shared'
 import { commandEnv, findProgram, killTree } from './coderTools'
+import { shellFolder } from '../scTerminal'
 
 /**
  * A real terminal (a pseudo-terminal, so prompts, colours, Ctrl C and full-screen programs work)
  * without a native module: Python's own `pty`, which Linux and Macs have. It copies between the
- * terminal and its pipes, and takes "columns rows" lines on fd 3 to resize it.
+ * terminal and its pipes, and takes "columns rows" lines on fd 3 to resize it. Anything after the
+ * size is what the shell is started with (`-i` if nothing).
  */
 export const PTY_HELPER = String.raw`
 import os, pty, sys, select, struct, fcntl, termios, signal
 shell, cols, rows = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+args = sys.argv[4:] or ['-i']
 pid, fd = pty.fork()
 if pid == 0:
-    os.execvp(shell, [shell, '-i'])
+    os.execvp(shell, [shell] + args)
 def size(c, r):
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', r, c, 0, 0))
 def out(data):
@@ -68,37 +71,58 @@ interface Session {
   child: ChildProcess
   owner: WebContents
   kind: TerminalKind
+  folder: string
+}
+
+/** How a terminal starts beyond its folder and size: what's added to its environment, and the shell's arguments. */
+export interface TerminalLaunch {
+  env?: Record<string, string>
+  /** For the shell found ($SHELL); `-i` when not given. */
+  args?: (shell: string) => string[]
+  /** Windows: cmd.exe for scTerminal, PowerShell for Terra Code's drawer. */
+  windowsShell?: 'cmd' | 'powershell'
 }
 
 const clampSize = (value: number, max: number) => Math.max(2, Math.min(max, Math.round(value) || 2))
+/** One word for sh, whatever it holds. */
+const shellQuote = (word: string) => `'${word.replace(/'/g, `'\\''`)}'`
 
 /** Terminals opened from Terra Code, each in the project folder, ended with the page that opened them. */
 export class CoderTerminals {
   private readonly sessions = new Map<string, Session>()
 
-  start(owner: WebContents, cwd: string, cols: number, rows: number): { id: string; kind: TerminalKind } {
+  start(owner: WebContents, cwd: string, cols: number, rows: number, launch: TerminalLaunch = {}): { id: string; kind: TerminalKind; shell: string } {
     const id = randomUUID()
-    const env = { ...commandEnv(), TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'scTerra' }
+    const env = { ...commandEnv(), TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'scTerra', ...launch.env }
     const c = clampSize(cols, 500)
     const r = clampSize(rows, 200)
     let child: ChildProcess
     let kind: TerminalKind
+    let shell: string
     if (process.platform === 'win32') {
       kind = 'pipes'
-      child = spawn(findProgram('pwsh') ?? 'powershell.exe', ['-NoLogo'], { cwd, env, windowsHide: true })
+      if (launch.windowsShell === 'cmd') {
+        shell = process.env.ComSpec || 'cmd.exe'
+        // UTF-8, so names and output in any language come through as they are.
+        child = spawn(shell, ['/K', 'chcp 65001 >nul'], { cwd, env, windowsHide: true })
+      } else {
+        shell = findProgram('pwsh') ?? 'powershell.exe'
+        child = spawn(shell, ['-NoLogo'], { cwd, env, windowsHide: true })
+      }
     } else {
-      const shell = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash')
+      shell = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash')
+      const shellArgs = launch.args?.(shell) ?? ['-i']
       const python = findProgram('python3')
       if (python) {
         kind = 'pty'
-        child = spawn(python, ['-c', PTY_HELPER, shell, String(c), String(r)], { cwd, env, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] })
+        child = spawn(python, ['-c', PTY_HELPER, shell, String(c), String(r), ...shellArgs], { cwd, env, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] })
       } else {
         kind = 'script'
-        const args = process.platform === 'darwin' ? ['-q', '/dev/null', shell, '-i'] : ['-qfc', `stty cols ${c} rows ${r}; exec ${shell} -i`, '/dev/null']
+        const args = process.platform === 'darwin' ? ['-q', '/dev/null', shell, ...shellArgs] : ['-qfc', `stty cols ${c} rows ${r}; exec ${[shell, ...shellArgs].map(shellQuote).join(' ')}`, '/dev/null']
         child = spawn('script', args, { cwd, env })
       }
     }
-    const session: Session = { child, owner, kind }
+    const session: Session = { child, owner, kind, folder: cwd }
     this.sessions.set(id, session)
     const send = (event: TerminalEvent) => {
       if (!owner.isDestroyed()) owner.send('coder:terminal', event)
@@ -130,7 +154,15 @@ export class CoderTerminals {
       if (child.pid === undefined) finish(null)
     })
     child.on('exit', (code) => finish(code))
-    return { id, kind }
+    return { id, kind, shell }
+  }
+
+  /** The folder the shell is in now, where the system says (Linux), else the one it started in. */
+  async folder(owner: WebContents, id: string): Promise<string | null> {
+    const session = this.sessions.get(id)
+    if (session?.owner !== owner) return null
+    const pid = session.child.pid
+    return (pid !== undefined && session.kind !== 'pipes' ? await shellFolder(pid) : null) ?? session.folder
   }
 
   write(owner: WebContents, id: string, data: string): void {
@@ -147,9 +179,10 @@ export class CoderTerminals {
     control?.write(`${clampSize(cols, 500)} ${clampSize(rows, 200)}\n`)
   }
 
-  stop(id: string): void {
+  /** Ends a terminal: only the page that opened it may, when `owner` is given. */
+  stop(id: string, owner?: WebContents): void {
     const session = this.sessions.get(id)
-    if (!session) return
+    if (!session || (owner && session.owner !== owner)) return
     this.sessions.delete(id)
     session.child.stdin?.end()
     // Windows has no hangup to pass on, so whatever the shell started there is ended with it.

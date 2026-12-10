@@ -69,6 +69,8 @@ export class PrivacyService {
   private readonly cleaned = new Map<string, number>()
   /** Checked on every request, so it's kept in memory rather than read from the database. */
   private readonly off: Set<string>
+  /** The page each tab's response just came in for, and the address the tab showed then. */
+  private readonly arriving = new WeakMap<WebContents, { url: string; before: string }>()
 
   constructor(
     private readonly settings: SettingsStore,
@@ -102,6 +104,7 @@ export class PrivacyService {
     })
     session.webRequest.onHeadersReceived((details, respond) => {
       const { webContents: contents, resourceType, url, responseHeaders } = details
+      if (resourceType === 'mainFrame' && contents && !contents.isDestroyed()) this.arriving.set(contents, { url, before: contents.getURL() })
       if (resourceType === 'mainFrame' && contents && this.options.isTab(contents) && isPdfResponse(url, responseHeaders)) {
         respond({ cancel: true })
         this.options.onPdf(url, contents)
@@ -191,17 +194,31 @@ export class PrivacyService {
     return this.isBlocked(details) ? { cancel: true } : {}
   }
 
+  /**
+   * The page a new document's first requests belong to. Its parser asks for what the head needs
+   * before news of it committing reaches this process, and until then the frame and the tab still
+   * give the page before: often sc://newtab, where nothing is blocked, so those trackers went out.
+   */
+  private committing({ webContents, frame }: OnBeforeRequestListenerDetails): string | null {
+    if (!webContents || webContents.isDestroyed() || (frame && frame.parent)) return null
+    const arriving = this.arriving.get(webContents)
+    // A response that became a download, or was given up, never commits: the page before stays.
+    if (!arriving || !webContents.isLoadingMainFrame() || webContents.getURL() !== arriving.before) return null
+    return arriving.url
+  }
+
   /** Pictures on a page whose site the person stopped showing them, from the padlock. */
-  private imagesBlocked({ webContents, frame }: OnBeforeRequestListenerDetails): boolean {
+  private imagesBlocked(details: OnBeforeRequestListenerDetails): boolean {
     const rules = this.settings.get().siteContent
     if (Object.keys(rules).length === 0) return false
-    const page = webContents?.getURL() || frame?.url || ''
+    const page = this.committing(details) || details.webContents?.getURL() || details.frame?.url || ''
     return siteBlocks(rules, page, 'images')
   }
 
-  private isBlocked({ url, resourceType, webContents, webContentsId, frame }: OnBeforeRequestListenerDetails): boolean {
+  private isBlocked(details: OnBeforeRequestListenerDetails): boolean {
+    const { url, resourceType, webContentsId, webContents, frame } = details
     // The frame making the request, as a tab's own address can still be the page before.
-    const source = frame?.url || webContents?.getURL() || ''
+    const source = this.committing(details) || frame?.url || webContents?.getURL() || ''
     if (!this.engine || !/^https?:/i.test(source) || !/^https?:|^wss?:/i.test(url)) return false
     if (this.off.has(new URL(source).host)) return false
     const { match } = this.engine.match(

@@ -643,6 +643,7 @@ export function popupAppMenu(actions: BrowserActions, bookmarksBarAlways: boolea
         { label: 'Assistant', accelerator: keyFor('assistant'), click: actions.toggleAssistant },
         { label: 'AI Briefs', click: () => actions.openPage('briefs') },
         { label: 'Terra Code (beta)', click: () => actions.openCode() },
+        { label: 'scTerminal', accelerator: keyFor('terminal'), registerAccelerator: false, click: () => actions.openPage('terminal') },
         { label: 'Translate page', enabled: onPage, submenu: translateRows(actions) },
         { type: 'separator' },
         { label: 'AI settings', click: () => actions.openPage('ai') }

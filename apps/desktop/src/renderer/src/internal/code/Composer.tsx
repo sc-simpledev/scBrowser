@@ -5,6 +5,7 @@ import { CODER_BUILTIN_COMMANDS, CODER_EFFORTS, CODER_MAX_IMAGES, CODER_MAX_MENT
 import { api } from '../api'
 import { shortTokens, type ContextUse } from './codeState'
 import { isComposing } from '../../shared/composing'
+import { useEscapeStops } from '../../shared/useEscapeStops'
 
 export const MODES: { id: CoderMode; label: string; hint: string }[] = [
   { id: 'plan', label: 'Plan', hint: 'It looks around and writes a plan. Nothing changes.' },
@@ -187,6 +188,8 @@ export interface ComposerProps {
  * as quiet menus on a line under it.
  */
 export function Composer({ enabled, ready, working, placeholder, mode, onMode, commands, defaultModel, model, effort, onModel, onEffort, history, modelMenuRequest, context, seed, aside, attach, pins = [], onPins, keysRequest = 0, onSend, onStop }: ComposerProps) {
+  // Esc anywhere on the page stops the session's work, not only in the box.
+  useEscapeStops(working, onStop)
   const [draft, setDraft] = useState('')
   const [images, setImages] = useState<string[]>([])
   const [mentions, setMentions] = useState<{ token: string; mention: CoderMention }[]>([])

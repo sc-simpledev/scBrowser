@@ -15,6 +15,7 @@ import { PlanCard } from '../shared/PlanCard'
 import { ReasoningBlock } from '../shared/ReasoningBlock'
 import { ScrollToEnd } from '../shared/ScrollToEnd'
 import { SentText } from '../shared/SentText'
+import { useEscapeStops } from '../shared/useEscapeStops'
 import { AppsNotice, APPS_SETTING_ADDRESS } from '../shared/AppsNotice'
 import { useApp } from '../state/app'
 import { AiNetworkHelp } from '../shared/AiNetworkHelp'
@@ -302,6 +303,9 @@ export function AssistantPanel() {
   const width = dragWidth ?? savedWidth
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const logRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
+  // Esc anywhere in the panel stops the reply, not only in the box.
+  useEscapeStops(!!streamId, stop, panelRef)
 
   // The PDF viewer stands in for the document it's showing.
   const pageUrl = tab ? (tab.url.startsWith(PDF_PAGE_URL) ? effectiveUrl(tab.url) : tab.url) : ''
@@ -367,7 +371,7 @@ export function AssistantPanel() {
   const saved = turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}) }))
 
   return (
-    <aside aria-label="Assistant" className="relative flex shrink-0 flex-col border-l border-border bg-surface" style={{ width }}>
+    <aside ref={panelRef} aria-label="Assistant" className="relative flex shrink-0 flex-col border-l border-border bg-surface" style={{ width }}>
       <ResizeHandle
         label="Assistant width"
         edge="left"

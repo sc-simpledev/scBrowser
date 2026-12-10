@@ -61,7 +61,8 @@ export const SHORTCUTS = [
   { id: 'settings', label: 'Settings', group: 'scTerra', keys: ['Ctrl+,'] },
   { id: 'clear-data', label: 'Clear browsing data', group: 'scTerra', keys: ['Ctrl+Shift+Delete'] },
   { id: 'passwords', label: 'Fill a saved password', group: 'scTerra', keys: ['Ctrl+Shift+L'] },
-  { id: 'task-manager', label: 'Task Manager', group: 'scTerra', keys: ['Shift+Escape'] }
+  { id: 'task-manager', label: 'Task Manager', group: 'scTerra', keys: ['Shift+Escape'] },
+  { id: 'terminal', label: 'scTerminal', group: 'scTerra', keys: ['Ctrl+Shift+`'] }
 ] as const satisfies readonly ShortcutDef[]
 
 export type ShortcutId = (typeof SHORTCUTS)[number]['id']

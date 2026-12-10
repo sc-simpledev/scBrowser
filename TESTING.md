@@ -28,6 +28,22 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 
 ## Any machine, new in this round
 
+**scTerminal (1.1.5)** (Linux, with Remember admin rights on)
+- [ ] Ctrl Shift ` opens it in your home folder; `cd` changes the folder in its header; Ctrl R, Ctrl W and Ctrl C reach the shell
+- [ ] Settings › About › scTerminal: picking "Don’t ask" shows the polkit prompt once, then `sudo whoami` says root with no password, in the folder you're in
+- [ ] "Ask me each time" asks y/N on the terminal; "Ask for an scTerminal password" asks for that password, not your Linux one, and doesn't show it as you type
+- [ ] "Off" refuses `sudo`; "Your computer’s sudo" asks for your Linux password as usual
+- [ ] Turning Remember admin rights off sets scTerminal back to your computer's sudo
+- [ ] With zsh or fish as your shell: what `sudo` does there (bash is the only shell given scTerra's `sudo` for sure)
+- [ ] `terra fix the failing test` opens Terra Code in that folder with the words in its box, not sent
+- [ ] Windows: cmd opens in a tab and `dir` works; Settings says cmd has no sudo for scTerminal to look after
+
+**Apps (1.1.5), with a real model that can see pictures**
+- [ ] "Open Dolphin" (or your file manager) shows a warning that says what it can reach, then works in it after Open
+- [ ] One message that needs two apps opens both and works in each
+- [ ] A password manager (KeePassXC, KWalletManager) opens only after a warning that says its pictures go to the model's provider
+- [ ] Esc stops it while it works in an app, and on the assistant page while a reply comes in
+
 **Terra Code, with a real model** (only ever run against the mock)
 - [ ] With your own Anthropic or OpenAI key, tools run. Nothing should appear as JSON in the chat
 - [ ] With Ollama and a model without tool support, it still works, falling back to text

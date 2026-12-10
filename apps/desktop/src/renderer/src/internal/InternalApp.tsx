@@ -1,5 +1,5 @@
-import { Activity, AlarmClock, Archive, Bookmark, BookMarked, Bot, Download, Eye, FlaskConical, Globe, Highlighter, History, KeyRound, MessageCircle, Newspaper, Settings, ShieldBan, type LucideIcon } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
+import { Activity, AlarmClock, Archive, Bookmark, BookMarked, Bot, Download, Eye, FlaskConical, Globe, Highlighter, History, KeyRound, MessageCircle, Newspaper, Settings, ShieldBan, SquareTerminal, type LucideIcon } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { cx, TooltipProvider } from '@scbrowser/ui'
 import type { InternalPage } from '@scbrowser/shared'
 import { applyPerformance, applyTint } from './api'
@@ -28,6 +28,7 @@ const BriefsPage = lazy(() => import('./pages/BriefsPage').then((m) => ({ defaul
 const FocusPage = lazy(() => import('./pages/FocusPage').then((m) => ({ default: m.FocusPage })))
 const WelcomePage = lazy(() => import('./welcome/WelcomePage').then((m) => ({ default: m.WelcomePage })))
 const MarkupPage = lazy(() => import('./pages/MarkupPage').then((m) => ({ default: m.MarkupPage })))
+const TerminalPage = lazy(() => import('./pages/TerminalPage').then((m) => ({ default: m.TerminalPage })))
 
 /** `bare` pages draw their own heading; `wide` ones use more of the window. `summary` is the line under the heading. */
 const pages: Record<InternalPage, { title: string; icon: LucideIcon; component: ComponentType; bare?: boolean; wide?: boolean; summary?: string }> = {
@@ -47,7 +48,9 @@ const pages: Record<InternalPage, { title: string; icon: LucideIcon; component: 
   archive: { title: 'Archived tabs', icon: Archive, component: ArchivePage, summary: 'Saved tab sets, and tabs put away or snoozed, ready to open again.' },
   briefs: { title: 'AI Briefs', icon: Newspaper, component: BriefsPage, bare: true },
   focus: { title: 'Focus timer', icon: AlarmClock, component: FocusPage, bare: true, wide: true },
-  flags: { title: 'Flags', icon: FlaskConical, component: FlagsPage, summary: 'Experimental switches and a few for fun. They may cause problems, and take effect after a restart.' }
+  flags: { title: 'Flags', icon: FlaskConical, component: FlagsPage, summary: 'Experimental switches and a few for fun. They may cause problems, and take effect after a restart.' },
+  // Drawn by itself, the whole tab (see InternalPage); listed here for the sidebar.
+  terminal: { title: 'scTerminal', icon: SquareTerminal, component: TerminalPage, bare: true }
 }
 
 /** The sidebar in quiet labelled sections. The rarely needed ones sit apart at the bottom. */
@@ -58,7 +61,7 @@ const NAV: { label: string | null; pages: InternalPage[] }[] = [
   { label: 'Focus', pages: ['focus', 'blocker'] },
   { label: 'Privacy', pages: ['passwords', 'vpn'] }
 ]
-const NAV_ADVANCED: InternalPage[] = ['tasks', 'flags']
+const NAV_ADVANCED: InternalPage[] = ['terminal', 'tasks', 'flags']
 
 /** The sidebar section a page sits in, shown above its heading. */
 function pageSection(page: InternalPage): string | null {
@@ -108,6 +111,15 @@ function InternalPage() {
   if (location.host === 'pdf') return <PdfPage />
   if (location.host === 'welcome') return <WelcomePage />
   if (location.host === 'markup') return <MarkupPage />
+  // A terminal wants the whole tab, with no sidebar beside it.
+  if (location.host === 'terminal')
+    return (
+      <TooltipProvider>
+        <WithAccent>
+          <TerminalPage />
+        </WithAccent>
+      </TooltipProvider>
+    )
   return location.host === 'newtab' ? (
     <TooltipProvider>
       <NewTabPage />
@@ -115,6 +127,18 @@ function InternalPage() {
   ) : (
     <PageFrame />
   )
+}
+
+/** The person's accent colour and Performance Mode, for a page drawn without PageFrame. */
+function WithAccent({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    void window.scbInternal.invoke('settings:get').then(({ accent, accentTint, performanceMode }) => {
+      document.documentElement.dataset.accent = accent
+      applyTint(accentTint)
+      applyPerformance(performanceMode)
+    })
+  }, [])
+  return <>{children}</>
 }
 
 /** The pages of Settings, listed under its entry in the sidebar. */

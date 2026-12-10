@@ -31,16 +31,35 @@ export function setRecordingShortcut(contents: WebContents, on: boolean): void {
 export const comboOf = (input: Input): string | null =>
   comboFromKey({ key: input.key, code: input.code, ctrlKey: input.control, altKey: input.alt, shiftKey: input.shift, metaKey: input.meta }, process.platform)
 
+/** scTerminal's page, where the shell has the keys other terminals give it. */
+export const isTerminalPage = (url: string) => /^sc:\/\/terminal(\/|$|\?|#)/.test(url)
+
+/**
+ * In a terminal, Ctrl and a key are the shell's, as in other terminals on Linux and Windows: Ctrl W
+ * deletes a word, Ctrl R searches, Ctrl D ends. Ctrl Shift and that key does scTerra's (Ctrl Shift W
+ * closes the tab) unless it's a shortcut of its own. Tabs by place, Ctrl Tab and the like stay
+ * scTerra's. On a Mac, scTerra's are on ⌘, which is no shell's, so nothing changes there. Null: the shell's.
+ */
+export function terminalCombo(combo: string, isShortcut: (combo: string) => boolean, mac = process.platform === 'darwin'): string | null {
+  if (mac) return combo
+  const plain = /^Ctrl\+([^+]+)$/.exec(combo)
+  if (plain) return /^(Tab|PageUp|PageDown|F\d+|[1-9])$/.test(plain[1]!) ? combo : null
+  const shifted = /^Ctrl\+Shift\+([^+]+)$/.exec(combo)
+  if (shifted && !isShortcut(combo) && isShortcut(`Ctrl+${shifted[1]}`)) return `Ctrl+${shifted[1]}`
+  return combo
+}
+
 /**
  * Browser-wide keyboard shortcuts. They are handled in the main process so they work
  * whether focus is in the chrome UI or inside a web page.
  */
-export function handleShortcut(input: Input, actions: BrowserActions): boolean {
+export function handleShortcut(input: Input, actions: BrowserActions, url = ''): boolean {
   const { tabs } = actions
   // Letting go of Ctrl ends a round of Ctrl Tab in recently used order.
   if (input.type === 'keyUp' && (input.key === 'Control' || (process.platform === 'darwin' && input.key === 'Meta'))) tabs.endRecentCycle()
   if (input.type !== 'keyDown') return false
-  const combo = comboOf(input)
+  const pressed = comboOf(input)
+  const combo = pressed && isTerminalPage(url) ? terminalCombo(pressed, (keys) => keymap.has(keys)) : pressed
   if (!combo) return false
 
   // Fixed keys: a tab by its place, and a workspace by its place.
@@ -148,12 +167,14 @@ function runShortcut(id: ShortcutId, actions: BrowserActions): void {
       return actions.passwordMenu()
     case 'task-manager':
       return actions.openPage('tasks')
+    case 'terminal':
+      return actions.openPage('terminal')
   }
 }
 
 export function attachShortcuts(contents: WebContents, actions: BrowserActions): void {
   contents.on('before-input-event', (event, input) => {
     if (recording.has(contents)) return
-    if (handleShortcut(input, actions)) event.preventDefault()
+    if (handleShortcut(input, actions, contents.getURL())) event.preventDefault()
   })
 }

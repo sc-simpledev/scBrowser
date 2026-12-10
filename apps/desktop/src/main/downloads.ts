@@ -72,7 +72,8 @@ export class DownloadManager {
     if (action === 'remove' && !live) this.repo.remove(id)
     if (action === 'retry' && !live && canRetryDownload(info)) {
       const session = this.sessions.get(id) ?? this.defaultSession
-      if (!session) return
+      // A second press before Chromium hands the first try over would fetch it twice.
+      if (!session || [...this.retrying.values()].some(({ replaces }) => replaces === id)) return
       this.retrying.set(info.url, { dir: dirname(info.path), replaces: id })
       session.downloadURL(info.url)
     }
@@ -110,8 +111,10 @@ export class DownloadManager {
   private track(item: DownloadItem, pageUrl: string, session?: Session): void {
     const { downloadDir, askWhereToSave, downloadRules } = this.settings.get()
     // Fetched again with Try again: it goes back to the folder it was going to, without asking.
-    const again = this.retrying.get(item.getURL())
-    this.retrying.delete(item.getURL())
+    // The item has the address it ended up at, so one that redirects is found by where it began.
+    const asked = item.getURLChain().find((address) => this.retrying.has(address)) ?? item.getURL()
+    const again = this.retrying.get(asked)
+    this.retrying.delete(asked)
     // A rule's folder wins, as long as it's still there.
     const ruled = again && existsSync(again.dir) ? again.dir : downloadFolderFor(downloadRules, item.getFilename(), item.getURL(), pageUrl)
     const dir = (ruled && existsSync(ruled) ? ruled : null) || downloadDir || app.getPath('downloads')

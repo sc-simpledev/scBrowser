@@ -20,7 +20,7 @@ vi.mock('@scbrowser/ai', async (importOriginal) => ({
     async *chat(request: ChatRequest): AsyncGenerator<ChatEvent> {
       model.requests.push({ ...request, messages: [...request.messages] })
       // A loop that never ends fails the test instead of hanging it.
-      if (model.requests.length > 30) throw new Error('The model was asked too many times.')
+      if (model.requests.length > 200) throw new Error('The model was asked too many times.')
       if (request.signal?.aborted) throw new DOMException('Stopped', 'AbortError')
       const turn = model.turns.shift() ?? (() => [{ type: 'text', text: 'Done.' }, { type: 'stop', reason: 'end_turn' }] as ChatEvent[])
       for (const event of turn(request)) yield event
@@ -223,6 +223,28 @@ describe('apps, and why they aren’t there (bug scan after 1.1.3)', () => {
     expect(opened).toEqual([{ name: 'Calculator', handOver: true }])
     // Called anyway, use_app doesn't run.
     expect(model.requests[2]!.messages.at(-1)!.toolResults![0]!.output).toContain('use_app isn\'t offered')
+  })
+
+  it('takes as many steps in an app as the task needs, past the rounds other tools get, keeping only the newest pictures (after 1.1.4)', async () => {
+    const used: unknown[] = []
+    const apps = {
+      unavailable: () => null,
+      open: async () => ({ output: 'Calculator is open.', images: ['data:image/jpeg;base64,AAAA'] }),
+      use: async (input: unknown) => (used.push(input), { output: 'Done.', images: ['data:image/jpeg;base64,BBBB'] }),
+      end: () => undefined
+    }
+    const { ai } = service(undefined, undefined, { apps, model: 'gpt-4o' })
+    const steps = MAX_CHAT_TOOL_ROUNDS + 15
+    model.turns = [() => call('open_app', { name: 'Calculator' }), ...Array.from({ length: steps }, () => () => call('use_app', { action: 'look' })), () => [{ type: 'text', text: 'Done it.' }, { type: 'stop', reason: 'end_turn' }]]
+    const events = await send(ai, ask('Add these up in Calculator.'))
+    expect(used).toHaveLength(steps)
+    const said = events.filter((event): event is Extract<AssistantEvent, { type: 'text' }> => event.type === 'text').map((event) => event.text).join('')
+    expect(said).toBe('Done it.')
+    // The last request carries pictures from the three newest rounds only; older ones say they were left out.
+    const last = model.requests.at(-1)!.messages
+    const withPictures = last.filter((message) => message.toolResults?.some((result) => result.images?.length))
+    expect(withPictures).toHaveLength(3)
+    expect(last.filter((message) => message.toolResults?.some((result) => /left out to save room/.test(result.output))).length).toBe(steps + 1 - 3)
   })
 
   it('tells a model that turned tools down why it can’t open apps', async () => {

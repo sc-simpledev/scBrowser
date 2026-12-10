@@ -111,3 +111,15 @@ Checked against the code first. Built in the same round: the side panel's thinki
 268. **How big a message is before it goes.** With documents or a long paste, the box shows "about 40k tokens" next to the context meter, so a message too big for the model is caught before it's sent (`StatusLine`, `contextWindowFor`). *Cost: small; an estimate, not an exact count.*
 269. **Suggested follow-ups.** Two or three short next questions as chips under a reply, asked of the model with the reply and off by default (`ReplyContent.tsx`, a line in the system prompt). *Cost: medium; longer replies and more tokens on every reply.*
 270. **A chat as PDF.** The chat menu's export gets Save as PDF beside Markdown (`chatExport.ts`, `printToPDF` on a hidden window, as 258 would for artifacts). *Cost: small to medium.*
+
+## scTerminal and apps (after 1.1.5's build, 10 December 2026)
+
+Built in 1.1.5: scTerminal with sudo through the admin helper, `terra`, risky apps after a warning, several apps per reply, and Esc from anywhere. Still open:
+
+271. **sudo and terra in zsh and fish.** scTerminal's `sudo` and `terra` come first on PATH through bash's `--rcfile`; zsh and fish read their own start files, so there `sudo` is the computer's own unless PATH already reaches scTerra's `bin` (`shellArgs` in `scTerminal.ts`: `ZDOTDIR` for zsh, `--init-command` for fish). *Cost: small to medium; a start file per shell that must still load the person's own, and tests only where those shells are installed.*
+272. **The folder follows cd in the address.** sc://terminal's address keeps the folder it opened in; changing `?folder=` as the shell moves (`history.replaceState` in `TerminalPage.tsx`) would reopen it there after a restart. *Cost: small; the address changes under the person as they work.*
+273. **Search what the terminal printed.** Ctrl+Shift+F over the scrollback. *Cost: small to medium; xterm's search add-on is a new package (a `pnpm install`), or a search over `printedLines` without one.*
+274. **Links in the output open in a tab.** Addresses the shell prints become links, opened in a new tab with Ctrl+click (an xterm link provider in `xterm.ts`). *Cost: small without a package; a link printed by a program could point anywhere, so it should only ever open in a tab.*
+275. **sudo remembered for a few minutes at the password level.** As sudo's own timestamp: one right password lets the same terminal run sudo again for 5 minutes (a root-held stamp per terminal in the helper). *Cost: medium; it weakens the password level for those minutes to the ask level, and the helper grows a state file.*
+276. **Choose the shell.** Settings › About › scTerminal picks bash, zsh, fish or PowerShell (cmd on Windows), instead of `$SHELL` (`prepareTerminal`). *Cost: small; with 271 left undone, sudo would only follow the level in bash.*
+277. **Always allow an app.** The warning for a risky app gets "Always for this app", kept per device, so a file manager the person trusts opens with no question (`control.ts`, a list in settings). *Cost: small; a yes given once stays for every later reply, including one that went wrong.*

@@ -1786,6 +1786,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     },
     'archived-tabs': () => actions.openPage('archive'),
     code: () => actions.openCode(),
+    terminal: () => actions.openPage('terminal'),
     'reopen-group': () => {
       const [latest] = actions.closedGroups()
       if (latest) actions.reopenGroup(latest.id)

@@ -1,7 +1,7 @@
 import { session, type WebContents } from 'electron'
 import { Agent } from './agent'
 import { AiError, ASK_TOOL, ASK_TOOL_PROMPT, type ChatEffort, type ChatMessage, createProvider, type ToolOutput, historyQueryPrompt, MAX_PAGE_CHARS, parseHistoryQuery, REPORT_TOOL, REPORT_TOOL_PROMPT, SYSTEM_PROMPT, trimPage, withContext, WORKSPACE_PROMPT, type FetchLike, type HistoryQuery, type PageContext, type Provider, type ToolUse } from '@scbrowser/ai'
-import { chatPermission, splitDocuments, DOCUMENTS_PROMPT, visionGuess, ruleCovers, CHAT_COMPACT_PROMPT, estimateCost, REMEMBER_INSTRUCTIONS, localDay, memoryPrompt, replyStylePrompt, effectiveUrl, QUESTION_FENCE, QUESTION_INSTRUCTIONS, MAX_MENTIONED_TABS, type AssistantEvent, type AssistantMessage, type AssistantRequest, type CoderCloudModel, type CoderModelChoice, type CoderStatus, type CoderStyle, type CoworkFolder, type ModelRef, type ReplyStyle } from '@scbrowser/shared'
+import { chatPermission, splitDocuments, DOCUMENTS_PROMPT, MAX_APP_ACTIONS, visionGuess, ruleCovers, CHAT_COMPACT_PROMPT, estimateCost, REMEMBER_INSTRUCTIONS, localDay, memoryPrompt, replyStylePrompt, effectiveUrl, QUESTION_FENCE, QUESTION_INSTRUCTIONS, MAX_MENTIONED_TABS, type AssistantEvent, type AssistantMessage, type AssistantRequest, type CoderCloudModel, type CoderModelChoice, type CoderStatus, type CoderStyle, type CoworkFolder, type ModelRef, type ReplyStyle } from '@scbrowser/shared'
 import { extractContext, UnreadablePdfError } from './pageText'
 import { readResult, webContext } from './webSearch'
 import { Coder, git, type CoderBrowserHost, type CoderGithubHost, type CoderMcpHost } from './coder'
@@ -9,7 +9,7 @@ import { parsePdf } from './pdfText'
 import { devContainerAvailable, sandboxAvailable, type SandboxMode } from './coderTools'
 import type { CoderTrust } from './coderTrust'
 import { reportCallText } from './reportCall'
-import { appsAbsentPrompt, chatToolsPrompt, ChatTools, HOSTED_APPS_NOTE, LAST_ROUND_NOTE, NO_TOOLS_APPS_NOTE, MAX_CHAT_TOOL_ROUNDS, ROUND_LIMIT_NOTE, type ChatBrowserHost, type ChatToolContext, type ChatToolHost } from './chatTools'
+import { APP_TOOL_NAMES, appsAbsentPrompt, chatToolsPrompt, ChatTools, HOSTED_APPS_NOTE, keepNewestPictures, LAST_ROUND_NOTE, NO_TOOLS_APPS_NOTE, MAX_CHAT_TOOL_ROUNDS, ROUND_LIMIT_NOTE, type ChatBrowserHost, type ChatToolContext, type ChatToolHost } from './chatTools'
 import { CoderLsp } from './coderLsp'
 import { CoderCheckpoints, CoderSnapshots } from './coderStorage'
 import { join } from 'node:path'
@@ -428,9 +428,12 @@ export class AiService {
       const permission = chatPermission(request.permission)
       const allowed = new Set<string>()
       let wrote = false
+      // Rounds of app steps alone don't count towards the rounds of tools, as a task in an app takes
+      // many steps; they have their own, larger cap in app control, and Esc or Stop end them.
+      let counted = 0
       for (let round = 0; ; round++) {
         // The last round answers with what it has.
-        const offerExtra = round < MAX_CHAT_TOOL_ROUNDS
+        const offerExtra = counted < MAX_CHAT_TOOL_ROUNDS && round < MAX_CHAT_TOOL_ROUNDS + MAX_APP_ACTIONS
         const uses: ToolUse[] = []
         let blocks: unknown[] | undefined
         let said = ''
@@ -517,7 +520,10 @@ export class AiService {
         const ran = await this.chatTools.runAll(work, extra.mcp, { streamId, tabId: sharedTab, emit, signal: controller.signal, permission, chatTabId: chatTab, folder: extra.folder ? folder : null, appsOpenOnly: extra.appsOpenOnly, stop: () => controller.abort() }, allowed)
         if (controller.signal.aborted) break
         const results: ToolOutput[] = uses.map((use) => (use.name === REPORT_TOOL.name || use.name === ASK_TOOL.name ? { id: use.id, tool: use.name, output: 'Shown to the person.' } : ran.shift()!))
-        convo.push({ role: 'user', content: round === MAX_CHAT_TOOL_ROUNDS - 1 ? LAST_ROUND_NOTE : '', toolResults: results })
+        if (!work.every((use) => APP_TOOL_NAMES.has(use.name))) counted++
+        const last = counted === MAX_CHAT_TOOL_ROUNDS || round === MAX_CHAT_TOOL_ROUNDS + MAX_APP_ACTIONS - 1
+        convo.push({ role: 'user', content: last ? LAST_ROUND_NOTE : '', toolResults: results })
+        keepNewestPictures(convo)
       }
       // Ending on the tool call is an ordinary ending here, as the report is the reply.
       emit({ streamId, type: 'done', stopReason: controller.signal.aborted ? 'cancelled' : stopReason === 'tool_use' || stopReason === 'tool_calls' ? null : stopReason })

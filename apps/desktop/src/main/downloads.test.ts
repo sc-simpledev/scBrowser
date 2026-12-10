@@ -8,12 +8,13 @@ vi.mock('electron', () => ({ app: { getPath: () => tmpdir() }, shell: { openPath
 const { DownloadManager } = await import('./downloads')
 
 /** A download as Chromium hands it over, which the test can finish as it likes. */
-function fakeItem(url: string, filename: string) {
+function fakeItem(url: string, filename: string, redirectedFrom: string[] = []) {
   const handlers: Record<string, (event: unknown, state: string) => void> = {}
   const item = {
     savedTo: '',
     asked: false,
     getURL: () => url,
+    getURLChain: () => [...redirectedFrom, url],
     getFilename: () => filename,
     setSavePath: (path: string) => (item.savedTo = path),
     setSaveDialogOptions: () => (item.asked = true),
@@ -65,6 +66,37 @@ describe('trying a failed download again', () => {
     expect(retried.savedTo).toBe(join(first, 'report.pdf'))
     expect(rows.has(row!.id)).toBe(false)
     expect([...rows.values()]).toMatchObject([{ state: 'progressing', url: 'https://files.example/report.pdf' }])
+  })
+
+  it('fetches once however fast Try again is pressed', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'scb-dl-'))
+    dirs.push(dir)
+    const { manager, rows, fetched, start } = setup({ downloadDir: dir, askWhereToSave: false })
+    const failed = fakeItem('https://files.example/report.pdf', 'report.pdf')
+    start(failed)
+    failed.finish('interrupted')
+    const [row] = [...rows.values()]
+    // The second press lands before Chromium hands the first try over, while the failed row is still there.
+    manager.act(row!.id, 'retry')
+    manager.act(row!.id, 'retry')
+    expect(fetched).toEqual(['https://files.example/report.pdf'])
+    start(fakeItem('https://files.example/report.pdf', 'report.pdf'))
+    expect([...rows.values()]).toHaveLength(1)
+  })
+
+  it('takes the failed row’s place when the address redirects this time', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'scb-dl-'))
+    dirs.push(dir)
+    const { manager, rows, start } = setup({ downloadDir: dir, askWhereToSave: false })
+    const failed = fakeItem('https://files.example/report.pdf', 'report.pdf')
+    start(failed)
+    failed.finish('interrupted')
+    const [row] = [...rows.values()]
+    manager.act(row!.id, 'retry')
+    // Chromium gives the item the address it ended up at, after the redirect.
+    start(fakeItem('https://cdn.example/x/report.pdf', 'report.pdf', ['https://files.example/report.pdf']))
+    expect(rows.has(row!.id)).toBe(false)
+    expect([...rows.values()]).toHaveLength(1)
   })
 
   it('is only for stopped downloads with a web address', () => {

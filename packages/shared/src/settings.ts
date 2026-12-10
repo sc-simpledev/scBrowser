@@ -2,6 +2,7 @@ import { PASSWORD_LOCK_CHOICES } from './passwords'
 import { isBypassHost, type VpnMethod, type VpnScope } from './vpn'
 import { isChatPermission, TRANSLATE_LANGUAGES, type ChatPermission, type TranslateLanguage } from './ai'
 import { isCoderEffort, type CoderEffort } from './coder'
+import { isTerminalSudo, type TerminalSudo } from './terminal'
 import { CONTAINERS, isToolbarOrder, TOOLBAR_ITEMS, TOOLBAR_SLOTS, type ToolbarItemId, type ToolbarSlot } from './containers'
 import { DEFAULT_BLOCKER, isBlockerConfig, type BlockerConfig } from './blocker'
 import { DEFAULT_NEW_TAB, isNewTabConfig, type NewTabConfig } from './newtab'
@@ -253,6 +254,8 @@ export interface Settings {
   assistantPermission: ChatPermission
   /** The assistant may open desktop apps and work in them when asked, behind the fixed controls in apps.ts. Off until turned on. */
   appControl: boolean
+  /** How sudo works in scTerminal (sc://terminal). The helper's levels are root's to keep; this follows them. */
+  terminalSudo: TerminalSudo
   /** How hard the assistant's model thinks, picked under its box. Null is the model's quick default, with no reasoning shown. */
   assistantEffort: CoderEffort | null
   /** A microphone button in the assistant, sending speech to the chosen model's transcription. */
@@ -478,6 +481,7 @@ export const DEFAULT_SETTINGS: Settings = {
   assistantPermission: 'ask',
   assistantEffort: null,
   appControl: true,
+  terminalSudo: 'system',
   voiceInput: true,
   agentPlanFirst: false,
   vpnAutoFastest: false,
@@ -639,6 +643,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   assistantPermission: isChatPermission,
   assistantEffort: (v) => v === null || isCoderEffort(v),
   appControl: (v) => typeof v === 'boolean',
+  terminalSudo: isTerminalSudo,
   voiceInput: (v) => typeof v === 'boolean',
   agentPlanFirst: (v) => typeof v === 'boolean',
   vpnAutoFastest: (v) => typeof v === 'boolean',

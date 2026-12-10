@@ -1,4 +1,8 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer as createHttp } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
@@ -118,6 +122,33 @@ describe('VpnService', () => {
     expect(await pingHost('127.0.0.1', 1)).toBeNull()
     server.close()
   })
+
+  // A stand-in core that starts and then sits there, as a real one does while it checks.
+  it.skipIf(process.platform === 'win32')('stops a check’s core when the browser closes mid-check, so none is left running', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'scb-core-'))
+    const core = join(dir, 'xray')
+    writeFileSync(core, `#!${process.execPath}\nsetTimeout(() => undefined, 30_000)\n`, { mode: 0o755 })
+    const server = createServer().listen(0, '127.0.0.1')
+    await new Promise((r) => server.once('listening', r))
+    const { deps } = setup()
+    const vpn = new VpnService({ ...deps, corePath: () => core })
+    await vpn.add(`trojan://secret@127.0.0.1:${(server.address() as AddressInfo).port}#Node`, null)
+    const running = () => {
+      try {
+        return execFileSync('pgrep', ['-f', core], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).length
+      } catch {
+        return 0
+      }
+    }
+    const checking = vpn.ping(vpn.state().connections.map(({ id }) => id), 300)
+    await vi.waitFor(() => expect(running()).toBe(1), { timeout: 5000 })
+    vpn.stop()
+    await vi.waitFor(() => expect(running()).toBe(0), { timeout: 3000 })
+    await checking
+    expect(running()).toBe(0)
+    server.close()
+    rmSync(dir, { recursive: true, force: true })
+  }, 20_000)
 
   it('passes a proxy only when the test page really comes back', async () => {
     const proxy = (reply: string) =>

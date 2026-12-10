@@ -34,6 +34,7 @@ import type { PageRect, TabId, TabsSnapshot, TabTextMatch } from './tabs'
 import type { UpdateState } from './updates'
 import type { DrmStatus, SiteNotification } from './siteContent'
 import type { ClearKind, ClearRange } from './clearData'
+import type { TerminalStarted, TerminalSudo, TerminalSudoState } from './terminal'
 
 /**
  * Commands the chrome UI sends to the main process. Every channel is listed here so the
@@ -862,10 +863,25 @@ export interface InternalCommands {
   'coder:commit': (sessionId: string, message: string, branch: string | null, all: boolean, force?: boolean, only?: string[] | null) => string
   'coder:git-log': (sessionId: string) => CoderCommit[]
   /** A shell in the project folder, for the terminal under the conversation. `kind` says whether it's a full terminal. */
-  'coder:terminal-start': (cols: number, rows: number) => { id: string; kind: 'pty' | 'script' | 'pipes'; folder: string }
+  'coder:terminal-start': (cols: number, rows: number) => TerminalStarted
   'coder:terminal-write': (id: string, data: string) => void
   'coder:terminal-resize': (id: string, cols: number, rows: number) => void
   'coder:terminal-stop': (id: string) => void
+  /** What scTerminal asked to put in Terra Code's box (its `seed=` key), taken once. */
+  'coder:take-seed': (key: string) => string | null
+  /** scTerminal (sc://terminal): a shell in `folder` (else the home folder), with its sudo and `terra` commands. */
+  'terminal:start': (cols: number, rows: number, folder: string | null) => TerminalStarted
+  'terminal:write': (id: string, data: string) => void
+  'terminal:resize': (id: string, cols: number, rows: number) => void
+  'terminal:stop': (id: string) => void
+  /** The folder the shell is in now, where the system says. */
+  'terminal:folder': (id: string) => string | null
+  /** How sudo works in scTerminal, as root's own file says for the helper's levels. */
+  'terminal:sudo-state': () => TerminalSudoState
+  /** Changes it. The helper's levels ask for the administrator's password, once each time. */
+  'terminal:sudo-set': (level: TerminalSudo, password?: string) => TerminalSudoState
+  /** Opens Terra Code in `folder`, in a new tab, with `seed` in its box (never sent by itself). */
+  'terminal:open-code': (folder: string, seed: string | null) => void
   /** What was said in this project's saved sessions, for the command palette. */
   'coder:search-messages': (query: string) => MessageHit[]
   'coder:github-issues': (sessionId: string) => CoderIssue[]
@@ -1382,6 +1398,15 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'coder:terminal-write',
   'coder:terminal-resize',
   'coder:terminal-stop',
+  'coder:take-seed',
+  'terminal:start',
+  'terminal:write',
+  'terminal:resize',
+  'terminal:stop',
+  'terminal:folder',
+  'terminal:sudo-state',
+  'terminal:sudo-set',
+  'terminal:open-code',
   'coder:search-messages',
   'coder:github-issues',
   'coder:suggest-name',

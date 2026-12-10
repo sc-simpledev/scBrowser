@@ -1,5 +1,5 @@
 import { session } from 'electron'
-import type { EngineOption } from '@scbrowser/shared'
+import { mayAskForSuggestions, type EngineOption } from '@scbrowser/shared'
 
 const TIMEOUT_MS = 1500
 
@@ -13,7 +13,7 @@ let inFlight: AbortController | null = null
 export async function fetchSearchSuggestions(query: string, engine: EngineOption): Promise<string[]> {
   inFlight?.abort()
   const trimmed = query.trim()
-  if (!trimmed || trimmed.length > 200 || !engine.suggestTemplate) return []
+  if (!trimmed || trimmed.length > 200 || !engine.suggestTemplate || !mayAskForSuggestions(trimmed)) return []
 
   const controller = new AbortController()
   inFlight = controller

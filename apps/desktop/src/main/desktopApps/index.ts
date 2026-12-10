@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import { BrowserWindow, desktopCapturer, globalShortcut, nativeImage, screen, shell, systemPreferences } from 'electron'
-import { APPS_STOP_KEY, APPS_STOP_KEY_LABEL, appsUnsupported } from '@scbrowser/shared'
+import { APPS_ESCAPE_KEY, APPS_STOP_KEY, APPS_STOP_KEY_LABEL, appsUnsupported } from '@scbrowser/shared'
 import { isStartAppId, listApps, type AppEntry } from './catalog'
 import { AppControl, type WindowPicture } from './control'
 import { MacDriver, WindowsDriver, X11Driver, type AppDriver, type AppWindow, type WindowBitmap } from './drivers'
@@ -80,44 +80,82 @@ html,body{margin:0;height:100%;background:transparent;font:13px system-ui,-apple
 .key{color:#a1a1a6;font-size:12px}
 a{flex:none;display:flex;align-items:center;height:28px;padding:0 12px;border-radius:7px;background:#f2f2f2;color:#1c1c1e;font-weight:600;text-decoration:none}
 a:hover{background:#fff}
-</style></head><body><div class="bar" role="status"><span class="dot"></span><span class="text">The assistant is using ${app}</span><span class="key">${APPS_STOP_KEY_LABEL}</span><a href="#stop">Stop</a></div></body></html>`
+</style></head><body><div class="bar" role="status"><span class="dot"></span><span class="text">The assistant is using ${app}</span><span class="key">Esc</span><a href="#stop">Stop</a></div></body></html>`
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
 /** APPS_STOP_KEY (Ctrl+Alt+Shift+S) as X names it, for listening on XWayland's display. */
 const STOP_KEY_ON_X: XKeyCombo = { keysym: 0x73, control: true, alt: true, shift: true }
+/** Esc, as X names it. */
+const ESCAPE_ON_X: XKeyCombo = { keysym: 0xff1b }
+
+/** A key held on XWayland's display while wanted, taken again if it was let go while being taken. */
+function xKeyHolder(combo: XKeyCombo, pressed: () => void) {
+  let held: { release: () => void } | null = null
+  let grabbing = false
+  let wanted = false
+  let generation = 0
+  const take = () => {
+    if (!wanted || held || grabbing || !onXWayland()) return
+    grabbing = true
+    const mine = generation
+    void listenForKey(combo, pressed).then((got) => {
+      grabbing = false
+      if (mine === generation && wanted) {
+        held = got
+        return
+      }
+      got?.release()
+      take()
+    })
+  }
+  return {
+    hold: () => {
+      wanted = true
+      take()
+    },
+    release: () => {
+      wanted = false
+      generation++
+      held?.release()
+      held = null
+    }
+  }
+}
+
+const holdGlobal = (accelerator: string, pressed: () => void) => {
+  try {
+    if (!globalShortcut.isRegistered(accelerator)) globalShortcut.register(accelerator, pressed)
+  } catch {
+    // Some desktops (Wayland without the portal) have no global shortcuts; the bar's Stop still works.
+  }
+}
+
+const releaseGlobal = (accelerator: string) => {
+  try {
+    if (globalShortcut.isRegistered(accelerator)) globalShortcut.unregister(accelerator)
+  } catch {
+    // Nothing was registered to let go of.
+  }
+}
 
 /**
- * A small bar at the top of the screen while the assistant is in an app, with Stop, and the stop key.
+ * A small bar at the top of the screen while the assistant is in an app, with Stop, and the stop
+ * keys: Esc, and Ctrl+Alt+Shift+S for where Esc is taken. While the bar shows, Esc stops the
+ * assistant wherever it's pressed rather than reaching the app in front; the assistant's own Esc
+ * goes past it to the app (`passEscape`).
  *
  * On Wayland, where scTerra runs as a Wayland window, the compositor places the bar itself (the
  * position is only a request) and may not keep it above other windows, and Electron's global
- * shortcuts only work through the desktop's GlobalShortcuts portal, if at all. So the stop key is
- * also held on XWayland's display, where it works whenever the app the assistant is in (an X
+ * shortcuts only work through the desktop's GlobalShortcuts portal, if at all. So the stop keys are
+ * also held on XWayland's display, where they work whenever the app the assistant is in (an X
  * window) has the keyboard. The reply's own Stop in scTerra works everywhere.
  */
 function stopBanner() {
   let bar: BrowserWindow | null = null
   let onStop: (() => void) | null = null
-  /** The stop key held on XWayland's display, while the bar shows. */
-  let xKey: { release: () => void } | null = null
-  let grabbing = false
-  let shown = 0
-  const holdXKey = () => {
-    if (!onStop || !onXWayland() || xKey || grabbing) return
-    grabbing = true
-    const mine = shown
-    void listenForKey(STOP_KEY_ON_X, () => stop()).then((held) => {
-      grabbing = false
-      if (mine === shown && onStop) {
-        xKey = held
-        return
-      }
-      // The bar went (and perhaps came back) while the key was being taken: let go, and take it again if it's back.
-      held?.release()
-      holdXKey()
-    })
-  }
+  const stopOnX = xKeyHolder(STOP_KEY_ON_X, () => stop())
+  const escapeOnX = xKeyHolder(ESCAPE_ON_X, () => stop())
   const stop = () => {
     const callback = onStop
     hide()
@@ -125,25 +163,37 @@ function stopBanner() {
   }
   const hide = () => {
     onStop = null
-    shown++
-    xKey?.release()
-    xKey = null
-    try {
-      if (globalShortcut.isRegistered(APPS_STOP_KEY)) globalShortcut.unregister(APPS_STOP_KEY)
-    } catch {
-      // Nothing was registered to let go of.
-    }
+    stopOnX.release()
+    escapeOnX.release()
+    releaseGlobal(APPS_STOP_KEY)
+    releaseGlobal(APPS_ESCAPE_KEY)
     if (bar && !bar.isDestroyed()) bar.destroy()
     bar = null
   }
+  const showing = () => onStop !== null
+  /** The assistant's own Esc, sent to the app with the Esc stop key let go for it. */
+  const passEscape = async (send: () => Promise<void>) => {
+    if (!onStop) return send()
+    releaseGlobal(APPS_ESCAPE_KEY)
+    escapeOnX.release()
+    try {
+      await send()
+    } finally {
+      // The key's release reaches the app before Esc is taken back.
+      await new Promise((resolve) => setTimeout(resolve, 60))
+      // The bar may have gone while the key was sent.
+      if (showing()) {
+        holdGlobal(APPS_ESCAPE_KEY, stop)
+        escapeOnX.hold()
+      }
+    }
+  }
   const show = (app: string, stopReply: () => void) => {
     onStop = stopReply
-    try {
-      if (!globalShortcut.isRegistered(APPS_STOP_KEY)) globalShortcut.register(APPS_STOP_KEY, stop)
-    } catch {
-      // Some desktops (Wayland without the portal) have no global shortcuts; the bar's Stop still works.
-    }
-    holdXKey()
+    holdGlobal(APPS_STOP_KEY, stop)
+    holdGlobal(APPS_ESCAPE_KEY, stop)
+    stopOnX.hold()
+    escapeOnX.hold()
     if (bar && !bar.isDestroyed()) bar.destroy()
     const area = screen.getPrimaryDisplay().workArea
     const width = 460
@@ -178,7 +228,7 @@ function stopBanner() {
     void bar.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(BANNER_HTML(escapeHtml(app)))}`)
     bar.once('ready-to-show', () => bar?.showInactive())
   }
-  return { show, hide }
+  return { show, hide, passEscape }
 }
 
 async function launch(app: AppEntry): Promise<void> {

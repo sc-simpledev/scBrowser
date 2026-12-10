@@ -1,4 +1,5 @@
 import { coderHandlers } from './ai/coderIpc'
+import { terminalHandlers } from './terminalIpc'
 import type { CoderBrowserHost } from './ai/coder'
 import type { CoderMcp } from './ai/coderMcp'
 import type { CoderCloud } from './ai/coderCloud'
@@ -44,7 +45,7 @@ import { availableSources, readSource } from './import/browsers'
 import { isPrivate } from './private'
 import type { PrivacyService } from './privacy/service'
 import type { PasswordEntry, ReportThemeId } from '@scbrowser/shared'
-import { APPS_CONTROLS, APPS_DISCLAIMER, appsUnsupported, isCustomPreset, MAX_CUSTOM_PRESETS, MAX_QUIZ_CARDS, REPORT_THEMES, schedule, type QuizProgress, type ReportPreset } from '@scbrowser/shared'
+import { APPS_CONTROLS, APPS_DISCLAIMER, appsUnsupported, runsThroughHelper, isCustomPreset, MAX_CUSTOM_PRESETS, MAX_QUIZ_CARDS, REPORT_THEMES, schedule, type QuizProgress, type ReportPreset } from '@scbrowser/shared'
 import type { KeyValueRepo } from './storage/kv'
 import { isReportSave, saveReport } from './reportExport'
 import { isFileSave, isPreviewRequest, saveFile, storePreview } from './filePreview'
@@ -227,6 +228,11 @@ export function registerInternalIpc(services: InternalServices): () => void {
   /** It works on the person's files and runs commands, so no other page may drive it. */
   const coderOnly = (): WebContents => {
     if (!caller || !/^sc:\/\/assistant(\/|$|\?|#)/.test(caller.getURL())) throw new Error('Only sc://assistant can use Terra Code.')
+    return caller
+  }
+  /** A shell for whoever types in it, so only scTerminal's own page may start or drive one. */
+  const terminalOnly = (): WebContents => {
+    if (!caller || !/^sc:\/\/terminal(\/|$|\?|#)/.test(caller.getURL())) throw new Error('Only sc://terminal can use scTerminal.')
     return caller
   }
 
@@ -888,6 +894,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
     },
     'archive:remove': (id) => void core.archive.take(text(id, 64)),
     'archive:clear': () => core.archive.clear(),
+    ...terminalHandlers({ settings, tabs, terminalOnly }),
     ...coderHandlers({ window, tabs, settings, chats, kv: core.services.kv, ai, trust: services.coderTrust, mcp: services.coderMcp, browser: services.coderBrowser, home: services.coderHome, github: services.coderGithub, cloud: services.coderCloud, server: services.coderServer, coderOnly, focus: services.focusContents, onAttention: (waiting) => core.broadcast('coder:attention', waiting) }),
     'groups:closed': () => core.closedGroups.list(),
     'groups:reopen': (id) => {
@@ -1199,6 +1206,8 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'admin:set': async (on) => {
       const rights = on === true ? await enableAdminRights(xrayPath(process.resourcesPath, app.getAppPath(), app.isPackaged)) : await disableAdminRights()
       updates.refreshAdmin(rights.enabled)
+      // Without admin rights, scTerminal's sudo is the computer's own again (the helper took root's file away).
+      if (!rights.enabled && runsThroughHelper(settings.get().terminalSudo)) settings.set({ terminalSudo: 'system' })
       return rights
     },
     'welcome:finish': () => {

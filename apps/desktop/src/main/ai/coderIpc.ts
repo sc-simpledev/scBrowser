@@ -51,6 +51,8 @@ import { loadDefs, loadHooks, loadSkills, projectSettings, detectDiagnostics } f
 import { clip, commandEnv, findProgram, globFiles, inside, runCommand } from './coderTools'
 import { runDoctor } from './coderDoctor'
 import { CoderTerminals } from './coderTerminal'
+import { prepareTerminal } from '../scTerminal'
+import { takeSeed, terminalSudoState } from '../terminalIpc'
 import type { CoderTrust } from './coderTrust'
 import type { AiService } from './service'
 
@@ -440,8 +442,12 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       const at = typeof line === 'number' && Number.isInteger(line) && line > 0 ? line : null
       // VS Code (or VSCodium) opens at the line; otherwise the system's own app for the file.
       const editor = findProgram('code') ?? findProgram('codium')
-      if (editor) spawn(editor, ['-g', at ? `${full}:${at}` : full], { detached: true, stdio: 'ignore', env: commandEnv(), windowsHide: true }).unref()
-      else {
+      if (editor) {
+        const child = spawn(editor, ['-g', at ? `${full}:${at}` : full], { detached: true, stdio: 'ignore', env: commandEnv(), windowsHide: true })
+        // An editor that can't start (moved, or not allowed to run) would otherwise be an error nobody hears, which ends scTerra: the system's app opens it instead.
+        child.on('error', () => void shell.openPath(full))
+        child.unref()
+      } else {
         const failed = await shell.openPath(full)
         if (failed) throw new Error(failed)
       }
@@ -763,21 +769,25 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       const sessions = chats.codeContaining(longest, settings.get().coderFolder || null).map((session) => ({ ...session, title: flags[session.id]?.name ?? session.title }))
       return searchMessages(sessions, words.join(' '))
     },
-    'coder:terminal-start': (cols, rows) => {
+    'coder:terminal-start': async (cols, rows) => {
       const owner = coderOnly()
       const folder = settings.get().coderFolder
       if (!folder) throw new Error('Choose a project folder first.')
       if (typeof cols !== 'number' || typeof rows !== 'number') throw new Error('Invalid size')
-      return { ...terminals.start(owner, folder, cols, rows), folder }
+      // The person's own terminal, so scTerminal's sudo and terra too. Terra Code's own commands never come through here.
+      await terminalSudoState(settings)
+      const { launch, token } = await prepareTerminal(app.getPath('userData'), settings.get().terminalSudo, 'powershell')
+      return { ...terminals.start(owner, folder, cols, rows, launch), folder, token }
     },
     'coder:terminal-write': (id, data) => terminals.write(coderOnly(), text(id, 64), text(data, 100_000)),
     'coder:terminal-resize': (id, cols, rows) => {
       if (typeof cols !== 'number' || typeof rows !== 'number') throw new Error('Invalid size')
       terminals.resize(coderOnly(), text(id, 64), cols, rows)
     },
-    'coder:terminal-stop': (id) => {
+    'coder:terminal-stop': (id) => terminals.stop(text(id, 64), coderOnly()),
+    'coder:take-seed': (key) => {
       coderOnly()
-      terminals.stop(text(id, 64))
+      return takeSeed(text(key, 64))
     },
     'coder:git-log': async (sessionId) => {
       coderOnly()

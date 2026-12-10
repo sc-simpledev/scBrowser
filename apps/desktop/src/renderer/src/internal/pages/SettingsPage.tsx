@@ -42,6 +42,7 @@ import { announceSearching, openSettingsGroup, SETTINGS_GROUPS, useSettingsGroup
 import { ChangedLately, ChipToggles, Group, JUMP_TO_SETTING, Row, RowSelect, Searchable, SearchProvider, searchWords, Section, type SettingJump } from '../settingsParts'
 import { ForgetOnClose, MiniAppsSection, PageTweaks } from './SiteSettings'
 import { useSlashSearch } from '../useSlashSearch'
+import { SudoLevels, useTerminalSudo } from '../terminal/SudoLevels'
 import { ClearDataPanel, GestureList, HomePageRow, KeyboardPage, SiteList, StartupPages } from './SettingsExtras'
 
 export { SETTINGS_GROUPS } from '../settingsGroups'
@@ -168,6 +169,38 @@ function AdminRightsSection() {
         {rights.supported && <Switch label="Remember admin rights" checked={rights.enabled} disabled={busy} onChange={(on) => void change(on)} />}
       </Row>
     </Section>
+  )
+}
+
+/**
+ * scTerminal: a terminal in a tab. On Linux its sudo can run through Remember admin rights, as root,
+ * asking as chosen here; each change to that asks for the administrator's password.
+ */
+function TerminalSection() {
+  const [sudo, setSudo] = useTerminalSudo()
+  return (
+    <div id="scterminal">
+      <Section
+        title="scTerminal"
+        description="A terminal in a tab (sc:terminal), with Terra Code a button away and terra in the shell to ask it. Terra Code’s terminal is the same shell."
+        keywords="terminal shell bash cmd command line console sudo root administrator password terra"
+      >
+        <LinkRow label="Open scTerminal" hint="In your home folder. Ctrl Shift ` opens it too." address="sc://terminal" keywords="new terminal" />
+        {sudo?.supported && (
+          <Searchable text="sudo in scTerminal root administrator password ask allow off">
+            <div className="flex flex-col gap-2 px-5 py-3">
+              <div>
+                <div>sudo in scTerminal</div>
+                <div className="text-xs text-text-faint">
+                  Other terminals keep your computer’s own sudo. Through scTerra, commands run as root in the folder you typed them in, with your home as HOME.
+                </div>
+              </div>
+              <SudoLevels state={sudo} onChange={setSudo} />
+            </div>
+          </Searchable>
+        )}
+      </Section>
+    </div>
   )
 }
 
@@ -1494,6 +1527,7 @@ function AboutPage({ settings, update }: { settings: Settings; update: Update })
     <>
       <UpdatesSection settings={settings} update={update} />
       <AdminRightsSection />
+      <TerminalSection />
       <WhatsNewSection />
       <BackupSection />
       <Section title="scTerra">

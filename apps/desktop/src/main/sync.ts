@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID, scrypt } from 'node:crypto'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
@@ -207,7 +207,10 @@ export class SyncService {
       const temporary = `${path}.${process.pid}.tmp`
       await writeFile(temporary, seal(merged, key, Buffer.from(config.salt, 'base64')))
       await rename(temporary, path)
-      writeFileSync(this.deps.basePath, JSON.stringify(merged))
+      // Whole or not at all: one cut short reads as nothing shared yet, which brings back everything
+      // deleted on other devices since, and takes their settings over the ones changed here.
+      writeFileSync(`${this.deps.basePath}.partial`, JSON.stringify(merged))
+      renameSync(`${this.deps.basePath}.partial`, this.deps.basePath)
       // Quitting while the file was written: the database may be closed by now, and the windows gone.
       if (this.stopped) return this.status()
       // Only now that they're out of the folder do they open: a write that failed leaves them there
@@ -280,7 +283,7 @@ export class SyncService {
       else continue
       changed = true
     }
-    if (this.applyGroups(merged)) changed = true
+    if (this.applyGroups(local, merged)) changed = true
     if (changed) onBookmarksChanged()
 
     if (settings.get().syncHistory) {
@@ -298,8 +301,13 @@ export class SyncService {
     if (differs) settings.set(patch)
   }
 
-  /** Groups travel by name, as their ids differ between devices. */
-  private applyGroups(merged: SyncData): boolean {
+  /**
+   * Groups travel by name, as their ids differ between devices. Only what the merge changed from this
+   * device's own copy is done: two folders can share a name (imports often bring several), and the
+   * synced data holds one place for that name, so putting every folder where it says moved the other
+   * one, and its bookmarks, at every sync.
+   */
+  private applyGroups(local: SyncData, merged: SyncData): boolean {
     const { bookmarks } = this.deps
     const wanted = merged.groups ?? {}
     let changed = false
@@ -317,6 +325,7 @@ export class SyncService {
     const ids = new Map(bookmarks.groups().map(({ id, name }) => [name, id]))
     for (const { id, name, parentId } of bookmarks.groups()) {
       const parent = merged.folders?.[name]
+      if (parent === local.folders?.[name]) continue
       const target = parent === undefined ? null : (ids.get(parent) ?? null)
       if (target === parentId) continue
       bookmarks.moveGroup(id, target)
@@ -324,6 +333,7 @@ export class SyncService {
     }
     for (const { id, url, groupId } of bookmarks.list()) {
       const name = merged.placements?.[url]
+      if (name === local.placements?.[url]) continue
       const target = name === undefined ? null : (ids.get(name) ?? null)
       if (target === groupId) continue
       bookmarks.setGroup(id, target)
@@ -333,6 +343,7 @@ export class SyncService {
     const list = bookmarks.list()
     const folders = bookmarks.groups()
     for (const [name, wanted] of Object.entries(merged.order ?? {})) {
+      if (JSON.stringify(wanted) === JSON.stringify(local.order?.[name])) continue
       const folder = name === '' ? null : ids.get(name)
       if (folder === undefined) continue
       const current = folderItems(list, folders, folder)

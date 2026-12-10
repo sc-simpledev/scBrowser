@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appScheme, displayUrl, errorPageUrl, isJavascriptUrl, isNewTabUrl, isTypedAppUrl, javascriptUrlCode, NEW_TAB_URL, resolveOmniboxInput } from './url'
+import { appScheme, displayUrl, errorPageUrl, isJavascriptUrl, isNewTabUrl, isTypedAppUrl, javascriptUrlCode, mayAskForSuggestions, NEW_TAB_URL, resolveOmniboxInput } from './url'
 
 describe('resolveOmniboxInput', () => {
   it.each([
@@ -24,6 +24,35 @@ describe('resolveOmniboxInput', () => {
 
   it('opens a new tab page for empty input', () => {
     expect(resolveOmniboxInput('   ')).toBe(NEW_TAB_URL)
+  })
+})
+
+describe('what the search engine is asked to complete', () => {
+  it.each(['how do browsers work', 'electron', 'example.com is down', 'javascript: the good parts', 'note:milk', 'github', 'github.com', 'docs.example.co.uk'])(
+    'asks about %s',
+    (input) => {
+      expect(mayAskForSuggestions(input)).toBe(true)
+    }
+  )
+
+  // As Chrome and Firefox: an address's path, query, port or sign-in can be private, and so can
+  // local addresses, files and scripts, so none of them leave the computer while they're typed.
+  it.each([
+    'https://example.com/reset?token=s3cret',
+    'example.com/account/billing',
+    'example.com?session=abc',
+    'example.com:8443',
+    'user:pass@example.com',
+    'http://intranet.local/',
+    'file:///home/me/tax-return.pdf',
+    'javascript:alert(document.cookie)',
+    'localhost:5173',
+    '192.168.1.10/admin',
+    'sc://settings',
+    'mailto:someone@example.com',
+    '   '
+  ])('keeps %s on this computer', (input) => {
+    expect(mayAskForSuggestions(input)).toBe(false)
   })
 })
 

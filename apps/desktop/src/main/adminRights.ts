@@ -4,7 +4,7 @@ import { existsSync, statSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { AdminRights } from '@scbrowser/shared'
+import type { AdminRights, TerminalSudoHelper } from '@scbrowser/shared'
 
 /**
  * "Remember admin rights": the person gives an administrator's password once, and from then on
@@ -15,10 +15,15 @@ import type { AdminRights } from '@scbrowser/shared'
  * runs its own copy of the VPN core as the person, with only the right to manage networks.
  *
  * Anything running as this account can then do those things too, which is why it's off unless chosen.
+ *
+ * scTerminal's sudo is a further step, chosen apart with the password again: root's own file
+ * (terminal-<uid>) then lets the helper run what the person types after sudo in scTerminal, as root,
+ * asking as that file says (not at all, y/N, or a password of scTerminal's own). Without the file the
+ * helper runs nothing; with it at "don't ask", anything running as this account can be root.
  */
 export const HELPER_DIR = '/usr/local/libexec/scterra'
 export const HELPER_PATH = `${HELPER_DIR}/scterra-helper`
-export const HELPER_VERSION = 1
+export const HELPER_VERSION = 2
 /** The feed the helper checks updates against. Fixed in the helper, so nobody can point it elsewhere. */
 export const HELPER_FEED = 'https://github.com/sc-simpledev/scTerra/releases/latest/download/latest-linux.yml'
 /** Where the .deb puts the VPN core, which the helper takes a fresh copy of after an update. */
@@ -49,6 +54,8 @@ export const HELPER_SCRIPT = `#!/bin/bash
 # scTerra's helper, put here when someone chose to let scTerra keep administrator rights.
 # sudo runs it as root without a password for them, so it does only these few things, each
 # checked here. Turning the option off in scTerra (or removing scTerra's .deb) takes it away.
+# It runs commands as root only for someone who also turned on scTerminal's sudo, which needs
+# the password again and leaves root's own file saying how to ask.
 set -u
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
@@ -63,6 +70,9 @@ case "$group" in ''|*[!0-9]*) exit 2;; esac
 as_caller() { setpriv --reuid "$caller" --regid "$group" --init-groups -- "$@"; }
 ${LISTED_DEB_SUMS}
 ${TAKE_COPY}
+# scTerminal's sudo: there only when the person turned it on, with the password. Root's alone, so
+# nothing running as them can raise it.
+terminal="$dir/terminal-$caller"
 
 tun() {
   rules() {
@@ -128,10 +138,61 @@ update() {
 }
 
 remove() {
-  rm -f "/etc/sudoers.d/scterra-$caller"
+  rm -f "/etc/sudoers.d/scterra-$caller" "$terminal"
   # Someone else on this computer may still use it.
   ls /etc/sudoers.d/scterra-* >/dev/null 2>&1 || rm -rf "$dir"
   exit 0
+}
+
+terminal_level() {
+  level=off
+  [ -f "$terminal" ] && read -r level _ < "$terminal"
+  echo "$level"
+  exit 0
+}
+
+# Runs a command as root for scTerminal's sudo ($1 the folder it was typed in, then the command),
+# asking first on the terminal itself if root's file says to.
+run() {
+  [ -f "$terminal" ] || { echo "scTerminal's sudo isn't turned on." >&2; exit 40; }
+  read -r level hash < "$terminal" || exit 40
+  folder=\${1:-}
+  [ $# -gt 1 ] || exit 2
+  shift
+  name=$(getent passwd "$caller" | cut -d: -f1)
+  home=$(getent passwd "$caller" | cut -d: -f6)
+  case "$level" in
+    allow) ;;
+    ask)
+      printf 'scTerminal: run this as root?  %s\\n[y/N] ' "$*" 2>/dev/null >/dev/tty || { echo "scTerminal's sudo asks in a terminal, and there isn't one." >&2; exit 41; }
+      IFS= read -r answer </dev/tty || exit 41
+      case "$answer" in y|Y|yes|Yes|YES) ;; *) echo 'Not run.' >/dev/tty; exit 1 ;; esac
+      ;;
+    password)
+      salt=\${hash#\\$6\\$}
+      salt=\${salt%%\\$*}
+      # Nothing typed shows, from before the question until after the last try, typed ahead or not.
+      trap 'stty echo </dev/tty 2>/dev/null; exit 1' HUP INT TERM
+      stty -echo </dev/tty 2>/dev/null
+      for try in 1 2 3; do
+        printf '[scTerminal] password for root: ' 2>/dev/null >/dev/tty || { echo "scTerminal's sudo asks in a terminal, and there isn't one." >&2; exit 41; }
+        IFS= read -r given </dev/tty
+        got=$?
+        printf '\\n' >/dev/tty
+        [ $got = 0 ] || { stty echo </dev/tty 2>/dev/null; exit 41; }
+        [ "$(printf %s "$given" | openssl passwd -6 -salt "$salt" -stdin 2>/dev/null)" = "$hash" ] && break
+        sleep 2
+        [ $try = 3 ] && { stty echo </dev/tty 2>/dev/null; echo 'Wrong password three times, so nothing ran.' >/dev/tty; exit 1; }
+        echo 'Sorry, try again.' >/dev/tty
+      done
+      stty echo </dev/tty 2>/dev/null
+      trap - HUP INT TERM
+      ;;
+    *) exit 40 ;;
+  esac
+  # Where it was typed, as sudo does, or their home folder if root can't go there; HOME is theirs.
+  cd -- "$folder" 2>/dev/null || cd -- "$home" 2>/dev/null || cd /
+  exec env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME="\${home:-/root}" USER=root LOGNAME=root SHELL=/bin/bash TERM="\${TERM:-xterm-256color}" LANG="\${LANG:-C.UTF-8}" SUDO_USER="$name" SUDO_UID="$caller" SUDO_GID="$group" "$@"
 }
 
 case "\${1:-}" in
@@ -139,6 +200,9 @@ case "\${1:-}" in
   tun) tun ;;
   update) update "\${2:-}" ;;
   remove) remove ;;
+  run) shift; run "$@" ;;
+  terminal-level) terminal_level ;;
+  terminal-off) rm -f "$terminal"; exit 0 ;;
   *) exit 2 ;;
 esac
 `
@@ -165,6 +229,20 @@ work=$(mktemp -d /var/lib/scterra-setup-XXXXXX) || exit 10
 trap 'rm -rf "$work"' EXIT
 IFS= read -r helper || exit 34
 printf %s "$helper" | base64 -d > "$work/helper" || exit 34
+# scTerminal's sudo, when that's being turned on: how it asks, with its password hashed here, as root.
+IFS= read -r terminal || terminal=
+case "$terminal" in
+  '') ;;
+  allow|ask) printf '%s\\n' "$terminal" > "$work/terminal" ;;
+  password)
+    IFS= read -r secret || secret=
+    [ -n "$secret" ] || exit 38
+    hashed=$(printf %s "$secret" | openssl passwd -6 -stdin 2>/dev/null) || exit 38
+    case "$hashed" in '$6$'*) ;; *) exit 38 ;; esac
+    printf 'password %s\\n' "$hashed" > "$work/terminal"
+    ;;
+  *) exit 38 ;;
+esac
 cp -- "$source" "$work/xray" || exit 11
 [ "$(sha256sum "$work/xray" | cut -d' ' -f1)" = "$hash" ] || exit 12
 printf '#%s ALL=(root) NOPASSWD: ${HELPER_PATH}\\n' "$caller" > "$work/rule"
@@ -173,6 +251,7 @@ install -d -m 755 -o root -g root ${HELPER_DIR} || exit 36
 install -m 755 -o root -g root "$work/xray" ${HELPER_DIR}/xray || exit 36
 install -m 755 -o root -g root "$work/helper" ${HELPER_PATH} || exit 36
 install -m 440 -o root -g root "$work/rule" "/etc/sudoers.d/scterra-$caller" || exit 36
+if [ -f "$work/terminal" ]; then install -m 600 -o root -g root "$work/terminal" "${HELPER_DIR}/terminal-$caller" || exit 36; fi
 `
 
 /**
@@ -202,7 +281,7 @@ export const REMOVE_SCRIPT = `
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 caller=\${PKEXEC_UID:-\${SUDO_UID:-}}
 case "$caller" in ''|0|*[!0-9]*) exit 30 ;; esac
-rm -f "/etc/sudoers.d/scterra-$caller"
+rm -f "/etc/sudoers.d/scterra-$caller" "${HELPER_DIR}/terminal-$caller"
 ls /etc/sudoers.d/scterra-* >/dev/null 2>&1 || rm -rf ${HELPER_DIR}
 `
 
@@ -218,7 +297,8 @@ const SETUP_REASONS: Record<number, string> = {
   37: `A folder above ${HELPER_DIR} can be changed by others, so a helper there wouldn't be safe.`,
   10: "A safe folder to work in couldn't be made.",
   11: "The VPN core couldn't be copied.",
-  12: "The VPN core didn't match its check."
+  12: "The VPN core didn't match its check.",
+  38: "scTerminal's password couldn't be set: this computer's openssl may be too old to hash it."
 }
 
 export const isSupported = () => process.platform === 'linux'
@@ -261,14 +341,60 @@ export function run(command: string, args: string[], input = '', timeoutMs = 30_
   })
 }
 
+export type HelperVerb = 'check' | 'tun' | 'update' | 'remove' | 'run' | 'terminal-level' | 'terminal-off'
+
 /** sudo, never asking: a rule that's gone just fails rather than waiting on a password nobody sees. */
-export const helperArgs = (verb: 'check' | 'tun' | 'update' | 'remove', ...rest: string[]) => ['-n', HELPER_PATH, verb, ...rest]
+export const helperArgs = (verb: HelperVerb, ...rest: string[]) => ['-n', HELPER_PATH, verb, ...rest]
+
+/** The version of the helper that answers for this account without a password, or 0 if none does. */
+export async function helperVersion(): Promise<number> {
+  // Not there, nothing to ask sudo about: asking anyway would leave a refusal in the system's log.
+  if (!isSupported() || !existsSync(HELPER_PATH)) return 0
+  const { code, stdout } = await run('sudo', helperArgs('check'), '', 5000)
+  const found = code === 0 ? /^scterra-helper (\d+)/.exec(stdout) : null
+  return found ? Number(found[1]) : 0
+}
 
 /** Whether the helper answers for this account without a password, right now. */
 export async function helperReady(): Promise<boolean> {
-  if (!isSupported()) return false
-  const { code, stdout } = await run('sudo', helperArgs('check'), '', 5000)
-  return code === 0 && stdout.startsWith('scterra-helper ')
+  return (await helperVersion()) > 0
+}
+
+/** How scTerminal's sudo asks, as root's own file says, or 'off' (an older helper has none). */
+export async function terminalSudoLevel(): Promise<TerminalSudoHelper | 'off'> {
+  if (!isSupported()) return 'off'
+  const { code, stdout } = await run('sudo', helperArgs('terminal-level'), '', 5000)
+  const level = stdout.trim()
+  return code === 0 && (level === 'allow' || level === 'ask' || level === 'password') ? level : 'off'
+}
+
+/**
+ * Turns scTerminal's sudo on, or changes how it asks. Only root may write that, so the
+ * administrator's password is asked for (pkexec), and the helper is brought up to date with it.
+ * It needs Remember admin rights on first, as the person asked.
+ */
+export async function setTerminalSudoLevel(corePath: string, level: TerminalSudoHelper, password = ''): Promise<{ ok: boolean; reason?: string }> {
+  if (!isSupported()) return { ok: false, reason: UNSUPPORTED }
+  if (!(await helperReady())) return { ok: false, reason: 'Turn on Remember admin rights first (Settings › About).' }
+  if (level === 'password' && (!password || /[\r\n]/.test(password) || password.length > 200)) return { ok: false, reason: 'Choose a password for scTerminal (one line, up to 200 characters).' }
+  if (!onPath('pkexec')) return { ok: false, reason: 'This computer has no pkexec (polkit) to ask for the password with.' }
+  const folder = await mkdtemp(join(tmpdir(), 'scterra-admin-'))
+  try {
+    const copy = join(folder, 'xray')
+    const hash = await copyCore(corePath, copy)
+    // On stdin, never the command line, which anyone on the computer can read while it runs.
+    const input = `${Buffer.from(HELPER_SCRIPT).toString('base64')}\n${level}\n${level === 'password' ? `${password}\n` : ''}`
+    const { code } = await run('pkexec', ['/bin/bash', '-c', SETUP_SCRIPT, 'scterra-admin', copy, hash], input, 180_000)
+    if (code !== 0) return { ok: false, reason: SETUP_REASONS[code ?? -1] ?? "scTerminal's sudo couldn't be set up." }
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+  return (await terminalSudoLevel()) === level ? { ok: true } : { ok: false, reason: "The helper was updated, but it doesn't say scTerminal's sudo is on. sudo's own settings may say otherwise." }
+}
+
+/** Takes scTerminal's sudo away. The helper does it with no password; one that's gone has nothing to take away. */
+export async function turnOffTerminalSudo(): Promise<void> {
+  if (isSupported()) await run('sudo', helperArgs('terminal-off'), '', 5000)
 }
 
 export async function adminRights(): Promise<AdminRights> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appAction, appKey, appsUnsupported, appText, asksEveryStep, blockedApp, blockedCategory, blockedTitle, nextTypedLine, riskyAppText, waylandSession } from './apps'
+import { APP_RISK_TEXT, APPS_CONTROLS, appAction, appKey, appRisk, appsUnsupported, appText, asksEveryStep, blockedApp, blockedCategory, blockedTitle, categoryRisk, nextTypedLine, riskyAppText, waylandSession } from './apps'
 
 describe('apps the assistant may never use', () => {
   it('catches shells, settings, file managers, passwords, browsers and editors by any of their names', () => {
@@ -20,7 +20,7 @@ describe('apps the assistant may never use', () => {
   })
 
   it('keeps out apps by their desktop categories', () => {
-    expect(blockedCategory(['GTK', 'System', 'TerminalEmulator'])).toBe('System')
+    expect(blockedCategory(['GTK', 'System', 'TerminalEmulator'])).toBe('TerminalEmulator')
     expect(blockedCategory(['Development', 'IDE'])).toBe('Development')
     expect(blockedCategory(['Network', 'WebBrowser'])).toBe('WebBrowser')
     expect(blockedCategory(['Office', 'WordProcessor'])).toBeNull()
@@ -36,6 +36,51 @@ describe('apps the assistant may never use', () => {
   it('asks before every step in apps that send, post or pay', () => {
     for (const name of ['Thunderbird Mail', 'org.mozilla.Thunderbird', 'Microsoft Outlook', 'Slack', 'com.discordapp.Discord', 'Signal', 'WhatsApp', 'Steam', 'PayPal']) expect(asksEveryStep(name), name).toBe(true)
     for (const name of ['LibreOffice Writer', 'GIMP', 'Calculator', 'Lineup Planner']) expect(asksEveryStep(name), name).toBe(false)
+  })
+})
+
+describe('risky apps and apps never used (after 1.1.4)', () => {
+  it('lets terminals, file managers, settings, browsers and editors open after a warning', () => {
+    for (const [name, kind] of [['Dolphin', 'files'], ['org.gnome.Nautilus', 'files'], ['Konsole', 'terminal'], ['System Settings', 'system'], ['Firefox', 'browser'], ['Visual Studio Code', 'code'], ['AnyDesk', 'remote'], ['Discover', 'software'], ['KRunner', 'launcher'], ['python3', 'scripts']] as const)
+      expect(appRisk(name), name).toMatchObject({ never: false, kind })
+  })
+
+  it('never opens admin prompts, the system’s protection or scTerra, even where a name is also risky', () => {
+    for (const [name, kind] of [['pkexec', 'admin'], ['kdesu', 'admin'], ['Windows Security', 'admin'], ['Firewall Settings', 'admin'], ['scTerra', 'self']] as const)
+      expect(appRisk(name), name).toMatchObject({ never: true, kind })
+    expect(categoryRisk(['Qt', 'Security'])).toMatchObject({ never: true })
+    expect(categoryRisk(['Qt', 'KDE', 'System', 'FileTools', 'FileManager'])).toMatchObject({ never: false, kind: 'files' })
+    expect(categoryRisk(['Office'])).toBeNull()
+  })
+
+  it('stops at password and admin windows everywhere, and at shells only in apps not approved as risky', () => {
+    expect(blockedTitle('~ : bash — Konsole', true)).toBeNull()
+    expect(blockedTitle('Terminal - Konsole')).toBe('terminal')
+    expect(blockedTitle('Terminal - Konsole', true)).toBeNull()
+    expect(blockedTitle('Authentication Required', true)).toBe('authentication')
+    expect(blockedTitle('Enter password — Firefox', true)).toBe('password')
+  })
+})
+
+describe('password managers (after 1.1.5, the owner’s choice)', () => {
+  it('open after a warning that says their pictures, passwords included, go to the model’s provider', () => {
+    for (const name of ['KeePassXC', 'org.keepassxc.KeePassXC.desktop', 'KWalletManager', '1Password', 'Bitwarden', 'Seahorse', 'Keychain Access', 'Authenticator'])
+      expect(appRisk(name), name).toMatchObject({ never: false, kind: 'secrets' })
+    expect(APP_RISK_TEXT.secrets).toContain('passwords shown included, goes to the AI model’s provider')
+    expect(APPS_CONTROLS).toContain('password managers, ask with a warning first')
+    // One known only by the Security category, which firewalls share, is still never opened.
+    expect(categoryRisk(['Qt', 'Security'])).toMatchObject({ never: true })
+  })
+
+  it('may work in an approved password manager’s own password windows, never in an admin prompt', () => {
+    for (const title of ['Enter master password — KeePassXC', 'KDE Wallet Manager', 'Keychain Access', 'Authenticator', 'Change passphrase'])
+      expect(blockedTitle(title, 'secrets'), title).toBeNull()
+    for (const title of ['Authentication Required', 'sudo password for sam', 'User Account Control', 'Run as administrator'])
+      expect(blockedTitle(title, 'secrets'), title).not.toBeNull()
+    // Anywhere else a password window still stops it, an approved file manager or terminal included.
+    expect(blockedTitle('KDE Wallet Manager', 'files')).toBe('wallet')
+    expect(blockedTitle('Authenticator')).toBe('authenticator')
+    expect(blockedTitle('Enter master password — KeePassXC', 'terminal')).toBe('password')
   })
 })
 

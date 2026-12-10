@@ -50,7 +50,7 @@ export function execWords(exec: string): string[] {
 
 /**
  * The program an Exec line really runs: past `env` and its settings, and for a Flatpak or Snap,
- * the app's own id. A shell given a line to run counts as the shell, which is never allowed.
+ * the app's own id. A shell given a line to run counts as the shell, so the app asks as a risky one.
  */
 export function execProgram(exec: string): string {
   const words = execWords(exec).filter((word) => !/^%[a-zA-Z]$/.test(word))
@@ -108,7 +108,7 @@ const unescapeValue = (value: string) => value.replace(/\\([sntr\\])/g, (_match,
  * says: the value's escapes undone, then split into words with quoting, then each field code
  * expanded. File and address codes (%f, %U …) and the icon (%i) come out, %c is the app's name, %k
  * its desktop file and %% a percent sign. Nothing is ever added from anywhere else, and no shell
- * reads it: a line that wants one names the shell as its program, which is never allowed.
+ * reads it: a line that wants one names the shell as its program, so the app asks as a risky one.
  */
 export function execArgv(exec: string, entry: { name: string; id: string }): string[] {
   const out: string[] = []

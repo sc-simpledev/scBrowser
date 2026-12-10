@@ -1,11 +1,12 @@
-import { ChevronDown, Eraser, RotateCw, Send, SquareTerminal } from 'lucide-react'
+import { ChevronDown, Eraser, ExternalLink, RotateCw, Send, SquareTerminal } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { cx, IconButton } from '@scbrowser/ui'
-import { terminalFileRefs } from '@scbrowser/shared'
+import { terminalFileRefs, terminalOutputSeed, terminalUrl, type TerminalStarted } from '@scbrowser/shared'
 import { api } from '../api'
+import { followTheme, listenForTerra, monoFont, pipeLineEditor, printedLines, themeColours } from '../terminal/xterm'
 
 const MIN_HEIGHT = 140
 const HEIGHT_KEY = 'terra-code:terminal-height'
@@ -20,28 +21,19 @@ const savedHeight = () => {
   }
 }
 
-/** The page's colours, so the terminal suits light and dark like everything else. */
-function themeColours() {
-  const css = getComputedStyle(document.documentElement)
-  const token = (name: string) => css.getPropertyValue(name).trim()
-  return {
-    background: token('--sc-bg'),
-    foreground: token('--sc-text'),
-    cursor: token('--sc-text'),
-    cursorAccent: token('--sc-bg'),
-    selectionBackground: token('--sc-accent-soft') || 'rgba(64, 160, 160, 0.25)'
-  }
-}
-
 /**
  * A shell in the project folder, under the conversation, for watching a dev server or poking around
- * by hand (`!` runs one command; this stays). "Send to Terra Code" puts what it last printed in the box.
+ * by hand (`!` runs one command; this stays). "Send to Terra Code" puts what it last printed in the box,
+ * as `terra` in the shell does with what it's given. It's scTerminal's shell, sudo and all.
  */
 export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () => void; onSend: (text: string) => void; onFileLink?: (path: string, line: number) => void }) {
   const holder = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal | null>(null)
   const fit = useRef<FitAddon | null>(null)
   const session = useRef<string | null>(null)
+  const started = useRef<TerminalStarted | null>(null)
+  const send = useRef(onSend)
+  send.current = onSend
   // Read by the link provider, which is set up once.
   const folderRef = useRef<string | null>(null)
   const fileLink = useRef(onFileLink)
@@ -59,12 +51,13 @@ export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () =>
     void api()
       .invoke('coder:terminal-start', terminal.cols, terminal.rows)
       .then(
-        (started) => {
+        (result) => {
           // Closed (or made again) before the shell came up: nothing would ever stop that one.
-          if (term.current !== terminal) return void api().invoke('coder:terminal-stop', started.id)
-          session.current = started.id
-          folderRef.current = started.folder
-          setInfo({ kind: started.kind, folder: started.folder })
+          if (term.current !== terminal) return void api().invoke('coder:terminal-stop', result.id)
+          session.current = result.id
+          started.current = result
+          folderRef.current = result.folder
+          setInfo({ kind: result.kind, folder: result.folder })
           terminal.focus()
         },
         (error: Error) => setProblem(error.message.replace(/^.*Error: /, ''))
@@ -72,7 +65,7 @@ export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () =>
   }, [])
 
   useEffect(() => {
-    const terminal = new Terminal({ fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--sc-font-mono').trim() || 'monospace', fontSize: 12.5, lineHeight: 1.25, cursorBlink: true, scrollback: 5000, allowProposedApi: false, theme: themeColours() })
+    const terminal = new Terminal({ fontFamily: monoFont(), fontSize: 12.5, lineHeight: 1.25, cursorBlink: true, scrollback: 5000, allowProposedApi: false, theme: themeColours() })
     const fitter = new FitAddon()
     terminal.loadAddon(fitter)
     terminal.open(holder.current!)
@@ -95,28 +88,42 @@ export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () =>
         )
       }
     })
-    const typed = terminal.onData((data) => session.current && void api().invoke('coder:terminal-write', session.current, data))
+    const write = (data: string) => session.current && void api().invoke('coder:terminal-write', session.current, data)
+    // Windows' PowerShell over plain pipes: the page shows what's typed, a line at a time.
+    let pipes: ((data: string) => void) | null = null
+    const typed = terminal.onData((data) => {
+      if (started.current?.kind !== 'pipes') return write(data)
+      pipes ??= pipeLineEditor(terminal, write, false)
+      pipes(data)
+    })
+    // `terra why does this fail?` in the shell puts that in the box.
+    const terra = listenForTerra(
+      terminal,
+      () => started.current?.token ?? '',
+      (ask) => ask.text && send.current(ask.text)
+    )
     const sized = terminal.onResize(({ cols, rows }) => session.current && void api().invoke('coder:terminal-resize', session.current, cols, rows))
     const off = api().onTerminal((event) => {
       if (event.id !== session.current) return
       if (event.type === 'data') terminal.write(event.data)
       else {
         session.current = null
+        pipes = null
         setEnded(event.code)
       }
     })
     // Light and dark follow the page's own switch.
-    const recolour = new MutationObserver(() => (terminal.options.theme = themeColours()))
-    recolour.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] })
+    const unfollow = followTheme(terminal)
     const resize = new ResizeObserver(() => fitter.fit())
     resize.observe(holder.current!)
     start()
     return () => {
       links.dispose()
       typed.dispose()
+      terra.dispose()
       sized.dispose()
       off()
-      recolour.disconnect()
+      unfollow()
       resize.disconnect()
       if (session.current) void api().invoke('coder:terminal-stop', session.current)
       session.current = null
@@ -125,15 +132,7 @@ export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () =>
     }
   }, [start])
 
-  /** The last lines on screen and above, without the blank ones at the end. */
-  const printed = () => {
-    const buffer = term.current?.buffer.active
-    if (!buffer) return ''
-    const lines: string[] = []
-    for (let i = Math.max(0, buffer.length - SENT_LINES); i < buffer.length; i++) lines.push(buffer.getLine(i)?.translateToString(true) ?? '')
-    while (lines.length && !lines.at(-1)!.trim()) lines.pop()
-    return lines.join('\n').trim()
-  }
+  const printed = () => printedLines(term.current, SENT_LINES)
 
   const drag = (event: React.PointerEvent) => {
     const startY = event.clientY
@@ -169,13 +168,16 @@ export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () =>
             type="button"
             onClick={() => {
               const text = printed()
-              if (text) onSend(`Here's what the terminal printed:\n\`\`\`\n${text}\n\`\`\`\n`)
+              if (text) onSend(terminalOutputSeed(text, info?.folder ?? 'the project folder'))
             }}
             className="flex h-6 items-center gap-1.5 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
           >
             <Send aria-hidden size={12} strokeWidth={1.75} />
             Send to Terra Code
           </button>
+          <IconButton size="sm" label="Open a terminal here in scTerminal, in its own tab" onClick={() => void api().invoke('browser:open', terminalUrl(folderRef.current))}>
+            <ExternalLink size={13} strokeWidth={1.75} />
+          </IconButton>
           <IconButton size="sm" label="Clear the terminal" onClick={() => term.current?.clear()}>
             <Eraser size={13} strokeWidth={1.75} />
           </IconButton>

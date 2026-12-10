@@ -171,6 +171,8 @@ interface Session {
   opaque: Map<string, string>
   /** Set once a snapshot fails, so a folder too big to scan doesn't slow down every command. */
   noSnapshots: boolean
+  /** Its chat was deleted: a run still winding down mustn't save it again, or copy its files. */
+  forgotten?: boolean
   /** Where each turn started, by the id the page gave it, for rewinding. */
   marks: Map<string, CoderMark>
   model: ModelRef | null
@@ -459,6 +461,9 @@ export class Coder {
 
   /** Forgets a session everywhere, for when its chat is deleted. */
   async forget(sessionId: string): Promise<void> {
+    // A run stopped here still saves once as it ends, which would bring the deleted chat back on disk.
+    const live = this.sessions.get(sessionId)
+    if (live) live.forgotten = true
     this.reset(sessionId)
     await Promise.all([this.deps.checkpoints?.remove(sessionId), this.deps.snapshots?.remove(sessionId)])
   }
@@ -476,7 +481,7 @@ export class Coder {
   }
 
   private async persist(sessionId: string, session: Session): Promise<void> {
-    if (!this.deps.checkpoints || this.deps.keepOnDisk?.() === false) return
+    if (!this.deps.checkpoints || this.deps.keepOnDisk?.() === false || session.forgotten) return
     await this.deps.checkpoints
       .save(sessionId, {
         version: 1,
@@ -1354,7 +1359,7 @@ export class Coder {
   /** Records everything a command changed, so it can be reviewed and undone. Returns a note for the model. */
   private async trackCommand(sessionId: string, session: Session, before: string | null, emit: Emit): Promise<string> {
     const { snapshots } = this.deps
-    if (!snapshots || before === null) return ''
+    if (!snapshots || before === null || session.forgotten) return ''
     const after = await snapshots.take(sessionId, session.folder)
     if (after === null) {
       session.noSnapshots = true

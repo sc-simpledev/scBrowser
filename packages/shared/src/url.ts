@@ -75,6 +75,21 @@ export function resolveOmniboxInput(raw: string, engine: SearchEngine = DEFAULT_
   return engine.template.replace('%s', encodeURIComponent(input))
 }
 
+/**
+ * Whether typed text may go to the search engine for completions while it's typed: a search, or a
+ * bare site name. As in Chrome and Firefox, an address's path, query, port or sign-in can hold
+ * something private (a reset link's token, a page on the local network), and files, scripts and
+ * local addresses are this computer's own, so those stay here.
+ */
+export function mayAskForSuggestions(raw: string): boolean {
+  const input = raw.trim()
+  if (!input || isJavascriptUrl(input) || isTypedAppUrl(input)) return false
+  if (input.includes(' ')) return true
+  if (SCHEME.test(input) && ALLOWED_SCHEMES.has(input.slice(0, input.indexOf(':') + 1).toLowerCase())) return false
+  if (LOCALHOST.test(input) || IPV4.test(input)) return false
+  return !HOST_LIKE.test(input) || /^[^/?#@:]+$/.test(input)
+}
+
 /** Chromium normalises standard-scheme URLs, so `sc://newtab` comes back as `sc://newtab/`. */
 export function isNewTabUrl(url: string): boolean {
   return url === NEW_TAB_URL || url === `${NEW_TAB_URL}/`

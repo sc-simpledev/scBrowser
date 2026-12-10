@@ -24,6 +24,7 @@ import { PhotoStrip, readPhoto, SentPhotos } from '../../shared/ChatPhotos'
 import { DocumentStrip, SentDocuments } from '../../shared/ChatDocuments'
 import { ReasoningBlock } from '../code/CodeParts'
 import { SentText } from '../../shared/SentText'
+import { useEscapeStops } from '../../shared/useEscapeStops'
 import { ChatSidebar, type AssistantSection } from './ChatSidebar'
 import { ProjectsView } from './ProjectsView'
 import { ArtifactsView } from './ArtifactsView'
@@ -141,6 +142,10 @@ export function AssistantPage() {
     void api().invoke('ai:agent-answer', approval.id, allow)
     setApproval(null)
   }
+  // Esc anywhere on the page stops the reply, not only in the box.
+  useEscapeStops(!!streamId, () => {
+    if (streamRef.current) void api().invoke('ai:cancel', streamRef.current)
+  })
   const [chats, setChats] = useState<ChatSummary[]>([])
   /** A temporary chat keeps nothing: it isn't saved, and memory is off for it. Only a new chat can be one. */
   const [temporary, setTemporaryState] = useState(() => {

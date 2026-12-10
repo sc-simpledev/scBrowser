@@ -288,8 +288,11 @@ export class PasswordVault {
     }
     const salt = randomBytes(SALT_BYTES)
     const key = await deriveKey(next, salt)
+    // Forgotten and reset while the keys were worked out: there's nothing left to reseal.
+    if (!this.stored()) return false
     this.useKey(key, salt)
-    this.contents = contents
+    // An open vault holds what was saved while the keys were worked out; what was read first doesn't.
+    this.contents ??= contents
     this.save()
     this.touch()
     return true
