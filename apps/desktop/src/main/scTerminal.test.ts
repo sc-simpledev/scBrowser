@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -19,9 +19,12 @@ const terraHere = () => scriptFile(TERRA_COMMAND.replace(' 2>/dev/null >/dev/tty
 const bash = (script: string, args: string[] = [], env: Record<string, string> = {}, input = '', cwd?: string) =>
   spawnSync('bash', ['-c', script, 'test', ...args], { env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...env }, input, encoding: 'utf8', cwd })
 
+/** A new temp folder by its real path: on a Mac /var and /tmp lead into /private, and a shell started there says so. */
+const tempFolder = (prefix: string) => realpathSync(mkdtempSync(join(tmpdir(), prefix)))
+
 /** The wrapper with a stand-in for the computer's sudo, which says how it was called (and answers the helper's level). */
 function wrapper(level: string) {
-  const folder = mkdtempSync(join(tmpdir(), 'sc-sudo-'))
+  const folder = tempFolder('sc-sudo-')
   const fake = join(folder, 'real-sudo')
   writeFileSync(fake, `#!/bin/bash\nif [ "$2" = ${HELPER_PATH} ] && [ "$3" = terminal-level ]; then echo ${level}; exit 0; fi\necho "REAL $*"\n`)
   chmodSync(fake, 0o755)
@@ -96,7 +99,7 @@ describe.skipIf(process.platform === 'win32')('scTerminal’s sudo', () => {
 
 describe.skipIf(process.platform === 'win32')('terra', () => {
   it('signs what it asks with the terminal’s token, which the page checks', () => {
-    const folder = mkdtempSync(join(tmpdir(), 'sc-terra-'))
+    const folder = tempFolder('sc-terra-')
     const out = spawnSync('bash', [terraHere()], { env: { PATH: process.env.PATH ?? '', SCTERRA_TERMINAL_TOKEN: 'secret' }, encoding: 'utf8', cwd: folder, stdio: ['ignore', 'pipe', 'pipe'] })
     const sent = new RegExp(`\\x1b\\]${TERMINAL_ASK_OSC};([A-Za-z0-9+/=]+)\\x07`).exec(out.stdout)?.[1]
     expect(sent).toBeTruthy()
@@ -109,7 +112,7 @@ describe.skipIf(process.platform === 'win32')('terra', () => {
   })
 
   it('takes a question, and what was piped in, as text', () => {
-    const folder = mkdtempSync(join(tmpdir(), 'sc-terra-'))
+    const folder = tempFolder('sc-terra-')
     const write = terraHere()
     const out = spawnSync('bash', ['-c', `printf 'Error: boom\\n' | bash ${write} why did it fail?`], { env: { PATH: process.env.PATH ?? '', SCTERRA_TERMINAL_TOKEN: 't' }, encoding: 'utf8', cwd: folder })
     const sent = /\x1b\]7337;([^\x07]+)\x07/.exec(out.stdout)?.[1]
@@ -130,7 +133,8 @@ describe.skipIf(process.platform !== 'linux')('the folder a shell is in', () => 
   })
 })
 
-describe.skipIf(process.platform === 'win32')('the admin helper, version 2', () => {
+// The helper is only ever installed on Linux (Remember admin rights), and uses getent and setsid, which a Mac lacks.
+describe.skipIf(process.platform !== 'linux')('the admin helper, version 2', () => {
   const caller = { SUDO_UID: '1000', SUDO_GID: '1000' }
   const helperIn = (dir: string) => HELPER_SCRIPT.replace(`dir=${HELPER_DIR}`, `dir=${dir}`)
 
