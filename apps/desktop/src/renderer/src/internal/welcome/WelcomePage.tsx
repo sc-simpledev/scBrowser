@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Check, Columns2, PanelTop, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ACCENTS, DEFAULT_NEW_TAB, type AccentId, type ImportResult, type ImportSource, type NewTabWidgetId, type Settings } from '@scbrowser/shared'
+import { ACCENTS, DEFAULT_BROWSER_BOOST, DEFAULT_NEW_TAB, timesLabel, type AccentId, type ImportResult, type ImportSource, type NewTabWidgetId, type Settings } from '@scbrowser/shared'
 import { api } from '../api'
 import { createGlobe, type Globe, type Shot } from './globe'
 import { startPad } from './sound'
@@ -406,7 +406,7 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
               className="sc-welcome-text"
               onClick={() => void api().invoke('browser:set-default').then(() => api().invoke('browser:is-default')).then(setIsDefault)}
             >
-              Make scTerra my default browser
+              Make scTerra my default browser, for {timesLabel(DEFAULT_BROWSER_BOOST)} scTerra AI
             </button>
           )}
         </>

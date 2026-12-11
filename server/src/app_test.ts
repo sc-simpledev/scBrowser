@@ -65,6 +65,33 @@ Deno.test('limits requests and tokens per day', async () => {
   assertEquals((await tokens.handle(chat(), '1.1.1.1')).status, 429)
 })
 
+Deno.test('scTerra as the default browser gets 5 times the daily limits, and the Discord 10 times (1.1.6)', async () => {
+  const run = async (boost: string | null, times: number) => {
+    const { handle } = setup({ REQUESTS_PER_DAY: '1', REQUESTS_PER_MINUTE: '100' })
+    const headers: Record<string, string> = boost === null ? {} : { 'x-scterra-boost': boost }
+    for (let index = 0; index < times; index++) assertEquals((await handle(chat(undefined, headers), '1.1.1.1')).status, 200)
+    assertEquals((await handle(chat(undefined, headers), '1.1.1.1')).status, 429)
+  }
+  await run(null, 1)
+  await run('default', 5)
+  await run('default, discord', 10)
+  // The Discord alone, or anything else, earns nothing.
+  await run('discord', 1)
+  await run('everything', 1)
+})
+
+Deno.test('the boost never lifts the global budget', async () => {
+  const { handle } = setup({ GLOBAL_TOKENS_PER_DAY: '15' })
+  await (await handle(chat(undefined, { 'x-scterra-boost': 'default, discord' }), '1.1.1.1')).text()
+  await new Promise((r) => setTimeout(r, 0))
+  assertEquals((await handle(chat(undefined, { 'x-scterra-boost': 'default, discord' }), '1.1.1.1')).status, 503)
+})
+
+Deno.test('the default limits are three times 1.1.5’s, and the global budget six times', () => {
+  const config = loadConfig(() => undefined)
+  assertEquals([config.requestsPerMinute, config.requestsPerDay, config.tokensPerDay, config.globalTokensPerDay], [30, 3600, 7_200_000, 30_000_000])
+})
+
 Deno.test('a global budget stops everyone, returning 503', async () => {
   const { handle } = setup({ GLOBAL_TOKENS_PER_DAY: '15' })
   await (await handle(chat(), '1.1.1.1')).text()

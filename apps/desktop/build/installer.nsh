@@ -758,3 +758,24 @@ Var scHov4
     !define MUI_PAGE_CUSTOMFUNCTION_PRE un.scSkip
   !macroend
 !endif
+
+; scTerra lists itself as a browser in Windows' Default apps, under the person's own key (1.1.6,
+; aiBonus.ts). Removing scTerra takes that away too, but an update keeps it, or Windows would
+; forget that scTerra was the default.
+!macro customUnInstall
+  ${ifNot} ${isUpdated}
+    DeleteRegValue HKCU "Software\RegisteredApplications" "scTerra"
+    DeleteRegKey HKCU "Software\Clients\StartMenuInternet\scTerra"
+    DeleteRegKey HKCU "Software\Classes\scTerraURL"
+    DeleteRegKey HKCU "Software\Classes\scTerraHTML"
+    ; Remember admin rights (1.1.6, windowsAdmin.ts): only the helper's own task may take itself away,
+    ; so it's asked to, the way scTerra asks it. The request is {"verb":"remove","run":"0...0"} in base64.
+    Push $0
+    ReadRegStr $0 HKCU "Software\scTerra\AdminHelper" "Task"
+    ${if} $0 != ""
+      WriteRegStr HKCU "Software\scTerra\AdminHelper" "Request" "eyJ2ZXJiIjoicmVtb3ZlIiwicnVuIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAifQ=="
+      ExecWait '"$SYSDIR\schtasks.exe" /run /tn "$0"'
+    ${endIf}
+    Pop $0
+  ${endIf}
+!macroend

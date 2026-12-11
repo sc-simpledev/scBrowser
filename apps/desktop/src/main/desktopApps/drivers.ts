@@ -1,7 +1,8 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { readFile, readlink } from 'node:fs/promises'
 import { basename } from 'node:path'
-import { captureWindow, windowPids, type WindowBitmap } from './x11Client'
+import { captureWindow, windowNumber, windowPids, type WindowBitmap } from './x11Client'
+import { comboKeysyms, XlibDesk, type X11Desk } from './x11Desktop'
 
 export type { WindowBitmap } from './x11Client'
 
@@ -55,23 +56,12 @@ const run = (file: string, args: string[], signal?: AbortSignal, timeout = 8000,
 
 const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// ———————————————————————————— Linux, X11, through xdotool ————————————————————————————
-
-const X_KEYS: Record<string, string> = {
-  enter: 'Return', tab: 'Tab', escape: 'Escape', backspace: 'BackSpace', delete: 'Delete', space: 'space', up: 'Up', down: 'Down', left: 'Left', right: 'Right',
-  home: 'Home', end: 'End', pageup: 'Prior', pagedown: 'Next', plus: 'plus', minus: 'minus'
-}
-
-/** A combination as xdotool names it: ctrl+shift+z, ctrl+Return. */
-export const xdotoolKey = (combo: string) =>
-  combo
-    .split('+')
-    .map((part) => X_KEYS[part] ?? part)
-    .join('+')
+// ———————————————————————————— Linux, X11, through scTerra's own X client ————————————————————————————
 
 const numberId = (id: string) => {
-  if (!/^\d{1,12}$/.test(id)) throw new Error('Not a window id.')
-  return id
+  const number = windowNumber(id)
+  if (number === null) throw new Error('Not a window id.')
+  return number
 }
 
 /** How the X11 driver runs. */
@@ -83,15 +73,19 @@ export interface X11Options {
    * forward through the window manager.
    */
   xwayland?: boolean
-  /** Where scTerra's own X client reads DISPLAY and XAUTHORITY (xdotool and xprop take scTerra's). */
+  /** Where scTerra's own X client reads DISPLAY and XAUTHORITY. */
   env?: NodeJS.ProcessEnv
+  /** The display itself; a stand-in for tests. */
+  desk?: X11Desk
 }
 
+/** Before 1.1.6 this went through xdotool and xprop, which people had to install; now nothing is needed. */
 export class X11Driver implements AppDriver {
-  constructor(
-    private readonly xdotool = 'xdotool',
-    private readonly options: X11Options = {}
-  ) {}
+  private readonly desk: X11Desk
+
+  constructor(private readonly options: X11Options = {}) {
+    this.desk = options.desk ?? new XlibDesk(options.env ?? process.env)
+  }
 
   private get env(): NodeJS.ProcessEnv {
     return this.options.env ?? process.env
@@ -110,74 +104,61 @@ export class X11Driver implements AppDriver {
    * by _NET_WM_PID, as servers without it need.
    */
   private serverPids(ids: string[]): Promise<Map<string, number> | null> {
-    return windowPids(ids, this.env).catch(() => null)
+    return this.options.desk ? Promise.resolve(null) : windowPids(ids, this.env).catch(() => null)
   }
 
   /** A window, with its process from the server's answer (0 there means none), or else from _NET_WM_PID. */
-  private async describe(id: string, signal?: AbortSignal, pids?: Map<string, number> | null): Promise<AppWindow | null> {
-    try {
-      const known = pids?.get(id)
-      const [title, pidText, geometry, wmClassLine] = await Promise.all([
-        run(this.xdotool, ['getwindowname', id], signal),
-        known !== undefined ? String(known) : run(this.xdotool, ['getwindowpid', id], signal).catch(() => '0'),
-        run(this.xdotool, ['getwindowgeometry', '--shell', id], signal),
-        run('xprop', ['-id', id, 'WM_CLASS'], signal).catch(() => '')
-      ])
-      const field = (name: string) => Number(new RegExp(`^${name}=(-?\\d+)`, 'm').exec(geometry)?.[1] ?? NaN)
-      const pid = Number(pidText.trim()) || 0
-      const wmClass = [...wmClassLine.matchAll(/"([^"]*)"/g)].map((match) => match[1]).join(' ')
-      const window: AppWindow = { id, title: title.trim(), pid, x: field('X'), y: field('Y'), width: field('WIDTH'), height: field('HEIGHT'), process: await this.processNames(pid), ...(wmClass ? { wmClass } : {}) }
-      return [window.x, window.y, window.width, window.height].every(Number.isFinite) && window.width > 1 && window.height > 1 ? window : null
-    } catch {
-      return null
-    }
+  private async describe(id: string, pids?: Map<string, number> | null): Promise<AppWindow | null> {
+    const found = await this.desk.describe(numberId(id)).catch(() => null)
+    if (!found) return null
+    const known = pids?.get(id)
+    const pid = known !== undefined ? known : found.claimedPid
+    const window: AppWindow = { id, title: found.title.trim(), pid, x: found.x, y: found.y, width: found.width, height: found.height, process: await this.processNames(pid), ...(found.wmClass ? { wmClass: found.wmClass } : {}) }
+    return [window.x, window.y, window.width, window.height].every(Number.isFinite) && window.width > 1 && window.height > 1 ? window : null
   }
 
   async windows(signal?: AbortSignal): Promise<AppWindow[]> {
-    const ids = (await run(this.xdotool, ['search', '--onlyvisible', '--name', '.'], signal).catch(() => '')).split(/\s+/).filter((id) => /^\d+$/.test(id)).slice(0, 200)
+    const ids = (await this.desk.windowIds(signal).catch(() => [])).map(String)
     const pids = await this.serverPids(ids)
-    const described = await Promise.all(ids.map((id) => this.describe(id, signal, pids)))
+    const described = await Promise.all(ids.map((id) => this.describe(id, pids)))
     // Helper windows with no title, such as a toolkit's hidden ones, aren't anything to work in.
     return described.filter((window): window is AppWindow => !!window && !!window.title && !/^VCL ImplGetDefaultWindow$/.test(window.title))
   }
 
-  async active(signal?: AbortSignal): Promise<AppWindow | null> {
+  async active(): Promise<AppWindow | null> {
     // A window manager says which window is active; with none (a bare X server), the keyboard focus
     // does. XWayland always has one, the compositor, and none active means a Wayland window is in front.
-    const activeWindow = run(this.xdotool, ['getactivewindow'], signal)
-    const id = (await (this.options.xwayland ? activeWindow : activeWindow.catch(() => run(this.xdotool, ['getwindowfocus', '-f'], signal))).catch(() => '')).trim()
-    return /^\d+$/.test(id) && id !== '0' ? this.describe(id, signal, await this.serverPids([id])) : null
+    const activeWindow = this.desk.activeWindow()
+    const id = await (this.options.xwayland ? activeWindow : activeWindow.catch(() => this.desk.inputFocus())).catch(() => 0)
+    return id > 0 ? this.describe(String(id), await this.serverPids([String(id)])) : null
   }
 
-  async focus(window: AppWindow, signal?: AbortSignal): Promise<void> {
+  async focus(window: AppWindow): Promise<void> {
     const id = numberId(window.id)
-    const activate = run(this.xdotool, ['windowactivate', '--sync', id], signal, 4000)
+    const activate = this.desk.activate(id, 4000)
     // On XWayland only the window manager can bring a window in front of Wayland ones; taking X's
     // keyboard focus behind its back would leave the window where it was.
-    await (this.options.xwayland
-      ? activate
-      : activate.catch(async () => {
-          await run(this.xdotool, ['windowraise', id], signal).catch(() => undefined)
-          await run(this.xdotool, ['windowfocus', '--sync', id], signal, 4000)
-        }))
+    await (this.options.xwayland ? activate : activate.catch(() => this.desk.raiseAndFocus(id, 4000)))
     await settle(120)
   }
 
   async click(x: number, y: number, button: 'left' | 'right', double: boolean, signal?: AbortSignal): Promise<void> {
-    await run(this.xdotool, ['mousemove', '--sync', String(Math.round(x)), String(Math.round(y)), 'click', ...(double ? ['--repeat', '2', '--delay', '80'] : []), button === 'right' ? '3' : '1'], signal)
+    await this.desk.click(x, y, button === 'right' ? 3 : 1, double ? 2 : 1, 80, signal)
   }
 
   async type(text: string, signal?: AbortSignal): Promise<void> {
-    // After "--", nothing in the text can be read as an option.
-    await run(this.xdotool, ['type', '--clearmodifiers', '--delay', '12', '--', text], signal, 30_000)
+    await this.desk.type(text, 12, signal)
   }
 
   async key(combo: string, signal?: AbortSignal): Promise<void> {
-    await run(this.xdotool, ['key', '--clearmodifiers', '--', xdotoolKey(combo)], signal)
+    const keysyms = comboKeysyms(combo)
+    if (!keysyms) throw new Error(`There's no key called ${combo}.`)
+    await this.desk.key(keysyms, signal)
   }
 
   async scroll(x: number, y: number, direction: 'up' | 'down', amount: number, signal?: AbortSignal): Promise<void> {
-    await run(this.xdotool, ['mousemove', '--sync', String(Math.round(x)), String(Math.round(y)), 'click', '--repeat', String(amount), '--delay', '40', direction === 'up' ? '4' : '5'], signal)
+    // The wheel is buttons 4 (up) and 5 (down) on X.
+    await this.desk.click(x, y, direction === 'up' ? 4 : 5, amount, 40, signal)
   }
 
   sourceId(window: AppWindow): string {
@@ -188,9 +169,13 @@ export class X11Driver implements AppDriver {
     return captureWindow(window.id, this.env, signal)
   }
 
-  async screenSize(signal?: AbortSignal): Promise<{ width: number; height: number } | null> {
-    const [width, height] = (await run(this.xdotool, ['getdisplaygeometry'], signal).catch(() => '')).trim().split(/\s+/).map(Number)
-    return width && height ? { width, height } : null
+  screenSize(): Promise<{ width: number; height: number } | null> {
+    return this.desk.screenSize()
+  }
+
+  /** Null when the display can take keys and clicks from scTerra; otherwise why not. */
+  ready(): Promise<string | null> {
+    return this.desk.ready()
   }
 
   dispose(): void {}

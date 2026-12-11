@@ -43,8 +43,13 @@ export interface ReleaseNotes {
 export const WHATS_NEW: ReleaseNotes[] = [
   {
     version: '1.1.6',
-    date: '2026-12-10',
+    date: '2026-12-11',
     items: [
+      'scTerra AI’s daily limits are three times what they were. Make scTerra your default browser for five times that, and join the scSpace Discord from scTerra for ten times (the invitation works until 1 January 2027). Settings › AI › More scTerra AI. On Windows, scTerra is now listed in Default apps.',
+      'VPN: if the server you’re on stops answering, scTerra moves to the quickest server in the same group within about 5 seconds. It’s on for everyone who hadn’t turned it off; the switch is on the VPN page and in Settings › Privacy and security.',
+      'Remember admin rights now works on Windows too: after one Windows prompt, the whole-computer VPN starts without asking again. Settings › About.',
+      'On Linux, the assistant no longer needs xdotool to use apps: scTerra does it itself, so there’s nothing to install. Where gio isn’t there, apps open from their own menu entry.',
+      'Fixed: on a small or scaled Windows screen, scTerra could open bigger than the screen, with buttons out of reach. It now fits the screen it’s on, and opens maximised when it wouldn’t fit. A risky app’s warning showed in code type.',
       'scTerra AI can now use tools, as models from your own key do: web search, reading pages and tabs, reports, questions back to you, folders you hand over, desktop apps and Terra Code’s own tools, in the app and in cloud runs.',
       'scTerra AI can see photos you add and pictures of apps it works in, once its server says it can. If it can’t right now, the photos button says so.',
       'scTerra asks scTerra AI’s server what it can do at most once an hour, so a change there reaches you without an update. A server that doesn’t say gets no tools, as before.',

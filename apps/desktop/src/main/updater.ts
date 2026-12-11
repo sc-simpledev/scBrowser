@@ -77,6 +77,8 @@ export class UpdateService {
   private debFile: string | null = null
   /** Remember admin rights is on, so a .deb goes in with no password, and by itself on quitting. */
   private adminSaved = false
+  /** This start is the first since scTerra was updated from an older version. */
+  updatedNow = false
 
   constructor(
     private readonly settings: SettingsStore,
@@ -92,7 +94,8 @@ export class UpdateService {
     const now = app.getVersion()
     // Versions up to 0.5.1 didn't record themselves, so a profile with a saved session but no version came from one.
     const last = this.kv.get(LAST_VERSION_KEY) ?? (this.kv.get('session') !== undefined ? 'older' : undefined)
-    if (typeof last === 'string' && last !== now && WHATS_NEW.some((notes) => notes.version === now)) this.kv.set(WHATS_NEW_KEY, now)
+    this.updatedNow = typeof last === 'string' && last !== now
+    if (this.updatedNow && WHATS_NEW.some((notes) => notes.version === now)) this.kv.set(WHATS_NEW_KEY, now)
     this.kv.set(LAST_VERSION_KEY, now)
     return this.kv.get(WHATS_NEW_KEY) === now ? now : null
   }

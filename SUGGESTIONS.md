@@ -112,3 +112,11 @@ Built in 1.1.5: scTerminal with sudo through the admin helper, `terra`, risky ap
 275. **sudo remembered for a few minutes at the password level.** As sudo's own timestamp: one right password lets the same terminal run sudo again for 5 minutes (a root-held stamp per terminal in the helper). *Cost: medium; it weakens the password level for those minutes to the ask level, and the helper grows a state file.*
 276. **Choose the shell.** Settings › About › scTerminal picks bash, zsh, fish or PowerShell (cmd on Windows), instead of `$SHELL` (`prepareTerminal`). *Cost: small; with 271 left undone, sudo would only follow the level in bash.*
 277. **Always allow an app.** The warning for a risky app gets "Always for this app", kept per device, so a file manager the person trusts opens with no question (`control.ts`, a list in settings). *Cost: small; a yes given once stays for every later reply, including one that went wrong.*
+
+## After 1.1.6's last round (11 December 2026)
+
+Built in 1.1.6: scTerra AI's higher limits and the default-browser and Discord bonus, VPN failover, Remember admin rights on Windows, the window kept on its screen, and apps on Linux with nothing to install. Still open:
+
+278. **Back to the chosen server when it returns.** After a failover, keep checking the server the person picked and move back once it has answered for a minute (`vpn.ts` `failOver`, a second health loop). *Cost: one more connection a second while away from it, and a second switch the person didn't ask for; a server that comes and goes would move them back and forth.*
+279. **Windows updates through the admin helper.** As on Linux, Remember admin rights would install a downloaded update with no prompt, checked against the sha512 in the release feed's `latest.yml` (a third verb in `windowsAdmin.ts`'s helper). *Cost: medium; the SYSTEM task would then run an installer, so the hash check is all that stands between a planted file and SYSTEM until code signing (on hold) adds a signature check.*
+280. **Apps on Wayland without XWayland.** Drive Wayland windows through the RemoteDesktop portal and libei, so apps that open as Wayland windows can be used too (`desktopApps/`, a new driver). *Cost: large; the desktop asks the person to allow it through a portal dialog each session, and window lists and pictures per window aren't offered by every compositor.*

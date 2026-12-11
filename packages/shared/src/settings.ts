@@ -468,7 +468,7 @@ export const DEFAULT_SETTINGS: Settings = {
   vpnScope: 'browser',
   vpnMethod: 'proxy',
   vpnAutoConnect: false,
-  vpnFailover: false,
+  vpnFailover: true,
   secureDns: 'default',
   aiMemory: true,
   replyStyle: 'normal',

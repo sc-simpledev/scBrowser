@@ -1,3 +1,4 @@
+import { AiBonus } from './aiBonus'
 import { join } from 'node:path'
 import { keepSessionCookies } from './sessionCookies'
 import { watchCertificates } from './certificates'
@@ -57,6 +58,7 @@ import { SyncService, type KeyVault } from './sync'
 import { systemProxyFor } from './systemProxy'
 import { pagesUnloaded, type TabManager } from './tabs/TabManager'
 import { tunnelFor } from './tun'
+import { windowsTunnel } from './windowsAdmin'
 import { UpdateService, UPDATER_PARTITION } from './updater'
 import { attachGoogleSignIn } from './googleSignIn'
 import { DEFAULT_PROBE, VpnService, xrayPath, type ProbeTarget } from './vpn'
@@ -208,6 +210,8 @@ export class BrowserCore {
   /** Counts of what was blocked, for the new tab. Private windows count nothing. */
   readonly privacyStats: PrivacyStats | null
   readonly onboarding: Onboarding
+  /** More scTerra AI as the default browser, and with the scSpace Discord (1.1.6). */
+  readonly aiBonus: AiBonus
 
   constructor(
     readonly services: Services,
@@ -356,7 +360,8 @@ export class BrowserCore {
         return response.ok ? readTunToggle(await response.text()) : null
       },
       systemProxy: systemProxyFor(),
-      tun: tunnelFor(),
+      // On Windows, through the admin helper once Remember admin rights is on, without Windows' prompt.
+      tun: ((tunnel) => (tunnel && process.platform === 'win32' ? windowsTunnel(tunnel) : tunnel))(tunnelFor()),
       applyProxy: async (rules) => {
         this.proxyRules = rules
         // The assistant and the updater have their own sessions, and their requests should take the same route as tabs.
@@ -390,7 +395,13 @@ export class BrowserCore {
     let extensionDisplay = settings.get().extensionDisplay
     let bypassInUse = JSON.stringify([settings.get().vpnBypass, settings.get().vpnDirectContainers])
     let vpnInstalled = settings.get().vpnInstalled
+    let vpnFailover = settings.get().vpnFailover
     this.unsubscribe.push(
+      settings.subscribe((next) => {
+        if (next.vpnFailover === vpnFailover) return
+        vpnFailover = next.vpnFailover
+        this.vpn.failoverChanged()
+      }),
       // "Remove VPN" from anywhere (Settings, sc://vpn, the palette) stops Xray and the tunnel at once.
       settings.subscribe((next) => {
         if (next.vpnInstalled === vpnInstalled) return
@@ -533,10 +544,14 @@ export class BrowserCore {
         })
     onQuitting(() => this.watcher?.destroy())
     this.onboarding = new Onboarding(kv)
+    this.aiBonus = new AiBonus(kv)
+    aiStore.hostedHeaders = () => this.aiBonus.headers()
+    void this.aiBonus.registerOnWindows().then(() => this.aiBonus.refresh())
     this.briefs = isPrivate
       ? null
       : new BriefService({
           kv,
+          hostedMultiplier: () => this.aiBonus.state().multiplier,
           hosted: () => backgroundAi.chatIsHosted(),
           write: (system, user, maxTokens) => backgroundAi.write(system, user, maxTokens),
           search: (query, options) => webContext(query, (url) => URL.canParse(url) && aiStore.disabledHosts().includes(new URL(url).host), options),

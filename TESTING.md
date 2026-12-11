@@ -28,6 +28,20 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 
 ## Any machine, new in this round
 
+**Windows laptop (1.1.6)**
+- [ ] On the laptop where scTerra looked too big: the window fits the screen, every button in the toolbar, Settings and the assistant is reachable, and a saved size bigger than the screen comes back inside it
+- [ ] Settings › About › Remember admin rights: one Windows prompt, then Settings says it's on; `%ProgramFiles%\scTerra Helper` holds xray.exe, wintun.dll and helper.ps1, and Task Scheduler shows `\scTerra\Admin-…`
+- [ ] With it on, the whole-computer VPN (TUN) starts with no prompt, another app's traffic goes through, and turning the VPN off removes the adapter
+- [ ] Quit scTerra while TUN is on: the core and the adapter are gone within a few seconds
+- [ ] Turning it off removes the folder and the task (no prompt if the helper answers); uninstalling scTerra with it on removes them too
+- [ ] Settings › AI › More scTerra AI › Make default opens Windows' Default apps at scTerra; after picking scTerra under Web browser and coming back, the card says Default browser and 5×
+
+**More scTerra AI, VPN failover and apps (1.1.6)** (deploy the Worker first)
+- [ ] Linux: Make default makes links from other apps open in scTerra, and the card says 5×; Join on Discord opens the invitation and the card says 10×
+- [ ] The first start after updating to 1.1.6 opens sc://ai at More scTerra AI once, and not at the next start
+- [ ] VPN: connect to a server, then make it stop (turn off its network or block it): within about 5 seconds scTerra is on another server in the same group, and the VPN page says which
+- [ ] Linux: remove xdotool (`sudo apt remove xdotool`), then ask the assistant to open LibreOffice Writer and type a line: it works with nothing installed
+
 **scTerminal (1.1.5)** (Linux, with Remember admin rights on)
 - [ ] Ctrl Shift ` opens it in your home folder; `cd` changes the folder in its header; Ctrl R, Ctrl W and Ctrl C reach the shell
 - [ ] Settings › About › scTerminal: picking "Don’t ask" shows the polkit prompt once, then `sudo whoami` says root with no password, in the folder you're in

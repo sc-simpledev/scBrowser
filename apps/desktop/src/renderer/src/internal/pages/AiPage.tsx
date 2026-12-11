@@ -1,7 +1,7 @@
-import { LayoutGrid, Plus, TriangleAlert, X } from 'lucide-react'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Check, Globe, LayoutGrid, MessagesSquare, Plus, TriangleAlert, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, IconButton, Input, Notice, Select, Switch } from '@scbrowser/ui'
-import { HOSTED_PROVIDER_ID, MAX_MEMORY_CHARS, SKILL_GALLERY, type MemoryNote, isInsecureEndpoint, PROVIDER_PRESETS, type AiState, type ProviderProtocol, type Skill } from '@scbrowser/shared'
+import { DEFAULT_BROWSER_BOOST, DISCORD_BOOST, DISCORD_INVITE_ENDS, timesLabel, type AiBonusState, HOSTED_PROVIDER_ID, MAX_MEMORY_CHARS, SKILL_GALLERY, type MemoryNote, isInsecureEndpoint, PROVIDER_PRESETS, type AiState, type ProviderProtocol, type Skill } from '@scbrowser/shared'
 import { api } from '../api'
 import { Card } from '../Card'
 
@@ -318,6 +318,115 @@ function HostedCard({ onChange }: { onChange: () => void }) {
   )
 }
 
+const inviteEnds = new Date(DISCORD_INVITE_ENDS.year, DISCORD_INVITE_ENDS.month - 1, DISCORD_INVITE_ENDS.day).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+const onWindows = navigator.userAgent.includes('Windows')
+
+/** One way to earn more, with its button or a tick once it's done. */
+function BonusRow({ icon, title, hint, done, doneLabel, action }: { icon: ReactNode; title: string; hint: ReactNode; done: boolean; doneLabel: string; action: ReactNode }) {
+  return (
+    <li className="flex items-center gap-3 px-5 py-3.5">
+      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-hover text-text-muted">
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="font-medium">{title}</div>
+        <div className="text-xs text-text-muted">{hint}</div>
+      </div>
+      {done ? (
+        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-link">
+          <Check aria-hidden size={13} strokeWidth={2} />
+          {doneLabel}
+        </span>
+      ) : (
+        action
+      )}
+    </li>
+  )
+}
+
+/**
+ * More scTerra AI for making scTerra the default browser, and twice that with the scSpace Discord
+ * (1.1.6). The first start after an update opens this page at it. Checked again whenever the page
+ * comes back into view, as the default is changed in the system's own settings.
+ */
+function BonusCard() {
+  const [bonus, setBonus] = useState<AiBonusState | null>(null)
+  const [asked, setAsked] = useState(false)
+  const scrolled = useRef(false)
+  useEffect(() => {
+    const load = () => void api().invoke('bonus:state').then(setBonus)
+    load()
+    const again = () => document.visibilityState === 'visible' && load()
+    window.addEventListener('focus', load)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      window.removeEventListener('focus', load)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [])
+  useEffect(() => {
+    if (!bonus || scrolled.current || location.hash !== '#bonus') return
+    scrolled.current = true
+    document.getElementById('bonus')?.scrollIntoView({ block: 'start' })
+  }, [bonus])
+  if (!bonus) return null
+  const most = DEFAULT_BROWSER_BOOST * DISCORD_BOOST
+  const showDiscord = bonus.discord || bonus.discordOpen
+  return (
+    <Card
+      id="bonus"
+      title="More scTerra AI"
+      description={`Make scTerra your default browser for ${timesLabel(DEFAULT_BROWSER_BOOST)} scTerra AI’s daily limits${showDiscord ? `, then join the scSpace Discord for ${timesLabel(most)}` : ''}. Your own API keys have no limits of ours.`}
+      flush
+    >
+      <ul aria-label="Ways to get more scTerra AI" className="flex flex-col divide-y divide-border">
+        <BonusRow
+          icon={<Globe size={15} strokeWidth={1.75} />}
+          title="Make scTerra your default browser"
+          hint={
+            asked && !bonus.isDefault && onWindows
+              ? 'In the Windows settings that opened, pick scTerra under Web browser, then come back here.'
+              : `${timesLabel(DEFAULT_BROWSER_BOOST)} the daily limits, for as long as links from other apps open in scTerra.`
+          }
+          done={bonus.isDefault}
+          doneLabel="Default browser"
+          action={
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!bonus.canSetDefault}
+              title={bonus.canSetDefault ? undefined : 'Only an installed scTerra can be the default browser.'}
+              onClick={() => {
+                setAsked(true)
+                void api().invoke('bonus:make-default').then(setBonus)
+              }}
+            >
+              Make default
+            </Button>
+          }
+        />
+        {showDiscord && (
+          <BonusRow
+            icon={<MessagesSquare size={15} strokeWidth={1.75} />}
+            title="Join the scSpace Discord"
+            hint={bonus.isDefault ? `Twice that again: ${timesLabel(most)} the daily limits. The invitation works until ${inviteEnds}.` : `Twice the default browser’s, so ${timesLabel(most)}, once scTerra is your default. The invitation works until ${inviteEnds}.`}
+            done={bonus.discord}
+            doneLabel="Joined"
+            action={
+              <Button size="sm" onClick={() => void api().invoke('bonus:join-discord').then(setBonus)}>
+                Join on Discord
+              </Button>
+            }
+          />
+        )}
+      </ul>
+      <p role="status" className="border-t border-border px-5 py-3 text-xs text-text-muted">
+        {bonus.multiplier > 1 ? `scTerra AI now gives you ${timesLabel(bonus.multiplier)} its usual daily limits.` : 'scTerra AI gives you its usual daily limits.'}
+      </p>
+    </Card>
+  )
+}
+
 /** Ready-made skills not added yet, each one click away. */
 function SkillGallery({ skills, onAdd }: { skills: Skill[]; onAdd: (skill: (typeof SKILL_GALLERY)[number]) => void }) {
   const have = new Set(skills.map((skill) => skill.name.toLowerCase()))
@@ -441,6 +550,7 @@ export function AiPage() {
         </Notice>
       )}
       {state.hostedAvailable && !state.providers.some((p) => p.id === HOSTED_PROVIDER_ID) && <HostedCard onChange={load} />}
+      {state.hostedAvailable && <BonusCard />}
       {state.providers.length > 0 && (
         <Card title="Providers" description="Where the assistant’s models come from. Pick a model for chat from one of them." flush>
           <ul aria-label="Providers" className="flex flex-col divide-y divide-border">

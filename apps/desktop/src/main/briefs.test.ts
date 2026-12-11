@@ -105,6 +105,13 @@ describe('brief service', () => {
     expect(deps.onReady.mock.calls[1]![1]).toBe(false)
   })
 
+  it('allows 5 times as many a day as the default browser, as scTerra AI’s own limits (1.1.6)', async () => {
+    const { briefs } = service({ hosted: () => true, hostedMultiplier: () => 5 })
+    const { id } = briefs.save(null, input())
+    await briefs.run(id)
+    expect(briefs.state()).toMatchObject({ hostedPerDay: HOSTED_BRIEFS_PER_DAY * 5, hostedLeft: HOSTED_BRIEFS_PER_DAY * 5 - 1 })
+  })
+
   it(`allows ${HOSTED_BRIEFS_PER_DAY} a day on scTerra AI, and tries again tomorrow`, async () => {
     const { briefs, deps, setNow } = service({ hosted: () => true })
     const { id } = briefs.save(null, input())

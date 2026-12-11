@@ -33,7 +33,7 @@ import {
   type UpdateState,
   type WebApp
 } from '@scbrowser/shared'
-import { APPS_CONTROLS, APPS_DISCLAIMER, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
+import { APPS_CONTROLS, APPS_DISCLAIMER, DEFAULT_BROWSER_BOOST, timesLabel, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
 import { PageHeader } from '../PageHeader'
 import { api, applyPerformance, applyTint } from '../api'
 import { ConfirmButton } from '../ConfirmButton'
@@ -141,9 +141,10 @@ function AdminRightsSection() {
   const [note, setNote] = useState<string | null>(null)
   useEffect(() => void api().invoke('admin:state').then(setRights), [])
   if (!rights) return null
+  const windows = rights.platform === 'windows'
   const change = async (on: boolean) => {
     setBusy(true)
-    setNote(on ? 'Waiting for your password…' : null)
+    setNote(on ? (windows ? 'Waiting for Windows’ prompt…' : 'Waiting for your password…') : null)
     const next = await api().invoke('admin:set', on)
     setRights(next)
     setNote(next.reason ?? null)
@@ -152,17 +153,21 @@ function AdminRightsSection() {
   return (
     <Section
       title="Administrator rights"
-      description="Installing a .deb update and turning on whole-computer VPN (TUN) need an administrator’s password."
-      keywords="admin sudo root password pkexec polkit elevated permissions tun vpn deb"
+      description={windows ? 'Turning on the whole-computer VPN (TUN) needs Windows’ administrator prompt. Updates don’t.' : 'Installing a .deb update and turning on whole-computer VPN (TUN) need an administrator’s password.'}
+      keywords="admin sudo root password pkexec polkit elevated permissions tun vpn deb uac windows prompt"
     >
       <Row
         label="Remember admin rights"
         hint={
           note ??
           (rights.supported
-            ? rights.enabled
-              ? 'On. Updates install, and TUN starts, without asking for your password.'
-              : 'Asks for your password once, then not again for updates or TUN. Any program you run could then do those two things too, so keep it for a computer only you use.'
+            ? windows
+              ? rights.enabled
+                ? 'On. TUN starts without Windows’ prompt. After an update that changes the VPN core, the prompt shows once more.'
+                : 'Shows Windows’ prompt once, then not again for TUN. Any program you run could then turn TUN on or off too, so keep it for a computer only you use.'
+              : rights.enabled
+                ? 'On. Updates install, and TUN starts, without asking for your password.'
+                : 'Asks for your password once, then not again for updates or TUN. Any program you run could then do those two things too, so keep it for a computer only you use.'
             : rights.reason)
         }
       >
@@ -978,6 +983,11 @@ function PrivacyPage({ settings, update }: { settings: Settings; update: Update 
             />
           </div>
         </Row>
+        {settings.vpnInstalled && (
+          <Row setting="vpnFailover" label="Switch VPN servers when one stops" hint="Checks every second, and moves to the quickest server in the same group that answers, within about 5 seconds." keywords="vpn failover location server down reconnect automatic">
+            <Switch label="Switch VPN servers when one stops" checked={settings.vpnFailover} onChange={(vpnFailover) => update({ vpnFailover })} />
+          </Row>
+        )}
       </Section>
       <Section title="Crash reports and usage" keywords="telemetry diagnostics">
         <Row setting="crashReports" label="Send crash reports" hint="The type of crash, the version and your operating system. Never pages, addresses or messages.">
@@ -1531,7 +1541,7 @@ function AboutPage({ settings, update }: { settings: Settings; update: Update })
       <WhatsNewSection />
       <BackupSection />
       <Section title="scTerra">
-        <Row label="Default browser" hint={isDefault ? 'scTerra is your default browser.' : 'Links from other apps open in another browser.'}>
+        <Row label="Default browser" hint={isDefault ? `scTerra is your default browser, so scTerra AI gives you ${timesLabel(DEFAULT_BROWSER_BOOST)} its daily limits.` : `Links from other apps open in another browser. As the default, scTerra AI gives you ${timesLabel(DEFAULT_BROWSER_BOOST)} its daily limits.`} keywords="default browser bonus scterra ai limits">
           {!isDefault && (
             <Button onClick={() => void api().invoke('browser:set-default').then(() => api().invoke('browser:is-default')).then(setIsDefault)}>Make default</Button>
           )}

@@ -133,6 +133,8 @@ export interface XSetup {
   msbFirst: boolean
   /** The bits of an id that belong to one client; the rest say which client. */
   idMask: number
+  /** Where this connection's own ids start, for the windows it makes. */
+  idBase: number
   minKeycode: number
   maxKeycode: number
   formats: XFormat[]
@@ -150,7 +152,7 @@ export function parseSetup(reply: Buffer): XSetup | { refused: string } {
     const vendor = reply.readUInt16LE(24)
     const screenCount = reply[28]!
     const formatCount = reply[29]!
-    const setup: XSetup = { msbFirst: reply[30] === 1, idMask: reply.readUInt32LE(16), minKeycode: reply[34]!, maxKeycode: reply[35]!, formats: [], screens: [] }
+    const setup: XSetup = { msbFirst: reply[30] === 1, idMask: reply.readUInt32LE(16), idBase: reply.readUInt32LE(12), minKeycode: reply[34]!, maxKeycode: reply[35]!, formats: [], screens: [] }
     let at = 40 + vendor + pad(vendor)
     for (let index = 0; index < formatCount; index++, at += 8) setup.formats.push({ depth: reply[at]!, bitsPerPixel: reply[at + 1]!, scanlinePad: reply[at + 2]! })
     for (let index = 0; index < screenCount; index++) {
@@ -318,6 +320,157 @@ export function grabKeyRequest(window: number, modifiers: number, keycode: numbe
   out[10] = keycode
   out[11] = 1
   out[12] = 1
+  return out
+}
+
+// What apps need, in place of xdotool and xprop (1.1.6): windows and their names, the keyboard,
+// the pointer and focus, all through scTerra's own connection.
+
+/** InternAtom: the number the server gives a name. */
+export function internAtom(name: string, onlyIfExists = false): Buffer {
+  const bytes = Buffer.from(name, 'latin1')
+  const out = request(16, onlyIfExists ? 1 : 0, 8 + bytes.length + pad(bytes.length))
+  out.writeUInt16LE(bytes.length, 4)
+  bytes.copy(out, 8)
+  return out
+}
+
+export const parseAtom = (reply: Buffer) => reply.readUInt32LE(8)
+
+/** GetProperty, any type, without deleting it: up to `longs` 4-byte units. */
+export function getProperty(window: number, property: number, longs = 1024): Buffer {
+  const out = request(20, 0, 24)
+  out.writeUInt32LE(window, 4)
+  out.writeUInt32LE(property, 8)
+  out.writeUInt32LE(0, 12)
+  out.writeUInt32LE(0, 16)
+  out.writeUInt32LE(longs, 20)
+  return out
+}
+
+/** A GetProperty reply: its type (0 when the window has no such property) and its bytes. */
+export function parseProperty(reply: Buffer): { type: number; format: number; value: Buffer } {
+  const format = reply[1]!
+  const count = reply.readUInt32LE(16)
+  const bytes = Math.min(reply.length - 32, count * (format / 8 || 0))
+  return { type: reply.readUInt32LE(8), format, value: reply.subarray(32, 32 + Math.max(0, bytes)) }
+}
+
+/** The 32-bit numbers in a property (windows, cardinals, atoms). */
+export const propertyNumbers = (property: { format: number; value: Buffer }) =>
+  property.format === 32 ? Array.from({ length: Math.floor(property.value.length / 4) }, (_, index) => property.value.readUInt32LE(index * 4)) : []
+
+/** GetWindowAttributes, for whether a window is mapped and shown (map state 2). */
+export function getWindowAttributes(window: number): Buffer {
+  const out = request(3, 0, 8)
+  out.writeUInt32LE(window, 4)
+  return out
+}
+
+export const parseMapState = (reply: Buffer) => reply[26]!
+
+/** QueryTree: a window's children, bottom first. */
+export function queryTree(window: number): Buffer {
+  const out = request(15, 0, 8)
+  out.writeUInt32LE(window, 4)
+  return out
+}
+
+export function parseChildren(reply: Buffer): number[] {
+  const count = reply.readUInt16LE(16)
+  return Array.from({ length: Math.min(count, Math.floor((reply.length - 32) / 4)) }, (_, index) => reply.readUInt32LE(32 + index * 4))
+}
+
+/** QueryPointer, on the root: where the pointer is, and which modifiers and buttons are down. */
+export function queryPointer(window: number): Buffer {
+  const out = request(38, 0, 8)
+  out.writeUInt32LE(window, 4)
+  return out
+}
+
+export const parsePointer = (reply: Buffer) => ({ x: reply.readInt16LE(16), y: reply.readInt16LE(18), mask: reply.readUInt16LE(24) })
+
+/** The window GetInputFocus says has the keyboard: 0 for none, 1 for wherever the pointer is. */
+export const parseFocus = (reply: Buffer) => reply.readUInt32LE(8)
+
+/** QueryKeymap: which keycodes are down, one bit each. */
+export const queryKeymap = () => request(44, 0, 4)
+
+export const keysDown = (reply: Buffer) => {
+  const down: number[] = []
+  for (let byte = 0; byte < 32; byte++) for (let bit = 0; bit < 8; bit++) if ((reply[8 + byte]! >> bit) & 1) down.push(byte * 8 + bit)
+  return down
+}
+
+/** SendEvent of a 32-bit ClientMessage to the root, as EWMH asks for requests to the window manager. */
+export function clientMessage(root: number, window: number, type: number, data: number[]): Buffer {
+  const out = request(25, 0, 44)
+  out.writeUInt32LE(root, 4)
+  // SubstructureNotify and SubstructureRedirect: what window managers listen to on the root.
+  out.writeUInt32LE(0x80000 | 0x100000, 8)
+  out[12] = 33
+  out[13] = 32
+  out.writeUInt32LE(window, 16)
+  out.writeUInt32LE(type, 20)
+  data.slice(0, 5).forEach((value, index) => out.writeUInt32LE(value >>> 0, 24 + index * 4))
+  return out
+}
+
+/** ConfigureWindow to raise a window above its siblings. */
+export function raiseWindow(window: number): Buffer {
+  const out = request(12, 0, 16)
+  out.writeUInt32LE(window, 4)
+  out.writeUInt16LE(0x40, 8)
+  out.writeUInt32LE(0, 12)
+  return out
+}
+
+/** SetInputFocus to a window, falling back to its parent if it goes, at the current time. */
+export function setInputFocus(window: number): Buffer {
+  const out = request(42, 2, 12)
+  out.writeUInt32LE(window, 4)
+  out.writeUInt32LE(0, 8)
+  return out
+}
+
+/** ChangeKeyboardMapping for one keycode: what typing a character with no key of its own borrows. */
+export function changeKeyboardMapping(keycode: number, keysyms: number[]): Buffer {
+  const out = request(100, 1, 8 + keysyms.length * 4)
+  out[4] = keycode
+  out[5] = keysyms.length
+  keysyms.forEach((keysym, index) => out.writeUInt32LE(keysym >>> 0, 8 + index * 4))
+  return out
+}
+
+/** The keysyms each keycode gives, from a GetKeyboardMapping reply that started at `first`. */
+export function keyboardMap(reply: Buffer, first: number): { perKey: number; keys: Map<number, number[]> } {
+  const perKey = reply[1]!
+  const count = reply.readUInt32LE(4)
+  const keys = new Map<number, number[]>()
+  for (let index = 0; perKey && index < count && 32 + index * 4 + 4 <= reply.length; index++) {
+    const keycode = first + Math.floor(index / perKey)
+    const list = keys.get(keycode) ?? []
+    list.push(reply.readUInt32LE(32 + index * 4))
+    keys.set(keycode, list)
+  }
+  return { perKey, keys }
+}
+
+/** The keycodes on each of the eight modifiers, from a GetModifierMapping reply. */
+export function modifierKeycodes(reply: Buffer): number[][] {
+  const perModifier = reply[1]!
+  return Array.from({ length: 8 }, (_, modifier) => Array.from({ length: perModifier }, (_, slot) => reply[32 + modifier * perModifier + slot]!).filter(Boolean))
+}
+
+/** XTEST's FakeInput: a key (2 press, 3 release), a button (4, 5) or a move to a point on the root (6). */
+export function fakeInput(opcode: number, type: 2 | 3 | 4 | 5 | 6, detail: number, root = 0, x = 0, y = 0): Buffer {
+  const out = request(opcode, 2, 36)
+  out[4] = type
+  out[5] = detail
+  out.writeUInt32LE(0, 8)
+  out.writeUInt32LE(root, 12)
+  out.writeInt16LE(x, 24)
+  out.writeInt16LE(y, 26)
   return out
 }
 

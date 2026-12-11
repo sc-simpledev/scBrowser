@@ -7,6 +7,8 @@ const VERTICAL_DEFAULT_APPLIED = 'settings:vertical-default-applied'
 const TEAL_DEFAULT_APPLIED = 'settings:teal-default-applied'
 /** 1.1.3's move to apps on changed only the copy in memory, so it was lost at the next start; this one is saved. */
 const APPS_DEFAULT_SAVED = 'settings:apps-default-saved'
+/** Moving to another VPN server became on by default in 1.1.6. */
+const FAILOVER_DEFAULT_SAVED = 'settings:vpn-failover-default-saved'
 /** When each setting last changed (`changedAt`). */
 const CHANGED_AT_KEY = 'settings:changed-at'
 
@@ -33,6 +35,11 @@ export class SettingsStore {
     if (!kv.get(APPS_DEFAULT_SAVED)) {
       kv.set(APPS_DEFAULT_SAVED, true)
       if (!('appControl' in this.changedAt())) this.settings.appControl = true
+    }
+    // The same for moving to another VPN server when one stops: on, unless it was turned off by hand.
+    if (!kv.get(FAILOVER_DEFAULT_SAVED)) {
+      kv.set(FAILOVER_DEFAULT_SAVED, true)
+      if (!('vpnFailover' in this.changedAt())) this.settings.vpnFailover = true
     }
     // A move is saved at once: kept only in memory, the next start would read the old value back.
     if (JSON.stringify(this.settings) !== before) kv.set(KEY, this.settings)

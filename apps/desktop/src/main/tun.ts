@@ -27,6 +27,8 @@ export interface TunnelStart {
 export interface Tunnel {
   resolve: (host: string) => Promise<string>
   start: (options: TunnelStart) => Promise<TunnelHandle>
+  /** Whether starting would ask for a password or an admin prompt: a failover doesn't spring one on anyone. Unsaid means it doesn't. */
+  asks?: () => Promise<boolean>
 }
 
 /**
@@ -85,7 +87,7 @@ holder=$!
 wait "$pid"
 `
 
-const REASONS: Record<number, string> = {
+export const REASONS: Record<number, string> = {
   126: 'Whole-computer TUN needs your permission, and the request was cancelled.',
   11: "The VPN core couldn't be set up to run.",
   10: "A safe folder for the VPN core couldn't be made.",
@@ -327,7 +329,7 @@ export const WINDOWS_TUN = {
 }
 
 /** A value for a single-quoted PowerShell string. */
-const psQuote = (value: string) => `'${value.replace(/'/g, "''")}'`
+export const psQuote = (value: string) => `'${value.replace(/'/g, "''")}'`
 
 /**
  * The Windows version, run as an administrator after the system's own prompt. Like the Mac one,
@@ -399,10 +401,27 @@ export const windowsBootstrap = (scriptPath: string, scriptHash: string) =>
   `$s = [IO.File]::ReadAllText(${psQuote(scriptPath)}); ` +
   `$h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))).Replace('-', ''); ` +
   `if ($h -ne ${psQuote(scriptHash.toUpperCase())}) { exit 12 }; ` +
-  `& ([ScriptBlock]::Create($s)); exit $LASTEXITCODE`
+  // Dot-sourced, so the script's own `$script:code` and its `$code` are one variable: run with &, a
+  // failure's code went to the bootstrap's scope and the script recorded 0, success (1.1.6).
+  `. ([ScriptBlock]::Create($s)); exit $LASTEXITCODE`
 
 /** PowerShell's -EncodedCommand takes UTF-16 little-endian, in base64. */
-const encodePowerShell = (script: string) => Buffer.from(script, 'utf16le').toString('base64')
+export const encodePowerShell = (script: string) => Buffer.from(script, 'utf16le').toString('base64')
+
+/**
+ * Runs a script written to `scriptPath` as an administrator, after Windows' own prompt, and settles
+ * with its exit code: 126 when the prompt was cancelled, 127 when PowerShell couldn't start.
+ */
+export function runElevated(scriptPath: string, script: string): Promise<number | null> {
+  const inner = encodePowerShell(windowsBootstrap(scriptPath, createHash('sha256').update(script, 'utf8').digest('hex')))
+  // Start-Process -Verb RunAs shows Windows' own prompt. Cancelling it throws, which reads as 126.
+  const outer = `try { $p = Start-Process -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -PassThru -Wait -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','${inner}'; exit $p.ExitCode } catch { exit 126 }`
+  const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', outer], { stdio: 'ignore', windowsHide: true })
+  return new Promise<number | null>((resolve) => {
+    child.once('exit', (code) => resolve(code))
+    child.once('error', () => resolve(127))
+  })
+}
 
 /** Why the elevated script stopped: its own record first, as the process's exit code can be lost. */
 export async function windowsExitReason(control: string, code: number | null): Promise<string> {
@@ -426,14 +445,7 @@ async function startWindows({ corePath, config, onExit, isCancelled }: TunnelSta
   const script = windowsTunScript({ control, xrayHash, wintunHash, configHash: sha256(settings), appPid: process.pid, device: WINDOWS_DEVICE })
   const scriptPath = join(control, 'tun.ps1')
   await writeFile(scriptPath, script, 'utf8')
-  const inner = encodePowerShell(windowsBootstrap(scriptPath, createHash('sha256').update(script, 'utf8').digest('hex')))
-  // Start-Process -Verb RunAs shows Windows' own prompt. Cancelling it throws, which reads as 126.
-  const outer = `try { $p = Start-Process -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -PassThru -Wait -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','${inner}'; exit $p.ExitCode } catch { exit 126 }`
-  const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', outer], { stdio: 'ignore', windowsHide: true })
-  const exited = new Promise<number | null>((resolve) => {
-    child.once('exit', (code) => resolve(code))
-    child.once('error', () => resolve(127))
-  })
+  const exited = runElevated(scriptPath, script)
   const tidy = () => rm(control, { recursive: true, force: true }).catch(() => undefined)
   const stop = async () => {
     await rm(join(control, 'alive'), { force: true })
@@ -487,8 +499,8 @@ const resolve = async (host: string) => (await lookup(host)).address
 /** Linux through pkexec, macOS through its password box, and Windows through its admin prompt with the bundled wintun driver. */
 export const tunnelFor = (): Tunnel | null => {
   // pkexec asks each time; the admin helper, once set up, doesn't need it.
-  if (process.platform === 'linux') return onPath('pkexec') || existsSync(HELPER_PATH) ? { resolve, start } : null
-  if (process.platform === 'darwin') return { resolve, start: startMac }
-  if (process.platform === 'win32') return { resolve, start: startWindows }
+  if (process.platform === 'linux') return onPath('pkexec') || existsSync(HELPER_PATH) ? { resolve, start, asks: async () => !(tunDeviceOpen() && (await helperReady())) } : null
+  if (process.platform === 'darwin') return { resolve, start: startMac, asks: async () => true }
+  if (process.platform === 'win32') return { resolve, start: startWindows, asks: async () => true }
   return null
 }

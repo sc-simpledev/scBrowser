@@ -27,10 +27,10 @@ export function loadConfig(env: (name: string) => string | undefined): Config {
   return {
     port: number(env, 'PORT', 8787),
     trustedProxyHops: number(env, 'TRUSTED_PROXY_HOPS', 0),
-    requestsPerMinute: number(env, 'REQUESTS_PER_MINUTE', 10),
-    requestsPerDay: number(env, 'REQUESTS_PER_DAY', 1200),
-    tokensPerDay: number(env, 'TOKENS_PER_DAY', 2_400_000),
-    globalTokensPerDay: number(env, 'GLOBAL_TOKENS_PER_DAY', 5_000_000),
+    requestsPerMinute: number(env, 'REQUESTS_PER_MINUTE', 30),
+    requestsPerDay: number(env, 'REQUESTS_PER_DAY', 3600),
+    tokensPerDay: number(env, 'TOKENS_PER_DAY', 7_200_000),
+    globalTokensPerDay: number(env, 'GLOBAL_TOKENS_PER_DAY', 30_000_000),
     concurrentPerIp: number(env, 'CONCURRENT_PER_IP', 2),
     // Room for the app's photos (up to 6, each at most 1568 pixels across) and its newest pictures of an app.
     maxBodyBytes: number(env, 'MAX_BODY_BYTES', 8_000_000),

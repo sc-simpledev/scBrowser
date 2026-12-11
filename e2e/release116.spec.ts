@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { startAiMock, type AiMock } from './aiMock'
-import { activeTab, go, launch, serveSite, titled, type Harness, type Site } from './app'
+import { activeTab, go, launch, newProfile, serveSite, titled, type Harness, type Site } from './app'
 
 let h: Harness
 let mock: AiMock | null = null
@@ -216,4 +216,64 @@ test('Plan only changes nothing in the folder, and one file can be put back on i
   await card.getByRole('button', { name: 'Undo changes' }).click()
   await expect(card).toContainText('The folder is as it was.')
   expect(existsSync(join(work, 'Plan.md'))).toBe(false)
+})
+
+test('after an update, more scTerra AI is offered once, and the default browser and the Discord raise its limits (1.1.6)', async () => {
+  mock = await startAiMock()
+  const profile = newProfile()
+  const env = { SCTERRA_AI_URL: `${mock.url}/v1`, SCB_BONUS: '1' }
+  h = await launch(profile, [], env)
+  // As if scTerra had last started as 1.1.5.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await h.app.evaluate(() => (globalThis as any).scbAi.kv.set('app:last-version', '1.1.5'))
+  await h.close()
+
+  h = await launch(profile, [], env)
+  const page = await h.page('sc://ai')
+  const card = page.locator('#bonus')
+  await expect(card).toContainText('More scTerra AI')
+  await expect(card).toBeInViewport()
+  // A development build can't make itself the default, and says why.
+  const make = card.getByRole('button', { name: 'Make default' })
+  await expect(make).toBeDisabled()
+  await expect(make).toHaveAttribute('title', 'Only an installed scTerra can be the default browser.')
+  await expect(card.getByRole('status')).toHaveText('scTerra AI gives you its usual daily limits.')
+
+  // The Discord invitation opens in a tab and is noted, but only counts on top of the default browser.
+  await card.getByRole('button', { name: 'Join on Discord' }).click()
+  await expect(card.getByText('Joined', { exact: true })).toBeVisible()
+  await expect(h.chrome.getByRole('combobox', { name: 'Search or enter address' })).toHaveValue('https://discord.gg/mPSefhTMD')
+  await expect(card.getByRole('status')).toHaveText('scTerra AI gives you its usual daily limits.')
+
+  // No header goes to scTerra AI until scTerra is the default browser…
+  await h.chrome.getByRole('button', { name: 'Assistant' }).click()
+  const panel = h.chrome.getByRole('complementary', { name: 'Assistant' })
+  await panel.getByRole('button', { name: 'Use scTerra AI' }).click()
+  const composer = panel.getByRole('textbox', { name: 'Message the assistant' })
+  await composer.fill('Hello')
+  await composer.press('Enter')
+  await expect(panel.getByText('Hello there')).toBeVisible()
+  expect(mock.requests.at(-1)?.headers['x-scterra-boost']).toBeUndefined()
+
+  // …and then it says both, for ten times the limits.
+  await h.app.evaluate(async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const bonus = (globalThis as any).scbCore.aiBonus
+    bonus.host.isProtocolDefault = () => true
+    await bonus.refresh()
+  })
+  await page.bringToFront()
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(card.getByRole('status')).toHaveText('scTerra AI now gives you 10× its usual daily limits.')
+  await expect(card.getByText('Default browser', { exact: true })).toBeVisible()
+  await composer.fill('Again')
+  await composer.press('Enter')
+  await expect.poll(() => mock!.requests.at(-1)?.headers['x-scterra-boost']).toBe('default, discord')
+  await h.close()
+
+  // Said once: the next start doesn't open it again.
+  h = await launch(profile, [], env)
+  await h.chrome.getByRole('tab').first().waitFor()
+  await new Promise((resolve) => setTimeout(resolve, 1500))
+  expect(h.app.windows().some((window) => window.url().startsWith('sc://ai'))).toBe(false)
 })

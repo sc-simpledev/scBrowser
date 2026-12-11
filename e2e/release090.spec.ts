@@ -287,7 +287,8 @@ test('a picture goes to the assistant, styles reach the model, and a chat saves 
   await expect.poll(() => existsSync(file)).toBe(true)
   const saved = readFileSync(file, 'utf8')
   expect(saved).toMatch(/^# What does this picture show\?/)
-  expect(saved).toContain('## scAI\n\nA red rectangle.')
+  // Since 1.1.6 each reply says which model wrote it.
+  expect(saved).toContain('## scAI\n\n_Model: mock-model_\n\nA red rectangle.')
 })
 
 test('the skill gallery adds a ready-made skill in one click', async () => {

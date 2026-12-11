@@ -4,10 +4,10 @@ import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import { BrowserWindow, desktopCapturer, globalShortcut, nativeImage, screen, shell, systemPreferences } from 'electron'
 import { APPS_ESCAPE_KEY, APPS_STOP_KEY, APPS_STOP_KEY_LABEL, appsUnsupported } from '@scbrowser/shared'
-import { isStartAppId, listApps, type AppEntry } from './catalog'
+import { execArgv, isStartAppId, listApps, type AppEntry } from './catalog'
 import { AppControl, type WindowPicture } from './control'
 import { MacDriver, WindowsDriver, X11Driver, type AppDriver, type AppWindow, type WindowBitmap } from './drivers'
-import { listenForKey, openDisplay, type XKeyCombo } from './x11Client'
+import { listenForKey, type XKeyCombo } from './x11Client'
 import { onXWayland, xwaylandLaunch } from './xwayland'
 
 /** The longest side of a picture of a window, as the model gets it. */
@@ -246,7 +246,15 @@ async function launch(app: AppEntry): Promise<void> {
     // On Wayland, its Exec line, run so it opens on XWayland, where it can be seen and used (see xwayland.ts).
     const xwayland = onXWayland() ? xwaylandLaunch(app, process.env) : null
     if (xwayland) return start(xwayland.file, xwayland.args, { env: xwayland.env, cwd: xwayland.cwd && existsSync(xwayland.cwd) ? xwayland.cwd : homedir() })
-    await start('gio', ['launch', app.id]).catch(() => start('gtk-launch', [basename(app.id, '.desktop')]))
+    await start('gio', ['launch', app.id])
+      .catch(() => start('gtk-launch', [basename(app.id, '.desktop')]))
+      .catch((error: unknown) => {
+        // Neither is on every desktop (some KDE and minimal installs): the desktop file's own Exec
+        // line then, as they'd have run it, so nothing has to be installed.
+        const argv = app.exec ? execArgv(app.exec, app) : []
+        if (!argv[0]) throw error
+        return start(argv[0], argv.slice(1), { cwd: app.workDir && existsSync(app.workDir) ? app.workDir : homedir() })
+      })
     return
   }
   if (process.platform === 'darwin') {
@@ -271,7 +279,7 @@ export function sharedAppControl(enabled: () => boolean): AppControl {
 function createAppControl(enabled: () => boolean): AppControl {
   let driver: AppDriver | null = null
   const getDriver = (): AppDriver => {
-    driver ??= process.platform === 'win32' ? new WindowsDriver() : process.platform === 'darwin' ? new MacDriver() : new X11Driver('xdotool', { xwayland: onXWayland() })
+    driver ??= process.platform === 'win32' ? new WindowsDriver() : process.platform === 'darwin' ? new MacDriver() : new X11Driver({ xwayland: onXWayland() })
     return driver
   }
   let cached: { at: number; apps: AppEntry[] } | null = null
@@ -293,13 +301,11 @@ function createAppControl(enabled: () => boolean): AppControl {
     ownPids: () => [process.pid, ...BrowserWindow.getAllWindows().map((window) => window.webContents.getOSProcessId())],
     ready: async () => {
       if (process.platform === 'linux') {
-        const has = await new Promise<boolean>((resolve) => spawn('xdotool', ['version'], { stdio: 'ignore' }).once('error', () => resolve(false)).once('exit', (code) => resolve(code === 0)))
-        if (!has) return 'Using apps on Linux needs xdotool. The person can install it (for example: sudo apt install xdotool), then ask again.'
-        if (!onXWayland()) return null
-        // On Wayland every picture of an app comes from XWayland's display, which scTerra reads itself.
-        const display = await openDisplay(process.env).catch(() => null)
-        display?.close()
-        return display ? null : `scTerra can’t connect to XWayland (display ${process.env.DISPLAY}), which it needs to see apps on Wayland. Restarting scTerra from the app menu, or logging out and back in, may fix it; then ask again.`
+        // scTerra's own X client does what xdotool once did, so there's nothing to install: only
+        // the display has to let it in and take keys and clicks (XTEST).
+        const why = await (getDriver() as X11Driver).ready()
+        if (!why) return null
+        return onXWayland() ? `scTerra can’t use XWayland (display ${process.env.DISPLAY}), which it needs to see and use apps on Wayland. ${why} Restarting scTerra from the app menu, or logging out and back in, may fix it; then ask again.` : why
       }
       if (process.platform !== 'darwin') return null
       if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') return 'scTerra needs Screen Recording access to see app windows. The person can give it in System Settings, Privacy & Security, Screen Recording, then ask again.'

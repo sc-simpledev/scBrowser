@@ -1,5 +1,5 @@
 import type { Config } from './config.ts'
-import { clientAddress, type Limiter } from './limits.ts'
+import { BOOST_HEADER, boostFrom, clientAddress, type Limiter } from './limits.ts'
 import { hasImages, NoVisionError, type Upstream, type UpstreamImage, type UpstreamMessage, type UpstreamTool, type UpstreamToolCall } from './upstream.ts'
 
 /** The only model apps can name; which real model runs is our choice. */
@@ -270,7 +270,7 @@ export function createHandler({ config, limiter, upstream }: Dependencies, recor
     if (hasImages(chat) && !upstream.vision) return failure(400, 'no_vision', 'scTerra AI can’t see pictures right now.')
 
     const ip = clientAddress(request, remoteAddress, config.trustedProxyHops)
-    const decision = await limiter.admit(ip)
+    const decision = await limiter.admit(ip, boostFrom(request.headers.get(BOOST_HEADER)))
     if (!decision.allowed) {
       const headers = { 'retry-after': String(decision.retryAfterSeconds) }
       const status = decision.code === 'busy' ? 503 : 429

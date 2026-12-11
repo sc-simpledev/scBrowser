@@ -67,8 +67,8 @@ export class Limits extends DurableObject<Env> {
     this.limiter = new Limiter(new SqlStore(ctx.storage.sql), loadConfig(reader(env)))
   }
 
-  admit(ip: string): Promise<LimitResult> {
-    return this.limiter.admit(ip)
+  admit(ip: string, boost = 1): Promise<LimitResult> {
+    return this.limiter.admit(ip, boost)
   }
 
   finish(ip: string, tokens: number): Promise<void> {
@@ -89,7 +89,7 @@ function setUp(env: Env): Handler | Error {
     handler = createHandler({
       config,
       limiter: {
-        admit: (ip) => limits().admit(ip),
+        admit: (ip, boost) => limits().admit(ip, boost),
         finish: async (ip, tokens) => {
           await limits().finish(ip, tokens)
         }

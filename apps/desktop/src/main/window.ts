@@ -109,7 +109,7 @@ import { LinkPreview } from './linkPreview'
 import { SidebarSites } from './sidebarSites'
 import { copySecret, fillDetails, fillLogin, fillLoginInFrame, fillNewPassword, hasLoginForm, loginFrames, nextLoginField, watchForSignIn, type LoginFieldFocus } from './passwordFill'
 import { pagesUnloaded, TabManager } from './tabs/TabManager'
-import { keepOnScreen } from './windowBounds'
+import { fitOnScreen, fitsOn, keepOnScreen } from './windowBounds'
 import { notificationLabel } from './siteNotifications'
 import { pluginServers } from './ai/coderPlugins'
 import { extraDirsFor } from './ai/coderDirs'
@@ -131,6 +131,8 @@ const PALETTE_USAGE_KEY = 'palette:usage'
 const ZOOM_KEY = 'site-zoom'
 const WELCOME_KEY = 'welcome:done'
 const WELCOME_URL = 'sc://welcome'
+/** Where the default-browser bonus is offered (1.1.6). */
+const AI_BONUS_URL = 'sc://ai/#bonus'
 const INTRO_COLORS = { dark: { color: '#000000', symbolColor: '#ffffff' }, light: { color: '#f4f7f8', symbolColor: '#111111' } }
 /** How long a just-used login waits to be saved before it's forgotten. */
 const RECENT_NAME_MS = 10 * 60_000
@@ -200,8 +202,17 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   const openBrowsers = core.windows.filter((handle) => handle.kind === 'browser')
   // Bounds saved on a screen that has since been unplugged would open the window out of reach.
   const screens = screen.getAllDisplays().map((display) => display.workArea)
+  const primaryArea = screen.getPrimaryDisplay().workArea
+  const firstSize = { width: 1320, height: 860 }
+  // The end-to-end tests run on a small virtual screen and are written for scTerra's first size, so they keep it unless a test asks.
+  const fitScreen = !process.env.SCB_E2E || !!process.env.SCB_FIT_SCREEN
+  // The first window on a screen too small for its first size (a laptop at 125 or 150 %) opens maximized.
+  const firstTooBig = fitScreen && !isApp && !options.little && !options.restore && openBrowsers.length === 0 && !keepOnScreen(savedWindow?.bounds, screens) && !fitsOn(firstSize.width, firstSize.height, primaryArea)
+  const wanted =
+    keepOnScreen(options.restore?.bounds, screens) ??
+    (options.little ? littleWindowBounds() : isApp ? APP_WINDOW_SIZE : openBrowsers.length > 0 ? cascaded(openBrowsers.at(-1)!.window.getNormalBounds()) : (keepOnScreen(savedWindow?.bounds, screens) ?? firstSize))
   const window = new BrowserWindow({
-    ...(keepOnScreen(options.restore?.bounds, screens) ?? (options.little ? littleWindowBounds() : isApp ? APP_WINDOW_SIZE : openBrowsers.length > 0 ? cascaded(openBrowsers.at(-1)!.window.getNormalBounds()) : (keepOnScreen(savedWindow?.bounds, screens) ?? { width: 1320, height: 860 }))),
+    ...(fitScreen ? fitOnScreen(wanted, screens, primaryArea) : wanted),
     minWidth: 520,
     minHeight: 360,
     show: false,
@@ -2403,7 +2414,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   window.on('resize', () => tabs.applyBounds())
 
   window.once('ready-to-show', () => {
-    if (savedWindow?.maximized && openBrowsers.length === 0) window.maximize()
+    if ((savedWindow?.maximized && openBrowsers.length === 0) || firstTooBig) window.maximize()
     window.show()
   })
   let pagesPutAway = false
@@ -2478,6 +2489,13 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     if (seen) kv.set(WELCOME_KEY, true)
     // A brief written since scTerra was last open is what the person sees first.
     if (urls.length === 0 && core.briefs?.takeStartupBriefs()) tabs.openInternal('sc://briefs')
+    // The first start after an update offers more scTerra AI for making scTerra the default browser,
+    // once (1.1.6). A new profile reads the same on the welcome page instead.
+    if (!seen && eligible) core.aiBonus.markAnnounced()
+    else if (!isPrivate && urls.length === 0 && core.updates.updatedNow && aiStore.hasHosted() && (!process.env.SCB_E2E || !!process.env.SCB_BONUS))
+      void core.aiBonus.announceAfterUpdate(true).then((show) => {
+        if (show && !window.isDestroyed()) tabs.openInternal(AI_BONUS_URL)
+      })
     if (saved) for (const restore of loadExtraSessions(kv)) core.openWindow({ restore })
   })
 

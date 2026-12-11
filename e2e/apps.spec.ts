@@ -10,17 +10,10 @@ let mock: AiMock | null = null
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const main = <T, A = undefined>(fn: (g: any, arg: A) => T, arg?: A) => h.app.evaluate((_, [source, value]) => eval(source as string)(globalThis, value), [fn.toString(), arg] as const) as Promise<Awaited<T>>
 
-const has = (program: string) => {
-  try {
-    execFileSync('which', [program], { stdio: 'ignore' })
-    return true
-  } catch {
-    return false
-  }
-}
-// A real app on a real X11 display: only where LibreOffice and xdotool are there to use.
+// A real app on a real X11 display: only where LibreOffice is there to use. Nothing else is
+// needed: scTerra's own X client does what xdotool once did.
 const WRITER = '/usr/share/applications/libreoffice-writer.desktop'
-const canRun = process.platform === 'linux' && !!process.env.DISPLAY && has('xdotool') && existsSync(WRITER)
+const canRun = process.platform === 'linux' && !!process.env.DISPLAY && existsSync(WRITER)
 
 // Other tests' windows share the display and come in front mid-run, and then input stops, as it
 // should: the real app is only driven when this file runs on its own (--workers 1).
@@ -108,8 +101,8 @@ test('with apps off, the chat offers no app tools', async () => {
   await expect(page.getByRole('region', { name: 'The assistant can use apps' })).toHaveCount(0)
 })
 
-test('the assistant opens a real app, types in it, and is refused a terminal', async () => {
-  test.skip(!canRun, 'Needs Linux with X11, xdotool and LibreOffice Writer')
+test('the assistant opens a real app and types in it, and a terminal asks with a warning first', async () => {
+  test.skip(!canRun, 'Needs Linux with X11 and LibreOffice Writer')
   test.skip(test.info().config.workers > 1, 'Needs the display to itself: run this file with --workers 1')
   test.setTimeout(120_000)
   h = await launch()
@@ -123,14 +116,20 @@ test('the assistant opens a real app, types in it, and is refused a terminal', a
   const page = await h.page('sc://assistant')
   const box = page.getByRole('textbox', { name: 'Message the assistant' })
 
-  // A terminal is turned down before anyone is asked.
+  // A terminal is risky (1.1.5): it asks with a warning first, even in Auto, and Decline keeps it shut.
   mock!.toolNames.push('open_app')
   mock!.toolQueue.push([JSON.stringify({ name: 'XTerm' })])
-  mock!.queue.push('I can’t use a terminal.')
+  mock!.queue.push('I won’t open a terminal.')
   await box.fill('Open a terminal')
   await box.press('Enter')
-  await expect(page.getByText('I can’t use a terminal.')).toBeVisible()
-  expect(JSON.stringify(mock!.requests.at(-1)!.body.messages)).toContain('may never use XTerm')
+  const risky = page.getByRole('group', { name: 'Let the assistant open and use XTerm? It’s a risky app.' })
+  await expect(risky).toBeVisible({ timeout: 15_000 })
+  await expect(risky).toContainText('could run any command on your computer')
+  // The warning reads as sentences, not as a command in code type.
+  await expect(risky.locator('code')).toHaveCount(0)
+  await risky.getByRole('button', { name: 'Decline' }).click()
+  await expect(page.getByText('I won’t open a terminal.')).toBeVisible()
+  expect(JSON.stringify(mock!.requests.at(-1)!.body.messages)).toContain('The person declined. Don')
 
   // Writer: asked once to open, then typing and keys go straight to its window in Auto.
   mock!.toolNames.push('open_app', 'use_app', 'use_app', 'use_app')

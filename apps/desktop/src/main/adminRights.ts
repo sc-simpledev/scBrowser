@@ -310,8 +310,8 @@ const UNSUPPORTED =
   process.platform === 'darwin'
     ? 'Not on a Mac yet: a helper that keeps its rights there needs scTerra to be signed by Apple.'
     : process.platform === 'win32'
-      ? "Not on Windows yet: it would need a part of scTerra that runs as a Windows service. Windows' own prompt still asks each time."
-      : 'Only on Linux for now.'
+      ? 'On Windows, turn it on in Settings › About › Remember admin rights.'
+      : 'Only on Linux and Windows for now.'
 
 interface Run {
   code: number | null
@@ -322,7 +322,8 @@ interface Run {
 /** Runs a program, handing it `input`, and gives back how it ended. Nothing goes through a shell. */
 export function run(command: string, args: string[], input = '', timeoutMs = 30_000, env?: Record<string, string>): Promise<Run> {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'], ...(env ? { env: { ...process.env, ...env } } : {}) })
+    // windowsHide: no console window flashing up on Windows for each whoami, schtasks or reg.
+    const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(env ? { env: { ...process.env, ...env } } : {}) })
     let stdout = ''
     let stderr = ''
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs)

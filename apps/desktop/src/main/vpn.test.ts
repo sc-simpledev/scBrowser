@@ -12,7 +12,7 @@ import { migrate } from './storage/database'
 import { KeyValueRepo } from './storage/kv'
 import { bypassRules, parseBypassList, type VpnMethod, type VpnScope } from '@scbrowser/shared'
 import { detectBackends, makeSystemProxy, type SystemProxy } from './systemProxy'
-import { pingHost, VpnService } from './vpn'
+import { firstAnswer, pingHost, VpnService } from './vpn'
 
 function setup(fetchText: (url: string) => Promise<string> = async () => '', route: { scope: VpnScope; method: VpnMethod } = { scope: 'browser', method: 'proxy' }) {
   const db = new DatabaseSync(':memory:')
@@ -552,6 +552,114 @@ describe('failover', () => {
     await vpn.failOver()
     expect(proxies.at(-1)).toBe(before)
     expect(vpn.summary().error).toContain('no other server')
+  })
+
+  it('moves within 5 seconds of a server going away, by itself', async () => {
+    const first = await listening()
+    const second = await listening()
+    const { vpn, deps, proxies } = setup()
+    Object.assign(deps, { failover: () => true })
+    await vpn.add(`socks5://127.0.0.1:${portOf(first)}#First\nsocks5://127.0.0.1:${portOf(second)}#Second`, null)
+    await vpn.select(vpn.state().connections.find(({ name }) => name === 'First')!.id)
+    await vpn.setEnabled(true)
+    expect(proxies.at(-1)).toContain(String(portOf(first)))
+    await new Promise((done) => first.close(done))
+    const gone = Date.now()
+    await vi.waitFor(() => expect(proxies.at(-1)).toContain(String(portOf(second))), { timeout: 5000, interval: 50 })
+    expect(Date.now() - gone).toBeLessThan(5000)
+    expect(vpn.summary()).toMatchObject({ enabled: true })
+    expect(vpn.summary().error).toContain('moved to Second')
+    vpn.stop()
+    second.close()
+  })
+
+  it('takes the first server to answer, without waiting for one that never does', async () => {
+    const slow = new Promise<{ ms: number | null }>(() => undefined)
+    const quick = Promise.resolve({ ms: 40 })
+    expect(await firstAnswer([slow, quick])).toEqual({ ms: 40 })
+    expect(await firstAnswer([Promise.resolve({ ms: null }), Promise.resolve({ ms: null })])).toBeNull()
+    expect(await firstAnswer([])).toBeNull()
+  })
+
+  it('says nothing when the server in use answers again and no other does, as the blip was this computer’s', async () => {
+    const live = await listening()
+    const { vpn, deps, proxies } = setup()
+    Object.assign(deps, { failover: () => true })
+    await vpn.add(`socks5://127.0.0.1:${portOf(live)}#Mine\nsocks5://127.0.0.1:1#Dead`, null)
+    await vpn.select(vpn.state().connections.find(({ name }) => name === 'Mine')!.id)
+    await vpn.setEnabled(true)
+    const before = proxies.at(-1)
+    await vpn.failOver()
+    expect(proxies.at(-1)).toBe(before)
+    expect(vpn.summary().error).toBeNull()
+    vpn.stop()
+    live.close()
+  })
+
+  it('starts and stops checking when the setting changes while connected', async () => {
+    const first = await listening()
+    const second = await listening()
+    let on = false
+    const { vpn, deps, proxies } = setup()
+    Object.assign(deps, { failover: () => on })
+    await vpn.add(`socks5://127.0.0.1:${portOf(first)}#First\nsocks5://127.0.0.1:${portOf(second)}#Second`, null)
+    await vpn.select(vpn.state().connections.find(({ name }) => name === 'First')!.id)
+    await vpn.setEnabled(true)
+    const firstPort = String(portOf(first))
+    await new Promise((done) => first.close(done))
+    await new Promise((done) => setTimeout(done, 1600))
+    expect(proxies.at(-1)).toContain(firstPort)
+    on = true
+    vpn.failoverChanged()
+    await vi.waitFor(() => expect(proxies.at(-1)).toContain(String(portOf(second))), { timeout: 5000, interval: 50 })
+    vpn.stop()
+    second.close()
+  })
+
+  it('waits longer and longer while no server answers, instead of trying again at once, and takes its note back when the server returns', async () => {
+    const first = await listening()
+    const port = portOf(first)
+    const { vpn, deps } = setup()
+    let changes = 0
+    const told = deps.onChange
+    Object.assign(deps, { failover: () => true, onChange: () => (changes++, told()) })
+    await vpn.add(`socks5://127.0.0.1:${port}#First\nsocks5://127.0.0.1:1#Dead`, null)
+    await vpn.select(vpn.state().connections.find(({ name }) => name === 'First')!.id)
+    await vpn.setEnabled(true)
+    await new Promise((done) => first.close(done))
+    changes = 0
+    // Offline, every server fails at once: before, that was hundreds of tries and updates a second.
+    await new Promise((done) => setTimeout(done, 3500))
+    expect(vpn.summary().error).toContain('no other server')
+    expect(changes).toBeLessThan(4)
+    const back = createServer().listen(port, '127.0.0.1')
+    await vi.waitFor(() => expect(vpn.summary().error).toBeNull(), { timeout: 8000, interval: 100 })
+    expect(vpn.summary()).toMatchObject({ enabled: true })
+    vpn.stop()
+    back.close()
+  }, 15_000)
+
+  it('doesn’t spring a password prompt on anyone: a whole-computer connection that would ask stays, and says why', async () => {
+    const first = await listening()
+    const second = await listening()
+    let starts = 0
+    const tun = { resolve: async () => '127.0.0.1', start: async () => (starts++, { stop: async () => undefined }), asks: async () => true }
+    const route: { scope: VpnScope; method: VpnMethod } = { scope: 'computer', method: 'tun' }
+    const vpn = new VpnService({ ...setup(undefined, route).deps, failover: () => true, corePath: () => process.execPath, tun, traceIp: async () => null })
+    await vpn.add(`socks5://127.0.0.1:${portOf(first)}#First\nsocks5://127.0.0.1:${portOf(second)}#Second`, null)
+    await vpn.select(vpn.state().connections.find(({ name }) => name === 'First')!.id)
+    await vpn.setEnabled(true)
+    expect(starts).toBe(1)
+    await new Promise((done) => first.close(done))
+    expect(await vpn.failOver()).toBe('nowhere')
+    expect(starts).toBe(1)
+    expect(vpn.summary().error).toContain('would ask for your password')
+    // With admin rights remembered it doesn't ask, so it moves.
+    tun.asks = async () => false
+    expect(await vpn.failOver()).toBe('moved')
+    expect(starts).toBe(2)
+    vpn.stop()
+    second.close()
   })
 
   it('does nothing with failover off', async () => {

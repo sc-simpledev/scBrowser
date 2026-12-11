@@ -75,6 +75,8 @@ export interface BriefDeps {
   now?: () => number
   /** Off in tests, which call `tick` themselves. */
   timers?: boolean
+  /** Times the usual daily briefs on scTerra AI, as scTerra AI's own limits are (the default-browser bonus, 1.1.6). */
+  hostedMultiplier?: () => number
 }
 
 /**
@@ -119,6 +121,11 @@ export class BriefService {
   }
 
   /** Briefs used today on scTerra AI. */
+  /** Briefs a day on scTerra AI. */
+  hostedPerDay(): number {
+    return HOSTED_BRIEFS_PER_DAY * Math.max(1, this.deps.hostedMultiplier?.() ?? 1)
+  }
+
   hostedUsed(): number {
     const saved = this.deps.kv.get(HOSTED_KEY) as { day?: string; count?: number } | undefined
     return saved?.day === localDay(this.now()) && Number.isInteger(saved.count) ? saved.count! : 0
@@ -131,7 +138,8 @@ export class BriefService {
       running: [...this.running],
       prefs: this.prefs(),
       hosted: this.deps.hosted(),
-      hostedLeft: Math.max(0, HOSTED_BRIEFS_PER_DAY - this.hostedUsed())
+      hostedLeft: Math.max(0, this.hostedPerDay() - this.hostedUsed()),
+      hostedPerDay: this.hostedPerDay()
     }
   }
 
@@ -334,8 +342,8 @@ export class BriefService {
     try {
       const hosted = this.deps.hosted()
       if (hosted === null) throw new Error('Choose a model in AI settings first.')
-      if (hosted && this.hostedUsed() >= HOSTED_BRIEFS_PER_DAY) {
-        throw new BriefLimitError(`You've had today's ${HOSTED_BRIEFS_PER_DAY} briefs on scTerra AI. Briefs on your own API key have no limit.`)
+      if (hosted && this.hostedUsed() >= this.hostedPerDay()) {
+        throw new BriefLimitError(`You've had today's ${this.hostedPerDay()} briefs on scTerra AI. Briefs on your own API key have no limit.`)
       }
       const { system, user, numbered } = await this.request(schedule, now)
       const text = (await this.deps.write(system, user, BRIEF_TOKENS[schedule.length])).trim()

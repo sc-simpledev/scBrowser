@@ -357,6 +357,11 @@ export { ToolSteps } from '../../shared/ToolSteps'
 
 /** A reason written as sentences, rather than an address, a command or a tool's arguments, reads as text. */
 export const isProse = (reason: string) => !/[{}<>\n`$|]|^\w+:\/\//.test(reason) && /[a-z]{3,} [a-z]{2,} [a-z]{2,}/i.test(reason) && /[.?!]$/.test(reason.trim())
+/** Sentences in paragraphs, as a risky app's warning comes before the usual words: each must read as prose. */
+const proseParagraphs = (reason: string): string[] | null => {
+  const paragraphs = reason.split('\n\n')
+  return paragraphs.every(isProse) ? paragraphs : null
+}
 
 /** A step in an app that types puts all of its text after this, as the question shortens it. */
 const TYPES = '\n\nIt would type:\n'
@@ -365,6 +370,7 @@ export function ApprovalCard({ text, reason: given, onAnswer }: { text: string; 
   const at = given.indexOf(TYPES)
   const reason = at === -1 ? given : given.slice(0, at)
   const typed = at === -1 ? null : given.slice(at + TYPES.length)
+  const paragraphs = proseParagraphs(reason)
   return (
     <div role="group" aria-label={text} className="flex flex-col gap-2.5 rounded-lg border border-border-strong bg-surface p-3.5">
       <div className="flex items-center gap-2 text-sm font-medium">
@@ -372,8 +378,12 @@ export function ApprovalCard({ text, reason: given, onAnswer }: { text: string; 
         <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
       </div>
       {reason &&
-        (isProse(reason) ? (
-          <p className="max-w-[65ch] text-xs leading-[1.6] text-text-muted">{reason}</p>
+        (paragraphs ? (
+          paragraphs.map((paragraph, index) => (
+            <p key={index} className="max-w-[65ch] text-xs leading-[1.6] text-text-muted">
+              {paragraph}
+            </p>
+          ))
         ) : (
           <code className="sc-scroll-quiet max-h-24 overflow-auto rounded-md bg-surface-hover px-2 py-1.5 font-mono text-2xs whitespace-pre-wrap [overflow-wrap:anywhere] text-text-muted">{reason}</code>
         ))}

@@ -129,10 +129,10 @@ the app then keeps tools off.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `REQUESTS_PER_MINUTE` | 10 | Per IP address |
-| `REQUESTS_PER_DAY` | 1200 | Per IP address |
-| `TOKENS_PER_DAY` | 2400000 | Per IP address |
-| `GLOBAL_TOKENS_PER_DAY` | 5000000 | Across everyone; the cap on what a day can cost |
+| `REQUESTS_PER_MINUTE` | 30 | Per IP address |
+| `REQUESTS_PER_DAY` | 3600 | Per IP address |
+| `TOKENS_PER_DAY` | 7200000 | Per IP address |
+| `GLOBAL_TOKENS_PER_DAY` | 30000000 | Across everyone; the cap on what a day can cost |
 | `CONCURRENT_PER_IP` | 2 | Requests at once, per IP address; per instance on Deno. A reply that never finishes frees its slot after 15 minutes |
 | `MAX_INPUT_CHARS` | 300000 | Per request |
 | `MAX_OUTPUT_TOKENS` | 16000 | Per reply |
@@ -140,6 +140,12 @@ the app then keeps tools off.
 | `MAX_IMAGES` | 20 | Pictures per request; the app sends up to 6 photos plus pictures from its newest 3 rounds of tools |
 | `TRUSTED_PROXY_HOPS` | 0 | Proxies in front of the server; see below. Leave at 0 on Workers |
 | `USE_KV` | off | Deno only: `true` shares limits between instances with Deno KV |
+
+The app sends `X-Scterra-Boost: default` when scTerra is the person's default browser, and
+`default, discord` once they have also opened the scSpace Discord invitation from the app. The
+server then allows 5 or 10 times `REQUESTS_PER_DAY` and `TOKENS_PER_DAY` for that address. The
+per-minute and concurrency limits and `GLOBAL_TOKENS_PER_DAY` are never multiplied. Nothing
+can check what the header claims, so anyone can send it; the global budget is what caps the cost.
 
 ## Before going live
 

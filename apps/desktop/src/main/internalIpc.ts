@@ -11,6 +11,7 @@ import { artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCU
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, session, shell, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { adminRights, disableAdminRights, enableAdminRights } from './adminRights'
+import { disableWindowsAdmin, enableWindowsAdmin, windowsAdminRights } from './windowsAdmin'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { documentText } from './ai/documentText'
@@ -199,8 +200,6 @@ function providerInput(value: unknown): ProviderInput {
   }
 }
 
-export const isDefaultBrowser = () => app.isDefaultProtocolClient('https')
-
 /** Only the top frame of a tab showing an sc:// page may call these. */
 function isTrusted(event: IpcMainInvokeEvent, tabs: TabManager): boolean {
   const frame = event.senderFrame
@@ -382,13 +381,15 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'spelling:languages': () => (process.platform === 'darwin' ? [] : session.defaultSession.availableSpellCheckerLanguages),
     'permissions:list': (): PermissionDecision[] => permissions.list(),
     'permissions:revoke': (origin, permission) => permissions.revoke(text(origin, 2048), text(permission, 64)),
-    'browser:is-default': () => isDefaultBrowser(),
-    'browser:set-default': () => {
-      if (!app.isPackaged) return
-      app.setAsDefaultProtocolClient('http')
-      app.setAsDefaultProtocolClient('https')
-      // Windows only lets people change this themselves in system settings.
-      if (process.platform === 'win32') void shell.openExternal('ms-settings:defaultapps')
+    'browser:is-default': async () => (await core.aiBonus.refresh()).isDefault,
+    // Windows only lets people change this themselves in its settings, where scTerra is now listed (1.1.6).
+    'browser:set-default': async () => void (await core.aiBonus.makeDefault()),
+    'bonus:state': () => core.aiBonus.refresh(),
+    'bonus:make-default': () => core.aiBonus.makeDefault(),
+    'bonus:join-discord': () => {
+      const invite = core.aiBonus.joinDiscord()
+      if (invite) tabs.create(invite, { afterId: tabs.active?.id })
+      return core.aiBonus.state()
     },
     'browser:open': (url) => {
       const target = text(url)
@@ -1209,10 +1210,11 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'updates:seen': () => updates.seenWhatsNew(),
     'updates:previous': () => updates.previousVersion(),
     'updates:rollback': (version) => updates.rollback(text(version, 20)),
-    'admin:state': () => adminRights(),
-    // Turning it on asks for an administrator's password; turning it off needs none.
+    'admin:state': () => (process.platform === 'win32' ? windowsAdminRights() : adminRights()),
+    // Turning it on asks for an administrator's password (Windows' prompt there); turning it off needs none.
     'admin:set': async (on) => {
-      const rights = on === true ? await enableAdminRights(xrayPath(process.resourcesPath, app.getAppPath(), app.isPackaged)) : await disableAdminRights()
+      const corePath = xrayPath(process.resourcesPath, app.getAppPath(), app.isPackaged)
+      const rights = process.platform === 'win32' ? await (on === true ? enableWindowsAdmin(corePath) : disableWindowsAdmin()) : on === true ? await enableAdminRights(corePath) : await disableAdminRights()
       updates.refreshAdmin(rights.enabled)
       // Without admin rights, scTerminal's sudo is the computer's own again (the helper took root's file away).
       if (!rights.enabled && runsThroughHelper(settings.get().terminalSudo)) settings.set({ terminalSudo: 'system' })

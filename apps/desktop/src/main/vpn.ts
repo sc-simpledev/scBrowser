@@ -29,10 +29,25 @@ import type { ProxyPorts, SystemProxy } from './systemProxy'
 import type { Tunnel, TunnelHandle } from './tun'
 import type { KeyValueRepo } from './storage/kv'
 
-const HEALTH_EVERY_MS = 30_000
-const HEALTH_TIMEOUT_MS = 5000
+/**
+ * A connected server is checked every second, and at once again after a miss, so one that goes
+ * away is replaced within about five seconds. A check waits long enough for a lost first packet
+ * to be sent again, as Windows, macOS and Linux all resend it after one second.
+ */
+const HEALTH_EVERY_MS = 1000
+const HEALTH_TIMEOUT_MS = 1200
 /** Checks in a row a server may miss before it's taken as dead, so one dropped packet doesn't move anyone. */
-const HEALTH_MISSES = 3
+const HEALTH_MISSES = 2
+/** Other servers asked at once when one dies. The first to answer is the quickest, so nobody waits for the rest. */
+const FAILOVER_LIMIT = 50
+const FAILOVER_TIMEOUT_MS = 1200
+/** Servers tried in turn when the first that answered doesn't start. */
+const FAILOVER_TRIES = 3
+/**
+ * After a failover that found nowhere to go (the network itself is down, say), the next try waits,
+ * twice as long each time up to this, so nothing spins or floods servers while it stays down.
+ */
+const FAILOVER_BACKOFF_MAX_MS = 30_000
 const KEY = 'vpn:store'
 /** The starting connections offered to anyone who hasn't added their own: a public list of free servers in Australia. */
 export const DEFAULT_VPN_URL = 'https://raw.githubusercontent.com/rtwo2/FastNodes/main/sub/countries/AU.txt'
@@ -129,6 +144,18 @@ export const pingHost = (host: string, port: number, timeout = PING_TIMEOUT_MS) 
     socket.once('connect', () => finish(Math.round(performance.now() - started)))
     socket.once('timeout', () => finish(null))
     socket.once('error', () => finish(null))
+  })
+
+/** The first of these to answer, or null once all have said no. */
+export const firstAnswer = <T extends { ms: number | null }>(answers: Promise<T>[]) =>
+  new Promise<T | null>((resolve) => {
+    let left = answers.length
+    if (left === 0) return resolve(null)
+    for (const answer of answers)
+      void answer.then((result) => {
+        if (result.ms !== null) resolve(result)
+        else if (--left === 0) resolve(null)
+      })
   })
 
 export interface ProbeTarget {
@@ -243,8 +270,14 @@ interface SavedProxy {
  * Links hold passwords, so they're kept encrypted and never reach a renderer.
  */
 export class VpnService {
-  private healthTimer: ReturnType<typeof setInterval> | undefined
+  private healthTimer: ReturnType<typeof setTimeout> | undefined
   private healthMisses = 0
+  /** How long to wait before looking again after a failover found nothing; 0 while things work. */
+  private failoverBackoff = 0
+  /** What a failover that found nowhere to go said, taken back once the server answers again. */
+  private failoverNote: string | null = null
+  /** Bumped whenever checking restarts, so a check still running from before is dropped. */
+  private healthRound = 0
   private failingOver = false
   private store: Stored = { connections: [], groups: [], activeId: null }
   /** Settles once the saved connections have been decrypted. */
@@ -667,58 +700,122 @@ export class VpnService {
     if (!this.error) this.error = TUN_SWITCHED_NOTE
   }
 
-  /** Checks again every so often, only while the VPN is on. */
-  /** Once connected, looks every so often at whether the server still answers. Only with failover on. */
+  /**
+   * Once connected, checks whether the server still answers: every second, at once after a first
+   * miss, and after a failover that found nowhere to go, later and later (`FAILOVER_BACKOFF_MAX_MS`).
+   * Only with failover on.
+   */
   private syncHealthTimer(): void {
-    clearInterval(this.healthTimer)
+    clearTimeout(this.healthTimer)
     this.healthTimer = undefined
     this.healthMisses = 0
+    this.failoverBackoff = 0
+    const round = ++this.healthRound
     if (!this.enabled || !this.deps.failover?.()) return
-    this.healthTimer = setInterval(() => void this.checkHealth(), HEALTH_EVERY_MS)
-    this.healthTimer.unref?.()
+    const next = (delay: number) => {
+      this.healthTimer = setTimeout(() => {
+        void this.checkHealth().then((wait) => {
+          if (round === this.healthRound && this.enabled) next(wait)
+        })
+      }, delay)
+      this.healthTimer.unref?.()
+    }
+    next(HEALTH_EVERY_MS)
+  }
+
+  /** For the setting changing while connected: checking starts or stops at once. */
+  failoverChanged(): void {
+    this.syncHealthTimer()
   }
 
   private activeConnection() {
     return this.store.connections.find((connection) => connection.id === this.store.activeId)
   }
 
-  private async checkHealth(): Promise<void> {
-    const parsed = this.enabled && !this.connecting && this.activeConnection() ? parseVpnLink(this.activeConnection()!.link) : null
-    if (!parsed) return
+  /** Checks the server once, failing over if it's gone, and says how long to wait before the next check. */
+  private async checkHealth(): Promise<number> {
+    const parsed = this.enabled && !this.connecting && !this.failingOver && this.activeConnection() ? parseVpnLink(this.activeConnection()!.link) : null
+    if (!parsed) return HEALTH_EVERY_MS
     if ((await pingHost(parsed.host, parsed.port, HEALTH_TIMEOUT_MS)) !== null) {
       this.healthMisses = 0
-      return
+      this.failoverBackoff = 0
+      if (this.failoverNote && this.error === this.failoverNote) {
+        this.error = null
+        this.deps.onChange()
+      }
+      this.failoverNote = null
+      return HEALTH_EVERY_MS
     }
-    if (++this.healthMisses >= HEALTH_MISSES) await this.failOver()
+    // A first miss is looked at again at once, so a dead server is noticed within a few seconds.
+    if (++this.healthMisses < HEALTH_MISSES) return 0
+    if ((await this.failOver()) !== 'nowhere') {
+      this.failoverBackoff = 0
+      return HEALTH_EVERY_MS
+    }
+    this.failoverBackoff = Math.min(FAILOVER_BACKOFF_MAX_MS, Math.max(HEALTH_EVERY_MS * 2, this.failoverBackoff * 2))
+    return this.failoverBackoff
   }
 
-  /** Moves to the quickest answering server in the same group. If none answers, stays closed and says so. */
-  async failOver(): Promise<void> {
+  /** A failover's error, told to the pages only when it says something new. */
+  private sayError(message: string): void {
+    this.failoverNote = message
+    if (this.error === message) return
+    this.error = message
+    this.deps.onChange()
+  }
+
+  /**
+   * Moves to the quickest answering server in the same group: all are asked at once, and the first
+   * to answer is used, so a move takes about as long as that one answer. If it doesn't start, the
+   * next quickest are tried. If none answers, stays closed and says so. A whole-computer connection
+   * that would ask for a password to start again stays where it is and says so instead, as nobody
+   * asked for that prompt. 'moved' or 'back' (the server answered after all) mean things work;
+   * 'nowhere' that they don't, and the next look waits.
+   */
+  async failOver(): Promise<'moved' | 'back' | 'nowhere'> {
     const dead = this.activeConnection()
-    if (!dead || this.failingOver || this.connecting || !this.deps.failover?.()) return
+    if (!dead || this.failingOver || this.connecting || !this.deps.failover?.()) return 'back'
     this.failingOver = true
     this.healthMisses = 0
     try {
-      const others = this.store.connections.filter((connection) => connection.id !== dead.id && connection.groupId === dead.groupId)
-      const answers = await Promise.all(
-        others.map(async (connection) => {
-          const parsed = parseVpnLink(connection.link)
-          return { connection, ms: parsed ? await pingHost(parsed.host, parsed.port, HEALTH_TIMEOUT_MS) : null }
-        })
-      )
-      const best = answers.filter((answer) => answer.ms !== null).sort((a, b) => a.ms! - b.ms!)[0]?.connection
-      if (!best) {
-        this.error = `${dead.name} stopped answering, and no other server in its group did either.`
-        this.deps.onChange()
-        return
+      const { scope, method } = this.deps.route()
+      if (scope === 'computer' && method === 'tun' && (await this.deps.tun?.asks?.().catch(() => true))) {
+        const parsed = parseVpnLink(dead.link)
+        if (parsed && (await pingHost(parsed.host, parsed.port, FAILOVER_TIMEOUT_MS)) !== null) return 'back'
+        this.sayError(`${dead.name} stopped answering. Moving to another server would ask for your password, so scTerra waited: pick another server, or turn on Remember admin rights in Settings › About to let it move by itself.`)
+        return 'nowhere'
       }
-      this.store.activeId = best.id
-      await this.save()
-      await this.applyEnabled(true, { stayClosed: true })
-      if (this.enabled) {
-        this.error = `${dead.name} stopped answering, so scTerra moved to ${best.name}.`
-        this.deps.onChange()
+      const others = this.store.connections.filter((connection) => connection.id !== dead.id && connection.groupId === dead.groupId).slice(0, FAILOVER_LIMIT)
+      const answers = others.map((connection) => {
+        const parsed = parseVpnLink(connection.link)
+        return (parsed ? pingHost(parsed.host, parsed.port, FAILOVER_TIMEOUT_MS) : Promise.resolve(null)).then((ms) => ({ connection, ms }))
+      })
+      const first = await firstAnswer(answers)
+      const tried = new Set<string>()
+      for (let attempt = 0; attempt < FAILOVER_TRIES; attempt++) {
+        const best =
+          attempt === 0
+            ? first?.connection
+            : (await Promise.all(answers))
+                .filter((answer) => answer.ms !== null && !tried.has(answer.connection.id))
+                .sort((a, b) => a.ms! - b.ms!)[0]?.connection
+        if (!best) break
+        tried.add(best.id)
+        this.store.activeId = best.id
+        await this.save()
+        await this.applyEnabled(true, { stayClosed: true })
+        if (this.enabled) {
+          this.error = `${dead.name} stopped answering, so scTerra moved to ${best.name}.`
+          this.deps.onChange()
+          return 'moved'
+        }
       }
+      if (tried.size > 0) return 'nowhere'
+      // A blip on this computer's own connection reaches every server, so the one in use gets one more look.
+      const parsed = parseVpnLink(dead.link)
+      if (this.enabled && parsed && (await pingHost(parsed.host, parsed.port, FAILOVER_TIMEOUT_MS)) !== null) return 'back'
+      this.sayError(`${dead.name} stopped answering, and no other server in its group did either.`)
+      return 'nowhere'
     } finally {
       this.failingOver = false
     }
@@ -945,7 +1042,8 @@ export class VpnService {
   /** Closes everything with the browser, so nothing is left listening or pointing at a closed port. */
   stop(): void {
     clearInterval(this.toggleTimer)
-    clearInterval(this.healthTimer)
+    clearTimeout(this.healthTimer)
+    this.healthRound++
     this.stopped = true
     this.releaseSystemProxy()
     this.stopCore()

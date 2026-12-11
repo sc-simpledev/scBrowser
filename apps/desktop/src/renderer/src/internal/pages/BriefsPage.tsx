@@ -510,7 +510,7 @@ export function BriefsPage() {
         )}
         {state.hosted === true && (
           <p className="text-xs text-text-faint">
-            On scTerra AI, you get {HOSTED_BRIEFS_PER_DAY} briefs a day ({state.hostedLeft} left today). Briefs on your own API key have no limit.
+            On scTerra AI, you get {state.hostedPerDay ?? HOSTED_BRIEFS_PER_DAY} briefs a day ({state.hostedLeft} left today). Briefs on your own API key have no limit.
           </p>
         )}
       </header>

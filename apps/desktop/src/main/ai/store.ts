@@ -246,7 +246,7 @@ export class AiStore {
     this.kv.set(PROVIDERS, [...others, config])
 
     if (input.apiKey !== undefined || input.headers !== undefined) {
-      const current = await this.secret(id)
+      const current = await this.storedSecret(id)
       await this.writeSecret(id, {
         apiKey: input.apiKey ?? current.apiKey,
         headers: input.headers === undefined ? current.headers : parseHeaders(input.headers)
@@ -299,7 +299,23 @@ export class AiStore {
     this.notify()
   }
 
+  /** Headers that go with every request to scTerra AI: the default-browser bonus (1.1.6). Set by the core. */
+  hostedHeaders: () => Record<string, string> = () => ({})
+
+  /** Whether this build offers scTerra AI. */
+  hasHosted(): boolean {
+    return this.hostedUrl() !== null
+  }
+
   async secret(id: string): Promise<ProviderSecret> {
+    if (id === HOSTED_PROVIDER_ID) {
+      const own = await this.storedSecret(id)
+      return { ...own, headers: { ...own.headers, ...this.hostedHeaders() } }
+    }
+    return this.storedSecret(id)
+  }
+
+  private async storedSecret(id: string): Promise<ProviderSecret> {
     const stored = this.kv.get(secretKey(id))
     if (typeof stored !== 'string') return { apiKey: '', headers: {} }
     try {

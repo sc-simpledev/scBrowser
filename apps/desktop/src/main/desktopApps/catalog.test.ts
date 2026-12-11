@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { execArgv, execProgram, findApp, isStartAppId, parseDesktopEntry } from './catalog'
-import { macKey, windowsKeys, xdotoolKey } from './drivers'
+import { macKey, windowsKeys } from './drivers'
+import { comboKeysyms } from './x11Desktop'
 
 describe('installed apps', () => {
   it('reads the program a desktop entry really runs', () => {
@@ -55,9 +56,12 @@ describe('installed apps', () => {
 
 describe('keys for each system', () => {
   it('names them as each one does', () => {
-    expect(xdotoolKey('ctrl+shift+z')).toBe('ctrl+shift+z')
-    expect(xdotoolKey('enter')).toBe('Return')
-    expect(xdotoolKey('pagedown')).toBe('Next')
+    // X11 keysyms: Control_L, Shift_L, z; Return; Next (Page Down).
+    expect(comboKeysyms('ctrl+shift+z')).toEqual([0xffe3, 0xffe1, 0x7a])
+    expect(comboKeysyms('enter')).toEqual([0xff0d])
+    expect(comboKeysyms('pagedown')).toEqual([0xff56])
+    expect(comboKeysyms('ctrl+plus')).toEqual([0xffe3, 0x2b])
+    expect(comboKeysyms('ctrl+nothing')).toBeNull()
     expect(windowsKeys('ctrl+s')).toEqual([0x11, 0x53])
     expect(macKey('ctrl+s')).toEqual({ code: 1, flags: 1 << 20 })
     expect(macKey('shift+tab')).toEqual({ code: 48, flags: 1 << 17 })

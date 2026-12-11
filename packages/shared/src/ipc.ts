@@ -1,4 +1,5 @@
 import type { AdminRights } from './admin'
+import type { AiBonusState } from './aiBonus'
 import type { MemoryNote } from './memory'
 import type { CoworkFolder, CoworkOutputs, CoworkPick } from './cowork'
 import type { AiState, AiStatus, AssistantMessage, AssistantEvent, AssistantPrompt, AssistantRequest, ChatSummary, ModelRef, ModelRole, ProviderProtocol, SavedChat, SavedTurn, Skill } from './ai'
@@ -577,6 +578,11 @@ export interface InternalCommands {
   'permissions:revoke': (origin: string, permission: string) => void
   'browser:is-default': () => boolean
   'browser:set-default': () => void
+  /** More scTerra AI as the default browser and with the scSpace Discord (1.1.6). Checks the default afresh. */
+  'bonus:state': () => AiBonusState
+  'bonus:make-default': () => AiBonusState
+  /** Opens the invitation in a tab and counts it. */
+  'bonus:join-discord': () => AiBonusState
   'browser:open': (url: string) => void
   'browser:version': () => { app: string; chromium: string; electron: string }
   /** Widevine, for protected video and music. */
@@ -1141,6 +1147,9 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'permissions:revoke',
   'browser:is-default',
   'browser:set-default',
+  'bonus:state',
+  'bonus:make-default',
+  'bonus:join-discord',
   'browser:open',
   'browser:version',
   'drm:status',

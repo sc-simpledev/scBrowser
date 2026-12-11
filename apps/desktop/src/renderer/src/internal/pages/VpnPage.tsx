@@ -203,10 +203,10 @@ function Conveniences({ usesTun, computerWide }: { usesTun: boolean; computerWid
       </div>
       <div className="flex items-center justify-between gap-4 px-5 py-3">
         <div className="min-w-0">
-          <div>Move to another server if this one dies</div>
-          <div className="text-xs text-text-faint">Checks every 30 seconds, and only moves within the same group.</div>
+          <div>Switch to another server if this one stops</div>
+          <div className="text-xs text-text-faint">Checks every second and moves to the quickest server that answers, within about 5 seconds. Only moves within the same group.</div>
         </div>
-        <Switch label="Move to another server if this one dies" checked={settings.vpnFailover} onChange={(vpnFailover) => change({ vpnFailover })} />
+        <Switch label="Switch to another server if this one stops" checked={settings.vpnFailover} onChange={(vpnFailover) => change({ vpnFailover })} />
       </div>
       <label className="flex flex-col gap-1.5 px-5 py-3">
         <span>Sites that skip the VPN</span>

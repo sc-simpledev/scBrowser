@@ -87,3 +87,12 @@ describe('AiStore and scTerra AI’s server (1.1.6)', () => {
     delete process.env.SCTERRA_AI_URL
   })
 })
+
+describe('the default-browser bonus on scTerra AI’s requests (1.1.6)', () => {
+  it('goes only to scTerra AI, and is never saved with a key', async () => {
+    const { store, a } = await setup()
+    store.hostedHeaders = () => ({ 'x-scterra-boost': 'default' })
+    expect((await store.secret('scterra')).headers).toEqual({ 'x-scterra-boost': 'default' })
+    expect((await store.secret(a)).headers).toEqual({})
+  })
+})

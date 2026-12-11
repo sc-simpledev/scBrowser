@@ -65,6 +65,22 @@ function ipv6Block(address: string): string {
   return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, '')).join(':')
 }
 
+/**
+ * What the app says the person has earned (1.1.6): scTerra as their default browser gives 5 times the
+ * daily limits, and the scSpace Discord on top of that twice as much again. The app says so in this
+ * header; nothing here can check it, so `GLOBAL_TOKENS_PER_DAY` stays the cap on what a day costs.
+ */
+export const BOOST_HEADER = 'x-scterra-boost'
+export const DEFAULT_BROWSER_BOOST = 5
+export const DISCORD_BOOST = 2
+export const MAX_BOOST = DEFAULT_BROWSER_BOOST * DISCORD_BOOST
+
+export function boostFrom(value: string | null): number {
+  const said = new Set((value ?? '').toLowerCase().split(',').map((part) => part.trim()))
+  if (!said.has('default')) return 1
+  return said.has('discord') ? MAX_BOOST : DEFAULT_BROWSER_BOOST
+}
+
 /** A reply that hasn't released its slot by now is treated as gone, so a lost release can't block an address forever. */
 const SLOT_MS = 15 * MINUTE
 
@@ -83,13 +99,14 @@ export class Limiter {
   private tokensKey = (ip: string) => `tokens:${this.day()}:${ip}`
   private globalKey = () => `global:${this.day()}`
 
-  /** Checks every limit and, if allowed, holds a concurrency slot until `release`. */
-  async admit(ip: string): Promise<LimitResult> {
+  /** Checks every limit and, if allowed, holds a concurrency slot until `release`. `boost` multiplies the daily ones. */
+  async admit(ip: string, boost = 1): Promise<LimitResult> {
     const { config } = this
+    const times = Number.isFinite(boost) ? Math.min(MAX_BOOST, Math.max(1, Math.floor(boost))) : 1
     if ((await this.store.get(this.globalKey())) >= config.globalTokensPerDay) {
       return { allowed: false, code: 'busy', retryAfterSeconds: this.secondsToTomorrow() }
     }
-    if ((await this.store.get(this.tokensKey(ip))) >= config.tokensPerDay) {
+    if ((await this.store.get(this.tokensKey(ip))) >= config.tokensPerDay * times) {
       return { allowed: false, code: 'daily_limit', retryAfterSeconds: this.secondsToTomorrow() }
     }
     const running = (this.active.get(ip) ?? []).filter((start) => this.now() - start < SLOT_MS)
@@ -100,7 +117,7 @@ export class Limiter {
     if ((await this.store.add(`minute:${minute}:${ip}`, 1, MINUTE * 2)) > config.requestsPerMinute) {
       return { allowed: false, code: 'rate_limited', retryAfterSeconds: 60 }
     }
-    if ((await this.store.add(`requests:${this.day()}:${ip}`, 1, DAY * 2)) > config.requestsPerDay) {
+    if ((await this.store.add(`requests:${this.day()}:${ip}`, 1, DAY * 2)) > config.requestsPerDay * times) {
       return { allowed: false, code: 'daily_limit', retryAfterSeconds: this.secondsToTomorrow() }
     }
     this.active.set(ip, [...running, this.now()])

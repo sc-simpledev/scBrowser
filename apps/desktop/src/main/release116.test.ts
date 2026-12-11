@@ -22,4 +22,9 @@ describe('1.1.6', () => {
     const all = WHATS_NEW[0]!.items.join(' ')
     for (const said of ['Plan only', 'put back one of them', 'Ask about this', 'read aloud', 'as a document', 'tokens', '↑ in the empty box', 'until scTerra restarted', 'its own reason']) expect(all).toContain(said)
   })
+
+  it('lists the limits, the bonus, VPN failover, Windows admin rights, apps with nothing to install and the screen fix', () => {
+    const all = WHATS_NEW[0]!.items.join(' ')
+    for (const said of ['three times', 'default browser', 'scSpace Discord', '1 January 2027', 'within about 5 seconds', 'Remember admin rights now works on Windows', 'no longer needs xdotool', 'bigger than the screen']) expect(all).toContain(said)
+  })
 })

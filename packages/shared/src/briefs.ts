@@ -133,6 +133,8 @@ export interface BriefState {
   hosted: boolean | null
   /** Briefs left today on scTerra AI. */
   hostedLeft: number
+  /** Briefs a day on scTerra AI, more for the default-browser bonus (1.1.6). Missing before 1.1.6. */
+  hostedPerDay?: number
 }
 
 /** What the toolbar and new tab need: how many are waiting, and the newest. */

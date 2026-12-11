@@ -412,7 +412,7 @@ describe('opening an app for a model that reads only text (bug scan after 1.1.3)
       capture: async () => null,
       banner: desk.banner,
       ownPids: () => [1],
-      ready: async () => ((readied = true), 'Using apps on Linux needs xdotool.')
+      ready: async () => ((readied = true), "This desktop's X server has no XTEST.")
     })
     const { ctx, asked, steps } = context('auto')
     const result = await control.open('Writer', { ...ctx, handOver: true })
