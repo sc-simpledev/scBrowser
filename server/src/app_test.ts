@@ -87,9 +87,37 @@ Deno.test('the boost never lifts the global budget', async () => {
   assertEquals((await handle(chat(undefined, { 'x-scterra-boost': 'default, discord' }), '1.1.1.1')).status, 503)
 })
 
-Deno.test('the default limits are three times 1.1.5’s, and the global budget six times', () => {
+Deno.test('the default limits are three times 1.1.5’s, and the global budget fits the whole bonus in half of it', () => {
   const config = loadConfig(() => undefined)
-  assertEquals([config.requestsPerMinute, config.requestsPerDay, config.tokensPerDay, config.globalTokensPerDay], [30, 3600, 7_200_000, 30_000_000])
+  assertEquals([config.requestsPerMinute, config.requestsPerDay, config.tokensPerDay, config.globalTokensPerDay], [30, 3600, 7_200_000, 144_000_000])
+  // A smaller TOKENS_PER_DAY moves the global budget with it, unless that's set too.
+  assertEquals(loadConfig((name) => ({ TOKENS_PER_DAY: '1000' })[name]).globalTokensPerDay, 20_000)
+  assertEquals(loadConfig((name) => ({ TOKENS_PER_DAY: '1000', GLOBAL_TOKENS_PER_DAY: '5000' })[name]).globalTokensPerDay, 5000)
+})
+
+Deno.test('the whole bonus gives 10 times the daily tokens, as advertised', async () => {
+  // Each reply here counts 15 tokens. With 15 a day, the global budget is 300 and the half one address may use 150.
+  const { handle } = setup({ TOKENS_PER_DAY: '15', REQUESTS_PER_MINUTE: '100' })
+  const headers = { 'x-scterra-boost': 'default, discord' }
+  for (let index = 0; index < 10; index++) {
+    await (await handle(chat(undefined, headers), '1.1.1.1')).text()
+    await new Promise((r) => setTimeout(r, 0))
+  }
+  assertEquals((await handle(chat(undefined, headers), '1.1.1.1')).status, 429)
+})
+
+Deno.test('no one address uses more than half the global budget, even claiming the bonus', async () => {
+  const { handle } = setup({ TOKENS_PER_DAY: '15', GLOBAL_TOKENS_PER_DAY: '60', REQUESTS_PER_MINUTE: '100' })
+  const headers = { 'x-scterra-boost': 'default, discord' }
+  for (let index = 0; index < 2; index++) {
+    await (await handle(chat(undefined, headers), '1.1.1.1')).text()
+    await new Promise((r) => setTimeout(r, 0))
+  }
+  const refused = await handle(chat(undefined, headers), '1.1.1.1')
+  assertEquals(refused.status, 429)
+  assertEquals(((await refused.json()) as { error: { code: string } }).error.code, 'daily_limit')
+  // Everyone else still has the other half.
+  assertEquals((await handle(chat(), '9.9.9.9')).status, 200)
 })
 
 Deno.test('a global budget stops everyone, returning 503', async () => {

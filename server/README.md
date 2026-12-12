@@ -132,7 +132,7 @@ the app then keeps tools off.
 | `REQUESTS_PER_MINUTE` | 30 | Per IP address |
 | `REQUESTS_PER_DAY` | 3600 | Per IP address |
 | `TOKENS_PER_DAY` | 7200000 | Per IP address |
-| `GLOBAL_TOKENS_PER_DAY` | 30000000 | Across everyone; the cap on what a day can cost |
+| `GLOBAL_TOKENS_PER_DAY` | 20 × `TOKENS_PER_DAY` (144000000) | Across everyone; the cap on what a day can cost. One address may use at most half of it |
 | `CONCURRENT_PER_IP` | 2 | Requests at once, per IP address; per instance on Deno. A reply that never finishes frees its slot after 15 minutes |
 | `MAX_INPUT_CHARS` | 300000 | Per request |
 | `MAX_OUTPUT_TOKENS` | 16000 | Per reply |
@@ -146,6 +146,10 @@ The app sends `X-Scterra-Boost: default` when scTerra is the person's default br
 server then allows 5 or 10 times `REQUESTS_PER_DAY` and `TOKENS_PER_DAY` for that address. The
 per-minute and concurrency limits and `GLOBAL_TOKENS_PER_DAY` are never multiplied. Nothing
 can check what the header claims, so anyone can send it; the global budget is what caps the cost.
+No one address may use more than half of `GLOBAL_TOKENS_PER_DAY` in a day, bonus or not, so
+nobody can use up the day for everyone alone. The default global budget is 20 times
+`TOKENS_PER_DAY`, so the whole 10 times bonus fits in that half; a lower one you set cuts the
+bonus down before it lets one address take more than half.
 
 ## Before going live
 

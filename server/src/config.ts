@@ -1,3 +1,5 @@
+import { ADDRESS_SHARE, MAX_BOOST } from './limits.ts'
+
 export interface Config {
   port: number
   /** How many proxies sit in front of us. 0 means use the connection's address. */
@@ -5,7 +7,10 @@ export interface Config {
   requestsPerMinute: number
   requestsPerDay: number
   tokensPerDay: number
-  /** Stops all free usage for the day, across every visitor, to cap what it can cost. */
+  /**
+   * Stops all free usage for the day, across every visitor, to cap what it can cost. By default
+   * big enough that someone with the whole bonus (10 times `tokensPerDay`) uses at most half of it.
+   */
   globalTokensPerDay: number
   concurrentPerIp: number
   maxBodyBytes: number
@@ -24,13 +29,15 @@ function number(env: (name: string) => string | undefined, name: string, fallbac
 }
 
 export function loadConfig(env: (name: string) => string | undefined): Config {
+  const tokensPerDay = number(env, 'TOKENS_PER_DAY', 7_200_000)
   return {
     port: number(env, 'PORT', 8787),
     trustedProxyHops: number(env, 'TRUSTED_PROXY_HOPS', 0),
     requestsPerMinute: number(env, 'REQUESTS_PER_MINUTE', 30),
     requestsPerDay: number(env, 'REQUESTS_PER_DAY', 3600),
-    tokensPerDay: number(env, 'TOKENS_PER_DAY', 7_200_000),
-    globalTokensPerDay: number(env, 'GLOBAL_TOKENS_PER_DAY', 30_000_000),
+    tokensPerDay,
+    // 144,000,000 with the default 7,200,000: the advertised 10 times fits in the half one address may use.
+    globalTokensPerDay: number(env, 'GLOBAL_TOKENS_PER_DAY', (tokensPerDay * MAX_BOOST) / ADDRESS_SHARE),
     concurrentPerIp: number(env, 'CONCURRENT_PER_IP', 2),
     // Room for the app's photos (up to 6, each at most 1568 pixels across) and its newest pictures of an app.
     maxBodyBytes: number(env, 'MAX_BODY_BYTES', 8_000_000),

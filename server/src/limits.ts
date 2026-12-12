@@ -68,12 +68,15 @@ function ipv6Block(address: string): string {
 /**
  * What the app says the person has earned (1.1.6): scTerra as their default browser gives 5 times the
  * daily limits, and the scSpace Discord on top of that twice as much again. The app says so in this
- * header; nothing here can check it, so `GLOBAL_TOKENS_PER_DAY` stays the cap on what a day costs.
+ * header; nothing here can check it, so `GLOBAL_TOKENS_PER_DAY` stays the cap on what a day costs,
+ * and no one address may use more than `ADDRESS_SHARE` of it, so nobody can stop everyone alone.
  */
 export const BOOST_HEADER = 'x-scterra-boost'
 export const DEFAULT_BROWSER_BOOST = 5
 export const DISCORD_BOOST = 2
 export const MAX_BOOST = DEFAULT_BROWSER_BOOST * DISCORD_BOOST
+/** The most of the day's shared tokens one address may use, bonus or not. */
+export const ADDRESS_SHARE = 0.5
 
 export function boostFrom(value: string | null): number {
   const said = new Set((value ?? '').toLowerCase().split(',').map((part) => part.trim()))
@@ -106,7 +109,9 @@ export class Limiter {
     if ((await this.store.get(this.globalKey())) >= config.globalTokensPerDay) {
       return { allowed: false, code: 'busy', retryAfterSeconds: this.secondsToTomorrow() }
     }
-    if ((await this.store.get(this.tokensKey(ip))) >= config.tokensPerDay * times) {
+    // The bonus as advertised, but never more than its share of the shared budget, which by default
+    // is set so the whole bonus fits (see config.ts).
+    if ((await this.store.get(this.tokensKey(ip))) >= Math.min(config.tokensPerDay * times, config.globalTokensPerDay * ADDRESS_SHARE)) {
       return { allowed: false, code: 'daily_limit', retryAfterSeconds: this.secondsToTomorrow() }
     }
     const running = (this.active.get(ip) ?? []).filter((start) => this.now() - start < SLOT_MS)
