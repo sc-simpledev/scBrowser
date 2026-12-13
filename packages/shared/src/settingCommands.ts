@@ -29,7 +29,9 @@ const SWITCHES: [keyof Settings, string][] = [
   ['jsonViewer', 'the JSON viewer'],
   ['tabPreviews', 'tab previews in hover cards'],
   ['middleClickScroll', 'scrolling with the middle mouse button'],
-  ['mouseGestures', 'mouse gestures']
+  ['mouseGestures', 'mouse gestures'],
+  ['toolbarAutoHide', 'hiding the toolbar until needed'],
+  ['assistantNotify', 'notifications when an assistant reply is ready']
 ]
 
 const CHOICES: { key: keyof Settings; name: string; options: { value: string; label: string }[] }[] = [

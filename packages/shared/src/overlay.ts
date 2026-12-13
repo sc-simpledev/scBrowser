@@ -203,6 +203,10 @@ export const DOWNLOADS_POPUP = { width: 372, row: 60, header: 44, footer: 45, ma
 export const downloadsPopupHeight = (state: Pick<DownloadsPopupState, 'items'>) =>
   DOWNLOADS_POPUP.header + DOWNLOADS_POPUP.footer + (state.items.length === 0 ? DOWNLOADS_POPUP.empty : Math.min(state.items.length, DOWNLOADS_POPUP.maxRows) * DOWNLOADS_POPUP.row + 8)
 
+/** The downloads Pause all or Resume all acts on: every one going, or every one paused, not only the panel's newest few (1.1.7). */
+export const downloadsForAll = (items: readonly DownloadInfo[], action: 'pause' | 'resume'): DownloadInfo[] =>
+  items.filter((item) => item.state === (action === 'pause' ? 'progressing' : 'paused'))
+
 export const isDownloadAction = (value: unknown): value is DownloadAction => value === 'pause' || value === 'resume' || value === 'cancel' || value === 'open' || value === 'show' || value === 'remove' || value === 'open-when-done' || value === 'copy-image' || value === 'retry'
 
 export interface WorkspaceEditorState {

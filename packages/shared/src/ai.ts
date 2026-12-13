@@ -200,17 +200,37 @@ export interface AssistantRequest {
   folderId?: string
   /** A temporary chat: memory is neither used nor offered, and the page keeps nothing. */
   temporary?: boolean
+  /** This reply only, on a model other than the chat one: Retry with another model (1.1.7). Must be a provider that's set up. */
+  model?: ModelRef
 }
 
 /** How much the assistant may do in the browser without asking, picked under its box as in Claude. */
-export type ChatPermission = 'plan' | 'ask' | 'edits' | 'auto'
+export type ChatPermission = 'plan' | 'ask' | 'edits' | 'auto' | 'full'
 
 export const CHAT_PERMISSIONS: { id: ChatPermission; label: string; hint: string }[] = [
   { id: 'plan', label: 'Plan only', hint: 'Reads, looks and makes a plan, but changes nothing: no tabs, files, apps or page actions.' },
   { id: 'ask', label: 'Ask first', hint: 'Asks before anything that changes something.' },
   { id: 'edits', label: 'Auto-edit', hint: 'Opens, arranges and saves things on its own. Asks before anything that sends, submits, buys, deletes or closes.' },
-  { id: 'auto', label: 'Auto', hint: 'Does everything on its own, except passwords, payments, buying and sending things to other people, which always ask.' }
+  { id: 'auto', label: 'Auto', hint: 'Does everything on its own, except passwords, payments, buying and sending things to other people, which always ask.' },
+  { id: 'full', label: 'Full auto', hint: 'Opens any app, sends, buys and deletes on its own. Asks only about passwords, cards and admin. Only for a task you watch.' }
 ]
+
+/**
+ * What the person reads, and must agree to, before Full auto is on (1.1.7). Kept plain and
+ * complete: with it on nothing waits for a yes, so this is the only question they get.
+ */
+export const FULL_AUTO_WARNING = {
+  title: 'Turn on Full auto?',
+  points: [
+    'The assistant stops asking first, with the few exceptions below. It opens any app, risky ones such as terminals and file managers included, and works in them, without a question.',
+    'It can send messages and email, post, buy, pay, delete files and close tabs on its own, as you.',
+    'A web page, file or app it reads can carry hidden instructions. With nothing asking first, one could make it do something you didn’t want.',
+    'Mistakes happen fast and some can’t be undone: money spent, messages sent, files changed outside the bin.'
+  ],
+  still: 'It still asks before anything with a password, code or card number, in password managers, and before admin commands such as sudo. It never touches admin and password prompts in apps, password and card fields on web pages, or scTerra’s own windows.',
+  advice: 'Use it only for a task you are watching. Stop under the box ends it, and Esc does while you’re in the chat or it’s in an app.',
+  agree: 'I understand. Turn on Full auto'
+}
 
 export const isChatPermission = (value: unknown): value is ChatPermission => CHAT_PERMISSIONS.some((choice) => choice.id === value)
 
@@ -235,25 +255,46 @@ const ALWAYS_ASK = [
   /\b(send|sending|sent|e ?mails?|emailing|messages?|messaging|dms?|reply|replying|replies|post(ing)? (a|an|it|this|that|my|our|to|on|in)|publish|publishing|tweets?|comments?|commenting|submit|submitting|invites?|inviting)\b/
 ]
 
-/** Whether what a tool would do touches the always-ask list, whatever the mode. */
-export function alwaysAsks(detail: string): boolean {
-  // Tool names and arguments come as send_email or sendEmail, which plain word matching would miss.
-  const words = detail
+/**
+ * Passwords, codes and card or bank numbers: the part of the always-ask list that asks in Full auto
+ * too (1.1.7). Sending, buying and signing in with a saved session don't.
+ */
+const PRIVATE_DATA = [
+  /\b(pass ?words?|pass ?codes?|pass ?phrases?|pin (codes?|numbers?)|one time (pass ?)?codes?|otp|2fa|two factor|verification codes?|credentials?|api keys?|secret keys?|ssn|social security)\b/,
+  /\b(card (numbers?|details)|credit cards?|debit cards?|cvv|cvc|security codes?|iban|bank (details|accounts?))\b/
+]
+
+// Tool names and arguments come as send_email or sendEmail, which plain word matching would miss.
+const toolWords = (detail: string) =>
+  detail
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/[_\-./:@"{}[\],]+/g, ' ')
     .toLowerCase()
+
+/** Whether what a tool would do touches the always-ask list, whatever the mode but Full auto. */
+export function alwaysAsks(detail: string): boolean {
+  const words = toolWords(detail)
   return ALWAYS_ASK.some((pattern) => pattern.test(words))
+}
+
+/** Whether what a tool would do touches passwords, codes or card numbers: asked about in every mode (1.1.7). */
+export function privateData(detail: string): boolean {
+  const words = toolWords(detail)
+  return PRIVATE_DATA.some((pattern) => pattern.test(words))
 }
 
 /**
  * The one rule for whether a chat tool asks first. Reading never asks. Anything on the always-ask
- * list asks in every mode. Otherwise arranging asks only in Ask first, and changes ask unless the
+ * list asks in every mode but Full auto, which asks only about private data (`privateData`). Otherwise arranging asks only in Ask first, and changes ask unless the
  * mode is Auto. `detail` is what the tool would do, in words: a task, or a tool's name and input.
  */
 export function needsApproval(kind: ChatToolKind, permission: ChatPermission, detail = ''): boolean {
   if (kind === 'read') return false
   // Plan only changes nothing; a change that gets this far at least asks.
   if (permission === 'plan') return true
+  // Full auto asks only about passwords, codes and card numbers: the rest the person agreed to,
+  // with its warning, when they picked it.
+  if (permission === 'full') return privateData(detail)
   if (alwaysAsks(detail)) return true
   return kind === 'arrange' ? permission === 'ask' : permission !== 'auto'
 }

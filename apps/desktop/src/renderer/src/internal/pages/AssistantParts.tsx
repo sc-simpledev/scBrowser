@@ -1,7 +1,8 @@
-import { ChevronDown, Download, FolderClosed, MessageSquare, PanelLeft, Pencil, Plug, Plus, Settings2, Shield, SquareTerminal, Star, StarOff, Trash2 } from 'lucide-react'
+import { ChevronDown, Download, FileText, FolderClosed, MessageSquare, PanelLeft, Pencil, Plug, Plus, Settings2, RotateCcw, Shield, ShieldAlert, SquareTerminal, Star, StarOff, Trash2, TriangleAlert } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Button, cx, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
-import { CHAT_PERMISSIONS, CODER_EFFORTS, type AiState, type ChatPermission, type ChatSummary, type CoderEffort, type ProjectSummary } from '@scbrowser/shared'
+import { CHAT_PERMISSIONS, CODER_EFFORTS, FULL_AUTO_WARNING, type AiState, type ChatPermission, type ChatSummary, type CoderEffort, type ModelRef, type ProjectSummary } from '@scbrowser/shared'
 import { EffortBars, effortLabel } from '../code/Composer'
 import { Thinking } from '../../shared/ReplyContent'
 import { api } from '../api'
@@ -60,41 +61,119 @@ export function NewRow({ label, onClick }: { label: string; onClick: () => void 
 /** A quiet word-and-chevron button in the box's foot, as Claude's desktop app has for its model and mode. */
 export const footClass = 'flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs whitespace-nowrap text-text-muted transition-colors hover:bg-surface-hover hover:text-text aria-expanded:bg-surface-hover aria-expanded:text-text'
 
-/** What the assistant may do in the browser without asking first, as Claude's mode picker is: one press, three choices. */
+/** What the assistant may do in the browser without asking first, as Claude's mode picker is: one press, a few choices. */
 export function PermissionPicker({ permission, onChange }: { permission: ChatPermission; onChange: (next: ChatPermission) => void }) {
   const chosen = CHAT_PERMISSIONS.find((option) => option.id === permission) ?? CHAT_PERMISSIONS.find((option) => option.id === 'ask')!
+  // Full auto is only ever turned on through its warning (1.1.7).
+  const [warning, setWarning] = useState(false)
+  const full = chosen.id === 'full'
+  const Icon = full ? ShieldAlert : Shield
   return (
-    <Menu
-      label="What the assistant may do"
-      placement="above"
-      width="w-80"
-      trigger={(props) => (
-        <button type="button" {...props} aria-label={`Permissions: ${chosen.label}`} title={chosen.hint} className={footClass}>
-          <Shield aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
-          {/* In a narrow box, as beside a report, the icons stand for the words. */}
-          <span className="@max-[30rem]:hidden">{chosen.label}</span>
-          <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
-        </button>
+    <>
+      <Menu
+        label="What the assistant may do"
+        placement="above"
+        width="w-80"
+        trigger={(props) => (
+          <button type="button" {...props} aria-label={`Permissions: ${chosen.label}`} title={chosen.hint} className={cx(footClass, full && 'font-medium text-danger! hover:bg-danger/10')}>
+            <Icon aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+            {/* In a narrow box, as beside a report, the icons stand for the words. */}
+            <span className="@max-[30rem]:hidden">{chosen.label}</span>
+            <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0 opacity-60" />
+          </button>
+        )}
+      >
+        {(close) => (
+          <>
+            <MenuLabel>What it may do without asking first</MenuLabel>
+            {CHAT_PERMISSIONS.map((option) => (
+              <Fragment key={option.id}>
+                {option.id === 'full' && <MenuSeparator />}
+                <MenuItem
+                  label={option.label}
+                  hint={option.hint}
+                  danger={option.id === 'full'}
+                  checked={option.id === chosen.id}
+                  onClick={() => {
+                    close()
+                    if (option.id === 'full' && !full) setWarning(true)
+                    else onChange(option.id)
+                  }}
+                />
+              </Fragment>
+            ))}
+          </>
+        )}
+      </Menu>
+      {warning && (
+        <FullAutoWarning
+          onCancel={() => setWarning(false)}
+          onAgree={() => {
+            setWarning(false)
+            onChange('full')
+          }}
+        />
       )}
+    </>
+  )
+}
+
+/** The one question Full auto asks: everything it will do without asking, said before it's on (1.1.7). */
+export function FullAutoWarning({ onAgree, onCancel }: { onAgree: () => void; onCancel: () => void }) {
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[oklch(0_0_0/0.45)] p-6"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onCancel()
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.stopPropagation()
+        onCancel()
+      }}
     >
-      {(close) => (
-        <>
-          <MenuLabel>What it may do without asking first</MenuLabel>
-          {CHAT_PERMISSIONS.map((option) => (
-            <MenuItem
-              key={option.id}
-              label={option.label}
-              hint={option.hint}
-              checked={option.id === chosen.id}
-              onClick={() => {
-                close()
-                onChange(option.id)
-              }}
-            />
+      <div role="alertdialog" aria-modal="true" aria-labelledby="full-auto-title" aria-describedby="full-auto-points" className="flex w-full max-w-120 flex-col gap-4 rounded-lg border-2 border-danger bg-surface p-6 shadow-2">
+        <div className="flex items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-danger/12 text-danger">
+            <TriangleAlert aria-hidden size={22} strokeWidth={2} />
+          </span>
+          <h2 id="full-auto-title" className="text-lg font-semibold text-text">
+            {FULL_AUTO_WARNING.title}
+          </h2>
+        </div>
+        <ul id="full-auto-points" className="flex list-disc flex-col gap-2 pl-5 text-sm text-text marker:text-danger">
+          {FULL_AUTO_WARNING.points.map((point) => (
+            <li key={point}>{point}</li>
           ))}
-        </>
-      )}
-    </Menu>
+        </ul>
+        <p className="text-sm text-text-muted">{FULL_AUTO_WARNING.still}</p>
+        <p className="rounded-md bg-danger/10 px-3 py-2 text-sm font-medium text-danger">{FULL_AUTO_WARNING.advice}</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button autoFocus onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button variant="primary" className="bg-danger! text-[oklch(0.99_0_0)]!" onClick={onAgree}>
+            {FULL_AUTO_WARNING.agree}
+          </Button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+/** Above the box while Full auto is on, so it's never on unseen (1.1.7). */
+export function FullAutoStrip({ onOff }: { onOff: () => void }) {
+  return (
+    <div role="status" className="flex items-center gap-2 rounded-md border border-danger/40 bg-danger/8 px-3 py-1.5 text-xs text-danger">
+      <ShieldAlert aria-hidden size={13} strokeWidth={2} className="shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="font-semibold">Full auto is on.</span> It acts without asking, except about passwords, cards and admin.
+      </span>
+      <button type="button" onClick={onOff} title="From the next message. Stop ends a reply that's running." className="shrink-0 rounded-sm px-1.5 py-0.5 font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring">
+        Back to Auto
+      </button>
+    </div>
   )
 }
 
@@ -157,6 +236,69 @@ const modelsOf = (id: string, typed: string[]) => {
         .catch(() => typed)
     )
   return modelLists.get(id)!
+}
+
+/**
+ * Try again, as Claude's retry is: one press asks again on the same model; its menu asks again on
+ * another model set up here, for this reply only, leaving the chat's model as it was (1.1.7).
+ */
+export function RetryMenu({ current, onRetry }: { current: string | null; onRetry: (model?: ModelRef) => void }) {
+  const [state, setState] = useState<AiState | null>(null)
+  const [lists, setLists] = useState<Record<string, string[]>>({})
+  const load = () =>
+    void api()
+      .invoke('ai:state')
+      .then((next) => {
+        setState(next)
+        for (const provider of next.providers) void modelsOf(provider.id, provider.models).then((models) => setLists((now) => ({ ...now, [provider.id]: models })))
+      })
+  return (
+    <span className="flex items-center">
+      <IconButton size="sm" label="Try again" side="bottom" onClick={() => onRetry()}>
+        <RotateCcw size={12} strokeWidth={1.75} />
+      </IconButton>
+      <Menu
+        label="Try again with another model"
+        width="w-64"
+        onOpenChange={(open) => open && load()}
+        trigger={(props) => (
+          <button type="button" {...props} aria-label="Try again with another model" title="Try again with another model" className="-ml-1 flex h-6 w-3.5 items-center justify-center rounded-sm text-text-faint hover:bg-surface-hover hover:text-text aria-expanded:bg-surface-hover">
+            <ChevronDown aria-hidden size={11} strokeWidth={1.75} />
+          </button>
+        )}
+      >
+        {(close) => (
+          <>
+            <MenuLabel>Try again with</MenuLabel>
+            {state === null && <p className="px-2 pb-1 text-xs text-text-faint">Loading models…</p>}
+            {state?.providers.map((provider) => {
+              const models = lists[provider.id]
+              return (
+                <Fragment key={provider.id}>
+                  {state.providers.length > 1 && <MenuLabel>{provider.name}</MenuLabel>}
+                  {models === undefined ? (
+                    <p className="px-2 pb-1 text-xs text-text-faint">Loading…</p>
+                  ) : (
+                    models.slice(0, 30).map((name) => (
+                      <MenuItem
+                        key={name}
+                        label={name}
+                        hint={name === current ? 'This reply’s model' : undefined}
+                        onClick={() => {
+                          close()
+                          onRetry({ providerId: provider.id, model: name })
+                        }}
+                      />
+                    ))
+                  )}
+                </Fragment>
+              )
+            })}
+          </>
+        )}
+      </Menu>
+    </span>
+  )
 }
 
 /** The model chats use, picked from the box as in the Claude app. AI settings still has the rest. */
@@ -232,7 +374,7 @@ export function ModelPicker({ model, onChanged }: { model: string | null | undef
  * The open chat's name at the top, with what can be done to it, as in the Claude app: star it,
  * rename it, move it into a project, save it, or delete it.
  */
-export function ChatTitle({ chat, projects, busy, onChanged, onExport, onDelete, onOpenProject }: { chat: ChatSummary; projects: ProjectSummary[]; busy: boolean; onChanged: () => void; onExport: () => void; onDelete: () => void; onOpenProject: (id: string) => void }) {
+export function ChatTitle({ chat, projects, busy, onChanged, onExport, onExportPdf, onDelete, onOpenProject }: { chat: ChatSummary; projects: ProjectSummary[]; busy: boolean; onChanged: () => void; onExport: () => void; onExportPdf: () => void; onDelete: () => void; onOpenProject: (id: string) => void }) {
   const [renaming, setRenaming] = useState(false)
   const flag = (patch: { pinned?: boolean; name?: string | null; project?: string | null }) => void api().invoke('chats:flag', chat.id, patch).then(onChanged)
   const project = projects.find((one) => one.id === chat.project)
@@ -306,6 +448,15 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onDelete,
                 onClick={() => {
                   close()
                   onExport()
+                }}
+              />
+              <MenuItem
+                icon={<FileText size={14} strokeWidth={1.75} />}
+                label="Save chat as PDF"
+                disabled={busy}
+                onClick={() => {
+                  close()
+                  onExportPdf()
                 }}
               />
               {projects.length > 0 && (

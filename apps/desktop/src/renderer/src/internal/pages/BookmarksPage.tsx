@@ -1,4 +1,4 @@
-import { Bookmark as BookmarkIcon, ChevronRight, Ellipsis, FileDown, FileUp, Folder, FolderInput, FolderPlus, Globe, Pencil, Search, Sparkles, Trash2, X } from 'lucide-react'
+import { Bookmark as BookmarkIcon, ChevronRight, Ellipsis, FileDown, FileUp, Folder, FolderInput, FolderPlus, Globe, Pencil, Search, Sparkles, Trash2, X, ArrowDownAZ, CalendarArrowDown } from 'lucide-react'
 import { useCallback, useEffect, useState, useRef, type ReactNode } from 'react'
 import { useSlashSearch } from '../useSlashSearch'
 import { Button, cx, IconButton, Input, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
@@ -210,6 +210,22 @@ function FolderHeading({ group, groups, count, folded, onFold, onAddInside, relo
                 onClick={() => {
                   close()
                   setRenaming(true)
+                }}
+              />
+              <MenuItem
+                icon={<ArrowDownAZ size={13} strokeWidth={1.75} />}
+                label="Sort by name"
+                onClick={() => {
+                  close()
+                  void api().invoke('bookmarks:sort-group', group.id, 'name').then(reload)
+                }}
+              />
+              <MenuItem
+                icon={<CalendarArrowDown size={13} strokeWidth={1.75} />}
+                label="Sort by date added"
+                onClick={() => {
+                  close()
+                  void api().invoke('bookmarks:sort-group', group.id, 'date').then(reload)
                 }}
               />
               <MenuSeparator />

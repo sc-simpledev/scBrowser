@@ -221,13 +221,13 @@ export function Omnibox() {
     setAnswer(null)
   }, [])
 
-  /** Only runs once someone chooses to ask. Page text isn't included. */
+  /** Only runs once someone chooses to ask. Page text isn't included. Plan only, as nothing here can show a question to allow (1.1.7). */
   const ask = useCallback(
     (question: string) => {
       const streamId = crypto.randomUUID()
       answerStream.current = streamId
       setAnswer({ question, text: '', streaming: true, error: null, canContinue: saveChats })
-      void window.scb.invoke('ai:send', streamId, { messages: [{ role: 'user', content: question }], tabId: null, extraTabIds: [], includePage: false, selection: null })
+      void window.scb.invoke('ai:send', streamId, { messages: [{ role: 'user', content: question }], tabId: null, extraTabIds: [], includePage: false, selection: null, permission: 'plan' })
     },
     [saveChats]
   )

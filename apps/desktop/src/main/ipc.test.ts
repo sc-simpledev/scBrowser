@@ -19,6 +19,14 @@ describe('the assistant’s request, as the main process checks it', () => {
     }
   })
 
+  it('keeps Full auto, and a model for one reply only when it is well formed (1.1.7)', () => {
+    const sent = request({ permission: 'full' })
+    expect(isAssistantRequest(sent)).toBe(true)
+    expect(sent.permission).toBe('full')
+    expect(isAssistantRequest(request({ model: { providerId: 'p', model: 'gpt-x' } }))).toBe(true)
+    for (const model of [{ providerId: 'p' }, { providerId: 'p', model: '  ' }, 'gpt-x', { providerId: 'p'.repeat(65), model: 'm' }, null]) expect(isAssistantRequest(request({ model })), JSON.stringify(model)).toBe(false)
+  })
+
   it('still turns down a request that is wrong in other ways', () => {
     expect(isAssistantRequest(request({ messages: [], permission: 'auto' }))).toBe(false)
     expect(isAssistantRequest(request({ tabId: 'one', permission: 'auto' }))).toBe(false)

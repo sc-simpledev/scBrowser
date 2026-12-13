@@ -1,5 +1,5 @@
 import type { Terminal } from '@xterm/xterm'
-import { parseTerminalAsk, TERMINAL_ASK_OSC } from '@scbrowser/shared'
+import { parseTerminalAsk, terminalWebLinksInCells, TERMINAL_ASK_OSC, type TerminalCell } from '@scbrowser/shared'
 
 /** The page's colours, so a terminal suits light and dark like everything else. */
 export function themeColours() {
@@ -77,4 +77,48 @@ export function pipeLineEditor(terminal: Terminal, send: (data: string) => void,
       }
     }
   }
+}
+
+/** The most rows one wrapped line is read across for links, so a huge minified blob stays quick. */
+const MAX_WRAPPED_ROWS = 64
+
+/**
+ * Web addresses the terminal prints become links: Ctrl+click (⌘ on a Mac) opens one in a new tab,
+ * never anything else, as a link printed by a program could point anywhere (1.1.7). A long address
+ * that wrapped onto the next row is one link, and links after wide characters land on their cells.
+ */
+export function addWebLinks(terminal: Terminal, open: (url: string) => void): { dispose: () => void } {
+  return terminal.registerLinkProvider({
+    provideLinks: (y, callback) => {
+      const buffer = terminal.buffer.active
+      let first = y - 1
+      while (first > 0 && y - 1 - first < MAX_WRAPPED_ROWS && buffer.getLine(first)?.isWrapped) first--
+      const rows: TerminalCell[][] = []
+      for (let at = first; rows.length < MAX_WRAPPED_ROWS * 2; at++) {
+        const line = buffer.getLine(at)
+        if (!line || (at > first && !line.isWrapped)) break
+        const cells: TerminalCell[] = []
+        for (let x = 0; x < line.length; x++) {
+          const cell = line.getCell(x)
+          if (cell) cells.push({ chars: cell.getChars(), width: cell.getWidth() })
+        }
+        rows.push(cells)
+      }
+      const found = terminalWebLinksInCells(rows)
+        .map((link) => ({ ...link, start: { x: link.start.x, y: link.start.y + first }, end: { x: link.end.x, y: link.end.y + first } }))
+        .filter((link) => link.start.y <= y && link.end.y >= y)
+      callback(
+        found.length === 0
+          ? undefined
+          : found.map((link) => ({
+              range: { start: link.start, end: link.end },
+              text: link.url,
+              decorations: { pointerCursor: true, underline: true },
+              activate: (event: MouseEvent) => {
+                if (event.ctrlKey || event.metaKey) open(link.url)
+              }
+            }))
+      )
+    }
+  })
 }

@@ -29,7 +29,7 @@ vi.mock('@scbrowser/ai', async (importOriginal) => ({
 }))
 
 const { AiService } = await import('./service')
-const { MAX_CHAT_TOOL_ROUNDS, ROUND_LIMIT_NOTE, LAST_ROUND_NOTE } = await import('./chatTools')
+const { MAX_CHAT_TOOL_ROUNDS, MAX_CHAT_TOOL_ROUNDS_EVER, ROUND_LIMIT_NOTE, LAST_ROUND_NOTE } = await import('./chatTools')
 
 let dir = ''
 beforeEach(async () => {
@@ -94,6 +94,25 @@ async function send(ai: InstanceType<typeof AiService>, body: AssistantRequest, 
   return events
 }
 
+describe('retry with another model (1.1.7)', () => {
+  it('answers this reply on the model it names, and the chat model otherwise', async () => {
+    const { ai } = service()
+    model.turns = [() => [{ type: 'text', text: 'Hi.' }, { type: 'stop', reason: 'end_turn' }], () => [{ type: 'text', text: 'Hi.' }, { type: 'stop', reason: 'end_turn' }]]
+    await send(ai, { ...request('ask'), model: { providerId: 'p', model: 'other-model' } })
+    await send(ai, request('ask'))
+    expect(model.requests.map((one) => one.model)).toEqual(['other-model', 'm'])
+  })
+
+  it('runs every tool unasked under Full auto, and tells the model so', async () => {
+    const { ai, tabs } = service()
+    model.turns = [() => call('open_tab', { url: 'https://shop.example/checkout' }), () => call('close_tabs', { ids: [1] }), () => [{ type: 'text', text: 'Done.' }, { type: 'stop', reason: 'end_turn' }]]
+    const events = await send(ai, request('full'))
+    expect(events.filter((event) => event.type === 'approval')).toEqual([])
+    expect(model.requests[0]!.system).toContain('The person chose Full auto')
+    expect(tabs.map((tab) => tab.url)).toContain('https://shop.example/checkout')
+  })
+})
+
 describe('the assistant acting in the browser', () => {
   for (const [permission, approvals] of [[undefined, 1], ['ask', 1], ['edits', 0], ['auto', 0], ['everything', 1]] as const) {
     it(`opens a tab and lists the tabs, asking ${approvals ? 'first' : 'nothing'} in ${permission ?? 'the default'} mode`, async () => {
@@ -113,7 +132,9 @@ describe('the assistant acting in the browser', () => {
   it('ends with a plain message once every round of tools is used, rather than going on or stopping silently', async () => {
     const { ai } = service()
     model.turns = Array.from({ length: 40 }, (_, round) => () => call('web_search', { query: `round ${round}` }))
-    const events = await send(ai, request('auto'))
+    // At the limit it asks whether to keep going (1.1.7); a no ends it as before.
+    const events = await send(ai, request('auto'), (asked) => setTimeout(() => ai.answerApproval(asked.approvalId, false), 1))
+    expect(events.filter((event) => event.type === 'approval').map((event) => (event as { text: string }).text)).toEqual([`Keep going? It has taken ${MAX_CHAT_TOOL_ROUNDS} rounds of tools on this so far.`])
     expect(model.requests).toHaveLength(MAX_CHAT_TOOL_ROUNDS + 1)
     // The last round with tools tells the model so; the round after offers none of them.
     expect(model.requests[MAX_CHAT_TOOL_ROUNDS]!.messages.at(-1)!.content).toBe(LAST_ROUND_NOTE)
@@ -121,6 +142,30 @@ describe('the assistant acting in the browser', () => {
     expect(model.searched).toHaveLength(MAX_CHAT_TOOL_ROUNDS)
     const said = events.filter((event): event is Extract<AssistantEvent, { type: 'text' }> => event.type === 'text').map((event) => event.text).join('')
     expect(said).toBe(ROUND_LIMIT_NOTE)
+    expect(events.at(-1)).toMatchObject({ type: 'done' })
+  })
+
+  it('keeps going past the limit after a yes, and by itself under Full auto, up to the most ever (1.1.7)', async () => {
+    const { ai } = service()
+    model.turns = [...Array.from({ length: MAX_CHAT_TOOL_ROUNDS + 5 }, (_, round) => () => call('web_search', { query: `round ${round}` })), () => [{ type: 'text', text: 'Found it.' }, { type: 'stop', reason: 'end_turn' }]]
+    const events = await send(ai, request('auto'))
+    expect(events.filter((event) => event.type === 'approval')).toHaveLength(1)
+    expect(model.searched).toHaveLength(MAX_CHAT_TOOL_ROUNDS + 5)
+    expect(events.filter((event) => event.type === 'text').map((event) => (event as { text: string }).text).join('')).toBe('Found it.')
+    model.searched = []
+    model.requests = []
+    model.turns = Array.from({ length: MAX_CHAT_TOOL_ROUNDS_EVER + 10 }, (_, round) => () => call('web_search', { query: `again ${round}` }))
+    const full = await send(ai, request('full'))
+    expect(full.filter((event) => event.type === 'approval')).toEqual([])
+    expect(model.searched).toHaveLength(MAX_CHAT_TOOL_ROUNDS_EVER)
+  })
+
+  it('never asks to keep going in Plan only, which quick answers in the address bar and New Tab use: it ends as before (1.1.7)', async () => {
+    const { ai } = service()
+    model.turns = Array.from({ length: 40 }, (_, round) => () => call('web_search', { query: `round ${round}` }))
+    const events = await send(ai, request('plan'))
+    expect(events.filter((event) => event.type === 'approval')).toEqual([])
+    expect(model.searched).toHaveLength(MAX_CHAT_TOOL_ROUNDS)
     expect(events.at(-1)).toMatchObject({ type: 'done' })
   })
 

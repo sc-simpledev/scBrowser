@@ -15,7 +15,7 @@ const MAX_SIZE = 8_000_000
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /** Lays the report out in a hidden window with scripts off. Its page already blocks scripts and network requests. */
-async function renderPdf(html: string, title: string): Promise<Buffer> {
+export async function renderPdf(html: string, title: string): Promise<Buffer> {
   const folder = await mkdtemp(join(tmpdir(), 'scterra-report-'))
   const printer = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false, partition: 'scterra-report-export' } })
   try {

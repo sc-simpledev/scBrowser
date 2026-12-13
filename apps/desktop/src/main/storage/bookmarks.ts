@@ -1,5 +1,5 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
-import type { BarItem, Bookmark, BookmarkGroup } from '@scbrowser/shared'
+import { folderItems, type BarItem, type Bookmark, type BookmarkGroup } from '@scbrowser/shared'
 
 const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host : '')
 
@@ -132,7 +132,22 @@ export class BookmarksRepo {
     this.setGroup_.run(groupId, this.next(), id)
   }
 
-  /** Saves a new order for the bar, or for the bookmarks in one group. */
+  /**
+   * Puts a folder's bookmarks (the bar's, for null) in order once, by name or by when they were
+   * added, as a menu item rather than a mode that would fight dragging (1.1.7). Folders inside keep
+   * their places: bookmarks and folders share one order, so the bookmarks are sorted into the
+   * bookmarks' own places.
+   */
+  sortGroup(groupId: number | null, by: 'name' | 'date'): void {
+    const items = folderItems(this.list(), this.groups(), groupId)
+    const name = (bookmark: Bookmark) => bookmark.title.trim() || bookmark.url
+    const sorted = items
+      .flatMap((entry) => (entry.kind === 'bookmark' ? [entry.item] : []))
+      .sort(by === 'name' ? (a, b) => name(a).localeCompare(name(b), undefined, { sensitivity: 'base', numeric: true }) || a.id - b.id : (a, b) => a.createdAt - b.createdAt || a.id - b.id)
+    this.arrange(items.map((entry) => (entry.kind === 'group' ? { kind: 'group', id: entry.item.id } : { kind: 'bookmark', id: sorted.shift()!.id })))
+  }
+
+  /** Saves a new order for the bar, or for what's in one group. */
   arrange(items: BarItem[]): void {
     items.forEach(({ kind, id }, position) => (kind === 'group' ? this.setGroupPosition : this.setPosition).run(position, id))
   }

@@ -289,7 +289,9 @@ function QuickAiWidget({ keepChats }: { keepChats: boolean }) {
         tabId: null,
         includePage: false,
         extraTabIds: [],
-        selection: null
+        selection: null,
+        // Nothing here can show a question to allow, so the answer only reads and looks things up (1.1.7).
+        permission: 'plan'
       })
       // Turned down before it started: say so, rather than wait for a reply that won't come.
       .catch((failure: unknown) => {

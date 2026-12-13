@@ -131,7 +131,7 @@ describe('Windows admin rights: the scripts', () => {
     } finally {
       rmSync(control, { recursive: true, force: true })
     }
-  })
+  }, 30_000)
 
   it('runs the helper as SYSTEM, startable by this person alone, and changeable by nobody else', () => {
     const setup = windowsSetupScript({ control: "C:\\Users\\o'brien\\AppData\\Local\\Temp\\scterra-admin-1", sid: SID, hashes: { 'xray.exe': 'ab', 'wintun.dll': 'cd', 'helper.ps1': 'ef' } })

@@ -9,7 +9,7 @@ import type { CoderTrust } from './ai/coderTrust'
 import { speakerNotes } from './reportNotes'
 import { artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCUMENT_BYTES, isCodeChat, projectPrompt, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport } from '@scbrowser/shared'
 import { readFile, stat, writeFile } from 'node:fs/promises'
-import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, session, shell, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, Notification, session, shell, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { adminRights, disableAdminRights, enableAdminRights } from './adminRights'
 import { disableWindowsAdmin, enableWindowsAdmin, windowsAdminRights } from './windowsAdmin'
 import { existsSync } from 'node:fs'
@@ -36,7 +36,9 @@ import { setRecordingShortcut } from './shortcuts'
 import type { ExtensionManager } from './extensions'
 import { readBackground, removeBackground, saveBackground } from './internal/background'
 import { isAssistantRequest, isTurns } from './ipc'
-import { saveChatMarkdown, saveNote } from './chatExport'
+import { saveChatMarkdown, savePdf, saveNote } from './chatExport'
+import { replyNotice } from './ai/replyNotice'
+import { forgetZoom, zoomedSites, zoomSite } from './siteZoom'
 import { allowBasicPdf, fetchPdf, pdfSource } from './internal/pdf'
 import { readFlags, setFlag } from './flags'
 import { listPrinters, printWith } from './printing'
@@ -334,6 +336,19 @@ export function registerInternalIpc(services: InternalServices): () => void {
       onBookmarksChanged()
       return id
     },
+    'zoom:sites': () => zoomedSites(core.services.kv),
+    'zoom:forget': (site) => {
+      // A page with no host, such as a file, is kept under its whole address, which can be long.
+      const host = text(site)
+      forgetZoom(core.services.kv, host)
+      // Open tabs of that site go back to the default now; others take it when they next load.
+      tabs.zoomWhere((url) => zoomSite(url) === host, settings.get().defaultZoom / 100)
+    },
+    'bookmarks:sort-group': (id, by) => {
+      if (by !== 'name' && by !== 'date') throw new Error('Sort by name or date')
+      bookmarks.sortGroup(int(id), by)
+      onBookmarksChanged()
+    },
     'bookmarks:rename-group': (id, name) => {
       bookmarks.renameGroup(int(id), text(name, 80))
       onBookmarksChanged()
@@ -594,18 +609,41 @@ export function registerInternalIpc(services: InternalServices): () => void {
       const stop = () => ai.cancel(id)
       sender?.once('destroyed', stop)
       sender?.once('did-navigate', stop)
+      const chatTab = sender ? tabs.tabIdFor(sender) : null
+      let said = ''
       void ai.send(
         id,
         request,
         (event) => {
           if (sender && !sender.isDestroyed()) sender.send('ai:event', event)
+          if (event.type === 'text' && said.length < 400) said += event.text
+          // Done or waiting while the person is elsewhere: a notification says so, and opens the chat (1.1.7).
+          // Not once the chat's page or window has gone, nor for a chat moved to another window,
+          // whose click couldn't bring it back. Nothing here may throw into the reply.
+          try {
+            const notice = assistantPage && settings.get().assistantNotify ? replyNotice(event, said) : null
+            if (!notice || !sender || sender.isDestroyed() || window.isDestroyed() || !Notification.isSupported()) return
+            const snapshot = tabs.snapshot()
+            if (chatTab === null || !snapshot.tabs.some((tab) => tab.id === chatTab)) return
+            if (window.isFocused() && snapshot.activeId === chatTab) return
+            const shown = new Notification({ title: 'scTerra Assistant', body: notice.body, silent: !notice.urgent })
+            shown.on('click', () => {
+              if (window.isDestroyed()) return
+              window.show()
+              window.focus()
+              if (tabs.snapshot().tabs.some((tab) => tab.id === chatTab)) tabs.activate(chatTab)
+            })
+            shown.show()
+          } catch {
+            // A notification is a nicety; the reply goes on without it.
+          }
         },
         {
           files: assistantPage,
           // Only the assistant page hands a folder over, and only one granted in this run.
           folder: assistantPage && request.folderId ? (core.cowork?.folder(request.folderId) ?? null) : null,
           // Its own tab, which the chat's close_tabs leaves open.
-          chatTab: sender ? tabs.tabIdFor(sender) : null,
+          chatTab,
           // A chat in a project carries its instructions and files.
           project: request.projectId ? (() => {
             const found = core.projects.get(request.projectId)
@@ -731,6 +769,10 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'chats:export': (turns) => {
       if (!isTurns(turns)) throw new Error('Invalid chat')
       return saveChatMarkdown(window, turns, settings.get().downloadDir)
+    },
+    'export:pdf': (html, title) => {
+      if (typeof html !== 'string' || html.length > 8_000_000) throw new Error('Invalid page')
+      return savePdf(window, html, text(title, 300), settings.get().downloadDir)
     },
     'ai:compact': (messages) => {
       if (!isTurns(messages) || messages.length === 0) throw new Error('Invalid chat')

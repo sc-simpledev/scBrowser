@@ -42,6 +42,22 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.1.7',
+    date: '2026-12-13',
+    items: [
+      'Full auto, a new last choice under the assistant’s box: it doesn’t ask first. It opens any app, risky ones included, and sends, buys and deletes on its own. It still asks before anything with a password, code or card number, in a password manager, and before admin commands such as sudo. A red warning says all of this before it’s on, a red bar stays above the box while it is, and it goes back to Auto when scTerra closes. Admin and password prompts in apps, password and card fields on pages, and scTerra’s own windows stay out of reach in every mode.',
+      'Try again with another model: the arrow beside Try again lists the models you’ve set up, for that one reply. The chat keeps its own model.',
+      'A long job asks “Keep going?” after 25 rounds of tools instead of stopping, up to 100 in all. In Full auto it keeps going by itself.',
+      'Save a chat as PDF from its title menu, and an artifact as PDF from its card, beside Markdown and Word.',
+      'A notification when a reply is ready, or waits for your yes, while you’re in another tab or app. Clicking it brings the chat back. Settings › AI › Notifications.',
+      'Downloads: Pause all and Resume all when two or more are going. Bookmarks: a folder’s menu sorts it by name or by date added.',
+      'Settings › Appearance lists the sites you zoomed, each with its zoom, and puts one back with a press.',
+      'Ctrl+/ opens the keyboard shortcuts, which now list the assistant’s keys too. Ctrl+K starts a new or temporary chat, opens Artifacts and Projects, and turns hiding the toolbar on or off.',
+      'scTerminal: web addresses the shell prints open in a new tab with Ctrl+click, long ones that wrap onto the next line too, and the tab’s address follows the folder you cd to, so it reopens there.',
+      'Fixed: Terra Code’s model and Thinking menus could run off the right edge of the window. Watched pages is tidier when empty. Quick answers in the address bar and on the New Tab page only read and look things up, so they never wait on a question they can’t show.'
+    ]
+  },
+  {
     version: '1.1.6',
     date: '2026-12-11',
     items: [

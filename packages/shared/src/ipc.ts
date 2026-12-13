@@ -284,6 +284,8 @@ export interface OverlayCommands {
   /** Drags a finished download out of the panel, into a folder or another app. */
   'overlay:downloads-drag': (id: string) => void
   'overlay:downloads-clear': () => void
+  /** Pause all or Resume all: every download going, or paused, not only the panel's newest few (1.1.7). */
+  'overlay:downloads-every': (action: 'pause' | 'resume') => void
   'overlay:downloads-close': () => void
   'overlay:permission': (requestId: number, allow: boolean) => void
   'overlay:palette-run': (id: string) => void
@@ -504,7 +506,7 @@ export const EVENT_CHANNELS = [
   'ui:menu-open'
 ] as const satisfies readonly EventChannel[]
 
-export const OVERLAY_COMMAND_CHANNELS = ['overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]
+export const OVERLAY_COMMAND_CHANNELS = ['overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-every', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]
 export const OVERLAY_EVENT_CHANNELS = ['overlay:state'] as const satisfies readonly (keyof OverlayEvents)[]
 
 /** A typed `invoke`/`on` pair over a set of command and event channels. */
@@ -560,6 +562,12 @@ export interface InternalCommands {
   'bookmarks:add-group': (name: string, parentId: number | null) => number
   'bookmarks:move-group': (id: number, parentId: number | null) => void
   'bookmarks:rename-group': (id: number, name: string) => void
+  /** Sites with their own zoom, for Settings › Appearance (1.1.7). */
+  'zoom:sites': () => { site: string; percent: number }[]
+  /** Puts a site back to the default zoom. */
+  'zoom:forget': (site: string) => void
+  /** Puts a folder's bookmarks in order once, by name or date added (1.1.7). */
+  'bookmarks:sort-group': (id: number, by: 'name' | 'date') => void
   'bookmarks:remove-group': (id: number) => void
   'downloads:list': () => DownloadInfo[]
   'downloads:action': (id: string, action: DownloadAction) => void
@@ -673,6 +681,11 @@ export interface InternalCommands {
   'newtab:ask': (text: string) => void
   /** Saves a conversation as Markdown, asking where. True once saved. */
   'chats:export': (turns: SavedTurn[]) => boolean
+  /**
+   * Saves a chat or an artifact as a PDF, asking where (1.1.7). `html` is the body the page made
+   * from Markdown (no scripts, no raw HTML); it's laid out with scripts and the network off.
+   */
+  'export:pdf': (html: string, title: string) => boolean
   /** Sums up a chat's messages so it can carry on with less, for /compact. */
   'ai:compact': (messages: AssistantMessage[]) => string
   /** Writes an answer as a Markdown note in the notes folder (or where the person picks). The file's path, or null if they cancelled. */
@@ -1130,6 +1143,9 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'bookmarks:groups',
   'bookmarks:add-group',
   'bookmarks:move-group',
+  'zoom:sites',
+  'zoom:forget',
+  'bookmarks:sort-group',
   'bookmarks:rename-group',
   'bookmarks:remove-group',
   'downloads:list',
@@ -1213,6 +1229,7 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'newtab:switch-tab',
   'newtab:ask',
   'chats:export',
+  'export:pdf',
   'ai:compact',
   'notes:save',
   'extensions:open-store',

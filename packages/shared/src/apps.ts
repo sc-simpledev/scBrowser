@@ -279,6 +279,14 @@ export function riskyAppText(text: string): string | null {
   return RISKY_TEXT.test(text) ? 'It reads like a command, a script, a link or a formula that reaches outside the app.' : null
 }
 
+// sudo and its kin anywhere on the line; su only where a command starts, as it's a word in some languages.
+const ADMIN_TEXT = /\b(sudo|pkexec|doas|gsudo|kdesu|kdesudo|gksu|gksudo|runas)\b|(^|[;&|(`\n]|\$\()\s*su(\s|$)|-verb\s+runas\b/i
+
+/** Why typing this asks in every mode, Full auto included: a command run as admin (1.1.7). */
+export function adminAppText(text: string): string | null {
+  return ADMIN_TEXT.test(text) ? 'It runs a command as admin (sudo or the like), which asks in every mode, Full auto included.' : null
+}
+
 /** Kept of what's been typed on the current line, so a command split over several steps is still seen whole. */
 export const APP_LINE_KEPT = 2000
 

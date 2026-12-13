@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import { AGENT_PROMPT, neutralise, parseAgentAction, type AgentAction } from '@scbrowser/ai'
-import { alwaysAsks, belongsToSite, siteOf, type AssistantEvent, type AssistantMessage } from '@scbrowser/shared'
+import { alwaysAsks, belongsToSite, privateData, siteOf, type AssistantEvent, type AssistantMessage } from '@scbrowser/shared'
 
 const WORLD = 1003
 const MAX_STEPS = 20
@@ -129,11 +129,13 @@ export class Agent {
   /**
    * `auto` is the chat's Auto mode: clicks, entries and moves between pages go ahead without asking,
    * except where what's done or the page itself touches passwords, payments, buying or sending
-   * something to someone (`alwaysAsks`). Private fields are never filled, in any mode.
+   * something to someone (`alwaysAsks`). `'full'` is Full auto: only passwords, codes and card
+   * numbers ask (`privateData`). Private fields are
+   * never filled, in any mode.
    */
-  async run(streamId: string, goal: string, contents: WebContents, emit: (event: AssistantEvent) => void, signal: AbortSignal, { auto = false }: { auto?: boolean } = {}): Promise<void> {
+  async run(streamId: string, goal: string, contents: WebContents, emit: (event: AssistantEvent) => void, signal: AbortSignal, { auto = false }: { auto?: boolean | 'full' } = {}): Promise<void> {
     const ask = (text: string, reason: string) =>
-      auto && !alwaysAsks(`${text} ${reason} ${contents.getTitle()} ${contents.getURL()}`) ? Promise.resolve(!signal.aborted) : this.approve(streamId, text, reason, emit, signal)
+      (auto === 'full' ? !privateData(`${text} ${reason} ${contents.getTitle()} ${contents.getURL()}`) : auto && !alwaysAsks(`${text} ${reason} ${contents.getTitle()} ${contents.getURL()}`)) ? Promise.resolve(!signal.aborted) : this.approve(streamId, text, reason, emit, signal)
     const see = () => contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: SNAPSHOT }]) as Promise<Snapshot>
     // A script that throws in the page (a file field refuses text) or a page part-way through
     // loading is a step that didn't work, for the model to hear, not the end of the whole run.

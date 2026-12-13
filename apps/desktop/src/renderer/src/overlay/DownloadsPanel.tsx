@@ -1,7 +1,7 @@
 import { ArrowDownToLine, Copy, File, FolderOpen, Pause, Play, RotateCw, SquareArrowOutUpRight, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cx } from '@scbrowser/ui'
-import { canRetryDownload, DOWNLOADS_POPUP, downloadLine, downloadsPopupHeight, isPictureFile, type DownloadAction, type DownloadInfo, type DownloadsPopupState } from '@scbrowser/shared'
+import { canRetryDownload, DOWNLOADS_POPUP, downloadLine, downloadsForAll, downloadsPopupHeight, isPictureFile, type DownloadAction, type DownloadInfo, type DownloadsPopupState } from '@scbrowser/shared'
 
 const act = (id: string, action: DownloadAction) => void window.scbOverlay.invoke('overlay:downloads-action', id, action)
 const close = () => void window.scbOverlay.invoke('overlay:downloads-close')
@@ -133,6 +133,16 @@ export function DownloadsPanel({ popup, x, y }: { popup: DownloadsPopupState; x:
       <header className="flex shrink-0 items-center gap-2 border-b border-border px-3.5" style={{ height: DOWNLOADS_POPUP.header }}>
         <span className="font-medium">Downloads</span>
         {running > 0 && <span className="text-xs text-text-faint">{running} in progress</span>}
+        {/* With two or more going, all of them pause or resume at once, older ones out of sight too (1.1.7). */}
+        {(() => {
+          const [label, action] = downloadsForAll(popup.items, 'pause').length >= 2 ? ['Pause all', 'pause' as const] : downloadsForAll(popup.items, 'resume').length >= 2 ? ['Resume all', 'resume' as const] : [null, null]
+          if (!label || !action) return null
+          return (
+            <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-every', action)} className="h-7 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-active hover:text-text">
+              {label}
+            </button>
+          )
+        })()}
         {popup.items.some((item) => item.state !== 'progressing' && item.state !== 'paused') && (
           <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-clear')} className="ml-auto h-7 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-active hover:text-text">
             Clear finished

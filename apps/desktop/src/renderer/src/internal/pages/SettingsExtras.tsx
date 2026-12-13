@@ -6,6 +6,7 @@ import {
   CLEAR_RANGES,
   comboFromKey,
   comboLabel,
+  ASSISTANT_SHORTCUTS,
   FIXED_SHORTCUTS,
   GESTURE_ACTIONS,
   gestureArrows,
@@ -353,6 +354,13 @@ export function KeyboardPage({ settings, update }: { settings: Settings; update:
           ))}
         </Section>
       ))}
+      <Section title="In the assistant" description="In its box and its replies. These can’t be changed." keywords="keyboard shortcuts assistant chat">
+        {ASSISTANT_SHORTCUTS.map((key) => (
+          <Row key={key.label} label={key.label}>
+            <span className="text-xs text-text-muted">{key.keys}</span>
+          </Row>
+        ))}
+      </Section>
       <Section title="Fixed keys" description="These can’t be changed." keywords="keyboard shortcuts">
         {FIXED_SHORTCUTS.map((fixed) => (
           <Row key={fixed.label} label={fixed.label}>

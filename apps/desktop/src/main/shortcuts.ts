@@ -53,7 +53,13 @@ export function terminalCombo(combo: string, isShortcut: (combo: string) => bool
  * Browser-wide keyboard shortcuts. They are handled in the main process so they work
  * whether focus is in the chrome UI or inside a web page.
  */
-export function handleShortcut(input: Input, actions: BrowserActions, url = ''): boolean {
+/**
+ * Keys a web page keeps (1.1.7): Ctrl+/ toggles a comment in web code editors and lists Slack's,
+ * Discord's and Google Docs' own keys, so it only opens scTerra's list from scTerra's own UI and pages.
+ */
+const PAGE_KEEPS: ReadonlySet<string> = new Set(['shortcuts'])
+
+export function handleShortcut(input: Input, actions: BrowserActions, url = '', ui = false): boolean {
   const { tabs } = actions
   // Letting go of Ctrl ends a round of Ctrl Tab in recently used order.
   if (input.type === 'keyUp' && (input.key === 'Control' || (process.platform === 'darwin' && input.key === 'Meta'))) tabs.endRecentCycle()
@@ -75,6 +81,7 @@ export function handleShortcut(input: Input, actions: BrowserActions, url = ''):
   // A function key works with Ctrl or Shift held too, as it always has, unless that combination has a shortcut of its own.
   const id = keymap.get(combo) ?? (/(^|\+)F\d+$/.test(combo) ? keymap.get(combo.split('+').pop()!) : undefined)
   if (!id) return false
+  if (PAGE_KEEPS.has(id) && !ui && !url.startsWith('sc:')) return false
   // An installed site's window has one page, so only what acts on that page applies.
   if (actions.appWindow && !(SHORTCUTS.find((shortcut) => shortcut.id === id) as { app?: boolean }).app) return false
   runShortcut(id, actions)
@@ -169,12 +176,15 @@ function runShortcut(id: ShortcutId, actions: BrowserActions): void {
       return actions.openPage('tasks')
     case 'terminal':
       return actions.openPage('terminal')
+    case 'shortcuts':
+      return actions.openPage('settings', 'keyboard')
   }
 }
 
-export function attachShortcuts(contents: WebContents, actions: BrowserActions): void {
+/** `ui`: scTerra's own toolbar or developer tools, not a page, so keys pages keep still work there. */
+export function attachShortcuts(contents: WebContents, actions: BrowserActions, ui = false): void {
   contents.on('before-input-event', (event, input) => {
     if (recording.has(contents)) return
-    if (handleShortcut(input, actions, contents.getURL())) event.preventDefault()
+    if (handleShortcut(input, actions, contents.getURL(), ui)) event.preventDefault()
   })
 }

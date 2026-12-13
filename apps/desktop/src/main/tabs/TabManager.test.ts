@@ -232,3 +232,17 @@ describe('TabManager keeping websites away from scTerra\'s pages', () => {
     expect(tabs.snapshot().tabs).toHaveLength(before + 2)
   })
 })
+
+describe('TabManager putting a site back to the default zoom (1.1.7)', () => {
+  it('zooms only that site’s tabs, and their zoom badge follows', () => {
+    const tabs = setup()
+    const news = tabs.create('https://news.example/a')
+    const other = tabs.create('https://other.example/')
+    tabs.setZoom(news, 1.5)
+    tabs.setZoom(other, 1.25)
+    tabs.zoomWhere((url) => url.startsWith('https://news.example/'), 1)
+    const zoom = (id: number) => tabs.snapshot().tabs.find((tab) => tab.id === id)!.zoomPercent
+    expect(zoom(news)).toBe(100)
+    expect(zoom(other)).toBe(125)
+  })
+})

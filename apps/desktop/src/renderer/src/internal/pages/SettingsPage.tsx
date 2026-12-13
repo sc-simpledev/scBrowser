@@ -1,6 +1,6 @@
 import { Search, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, cx, Input, Select, Switch } from '@scbrowser/ui'
+import { Button, Chip, cx, Input, Select, Switch } from '@scbrowser/ui'
 import {
   ACCENTS,
   ARCHIVE_CHOICES,
@@ -441,6 +441,7 @@ function AppearancePage({ settings, update }: { settings: Settings; update: Upda
             ))}
           </RowSelect>
         </Row>
+        <ZoomedSites />
         <Row setting="fontSize" label="Text size" hint="For text a site doesn’t size itself. Tabs take it as they open or wake." keywords="font">
           <RowSelect aria-label="Text size" value={settings.fontSize} onChange={(e) => update({ fontSize: Number(e.target.value) })}>
             {[
@@ -1601,5 +1602,35 @@ function SidebarColors({ value, onChange }: { value: string; onChange: (value: s
         <input type="color" aria-label="Your own colour" value={custom ? value : '#4f9fbf'} onChange={(event) => onChange(event.target.value.toLowerCase())} className="absolute inset-0 cursor-pointer opacity-0" />
       </label>
     </div>
+  )
+}
+
+/** Every site you zoomed, with its level; pressing one puts it back to the zoom above (1.1.7). */
+function ZoomedSites() {
+  const [sites, setSites] = useState<{ site: string; percent: number }[]>([])
+  useEffect(() => void api().invoke('zoom:sites').then(setSites), [])
+  if (sites.length === 0) return null
+  return (
+    <Row label="Sites you zoomed" hint="Each keeps its own zoom. Press one to put it back to the zoom above." keywords="zoom site reset">
+      <ul aria-label="Sites you zoomed" className="flex max-w-96 flex-wrap justify-end gap-1.5">
+        {sites.map(({ site, percent }) => (
+          <li key={site}>
+            <Chip
+              on={false}
+              size="sm"
+              title={`Reset ${site} to the default zoom`}
+              onClick={() => {
+                setSites((now) => now.filter((one) => one.site !== site))
+                void api().invoke('zoom:forget', site)
+              }}
+            >
+              <span className="max-w-40 truncate">{site}</span>
+              <span className="text-text-faint tabular-nums">{percent}%</span>
+              <X aria-hidden size={11} strokeWidth={2} className="text-text-faint" />
+            </Chip>
+          </li>
+        ))}
+      </ul>
+    </Row>
   )
 }

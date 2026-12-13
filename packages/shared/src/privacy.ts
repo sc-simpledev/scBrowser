@@ -118,7 +118,11 @@ export const PALETTE_COMMANDS: PaletteCommand[] = [
   { id: 'group-by-site', label: 'Group tabs by site' },
   { id: 'mute-site', label: 'Mute or unmute this site in every tab' },
   { id: 'move-tab-window', label: 'Move this tab to a new window' },
-  { id: 'keyboard-shortcuts', label: 'Keyboard shortcuts' },
+  { id: 'keyboard-shortcuts', label: 'Keyboard shortcuts', shortcut: 'Ctrl /' },
+  { id: 'new-chat', label: 'New chat with the assistant' },
+  { id: 'temporary-chat', label: 'New temporary chat (not saved)' },
+  { id: 'chat-artifacts', label: 'Artifacts: everything the assistant made' },
+  { id: 'chat-projects', label: 'Assistant projects' },
   { id: 'print', label: 'Print', shortcut: 'Ctrl P' },
   { id: 'fullscreen', label: 'Full screen', shortcut: 'F11' },
   { id: 'devtools', label: 'Developer tools', shortcut: 'F12' }

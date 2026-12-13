@@ -28,6 +28,22 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 
 ## Any machine, new in this round
 
+**Full auto and the assistant (1.1.7)** (a real model costs credit: ask the owner first)
+- [ ] Pick Full auto under the box: the red warning comes up with Cancel focused; Esc, Cancel and a click outside all leave the mode as it was
+- [ ] Agree: the button under the box turns red, the red bar shows above it, and Back to Auto puts it back
+- [ ] With Full auto on and a real model, ask it to open Dolphin and make a folder: no question, the step says "without asking (Full auto)"; Esc stops it
+- [ ] Full auto still refuses a sudo or polkit password window, and never types into a password field on a page
+- [ ] Full auto still asks before opening KeePassXC and before each step in it, before typing `sudo` in Konsole, and before filling a password or card field through a browser MCP tool
+- [ ] Quit and reopen scTerra: the picker says Auto, not Full auto
+- [ ] A reply's Try again arrow lists the models of two providers; picking the other one writes the reply with it, and the next message uses the chat's own model again
+- [ ] A long job past 25 rounds of tools asks "Keep going?"; No makes it answer with what it has
+- [ ] Chat title menu › Save chat as PDF, and an artifact card's Save as PDF: the files open in a PDF reader with headings, lists, tables and code readable
+- [ ] Send a message, switch to another app: a notification says the reply is ready; clicking it brings scTerra and the chat's tab to the front (KDE and Windows)
+- [ ] Two downloads going: Pause all pauses both, Resume all resumes both
+- [ ] Zoom a site, then Settings › Appearance › Sites you zoomed: it's listed; pressing it puts the open tab back to the default zoom
+- [ ] In scTerminal, `echo https://example.com`: Ctrl+click opens it in a new tab; a long address that wraps onto the next line opens whole; cd elsewhere, restart scTerra, and the tab reopens in that folder
+- [ ] On GitHub's file editor, Ctrl+/ comments out a line (it no longer opens scTerra's shortcuts there); on the toolbar or an sc:// page it still does
+
 **Windows laptop (1.1.6)**
 - [ ] On the laptop where scTerra looked too big: the window fits the screen, every button in the toolbar, Settings and the assistant is reachable, and a saved size bigger than the screen comes back inside it
 - [ ] Settings › About › Remember admin rights: one Windows prompt, then Settings says it's on; `%ProgramFiles%\scTerra Helper` holds xray.exe, wintun.dll and helper.ps1, and Task Scheduler shows `\scTerra\Admin-…`

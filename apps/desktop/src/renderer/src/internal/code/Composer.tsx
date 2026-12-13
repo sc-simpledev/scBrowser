@@ -638,6 +638,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
           <Menu
             label="Model for this session"
             placement="above"
+            align="end"
             width="w-72"
             open={modelOpen}
             onOpenChange={setModelOpen}
@@ -660,6 +661,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
           <Menu
             label="Thinking"
             placement="above"
+            align="end"
             width="w-80"
             trigger={(props) => (
               <UnderButton props={props} label={`Thinking: ${effortLabel(effort)}`} title="How hard the model thinks">

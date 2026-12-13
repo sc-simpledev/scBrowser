@@ -21,6 +21,31 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   )
 }
 
+/** Whether a chat reply that's ready, or waiting for a yes, tells you while you're elsewhere (1.1.7). */
+function NotifyCard() {
+  const [on, setOn] = useState<boolean | null>(null)
+  useEffect(() => void api().invoke('settings:get').then((settings) => setOn(settings.assistantNotify)), [])
+  if (on === null) return null
+  return (
+    <Card title="Notifications" bodyClassName="flex flex-col gap-3">
+      <label className="flex items-center justify-between gap-4 text-sm">
+        <span className="min-w-0">
+          Tell me when a reply is ready
+          <span className="block text-xs text-text-faint">A desktop notification when a chat finishes, or waits for your yes, while you’re in another tab or app.</span>
+        </span>
+        <Switch
+          label="Tell me when a reply is ready"
+          checked={on}
+          onChange={(assistantNotify) => {
+            setOn(assistantNotify)
+            void api().invoke('settings:set', { assistantNotify })
+          }}
+        />
+      </label>
+    </Card>
+  )
+}
+
 /** Notes for the assistant: written here or with /remember, and sent with each message while on. */
 function MemoryEditor() {
   const [notes, setNotes] = useState<MemoryNote[]>([])
@@ -575,6 +600,7 @@ export function AiPage() {
       )}
       <SkillsEditor skills={state.skills} onChange={load} />
       <MemoryEditor />
+      <NotifyCard />
       {state.disabledHosts.length > 0 && (
         <Card title="AI is off for these sites" label="Sites with AI off" description="The assistant can’t read these pages until you allow them again." flush>
           <ul className="flex flex-col divide-y divide-border">

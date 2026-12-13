@@ -116,6 +116,7 @@ export class Overlay {
       onDownloadsAll: () => void
       onDownloadsDrag: (id: string) => void
       onDownloadsClear: () => void
+      onDownloadsEvery: (action: 'pause' | 'resume') => void
       onPopupClosed: () => void
       onTooltipCleared: () => void
       onPreviewAction: (action: 'open' | 'background' | 'split' | 'close' | 'summarise') => void
@@ -269,6 +270,10 @@ export class Overlay {
     handle('overlay:downloads-close', () => this.closeDownloads())
     handle('overlay:downloads-drag', (id) => typeof id === 'string' && this.hooks.onDownloadsDrag(id))
     handle('overlay:downloads-clear', () => this.hooks.onDownloadsClear())
+    handle('overlay:downloads-every', (action) => {
+      if (action !== 'pause' && action !== 'resume') throw new Error('Invalid arguments')
+      this.hooks.onDownloadsEvery(action)
+    })
     const tabArg = (id: unknown) => {
       if (!Number.isInteger(id)) throw new Error('Invalid tab')
       return id as TabId

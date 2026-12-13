@@ -62,7 +62,8 @@ export const SHORTCUTS = [
   { id: 'clear-data', label: 'Clear browsing data', group: 'scTerra', keys: ['Ctrl+Shift+Delete'] },
   { id: 'passwords', label: 'Fill a saved password', group: 'scTerra', keys: ['Ctrl+Shift+L'] },
   { id: 'task-manager', label: 'Task Manager', group: 'scTerra', keys: ['Shift+Escape'] },
-  { id: 'terminal', label: 'scTerminal', group: 'scTerra', keys: ['Ctrl+Shift+`'] }
+  { id: 'terminal', label: 'scTerminal', group: 'scTerra', keys: ['Ctrl+Shift+`'] },
+  { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'scTerra', keys: ['Ctrl+/'] }
 ] as const satisfies readonly ShortcutDef[]
 
 export type ShortcutId = (typeof SHORTCUTS)[number]['id']
@@ -71,6 +72,16 @@ export type ShortcutId = (typeof SHORTCUTS)[number]['id']
 export const FIXED_SHORTCUTS = [
   { label: 'Go to tab 1 to 8, or the last tab', keys: 'Ctrl 1 to 9' },
   { label: 'Switch workspace', keys: 'Ctrl Alt 1 to 9' }
+] as const
+
+/** The assistant's own keys, in its box and its replies, listed with the rest (1.1.7). */
+export const ASSISTANT_SHORTCUTS = [
+  { label: 'Send', keys: 'Enter' },
+  { label: 'New line', keys: 'Shift Enter' },
+  { label: 'Edit your last message', keys: '↑ in an empty box' },
+  { label: 'Stop the reply, or an app it’s using', keys: 'Esc' },
+  { label: 'Add a tab to the message', keys: '@' },
+  { label: 'Commands, such as /compact and /remember', keys: '/' }
 ] as const
 
 export const MAX_KEYS_PER_SHORTCUT = 3

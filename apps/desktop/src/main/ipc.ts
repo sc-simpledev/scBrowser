@@ -115,6 +115,7 @@ export const isAssistantRequest = (value: unknown): value is AssistantRequest =>
     (value.notices === undefined || typeof value.notices === 'boolean') &&
     (value.folderId === undefined || isShortString(value.folderId, 64)) &&
     (value.temporary === undefined || typeof value.temporary === 'boolean') &&
+    (value.model === undefined || (record(value.model) && isShortString(value.model.providerId, 64) && isShortString(value.model.model, 200) && value.model.model.trim() !== '')) &&
     (value.selection === null || isShortString(value.selection, MAX_CONVERSATION_CHARS))
   // A permission it doesn't know, from an older page or anything else, is read as Ask first.
   if (valid) value.permission = chatPermission(value.permission)

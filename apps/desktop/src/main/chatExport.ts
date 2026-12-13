@@ -2,6 +2,7 @@ import { app, dialog, type BaseWindow, type BrowserWindow } from 'electron'
 import { access, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chatFileName, chatMarkdown, noteFileName, type SavedTurn } from '@scbrowser/shared'
+import { renderPdf } from './reportExport'
 
 /** Asks where, then writes the conversation as Markdown. True once it's saved. */
 export async function saveChatMarkdown(window: BaseWindow, turns: SavedTurn[], folder: string): Promise<boolean> {
@@ -37,4 +38,46 @@ export async function saveNote(window: BaseWindow, markdown: string, title: stri
   if (result.canceled || !result.filePath) return null
   await writeFile(result.filePath, markdown, 'utf8')
   return result.filePath
+}
+
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+/** How a chat or artifact looks on paper: plain, readable type, code that wraps, tables with lines. */
+const PRINT_CSS = `
+  @page { size: A4; }
+  body { font: 11pt/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1c1c1c; margin: 0; }
+  h1 { font-size: 18pt; margin: 0 0 12pt; } h2 { font-size: 14pt; margin: 18pt 0 6pt; } h3 { font-size: 12pt; margin: 14pt 0 4pt; }
+  p, ul, ol, table, pre, blockquote { margin: 0 0 8pt; }
+  a { color: #0f6b63; }
+  code { font: 9.5pt/1.45 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; background: #f3f3f3; padding: 0 2pt; border-radius: 3pt; }
+  pre { background: #f6f6f6; border: 1px solid #e4e4e4; border-radius: 4pt; padding: 8pt; white-space: pre-wrap; word-break: break-word; }
+  pre code { background: none; padding: 0; }
+  blockquote { border-left: 3px solid #d0d0d0; padding-left: 10pt; color: #4a4a4a; }
+  table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #d8d8d8; padding: 4pt 6pt; text-align: left; vertical-align: top; } th { background: #f4f4f4; }
+  hr { border: 0; border-top: 1px solid #e0e0e0; margin: 14pt 0; }
+  img { max-width: 100%; }
+`
+
+/** The page laid out to print: its own words only, with no script and nothing fetched from anywhere. */
+export function printPage(body: string, title: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>${escapeHtml(title)}</title><style>${PRINT_CSS}</style></head><body>${body}</body></html>`
+}
+
+/** A safe file name from a title, with .pdf. */
+export function pdfFileName(title: string): string {
+  const base = title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Chat'
+  return `${base}.pdf`
+}
+
+/** Asks where, then lays the page out and saves it as a PDF (1.1.7). True once it's saved. */
+export async function savePdf(window: BaseWindow, body: string, title: string, folder: string): Promise<boolean> {
+  if (!body.trim()) return false
+  const result = await dialog.showSaveDialog(window as BrowserWindow, {
+    title: 'Save as PDF',
+    defaultPath: join(folder || app.getPath('downloads'), pdfFileName(title)),
+    filters: [{ name: 'PDF', extensions: ['pdf'] }]
+  })
+  if (result.canceled || !result.filePath) return false
+  await writeFile(result.filePath, await renderPdf(printPage(body, title), title))
+  return true
 }

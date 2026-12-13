@@ -1306,6 +1306,11 @@ export class TabManager {
     this.emitChange()
   }
 
+  /** Every loaded tab whose address passes `match`, other workspaces too, goes to this zoom, with its zoom badge (1.1.7). */
+  zoomWhere(match: (url: string) => boolean, factor: number): void {
+    for (const [id, tab] of this.tabs) if (tab.view && !tab.view.webContents.isDestroyed() && match(tab.view.webContents.getURL())) this.setZoom(id, factor)
+  }
+
   find(text: string, options: { forward: boolean; findNext: boolean; matchCase?: boolean }): void {
     if (this.activeId === null) return
     const contents = this.contents(this.activeId)

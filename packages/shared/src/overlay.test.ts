@@ -62,3 +62,13 @@ describe('the downloads panel', () => {
     expect(region).toMatchObject({ x: 900 - 12, y: 48 - 12, width: DOWNLOADS_POPUP.width + 24, height: one + 24 })
   })
 })
+
+describe('Pause all and Resume all (1.1.7)', () => {
+  it('acts on every download going, or paused, beyond the five the panel shows', async () => {
+    const { downloadsForAll } = await import('./overlay')
+    const item = (id: string, state: 'progressing' | 'paused' | 'completed') => ({ id, url: 'https://x/', filename: `${id}.zip`, path: `/${id}.zip`, receivedBytes: 1, totalBytes: 2, state, startedAt: Number(id) })
+    const all = [...Array.from({ length: 7 }, (_, i) => item(String(i), 'progressing')), item('8', 'paused'), item('9', 'completed')]
+    expect(downloadsForAll(all, 'pause').map((download) => download.id)).toEqual(['0', '1', '2', '3', '4', '5', '6'])
+    expect(downloadsForAll(all, 'resume').map((download) => download.id)).toEqual(['8'])
+  })
+})

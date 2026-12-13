@@ -9,7 +9,7 @@ import { parsePdf } from './pdfText'
 import { devContainerAvailable, sandboxAvailable, type SandboxMode } from './coderTools'
 import type { CoderTrust } from './coderTrust'
 import { reportCallText } from './reportCall'
-import { APP_TOOL_NAMES, appsAbsentPrompt, chatToolKind, chatToolsPrompt, ChatTools, HOSTED_APPS_NOTE, keepNewestPictures, LAST_ROUND_NOTE, NO_TOOLS_APPS_NOTE, MAX_CHAT_TOOL_ROUNDS, ROUND_LIMIT_NOTE, type ChatBrowserHost, type ChatToolContext, type ChatToolHost } from './chatTools'
+import { APP_TOOL_NAMES, appsAbsentPrompt, chatToolKind, chatToolsPrompt, ChatTools, HOSTED_APPS_NOTE, keepNewestPictures, KEEP_GOING, LAST_ROUND_NOTE, MAX_CHAT_TOOL_ROUNDS_EVER, NO_TOOLS_APPS_NOTE, MAX_CHAT_TOOL_ROUNDS, roundLimitNote, type ChatBrowserHost, type ChatToolContext, type ChatToolHost } from './chatTools'
 import { CoderLsp } from './coderLsp'
 import { CoderCheckpoints, CoderSnapshots } from './coderStorage'
 import { join } from 'node:path'
@@ -360,7 +360,7 @@ export class AiService {
     await this.agent.run(context.streamId, task, contents, (event) => {
       if (event.type === 'text') said.push(event.text)
       else if (event.type === 'step' || event.type === 'approval') context.emit(event)
-    }, context.signal, { auto: context.permission === 'auto' })
+    }, context.signal, { auto: context.permission === 'full' ? 'full' : context.permission === 'auto' })
     return said.join('\n').trim() || 'The agent stopped without saying what it did.'
   }
 
@@ -389,7 +389,8 @@ export class AiService {
     const controller = new AbortController()
     this.running.set(streamId, controller)
     try {
-      const chat = this.store.roles().chat
+      // Retry with another model names one for this reply; it must be a provider that's set up (1.1.7).
+      const chat = (request.model && this.store.provider(request.model.providerId) ? request.model : null) ?? this.store.roles().chat
       if (!chat) throw new AiError('not-found', 'Choose a model in AI settings first.')
       const provider = await this.provider(chat.providerId)
       const pages = await this.readPages(request, streamId, emit).catch((error: unknown) => {
@@ -430,11 +431,13 @@ export class AiService {
       // Rounds of app steps alone don't count towards the rounds of tools, as a task in an app takes
       // many steps; they have their own, larger cap in app control, and Esc or Stop end them.
       let counted = 0
+      // Where the rounds stop unless the person says to keep going (1.1.7).
+      let limit = MAX_CHAT_TOOL_ROUNDS
       // Tools left off for this reply after a refusal, until it's known that going without them works.
       let toolsOff = false
       for (let round = 0; ; round++) {
         // The last round answers with what it has.
-        const offerExtra = counted < MAX_CHAT_TOOL_ROUNDS && round < MAX_CHAT_TOOL_ROUNDS + MAX_APP_ACTIONS
+        const offerExtra = counted < limit && round < limit + MAX_APP_ACTIONS
         const uses: ToolUse[] = []
         let blocks: unknown[] | undefined
         let said = ''
@@ -517,16 +520,24 @@ export class AiService {
         if (asked || !this.chatTools || controller.signal.aborted) break
         // Every round of tools is used up. Calls made anyway don't run, and a reply with nothing more to say isn't left blank.
         if (!offerExtra && (work.length > 0 || !said.trim())) {
-          emit({ streamId, type: 'text', text: `${wrote ? '\n\n' : ''}${ROUND_LIMIT_NOTE}` })
+          // Stopped by the cap that counts app steps too, it says how many rounds that was, not the tools' limit.
+          emit({ streamId, type: 'text', text: `${wrote ? '\n\n' : ''}${roundLimitNote(counted < limit ? round : limit)}` })
           break
         }
         if (work.length === 0) break
         convo.push({ role: 'assistant', content: said, toolUses: uses, ...(blocks ? { blocks } : {}) })
-        const ran = await this.chatTools.runAll(work, extra.mcp, { streamId, tabId: sharedTab, emit, signal: controller.signal, permission, chatTabId: chatTab, folder: extra.folder ? folder : null, appsOpenOnly: extra.appsOpenOnly, stop: () => controller.abort() }, allowed)
+        const toolContext: ChatToolContext = { streamId, tabId: sharedTab, emit, signal: controller.signal, permission, chatTabId: chatTab, folder: extra.folder ? folder : null, appsOpenOnly: extra.appsOpenOnly, stop: () => controller.abort() }
+        const ran = await this.chatTools.runAll(work, extra.mcp, toolContext, allowed)
         if (controller.signal.aborted) break
         const results: ToolOutput[] = uses.map((use) => (use.name === REPORT_TOOL.name || use.name === ASK_TOOL.name ? { id: use.id, tool: use.name, output: 'Shown to the person.' } : ran.shift()!))
         if (!work.every((use) => APP_TOOL_NAMES.has(use.name))) counted++
-        const last = counted === MAX_CHAT_TOOL_ROUNDS || round === MAX_CHAT_TOOL_ROUNDS + MAX_APP_ACTIONS - 1
+        // At the limit a long job asks whether to keep going, as Claude does; Full auto keeps going by itself, up to the most ever.
+        if (counted === limit && limit < MAX_CHAT_TOOL_ROUNDS_EVER && !planOnly) {
+          const more = permission === 'full' || (await this.chatTools.ask(toolContext, KEEP_GOING.text(counted), KEEP_GOING.reason))
+          if (controller.signal.aborted) break
+          if (more) limit += MAX_CHAT_TOOL_ROUNDS
+        }
+        const last = counted === limit || round === limit + MAX_APP_ACTIONS - 1
         convo.push({ role: 'user', content: last ? LAST_ROUND_NOTE : '', toolResults: results })
         keepNewestPictures(convo)
       }

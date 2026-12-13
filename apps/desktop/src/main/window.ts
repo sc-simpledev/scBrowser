@@ -1,9 +1,10 @@
 import { studySession } from './focusTimer'
+import { ZOOM_KEY, zoomSite } from './siteZoom'
 import { sharedAppControl } from './desktopApps'
 import { trackPageErrors } from './pageErrors'
 import { certificateOf } from './certificates'
 import { extractContext } from './ai/pageText'
-import { type Settings, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, CODER_EFFORTS } from '@scbrowser/shared'
+import { type Settings, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, downloadsForAll, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, CODER_EFFORTS } from '@scbrowser/shared'
 import { pictureAt, pictureOfRegion } from './imageAsk'
 import { tabTextMatches } from './tabText'
 import { randomFillSync } from 'node:crypto'
@@ -128,7 +129,6 @@ const PALETTE_RECENT_KEY = 'palette:recent'
 const SPLIT_PAIRS_KEY = 'split:pairs'
 /** How often and how lately each palette command ran (`PaletteUse`), kept on this computer. */
 const PALETTE_USAGE_KEY = 'palette:usage'
-const ZOOM_KEY = 'site-zoom'
 const WELCOME_KEY = 'welcome:done'
 const WELCOME_URL = 'sc://welcome'
 /** Where the default-browser bonus is offered (1.1.6). */
@@ -155,7 +155,6 @@ const CASCADE = 32
 /** A new window opens a little down and across, so both can be seen. */
 const cascaded = ({ x, y, width, height }: Rectangle): Rectangle => ({ x: x + CASCADE, y: y + CASCADE, width, height })
 
-const zoomSite = (url: string) => (URL.canParse(url) ? new URL(url).host || url : url)
 
 const nativeColors = () => (nativeTheme.shouldUseDarkColors ? NATIVE_THEME.dark : NATIVE_THEME.light)
 
@@ -267,7 +266,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     },
     onDevToolsWidth: (devToolsWidth) => settings.set({ devToolsWidth }),
     onDevToolsCreated: (contents) => {
-      attachShortcuts(contents, actions)
+      attachShortcuts(contents, actions, true)
       overlay.raise()
     },
     onChange: (snapshot) => {
@@ -1419,6 +1418,11 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         const latest = latestDownloads()
         overlay.updateDownloads(latest, previewsFor(latest))
       },
+      onDownloadsEvery: (action) => {
+        for (const item of downloadsForAll(core.downloads.list(), action)) core.downloads.act(item.id, action)
+        const latest = latestDownloads()
+        overlay.updateDownloads(latest, previewsFor(latest))
+      },
       onWorkspaceRemove: (id) => {
         core.removeWorkspace(id)
       },
@@ -1722,6 +1726,12 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     }
     overlay.updateSiteControls(siteControls())
   }
+  const freshAssistant = (query: string) => {
+    const url = `sc://assistant/${query}`
+    const active = tabs.active
+    if (active && isNewTabUrl(active.url)) tabs.navigate(active.id, url)
+    else tabs.create(url, { afterId: active?.id })
+  }
   const paletteActions: Record<string, () => void> = {
     'new-tab': () => tabs.create(),
     'new-window': () => actions.openWindow(),
@@ -1848,6 +1858,12 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     'mute-site': onActive((id) => actions.toggleSiteMute(id)),
     'move-tab-window': onActive((id) => actions.moveTabToWindow(id, 'new')),
     'keyboard-shortcuts': () => actions.openPage('settings', 'keyboard'),
+    // A new assistant tab each time, or the new tab page in front: an open chat's tab would also
+    // match openInternal, and land the person in that conversation.
+    'new-chat': () => freshAssistant(''),
+    'temporary-chat': () => freshAssistant('?temporary=1'),
+    'chat-artifacts': () => freshAssistant('?view=artifacts'),
+    'chat-projects': () => freshAssistant('?view=projects'),
     fullscreen: actions.toggleFullscreen,
     devtools: onActive((id) => tabs.toggleDevTools(id))
   }
@@ -2264,7 +2280,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     })
   }
 
-  attachShortcuts(chromeUi, actions)
+  attachShortcuts(chromeUi, actions, true)
   const handle: BrowserWindowHandle = {
     kind,
     window,

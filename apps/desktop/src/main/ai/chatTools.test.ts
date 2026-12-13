@@ -447,6 +447,17 @@ describe('the chat’s folder tools (Cowork)', () => {
     expect(trashed).toHaveLength(1)
   })
 
+  it('under Full auto, delete without asking, and tell the model nothing asks (1.1.7)', async () => {
+    const { tools, folder, trashed } = await folderSetup()
+    const full = context(tools, 'full', false, { folder })
+    await tools.run(use('delete_file', { path: 'notes.md' }), [], full.value, new Set())
+    expect(trashed).toHaveLength(1)
+    expect(full.approvals()).toEqual([])
+    expect(chatToolsPrompt('full', true)).toMatch(/Full auto: tools run without asking/)
+    expect(chatToolsPrompt('full', true)).toMatch(/password managers and admin commands such as sudo still ask/)
+    expect(chatToolsPrompt('full', true, false, folder)).toMatch(/every change runs without asking, deleting included/)
+  })
+
   it('say so when there’s no folder, and turn path mistakes into words for the model', async () => {
     const { tools, folder } = await folderSetup()
     const none = context(tools, 'auto')

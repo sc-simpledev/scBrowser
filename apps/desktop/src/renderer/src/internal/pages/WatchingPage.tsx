@@ -236,19 +236,19 @@ export function WatchingPage() {
   const unseen = watches.filter((watch) => watch.unseen).length
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-text-muted">
-          scTerra loads each page out of sight now and then, and tells you when its words change. To watch one, right-click it and pick Watch for changes.
-        </p>
-        {unseen > 0 && (
-          <PageActions>
-            <Button className="h-9 shrink-0" onClick={() => void api().invoke('watch:seen', null).then(load)}>
-              Mark all as seen
-            </Button>
-          </PageActions>
-        )}
-      </div>
-      {watches.length === 0 && <EmptyState icon={Eye} title="Not watching anything yet">Handy for prices, stock, results and changelogs.</EmptyState>}
+      {unseen > 0 && (
+        <PageActions>
+          <Button className="h-9 shrink-0" onClick={() => void api().invoke('watch:seen', null).then(load)}>
+            Mark all as seen
+          </Button>
+        </PageActions>
+      )}
+      {/* How to add one lives in the empty state only, so a list of watches has no paragraph above it (1.1.7). */}
+      {watches.length === 0 && (
+        <EmptyState icon={Eye} title="Not watching anything yet">
+          Right-click a page and pick Watch for changes. scTerra checks it out of sight now and then and tells you when its words change. Handy for prices, stock, results and changelogs.
+        </EmptyState>
+      )}
       <ul className="flex flex-col gap-2">
         {[...watches]
           .sort((a, b) => Number(b.unseen) - Number(a.unseen) || (b.changedAt ?? 0) - (a.changedAt ?? 0))

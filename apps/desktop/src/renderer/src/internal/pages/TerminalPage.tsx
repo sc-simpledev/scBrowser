@@ -6,7 +6,7 @@ import '@xterm/xterm/css/xterm.css'
 import { Button, cx, IconButton, MenuPanel, useDismiss } from '@scbrowser/ui'
 import { terminalOutputSeed, terminalUrl, type TerminalStarted } from '@scbrowser/shared'
 import { api } from '../api'
-import { followTheme, listenForTerra, monoFont, pipeLineEditor, printedLines, themeColours } from '../terminal/xterm'
+import { addWebLinks, followTheme, listenForTerra, monoFont, pipeLineEditor, printedLines, themeColours } from '../terminal/xterm'
 import { SudoLevels, sudoChipLabel, useTerminalSudo } from '../terminal/SudoLevels'
 
 /** The last lines handed to Terra Code with "Ask Terra Code": enough for an error and what led to it. */
@@ -39,6 +39,12 @@ export function TerminalPage() {
     folderRef.current = next
     setFolder(next)
     document.title = `${lastPart(next)} · scTerminal`
+    // The address follows the shell, so a restart reopens it where it was (1.1.7).
+    const url = new URL(location.href)
+    if (url.searchParams.get('folder') !== next) {
+      url.searchParams.set('folder', next)
+      history.replaceState(history.state, '', url.toString())
+    }
   }, [])
 
   /** Asks where the shell is now (after a command, or coming back to the tab). */
@@ -92,6 +98,8 @@ export function TerminalPage() {
     terminal.open(holder.current!)
     fitter.fit()
     term.current = terminal
+    // Addresses it prints open in a new tab with Ctrl+click (1.1.7).
+    const webLinks = addWebLinks(terminal, (url) => void api().invoke('browser:open', url))
     let typedSince = false
     const send = (data: string) => {
       const id = session.current?.id
@@ -147,6 +155,7 @@ export function TerminalPage() {
     start()
     return () => {
       typed.dispose()
+      webLinks.dispose()
       sized.dispose()
       terra.dispose()
       off()

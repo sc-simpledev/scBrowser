@@ -258,6 +258,8 @@ export interface Settings {
   terminalSudo: TerminalSudo
   /** How hard the assistant's model thinks, picked under its box. Null is the model's quick default, with no reasoning shown. */
   assistantEffort: CoderEffort | null
+  /** A desktop notification when a chat reply is ready or waits for a yes while you're elsewhere (1.1.7). */
+  assistantNotify: boolean
   /** A microphone button in the assistant, sending speech to the chosen model's transcription. */
   voiceInput: boolean
   /** Agent mode shows its plan first; once it's approved, steps that only read run without asking. */
@@ -480,6 +482,7 @@ export const DEFAULT_SETTINGS: Settings = {
   assistantHistory: true,
   assistantPermission: 'ask',
   assistantEffort: null,
+  assistantNotify: true,
   appControl: true,
   terminalSudo: 'system',
   voiceInput: true,
@@ -642,6 +645,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   assistantHistory: (v) => typeof v === 'boolean',
   assistantPermission: isChatPermission,
   assistantEffort: (v) => v === null || isCoderEffort(v),
+  assistantNotify: (v) => typeof v === 'boolean',
   appControl: (v) => typeof v === 'boolean',
   terminalSudo: isTerminalSudo,
   voiceInput: (v) => typeof v === 'boolean',

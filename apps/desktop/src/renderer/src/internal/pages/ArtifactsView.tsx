@@ -1,8 +1,9 @@
-import { AppWindow, Check, Copy, Download, FileCode2, LayoutTemplate, Search, Shapes } from 'lucide-react'
+import { AppWindow, Check, Copy, Download, FileCode2, FileText, LayoutTemplate, Search, Shapes } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cx, IconButton, Input, Segmented } from '@scbrowser/ui'
 import { calendarDaysBetween, type ArtifactSummary, type ProjectSummary } from '@scbrowser/shared'
 import { api } from '../api'
+import { fileMarkdown, markdownBody } from '../../shared/printPdf'
 
 type Kind = 'all' | ArtifactSummary['kind']
 const KINDS: { value: Kind; label: string }[] = [
@@ -51,6 +52,16 @@ function CardActions({ artifact }: { artifact: ArtifactSummary }) {
     const saved = found.report ? await api().invoke('report:save', artifact.title, 'docx', JSON.stringify(found.report)) : await api().invoke('files:save', artifact.title, found.text)
     if (saved) setSaid('Saved')
   }
+  /** A report as its Markdown, a file as itself (Markdown, or code in a block), laid out as a PDF (1.1.7). */
+  const savePdf = async () => {
+    const found = await content()
+    if (!found) return setSaid('Its chat is gone')
+    const markdown = kind === 'report' ? found.text : fileMarkdown(artifact.title, found.text)
+    const saved = await api()
+      .invoke('export:pdf', markdownBody(markdown), artifact.title.replace(/\.[a-z0-9]+$/i, ''))
+      .catch(() => null)
+    setSaid(saved === null ? 'Couldn’t save the PDF' : saved ? 'Saved' : null)
+  }
   return (
     <span className="absolute top-2 right-2 flex items-center gap-0.5 rounded-md border border-border bg-surface p-0.5 opacity-0 shadow-2 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 [@media(hover:none)]:opacity-100">
       {said && (
@@ -63,6 +74,9 @@ function CardActions({ artifact }: { artifact: ArtifactSummary }) {
       </IconButton>
       <IconButton size="sm" label={kind === 'report' ? 'Save as a Word document' : 'Save'} onClick={() => void save()}>
         <Download size={12} strokeWidth={1.75} />
+      </IconButton>
+      <IconButton size="sm" label="Save as PDF" onClick={() => void savePdf()}>
+        <FileText size={12} strokeWidth={1.75} />
       </IconButton>
     </span>
   )

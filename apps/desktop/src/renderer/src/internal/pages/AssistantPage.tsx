@@ -1,8 +1,9 @@
 import { ArrowUp, Check, FileText, FolderClosed, FolderOpen, GitBranch, MessageCircleDashed, Pencil, Globe, ImagePlus, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
-import { codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount } from '@scbrowser/shared'
-import { CopyReply, latestReport, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
+import { chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount } from '@scbrowser/shared'
+import { markdownBody } from '../../shared/printPdf'
+import { CopyReply, latestReport, RememberOffer, ReplyContent, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
 import { QuoteSelection } from '../../shared/QuoteSelection'
 import { CHAT_NOT_SAVED, CUT_OFF, STOP_NOTES } from '../../shared/stopNotes'
 import { ReportPane, type QuizMemory, type SaveReport } from '../../shared/ReportPane'
@@ -20,7 +21,7 @@ import { CodeSessions } from '../code/CodeSessions'
 import { SessionsBoard } from '../code/SessionsBoard'
 import { AiNetworkHelp } from '../../shared/AiNetworkHelp'
 import { ChatStart, greeting } from './ChatStart'
-import { AiCaveat, ApprovalCard, ChatTitle, ModelPicker, PermissionPicker, ScrollToEnd, SidebarHead, ThinkingPicker, ToolSteps, ViewSwitch, type View } from './AssistantParts'
+import { AiCaveat, ApprovalCard, ChatTitle, FullAutoStrip, ModelPicker, PermissionPicker, RetryMenu, ScrollToEnd, SidebarHead, ThinkingPicker, ToolSteps, ViewSwitch, type View } from './AssistantParts'
 import { PhotoStrip, readPhoto, SentPhotos } from '../../shared/ChatPhotos'
 import { DocumentStrip, SentDocuments } from '../../shared/ChatDocuments'
 import { ReasoningBlock } from '../code/CodeParts'
@@ -43,6 +44,8 @@ interface Turn extends SavedTurn {
   tokens?: number
   /** Said once above this reply: that the assistant may use apps. Not saved. */
   notice?: 'apps'
+  /** The model picked for this reply alone with Try again (1.1.7), which Continue and a repair keep. Not saved. */
+  via?: ModelRef
 }
 
 /** From here the box says how big the message is. */
@@ -378,7 +381,7 @@ export function AssistantPage() {
   const [remembered, setRemembered] = useState<Record<number, 'kept' | 'dismissed'>>({})
 
   /** `images` are the photos for this message; any waiting in the box go with it otherwise. Documents go only when the box sends them. */
-  const send = useCallback((text: string, images: string[] = photosRef.current, attached: AttachedDocument[] = []) => {
+  const send = useCallback((text: string, images: string[] = photosRef.current, attached: AttachedDocument[] = [], model?: ModelRef) => {
     const asked = text.trim() || (attached.length ? (attached.length > 1 ? DOCUMENTS_QUESTION : DOCUMENT_QUESTION) : images.length ? PHOTO_QUESTION : '')
     if (!asked) return
     const question = attached.length ? withDocuments(asked, attached) : asked
@@ -396,7 +399,9 @@ export function AssistantPage() {
     // A failed reply that changed files stays in view with its Undo; the model is sent only what was said.
     const history: Turn[] = [...turnsRef.current.filter((t) => t.content && !t.error), asking]
     // The reply keeps the model it came from, shown faintly under it and in the export.
-    setTurns([...turnsRef.current.filter((t) => (t.content && !t.error) || t.outputs), asking, { role: 'assistant', content: '', ...(statusRef.current?.model ? { model: statusRef.current.model } : {}) }])
+    // Retry with another model names its own for this one reply (1.1.7).
+    const replyModel = model?.model ?? statusRef.current?.model
+    setTurns([...turnsRef.current.filter((t) => (t.content && !t.error) || t.outputs), asking, { role: 'assistant', content: '', ...(replyModel ? { model: replyModel } : {}), ...(model ? { via: model } : {}) }])
     void api().invoke('ai:send', id, {
       // Photos stay with the chat so a follow-up can still see them, the newest few that fit.
       messages: withSummary(newestPictures(history.map(({ role, content, images: sent }) => ({ role, content, ...(sent?.length ? { images: sent } : {}) }))), summary.current),
@@ -410,7 +415,8 @@ export function AssistantPage() {
       ...(folderRef.current ? { folderId: folderRef.current.id } : {}),
       ...(temporaryRef.current ? { temporary: true } : {}),
       ...(effortRef.current ? { effort: effortRef.current } : {}),
-      ...(projectRef.current ? { projectId: projectRef.current } : {})
+      ...(projectRef.current ? { projectId: projectRef.current } : {}),
+      ...(model ? { model } : {})
     })
   }, [setTurns, setStreamId, setPhotos, setDocuments])
 
@@ -547,7 +553,7 @@ export function AssistantPage() {
         const current = turnsRef.current
         // One more try, by itself, for a report that came back unreadable.
         if (settled.repair && !note) {
-          send(REPAIR_PROMPT, [])
+          send(REPAIR_PROMPT, [], [], current.findLast((turn) => turn.role === 'assistant')?.via)
           return
         }
         const saved = toSave(current)
@@ -659,7 +665,9 @@ export function AssistantPage() {
     return !!changed
   }
 
-  const retry = () => {
+  const retry = () => retryWith()
+  /** The newest question asked again, on the chat's model or, for this reply only, another (1.1.7). */
+  const retryWith = (model?: ModelRef) => {
     if (streamId) return
     const lastUser = turns.findLastIndex((turn) => turn.role === 'user')
     if (lastUser === -1 || keepsChanges(lastUser)) return
@@ -668,7 +676,7 @@ export function AssistantPage() {
     if (!images?.length && pictures) return setNotice('The photos in this message weren’t kept with the chat. Attach them again to ask about them.')
     setRemembered((current) => Object.fromEntries(Object.entries(current).filter(([key]) => Number(key) < lastUser)))
     setTurns(turns.slice(0, lastUser))
-    send(text, images ?? [])
+    send(text, images ?? [], [], model)
   }
 
   /** /compact: older messages summed up by the model, so a long chat can keep going. */
@@ -759,7 +767,16 @@ export function AssistantPage() {
     </>
   )
   const openChat = chats.find((chat) => chat.id === chatId.current) ?? null
-  const exportChat = () => void api().invoke('chats:export', turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs, model }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}), ...(model ? { model } : {}) })))
+  const savedTurns = () => turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs, model }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}), ...(model ? { model } : {}) }))
+  const exportChat = () => void api().invoke('chats:export', savedTurns())
+  /** The same words as the Markdown export, laid out as a PDF (1.1.7). */
+  const exportChatPdf = () => {
+    const kept = savedTurns()
+    if (!kept.length) return
+    void api()
+      .invoke('export:pdf', markdownBody(chatMarkdown(kept, new Date())), openChat?.title ?? chatFileName(kept).replace(/\.md$/, ''))
+      .catch((error: Error) => setNotice(`Couldn’t save the PDF: ${error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`))
+  }
   const empty = turns.length === 0
   // Saved chats can still be read with no AI set up.
   if (view === 'chat' && !codeOpened && !section && status && !status.ready && turns.length === 0) {
@@ -824,6 +841,7 @@ export function AssistantPage() {
         />
       )}
       {notice && <p role="status" className="px-1 pb-1 text-xs text-text-muted">{notice}</p>}
+      {permission === 'full' && <FullAutoStrip onOff={() => setPermission('auto')} />}
       <div className="@container flex flex-col rounded-lg border border-border bg-field shadow-[0_1px_3px_oklch(0_0_0/0.05)] transition-[border-color,box-shadow] focus-within:border-border-strong focus-within:shadow-[0_2px_10px_oklch(0_0_0/0.07)]">
         {/* What goes with the message sits in the box, above the words, as attachments do in the Claude app. */}
         {(preset || researchTabs.length > 0 || photos.length > 0 || documents.length > 0 || folder) && (
@@ -1121,7 +1139,7 @@ export function AssistantPage() {
               Temporary chat
             </span>
           ) : !section && openChat && !empty ? (
-            <ChatTitle chat={openChat} projects={projects} busy={!!streamId} onChanged={refreshChats} onExport={exportChat} onDelete={() => deleteChat(openChat.id)} onOpenProject={(id) => showSection('projects', id)} />
+            <ChatTitle chat={openChat} projects={projects} busy={!!streamId} onChanged={refreshChats} onExport={exportChat} onExportPdf={exportChatPdf} onDelete={() => deleteChat(openChat.id)} onOpenProject={(id) => showSection('projects', id)} />
           ) : /* The project this chat is in, a step back to its page. */ (
             !section && chatProject && projectName && (
             <button type="button" onClick={() => showSection('projects', chatProject)} title="Open the project" className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
@@ -1279,7 +1297,7 @@ export function AssistantPage() {
                         <p className="flex items-center gap-2 text-xs text-text-muted">
                           {turn.note}
                           {turn.note === CUT_OFF && newest && !streaming && status?.ready && (
-                            <Button size="sm" onClick={() => send(CONTINUE_PROMPT, [])}>
+                            <Button size="sm" onClick={() => send(CONTINUE_PROMPT, [], [], turn.via)}>
                               Continue
                             </Button>
                           )}
@@ -1304,7 +1322,7 @@ export function AssistantPage() {
                               <CopyReply text={offered.text} />
                               <SaveNoteReply onSave={() => api().invoke('notes:save', noteMarkdown(offered.text, { question, page: null, date: new Date() }), question ?? turn.pageTitle ?? 'Answer')} />
                               <SpeakReply id={`page:${chatId.current ?? 'new'}:${index}`} text={offered.text} />
-                              {newest && status?.ready && !turn.error && <RetryReply onRetry={retry} />}
+                              {newest && status?.ready && !turn.error && <RetryMenu current={turn.model ?? status.model ?? null} onRetry={retryWith} />}
                               {newest && !streamId && (
                                 <IconButton
                                   size="sm"

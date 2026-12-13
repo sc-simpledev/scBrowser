@@ -41,6 +41,9 @@ export class SettingsStore {
       kv.set(FAILOVER_DEFAULT_SAVED, true)
       if (!('vpnFailover' in this.changedAt())) this.settings.vpnFailover = true
     }
+    // Full auto lasts until scTerra closes: each start is back on Auto, so it's only ever on after
+    // its warning was read that session (1.1.7).
+    if (this.settings.assistantPermission === 'full') this.settings.assistantPermission = 'auto'
     // A move is saved at once: kept only in memory, the next start would read the old value back.
     if (JSON.stringify(this.settings) !== before) kv.set(KEY, this.settings)
     nativeTheme.themeSource = this.settings.theme
