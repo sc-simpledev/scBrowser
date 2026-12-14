@@ -128,7 +128,7 @@ test('an unreadable report is asked for once more by itself, and any reply can b
 
   // Try again replaces the newest reply rather than adding to the conversation.
   mock.queue = ['A second go.']
-  await log().getByRole('button', { name: 'Try again' }).click()
+  await log().getByRole('button', { name: 'Try again', exact: true }).click()
   await expect(log().getByText('A second go.')).toBeVisible()
   await expect(log().getByRole('button', { name: 'Open report' })).toHaveCount(0)
   const sent = asked().at(-1)?.body.messages?.filter((message) => message.role !== 'system') ?? []
