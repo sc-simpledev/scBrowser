@@ -1199,8 +1199,12 @@ const HELP = `Terra Code works on files in your project folder. It asks before c
 - Hover a message you sent to rewind the files and conversation to before it.
 - The session panel’s Settings tab has command permissions, MCP servers, agents, skills, hooks and the sandbox.`
 
-/** Below this width the session panel floats over the conversation instead of sitting beside it. */
-const PANEL_BESIDE_WIDTH = 980
+/**
+ * Below this width the session panel floats over the conversation instead of sitting beside it.
+ * 16 px under the old 980 since 1.1.8, when the page became a card inset from the window's edge, so
+ * the same window still has it beside.
+ */
+const PANEL_BESIDE_WIDTH = 964
 
 /** /doctor's findings: a tick, a warning or a dash on each line, then what to do about it. */
 function DoctorCard({ items }: { items: CoderDoctorItem[] }) {
