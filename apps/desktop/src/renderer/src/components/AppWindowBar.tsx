@@ -9,8 +9,8 @@ export function AppWindowBar() {
     if (tab) void window.scb.invoke(channel, tab.id)
   }
   return (
-    // The border goes on the outside, as the inner box stops short of the window's buttons.
-    <div className="shrink-0 border-b border-border">
+    // On the frame, like the main window's bar: the page below is a card, so no line is needed.
+    <div className="shrink-0">
     <div className="sc-drag sc-wco-inset flex h-(--sc-tabstrip-height) items-center gap-1 px-1.5">
       <span className="sc-no-drag flex items-center gap-1">
         <IconButton label="Back" shortcut="Alt ←" disabled={!tab?.canGoBack} onClick={() => invoke('tabs:back')}>

@@ -209,13 +209,13 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
       className={cx(
         'sc-no-drag group @container relative flex items-center',
         'transition-[background-color,color,box-shadow] duration-(--sc-duration-fast)',
-        side && 'rounded-md',
-        // Across the top, the open tab joins the toolbar under it, with curved feet (sc-htab in index.css).
+        'rounded-md',
+        // Across the top, quiet lines part the tabs that aren't open (sc-htab in index.css).
         layout === 'horizontal' && 'sc-htab',
         // A size container has no width of its own to offer the strip, so it says how wide it would like to be.
         layout === 'horizontal' && !tab.pinned && 'min-w-10 flex-[0_1_224px] gap-2 pr-1.5 pl-3 [contain-intrinsic-inline-size:224px]',
         layout === 'horizontal' && tab.pinned && 'w-10 shrink-0 justify-center',
-        layout === 'horizontal' && (active ? 'h-8.75 rounded-t-[10px]' : 'mb-1 h-7.5 rounded-md'),
+        layout === 'horizontal' && 'h-8',
         layout === 'vertical' && !tab.pinned && 'h-8 w-full shrink-0 gap-2 pr-1 pl-2',
         // A pinned tile: a soft card of its own, frosted when open.
         layout === 'vertical' && tab.pinned && 'h-10 w-full justify-center rounded-lg',
@@ -224,13 +224,13 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
         draggingId === tab.id && 'opacity-50',
         picked && 'ring-1 ring-accent ring-inset',
         active
-          ? cx('font-medium text-text', side ? 'sc-frost' : 'bg-surface')
+          ? 'sc-frost font-medium text-text'
           : picked
             ? 'bg-accent-soft text-text'
             : split
               ? 'bg-surface-hover text-text'
-              : 'text-text-muted hover:bg-surface-hover hover:text-text'
-        // The open side tab is a raised card, like the selected row in theme.html's sidebar, with no coloured bar.
+              : 'text-text-muted hover:bg-hover hover:text-text'
+        // The open tab is a raised card on the frame, down the side or across the top, like the selected row in theme.html's sidebar.
       )}
     >
       {layout === 'rail' && !tab.pinned ? (

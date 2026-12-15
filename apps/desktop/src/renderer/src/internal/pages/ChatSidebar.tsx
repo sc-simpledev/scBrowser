@@ -70,7 +70,7 @@ function NavRow({ icon: Icon, label, active, onClick, trailing }: { icon: Lucide
       type="button"
       aria-current={active ? 'page' : undefined}
       onClick={onClick}
-      className={cx('flex h-8 w-full shrink-0 items-center gap-2.5 rounded-md px-2 text-left transition-colors', active ? 'bg-surface-active font-medium text-text' : 'text-text-muted hover:bg-surface-hover hover:text-text')}
+      className={cx('flex h-8 w-full shrink-0 items-center gap-2.5 rounded-md px-2 text-left transition-colors', active ? 'bg-surface-active font-medium text-link' : 'text-text-muted hover:bg-hover hover:text-text')}
     >
       <Icon aria-hidden size={15} strokeWidth={1.75} className="shrink-0" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -247,7 +247,7 @@ export function ChatSidebar({
       {head}
       <nav aria-label="Assistant" className={cx('flex shrink-0 flex-col gap-px px-2.5', !head && 'pt-2.5')}>
         <NewRow label="New chat" onClick={() => (location.href = newHref)} />
-        <span aria-hidden className="h-1.5" />
+        <span aria-hidden className="h-2" />
         <NavRow
           icon={Search}
           label="Search chats"

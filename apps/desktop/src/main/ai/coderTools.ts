@@ -316,6 +316,22 @@ export function findProgram(name: string, root?: string): string | null {
   return null
 }
 
+/**
+ * Starts a program left running on its own, such as an editor. One that can't start calls `failed`
+ * instead: unheard, a missing program's error would end scTerra, and Windows refuses outright to start
+ * a .cmd (such as VS Code's code.cmd, which findProgram prefers) without a shell.
+ */
+export function startDetached(file: string, args: string[], failed: () => void): void {
+  let child: ChildProcess
+  try {
+    child = spawn(file, args, { detached: true, stdio: 'ignore', env: commandEnv(), windowsHide: true })
+  } catch {
+    return failed()
+  }
+  child.on('error', failed)
+  child.unref()
+}
+
 /** The project has a dev container and the devcontainer CLI is installed, so commands can run inside it. */
 export function devContainerAvailable(root: string | null): boolean {
   if (!root) return false

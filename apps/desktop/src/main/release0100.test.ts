@@ -469,7 +469,7 @@ describe('the assistant looking through history', () => {
 describe('notifications from sites', () => {
   it('lists them newest first, held or not, and limits a noisy page', () => {
     let changes = 0
-    const list = new SiteNotifications(() => changes++)
+    const list = new SiteNotifications(() => changes++, () => true)
     expect(list.record({ url: 'https://chat.example.com/room', title: 'New message', body: '  Hi\nthere ', tabId: 3, hold: false }, 1000)).toBe(false)
     expect(list.record({ url: 'https://mail.example.org/', title: 'Inbox', body: '', tabId: null, hold: true }, 2000)).toBe(true)
     expect(list.all().map((one) => [one.site, one.title, one.body, one.held])).toEqual([
@@ -488,6 +488,14 @@ describe('notifications from sites', () => {
     list.clear()
     expect(list.all()).toEqual([])
     expect(changes).toBeGreaterThan(3)
+  })
+
+  it('lists none from a site that wasn’t allowed to notify, whatever its page claims (debug pass)', () => {
+    // The page's own check of its permission runs where the page can redefine it.
+    const list = new SiteNotifications(() => undefined, (origin) => origin === 'https://chat.example.com')
+    expect(list.record({ url: 'https://spoof.example/', title: 'Your account is locked', body: '', tabId: 1, hold: true })).toBe(false)
+    expect(list.record({ url: 'https://chat.example.com/room', title: 'New message', body: '', tabId: 2, hold: true })).toBe(true)
+    expect(list.all().map((one) => one.site)).toEqual(['chat.example.com'])
   })
 })
 

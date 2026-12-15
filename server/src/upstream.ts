@@ -169,6 +169,8 @@ function openAiUpstream(route: Route, fetchImpl: typeof fetch): Upstream {
       let outputTokens = 0
       let stopReason: string | null = null
       const calls = new Map<number, UpstreamToolCall>()
+      /** Where a gateway's call number now leads, once it has been used for a second call. */
+      const moved = new Map<number, number>()
       for await (const line of streamLines(response.body)) {
         const data = line.trim().replace(/^data:\s*/, '')
         if (!line.startsWith('data:') || data === '[DONE]') continue
@@ -185,7 +187,12 @@ function openAiUpstream(route: Route, fetchImpl: typeof fetch): Upstream {
         const choice = chunk.choices?.[0]
         if (choice?.delta?.content) yield { type: 'text', text: choice.delta.content }
         for (const part of choice?.delta?.tool_calls ?? []) {
-          const index = part.index ?? calls.size
+          const given = part.index ?? calls.size
+          // Some gateways number every call 0. A different id there is the next call, not more of the
+          // last one, whose arguments would otherwise run together into JSON that can't be read.
+          const current = calls.get(moved.get(given) ?? given)
+          if (part.id && current?.id && current.id !== part.id) moved.set(given, Math.max(...calls.keys()) + 1)
+          const index = moved.get(given) ?? given
           const call = calls.get(index) ?? { id: '', name: '', arguments: '' }
           call.id ||= part.id ?? ''
           call.name ||= part.function?.name ?? ''

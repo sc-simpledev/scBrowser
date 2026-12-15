@@ -19,8 +19,6 @@ export type SnoozeChoice = (typeof SNOOZE_CHOICES)[number]
 
 export const SNOOZE_LABELS: Record<SnoozeChoice, string> = { hour: 'In an hour', evening: 'This evening, 6:00', tomorrow: 'Tomorrow morning, 9:00', week: 'Next Monday, 9:00', site: 'Until I open this site again' }
 
-export const isSnoozeChoice = (value: unknown): value is SnoozeChoice => (SNOOZE_CHOICES as readonly unknown[]).includes(value)
-
 /** The site a snooze waits for: the host without `www.`. */
 export const snoozeHost = (url: string) => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : '')
 

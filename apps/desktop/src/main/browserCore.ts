@@ -204,7 +204,7 @@ export class BrowserCore {
   /** The study timer. Private windows have none. */
   readonly study: StudyService | null
   /** What sites have notified lately, for the More menu, and which were held for Do not disturb. */
-  readonly notifications = new SiteNotifications()
+  readonly notifications = new SiteNotifications(() => undefined, (origin) => this.services.permissions.get(origin, 'notifications') === true)
   /** The screenshot waiting on sc://markup, kept in memory only. */
   markupShot: { png: Buffer; title: string } | null = null
   /** Counts of what was blocked, for the new tab. Private windows count nothing. */

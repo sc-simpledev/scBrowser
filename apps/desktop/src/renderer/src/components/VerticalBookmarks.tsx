@@ -179,7 +179,7 @@ export function VerticalBookmarks({ rail = false, alone = false }: { rail?: bool
 /** With tabs along the top, bookmarks down the side get a column of their own. */
 export function BookmarksSidebar() {
   return (
-    <aside aria-label="Bookmarks sidebar" className="flex w-60 shrink-0 flex-col gap-1 border-r border-border px-1.5 py-1.5">
+    <aside data-chrome-left aria-label="Bookmarks sidebar" className="flex w-60 shrink-0 flex-col gap-1 px-1.5 pt-0.5 pb-1.5">
       <VerticalBookmarks alone />
     </aside>
   )

@@ -12,3 +12,6 @@ export const STOP_NOTES: Record<string, string> = {
 
 /** Said when a chat couldn't be kept, so it doesn't quietly stop saving. */
 export const CHAT_NOT_SAVED = 'This chat couldn’t be saved. Save it as Markdown to keep a copy.'
+
+/** Said when main turns a message down before any reply starts, so the chat isn't left waiting (1.1.8). */
+export const SEND_FAILED = 'The message couldn’t be sent. Try again.'

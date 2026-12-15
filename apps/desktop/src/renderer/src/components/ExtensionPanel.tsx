@@ -41,7 +41,7 @@ export function ExtensionPanel() {
 
   if (!panel) return null
   return (
-    <aside aria-label={`${panel.name} side panel`} className="relative flex shrink-0 flex-col border-l border-border bg-surface" style={{ width }}>
+    <aside aria-label={`${panel.name} side panel`} className="relative flex shrink-0 flex-col overflow-clip mr-(--sc-page-inset) mb-(--sc-page-inset) rounded-(--sc-page-radius) border border-border bg-surface" style={{ width }}>
       <ResizeHandle
         label="Side panel width"
         edge="left"

@@ -385,10 +385,13 @@ export class AiService {
   }
 
   /** `files` is set by the main process, for sc://assistant only, never by what the page sends. */
-  async send(streamId: string, request: AssistantRequest, emit: (event: AssistantEvent) => void, { files = false, project = null, chatTab = null, folder = null }: { files?: boolean; /** The project's own words, added after the usual instructions. */ project?: string | null; /** The tab the chat is in, which its tools leave open. */ chatTab?: number | null; /** The folder the person handed this chat, resolved by the main process from its id. */ folder?: CoworkFolder | null } = {}): Promise<void> {
+  async send(streamId: string, request: AssistantRequest, emit: (event: AssistantEvent) => void, { files = false, project = null, chatTab = null, folder = null, before }: { files?: boolean; /** The project's own words, added after the usual instructions. */ project?: string | null; /** The tab the chat is in, which its tools leave open. */ chatTab?: number | null; /** The folder the person handed this chat, resolved by the main process from its id. */ folder?: CoworkFolder | null; /** Waits first, such as for sleeping tabs to load so they can be read. */ before?: () => Promise<unknown> } = {}): Promise<void> {
     const controller = new AbortController()
     this.running.set(streamId, controller)
     try {
+      // Registered first, so Stop counts while tabs wake (up to 15 seconds), not only once the reply begins.
+      if (before) await Promise.race([before(), new Promise((resolve) => controller.signal.addEventListener('abort', resolve, { once: true }))])
+      if (controller.signal.aborted) return emit({ streamId, type: 'done', stopReason: 'cancelled' })
       // Retry with another model names one for this reply; it must be a provider that's set up (1.1.7).
       const chat = (request.model && this.store.provider(request.model.providerId) ? request.model : null) ?? this.store.roles().chat
       if (!chat) throw new AiError('not-found', 'Choose a model in AI settings first.')
@@ -397,7 +400,8 @@ export class AiService {
         if (error instanceof UnreadablePdfError) throw new AiError('bad-request', error.message)
         throw error
       })
-      if (controller.signal.aborted) return
+      // Stopped while pages were read or the web searched: the chat waits for done to stop streaming.
+      if (controller.signal.aborted) return emit({ streamId, type: 'done', stopReason: 'cancelled' })
       // The first message after apps came on by default says so once, with a way to turn them off.
       if (request.notices && this.appsNotice?.due()) {
         this.appsNotice.shown()

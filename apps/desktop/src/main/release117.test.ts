@@ -95,15 +95,17 @@ describe('1.1.7: sites with their own zoom, listed', () => {
 })
 
 describe('1.1.7: What’s New', () => {
-  it('comes first, before 1.1.6, and says what Full auto does and what it never does', () => {
-    expect(WHATS_NEW[0]!.version).toBe('1.1.7')
-    expect(WHATS_NEW[1]!.version).toBe('1.1.6')
-    const all = WHATS_NEW[0]!.items.join(' ')
+  const at = WHATS_NEW.findIndex((notes) => notes.version === '1.1.7')
+
+  it('comes after 1.1.8 and before 1.1.6, and says what Full auto does and what it never does', () => {
+    expect(WHATS_NEW[at - 1]!.version).toBe('1.1.8')
+    expect(WHATS_NEW[at + 1]!.version).toBe('1.1.6')
+    const all = WHATS_NEW[at]!.items.join(' ')
     for (const said of ['Full auto', 'doesn’t ask first', 'risky ones included', 'still asks before anything with a password, code or card number', 'password manager', 'sudo', 'red warning', 'goes back to Auto when scTerra closes', 'password and card fields']) expect(all).toContain(said)
   })
 
   it('lists the other changes', () => {
-    const all = WHATS_NEW[0]!.items.join(' ')
+    const all = WHATS_NEW[at]!.items.join(' ')
     for (const said of ['another model', 'Keep going?', 'as PDF', 'notification', 'Pause all', 'sorts it by name', 'sites you zoomed', 'Ctrl+/', 'Ctrl+K', 'Ctrl+click', 'wrap onto the next line', 'right edge', 'Quick answers']) expect(all).toContain(said)
   })
 })

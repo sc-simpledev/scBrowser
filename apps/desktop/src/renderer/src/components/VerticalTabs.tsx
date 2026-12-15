@@ -126,15 +126,16 @@ export function VerticalTabs() {
 
   // Hidden, only a thin strip is left, which brings the sidebar out when the pointer reaches it.
   if (!peek.shown)
-    return <div aria-hidden data-testid="sidebar-edge" onMouseEnter={peek.reveal} className="w-1.5 shrink-0 border-r border-border" style={background ? { background } : undefined} />
+    return <div aria-hidden data-testid="sidebar-edge" onMouseEnter={peek.reveal} className="w-1.5 shrink-0" style={background ? { background } : undefined} />
 
   return (
     <aside
+      data-chrome-left
       aria-label="Sidebar"
       onMouseEnter={autoHide ? peek.stay : undefined}
       onMouseLeave={autoHide ? peek.leave : undefined}
       className={cx(
-        'relative flex shrink-0 flex-col gap-1 border-r border-border px-1.5 py-1.5 ease-out',
+        'relative flex shrink-0 flex-col gap-1 px-1.5 pt-0.5 pb-1.5 ease-out',
         collapsed && 'w-12',
         autoHide && 'sc-sidebar-reveal',
         dragWidth === null && 'transition-[width] duration-(--sc-duration-base)'
@@ -218,7 +219,7 @@ export function VerticalTabs() {
           <button
             type="button"
             onClick={newTab}
-            className="flex h-8 w-full shrink-0 items-center gap-2 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+            className="flex h-8 w-full shrink-0 items-center gap-2 rounded-md px-2 text-text-muted transition-colors hover:bg-hover hover:text-text"
           >
             <span className="grid size-5 shrink-0 place-items-center">
               <Plus aria-hidden size={15} strokeWidth={1.75} />
@@ -246,7 +247,7 @@ export function VerticalTabs() {
           )}
         </>
       ) : (
-        <div className="group/footer flex shrink-0 items-center gap-0.5 border-t border-border pt-1">
+        <div className="group/footer flex shrink-0 items-center gap-0.5 pt-1">
           <div className="min-w-0 flex-1">
             <WorkspaceBar direction="row" showAdd />
           </div>

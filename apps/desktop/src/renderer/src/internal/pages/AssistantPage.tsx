@@ -1,11 +1,11 @@
-import { ArrowUp, Check, FileText, FolderClosed, FolderOpen, GitBranch, MessageCircleDashed, Pencil, Globe, ImagePlus, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
+import { Check, FileText, FolderClosed, FolderOpen, GitBranch, MessageCircleDashed, Pencil, Globe, ImagePlus, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
 import { chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount } from '@scbrowser/shared'
 import { markdownBody } from '../../shared/printPdf'
 import { CopyReply, latestReport, RememberOffer, ReplyContent, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
 import { QuoteSelection } from '../../shared/QuoteSelection'
-import { CHAT_NOT_SAVED, CUT_OFF, STOP_NOTES } from '../../shared/stopNotes'
+import { CHAT_NOT_SAVED, CUT_OFF, SEND_FAILED, STOP_NOTES } from '../../shared/stopNotes'
 import { ReportPane, type QuizMemory, type SaveReport } from '../../shared/ReportPane'
 import { CodePane, type PreviewFile, type SaveFile } from '../../shared/CodePane'
 import { PresetChip, PresetGallery } from '../../shared/PresetGallery'
@@ -20,7 +20,7 @@ import { CodeWorkspace } from '../code/CodeWorkspace'
 import { CodeSessions } from '../code/CodeSessions'
 import { SessionsBoard } from '../code/SessionsBoard'
 import { AiNetworkHelp } from '../../shared/AiNetworkHelp'
-import { ChatStart, greeting } from './ChatStart'
+import { ChatStart, greeting, today } from './ChatStart'
 import { AiCaveat, ApprovalCard, ChatTitle, FullAutoStrip, ModelPicker, PermissionPicker, RetryMenu, ScrollToEnd, SidebarHead, ThinkingPicker, ToolSteps, ViewSwitch, type View } from './AssistantParts'
 import { PhotoStrip, readPhoto, SentPhotos } from '../../shared/ChatPhotos'
 import { DocumentStrip, SentDocuments } from '../../shared/ChatDocuments'
@@ -417,6 +417,13 @@ export function AssistantPage() {
       ...(effortRef.current ? { effort: effortRef.current } : {}),
       ...(projectRef.current ? { projectId: projectRef.current } : {}),
       ...(model ? { model } : {})
+    }).catch(() => {
+      // Turned down before any reply started: no event will come, so the chat stops waiting here (1.1.8).
+      if (streamRef.current !== id) return
+      const last = turnsRef.current.at(-1)
+      if (last?.role === 'assistant') setTurns([...turnsRef.current.slice(0, -1), { ...last, error: SEND_FAILED }])
+      setStreamId(null)
+      setApproval(null)
     })
   }, [setTurns, setStreamId, setPhotos, setDocuments])
 
@@ -842,8 +849,8 @@ export function AssistantPage() {
       )}
       {notice && <p role="status" className="px-1 pb-1 text-xs text-text-muted">{notice}</p>}
       {permission === 'full' && <FullAutoStrip onOff={() => setPermission('auto')} />}
-      <div className="@container flex flex-col rounded-lg border border-border bg-field shadow-[0_1px_3px_oklch(0_0_0/0.05)] transition-[border-color,box-shadow] focus-within:border-border-strong focus-within:shadow-[0_2px_10px_oklch(0_0_0/0.07)]">
-        {/* What goes with the message sits in the box, above the words, as attachments do in the Claude app. */}
+      <div className="@container flex flex-col rounded-lg border border-border bg-surface shadow-1 transition-[border-color] focus-within:border-border-strong">
+        {/* What goes with the message sits in the box, above the words. */}
         {(preset || researchTabs.length > 0 || photos.length > 0 || documents.length > 0 || folder) && (
           <div className="flex flex-col gap-1.5 px-2.5 pt-2.5">
             <PhotoStrip photos={photos} onRemove={(at) => setPhotos(photos.filter((_, index) => index !== at))} />
@@ -941,7 +948,7 @@ export function AssistantPage() {
           }}
           className="max-h-60 min-h-16 w-full resize-none bg-transparent px-4 pt-3.5 text-sm leading-[1.6] text-text outline-none [field-sizing:content] placeholder:text-text-faint"
         />
-        {/* As Claude's box: a + for what can go with the message, then what it may do; the model and Send at the end. */}
+        {/* A + for what can go with the message, then what it may do; the model and Send at the end. */}
         <div className="flex items-center gap-0.5 px-2.5 pb-2.5">
           <Menu
             label="Add to the message"
@@ -1091,14 +1098,16 @@ export function AssistantPage() {
           )}
           <span className="min-w-0 flex-1" />
           <ModelPicker model={status?.model} onChanged={refreshStatus} />
+          {/* Words on the buttons, as scSpace's own Send is, rather than an arrow. */}
           {streamId ? (
-            <IconButton label="Stop" shortcut="Esc" onClick={() => void api().invoke('ai:cancel', streamId)} className="size-8 bg-surface-active! text-text!">
-              <Square size={11} strokeWidth={2} className="fill-current" />
-            </IconButton>
+            <Button size="sm" title="Stop (Esc)" onClick={() => void api().invoke('ai:cancel', streamId)} className="ml-1">
+              <Square aria-hidden size={9} strokeWidth={2} className="fill-current" />
+              Stop
+            </Button>
           ) : (
-            <IconButton label="Send" disabled={!draft.trim() && photos.length === 0 && documents.length === 0} className={cx('size-8', draft.trim() || photos.length || documents.length ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={submit}>
-              <ArrowUp size={15} strokeWidth={2} />
-            </IconButton>
+            <Button size="sm" variant="primary" title="Send (Enter)" disabled={!draft.trim() && photos.length === 0 && documents.length === 0} onClick={submit} className="ml-1 px-3.5">
+              Send
+            </Button>
           )}
         </div>
       </div>
@@ -1149,22 +1158,6 @@ export function AssistantPage() {
             )
           )}
           <span className="min-w-0 flex-1" />
-          {/* Before the first message only: a chat can't turn temporary once it's been kept. */}
-          {!section && empty && !chatProject && (
-            <IconButton
-              size="sm"
-              label={temporary ? 'Keep this chat after all' : 'Temporary chat: not saved, memory off'}
-              side="left"
-              aria-pressed={temporary}
-              onClick={() => {
-                setTemporary(!temporary)
-                focusBox()
-              }}
-              className={temporary ? 'bg-surface-active! text-text!' : undefined}
-            >
-              <MessageCircleDashed size={15} strokeWidth={1.75} />
-            </IconButton>
-          )}
         </div>
         {section === 'projects' ? (
           <ProjectsView projects={projects} chats={chats} open={openProject} onOpen={(id) => showSection('projects', id)} onStartChat={startInProject} onChanged={() => (refreshProjects(), refreshChats())} />
@@ -1173,15 +1166,35 @@ export function AssistantPage() {
         ) : empty ? (
           <div className="sc-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto">
             {/* Up from the middle, so what's under the box has room without pushing it off screen. */}
-            <div className="my-auto flex flex-col pt-6 pb-[12vh]">
-              {/* The mark and the greeting on one line, light and large, as Claude's home has. */}
-              <div className="mx-auto flex w-full max-w-180 items-center justify-center gap-3 px-8 pb-7">
-                <svg aria-hidden viewBox="0 0 24 24" className="size-7 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
-                </svg>
-                <h1 className="text-[32px] leading-[1.15] font-regular tracking-[-0.03em] text-text">{temporary ? 'Temporary chat' : greeting()}</h1>
-              </div>
-              {temporary && <p className="-mt-4 px-8 pb-6 text-center text-sm text-text-muted">Not saved to your chats, and memory isn’t used or added to. It’s gone when you start a new chat or close this tab.</p>}
+            <div className="my-auto flex flex-col pt-2 pb-[10vh]">
+              {/* A page header, as every scSpace page has: when, what, a line on it, and its action at the end. */}
+              <header className="mx-auto flex w-full max-w-180 items-end gap-4 px-8 pb-5">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-text-muted">{temporary ? 'Not saved · memory off' : today()}</p>
+                  <h1 className="mt-0.5 text-[26px] leading-tight font-semibold tracking-[-0.02em] text-text">{temporary ? 'Temporary chat' : greeting()}</h1>
+                  <p className="mt-1 text-sm text-text-muted">
+                    {temporary
+                      ? 'Not saved to your chats, and memory isn’t used or added to. It’s gone when you start a new chat or close this tab.'
+                      : 'Ask about your tabs, write or plan something, or have it work a page for you.'}
+                  </p>
+                </div>
+                {/* Before the first message only: a chat can't turn temporary once it's been kept. */}
+                {!chatProject && (
+                  <Button
+                    aria-label={temporary ? 'Keep this chat after all' : 'Temporary chat: not saved, memory off'}
+                    title={temporary ? undefined : 'Not saved, and memory isn’t used'}
+                    aria-pressed={temporary}
+                    onClick={() => {
+                      setTemporary(!temporary)
+                      focusBox()
+                    }}
+                    className={temporary ? 'bg-surface-active!' : undefined}
+                  >
+                    <MessageCircleDashed aria-hidden size={14} strokeWidth={1.75} />
+                    {temporary ? 'Keep it' : 'Temporary'}
+                  </Button>
+                )}
+              </header>
               {composer}
               {status?.ready && !gallery && !picking && (
                 <div className="mx-auto flex w-full max-w-180 flex-col px-8">
@@ -1232,7 +1245,7 @@ export function AssistantPage() {
                     <div key={index} data-turn={index} className="group/ask ml-16 flex flex-col items-end gap-1 self-end">
                       <SentDocuments content={turn.content} />
                       <SentPhotos photos={turn.images} count={turn.pictures} />
-                      <SentText text={shownMessage(turn.content)} className="rounded-lg bg-surface-active/70 px-4 py-2.5 leading-[1.6]" />
+                      <SentText text={shownMessage(turn.content)} className="rounded-lg border border-border bg-surface-hover px-3.5 py-2 leading-[1.6]" />
                       <div className="flex h-6 opacity-0 transition-opacity group-focus-within/ask:opacity-100 group-hover/ask:opacity-100 [@media(hover:none)]:opacity-100">
                         <CopyReply text={shownMessage(turn.content)} label="Copy message" />
                         {!streamId && (
@@ -1244,6 +1257,11 @@ export function AssistantPage() {
                     </div>
                   ) : (
                     <div key={index} data-turn={index} data-reply className="group/reply flex flex-col gap-1.5">
+                      {/* Who's speaking, with the model quieter beside it, as a scSpace card names itself. */}
+                      <p className="flex min-w-0 items-baseline gap-2 text-xs">
+                        <span className="font-semibold text-text">scAI</span>
+                        {turn.model && <span className="min-w-0 truncate text-text-faint" title="The model that wrote this reply">{turn.model}</span>}
+                      </p>
                       {turn.notice === 'apps' && <AppsNotice onTurnOff={() => void api().invoke('browser:open', APPS_SETTING_ADDRESS)} />}
                       {turn.thinking?.trim() && <ReasoningBlock text={turn.thinking} live={streaming && !turn.content} />}
                       {turn.plan && <PlanCard steps={turn.plan} working={streaming} tokens={turn.tokens} />}
@@ -1341,11 +1359,6 @@ export function AssistantPage() {
                                 <IconButton size="sm" label="Branch into a new chat" onClick={() => void branchFrom(index)}>
                                   <GitBranch size={12} strokeWidth={1.75} />
                                 </IconButton>
-                              )}
-                              {turn.model && (
-                                <span className="ml-auto min-w-0 self-center truncate pl-2 text-2xs text-text-faint opacity-0 transition-opacity group-focus-within/reply:opacity-100 group-hover/reply:opacity-100" title="The model that wrote this reply">
-                                  {turn.model}
-                                </span>
                               )}
                             </div>
                           </>

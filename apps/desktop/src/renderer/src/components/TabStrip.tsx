@@ -31,11 +31,10 @@ export function TabStrip() {
   }, [activeId, tabs.length])
 
   return (
-    <div className="sc-drag sc-wco-inset relative z-10 flex h-(--sc-tabstrip-height) shrink-0 items-end pl-2">
-      <div className="mb-1 flex self-center">
+    <div className="sc-drag sc-wco-inset relative z-10 flex h-(--sc-tabstrip-height) shrink-0 items-center pl-2">
+      <div className="flex">
         <WorkspaceBar direction="row" showAdd={false} />
       </div>
-      {/* A pixel taller than the strip, so the open tab can cover the line along the toolbar's top. */}
       <div
         ref={list}
         role="tablist"
@@ -43,7 +42,7 @@ export function TabStrip() {
         onWheel={(e) => {
           if (e.deltaY !== 0 && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) e.currentTarget.scrollLeft += e.deltaY
         }}
-        className="relative -mb-px flex h-[calc(100%+1px)] min-w-0 items-end overflow-x-auto overflow-y-hidden px-2.5 [scrollbar-width:none]"
+        className="relative flex h-full min-w-0 items-center gap-px overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:none]"
       >
         {tabs.map((tab, index) => (
           <Fragment key={tab.id}>
@@ -62,7 +61,7 @@ export function TabStrip() {
           </Fragment>
         ))}
       </div>
-      <div className="mb-0.5 flex shrink-0 items-center gap-0.5">
+      <div className="flex shrink-0 items-center gap-0.5">
         <IconButton label="New tab" shortcut="Ctrl T" onClick={() => void window.scb.invoke('tabs:create')}>
           <Plus size={16} strokeWidth={1.75} />
         </IconButton>

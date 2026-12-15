@@ -10,7 +10,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const variants = {
   primary: 'bg-text text-surface hover:opacity-85',
   secondary: 'bg-surface text-text shadow-1 hover:bg-surface-hover',
-  ghost: 'text-text-muted hover:bg-surface-hover hover:text-text'
+  ghost: 'text-text-muted hover:bg-hover hover:text-text'
 } as const
 
 const sizes = {

@@ -601,8 +601,6 @@ export function registerInternalIpc(services: InternalServices): () => void {
       core.onboarding.mark('assistant')
       if (!isAssistantRequest(request)) throw new Error('Invalid request')
       const sender = caller
-      // Tabs picked for research may be asleep, and a page has to be loaded to be read.
-      await Promise.all(request.extraTabIds.map((id) => (tabs.contentsFor(id) ? undefined : tabs.wakeInBackground(id))))
       const id = text(streamId, 64)
       const assistantPage = !!sender && /^sc:\/\/assistant(\/|$|\?|#)/.test(sender.getURL())
       // A page closed or reloaded while a tool waits for its yes can't answer, so the reply stops.
@@ -640,6 +638,8 @@ export function registerInternalIpc(services: InternalServices): () => void {
         },
         {
           files: assistantPage,
+          // Tabs picked for research may be asleep, and a page has to be loaded to be read.
+          before: () => Promise.all(request.extraTabIds.map((tabId) => (tabs.contentsFor(tabId) ? undefined : tabs.wakeInBackground(tabId)))),
           // Only the assistant page hands a folder over, and only one granted in this run.
           folder: assistantPage && request.folderId ? (core.cowork?.folder(request.folderId) ?? null) : null,
           // Its own tab, which the chat's close_tabs leaves open.

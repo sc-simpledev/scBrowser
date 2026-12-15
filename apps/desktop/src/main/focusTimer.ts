@@ -61,6 +61,3 @@ export function startFocusTimer(store: FocusStore, onEnd: () => void, now = () =
 
 /** Starts round one of a study session. */
 export const studySession = (rounds = 4) => ({ focusMode: true, focusUntil: Date.now() + STUDY_FOCUS_MINUTES * 60_000, focusBreakUntil: 0, studyRound: 1, studyRounds: rounds })
-
-/** The lengths offered, in minutes. */
-export const FOCUS_SESSION_MINUTES = [15, 25, 50] as const

@@ -38,7 +38,6 @@ export type ChatMessage = AssistantMessage & {
 
 /** How hard a model that can think should think. Only sent where the model takes it. */
 export type ChatEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
-export const CHAT_EFFORTS: readonly ChatEffort[] = ['low', 'medium', 'high', 'xhigh', 'max']
 
 /** A data address split into what the APIs want, or null if it isn't a base64 picture. */
 export function imageParts(url: string): { mediaType: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'; data: string } | null {

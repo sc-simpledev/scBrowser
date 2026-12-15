@@ -44,6 +44,13 @@ Deno.test('ignores a client asking for a bigger reply or another model', async (
   assertEquals(log[0]?.maxTokens, 100)
 })
 
+Deno.test('a reply asked to be under one token gets the usual size, not none', async () => {
+  const log: { maxTokens: number }[] = []
+  const { handle } = setup({ MAX_OUTPUT_TOKENS: '100' }, replying(log))
+  await (await handle(chat({ max_tokens: 0.5, messages: [{ role: 'user', content: 'Hi' }] }), '1.1.1.1')).text()
+  assertEquals(log[0]?.maxTokens, 100)
+})
+
 Deno.test('limits requests per minute, per address', async () => {
   const { handle } = setup({ REQUESTS_PER_MINUTE: '2' })
   await (await handle(chat(), '1.1.1.1')).text()

@@ -595,9 +595,6 @@ export function cleanTodo(value: unknown): CoderTodo[] | null {
   return items
 }
 
-/** How much the model may do on GitHub: nothing, look only, or look and act (asking each time). */
-export type CoderGithubAccess = 'off' | 'read' | 'write'
-
 /** Where Terra Code's GitHub sign-in comes from, as the page sees it: never the token itself. */
 export interface CoderGithubStatus {
   /** `cli`: the GitHub CLI's own sign-in, read when needed and never stored. `token`: one pasted in, kept encrypted. */

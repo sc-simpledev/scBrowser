@@ -24,11 +24,9 @@ const componentsApi = (): Components | null => ((electron as unknown as { compon
 
 let status: DrmStatus = { state: 'off', version: null, error: null }
 let started: Promise<void> | null = null
-const listeners = new Set<(status: DrmStatus) => void>()
 
 const set = (next: DrmStatus) => {
   status = next
-  for (const listener of listeners) listener(next)
 }
 
 /** Why an install failed, in words, from castLabs' error. */
@@ -77,15 +75,3 @@ export function drmStartup(ms = DRM_STARTUP_WAIT_MS): Promise<void> {
 }
 
 export const drmStatus = (): DrmStatus => status
-
-export function onDrmStatus(listener: (status: DrmStatus) => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-/** For tests: back to before anything started. */
-export function resetDrmForTests(): void {
-  started = null
-  status = { state: 'off', version: null, error: null }
-  listeners.clear()
-}

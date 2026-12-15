@@ -62,8 +62,8 @@ export function App() {
             {!bookmarksDown && <BookmarksBar />}
           </>
         ) : (
-          // Under tabs across the top, the bar is the open tab's colour, so the two read as one.
-          <div className="border-y border-border bg-surface">
+          // Tabs, toolbar and page all sit on the one frame, so nothing needs a line between them.
+          <div>
             <Toolbar titleBar={false} />
             {!bookmarksDown && <BookmarksBar />}
           </div>

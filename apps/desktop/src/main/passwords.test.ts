@@ -70,6 +70,22 @@ describe('PasswordVault without a master password', () => {
     expect(reopened.reveal(id)).toBe('hunter2-secret')
   }, 60_000)
 
+  it('keeps a login saved, and a reset, while the keychain opens it again (debug pass)', async () => {
+    const db = new DatabaseSync(':memory:')
+    migrate(db)
+    const vault = new PasswordVault({ kv: new KeyValueRepo(db), available: true, device: keychain, lockMinutes: () => 0, onChange: () => undefined })
+    await vault.create('')
+    const again = vault.unlock('')
+    const id = vault.saveEntry({ url: 'https://example.com', username: 'sam', password: 'saved meanwhile', note: '' })
+    expect(await again).toBe(true)
+    expect(vault.reveal(id)).toBe('saved meanwhile')
+
+    const opening = vault.unlock('')
+    vault.reset()
+    expect(await opening).toBe(false)
+    expect(vault.state()).toMatchObject({ exists: false, unlocked: false })
+  })
+
   it('marks weak and reused passwords', async () => {
     const db = new DatabaseSync(':memory:')
     migrate(db)
@@ -156,6 +172,38 @@ describe('PasswordVault', () => {
     const reopened = make()
     expect(await reopened.unlock('another long password')).toBe(true)
     expect(reopened.reveal(id)).toBe('saved meanwhile')
+  }, 60_000)
+
+  it('keeps a login saved while a second unlock works out its key (debug pass)', async () => {
+    const { vault } = setup()
+    await vault.create(MASTER)
+    // Another window's unlock reads the vault first; a page's save offer is taken before its key is ready.
+    const again = vault.unlock(MASTER)
+    const id = vault.saveEntry({ url: 'https://example.com', username: 'sam', password: 'saved meanwhile', note: '' })
+    expect(await again).toBe(true)
+    expect(vault.reveal(id)).toBe('saved meanwhile')
+  }, 60_000)
+
+  it('doesn’t bring back a vault that was reset, or made again, while it was unlocking (debug pass)', async () => {
+    const { vault, make } = setup()
+    await vault.create(MASTER)
+    vault.lock()
+    const unlocking = vault.unlock(MASTER)
+    vault.reset()
+    expect(await unlocking).toBe(false)
+    expect(vault.state()).toMatchObject({ exists: false, unlocked: false })
+
+    await vault.create(MASTER)
+    vault.lock()
+    const old = vault.unlock(MASTER)
+    vault.reset()
+    await vault.create('another long password')
+    const id = vault.saveEntry({ url: 'https://example.com', username: 'sam', password: 'new vault', note: '' })
+    expect(await old).toBe(false)
+    vault.saveEntry({ url: 'https://other.example', username: 'sam', password: 'later', note: '' })
+    const reopened = make()
+    expect(await reopened.unlock('another long password')).toBe(true)
+    expect(reopened.reveal(id)).toBe('new vault')
   }, 60_000)
 
   it('refuses a short master password', async () => {

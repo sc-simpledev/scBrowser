@@ -160,6 +160,20 @@ Deno.test('OpenAI-format routes skip a garbled line and read a last line with no
   ])
 })
 
+Deno.test('OpenAI-format routes keep apart two tool calls a gateway numbers 0 both times', async () => {
+  const chunks = [
+    { choices: [{ delta: { tool_calls: [{ index: 0, id: 'a', function: { name: 'read', arguments: '{"path":' } }] } }] },
+    { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '"a"}' } }] } }] },
+    { choices: [{ delta: { tool_calls: [{ index: 0, id: 'b', function: { name: 'read', arguments: '{"path":"b"}' } }] }, finish_reason: 'tool_calls' }] }
+  ]
+  const fake = (() => Promise.resolve(new Response(chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('') + 'data: [DONE]\n\n'))) as typeof fetch
+  assertEquals(await collect(createRouteUpstream(route(1), fake)), [
+    { type: 'tool', call: { id: 'a', name: 'read', arguments: '{"path":"a"}' } },
+    { type: 'tool', call: { id: 'b', name: 'read', arguments: '{"path":"b"}' } },
+    { type: 'done', inputTokens: 0, outputTokens: 0, stopReason: 'tool_calls' }
+  ])
+})
+
 Deno.test('an error sent inside an OpenAI-format stream fails the route, so the next one is tried', async () => {
   const failing = (() => Promise.resolve(new Response('data: {"error":{"message":"overloaded","code":502}}\n\ndata: [DONE]\n\n'))) as typeof fetch
   await assertRejects(() => collect(createRouteUpstream(route(1), failing)))

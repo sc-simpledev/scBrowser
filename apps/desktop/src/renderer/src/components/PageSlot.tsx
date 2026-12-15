@@ -151,7 +151,11 @@ export function PageSlot() {
   const dragPicture = useTabDrag((s) => s.picture)
 
   return (
-    <div ref={ref} className={cx('relative min-h-0 min-w-0 flex-1', splitOn ? 'bg-transparent' : 'bg-surface')}>
+    // The page is a card on the browser's frame, as in Dia and Edge: inset from the window's edges, with a
+    // hairline drawn just outside the area the page's own view covers, so nothing of it is hidden.
+    <div className="sc-page-wrap flex min-h-0 min-w-0 flex-1 px-(--sc-page-inset) pb-(--sc-page-inset)">
+    <div ref={ref} data-testid="page-slot" className={cx('relative min-h-0 min-w-0 flex-1 rounded-(--sc-page-radius)', splitOn ? 'bg-transparent' : 'bg-surface')}>
+      {!splitOn && <div aria-hidden className="pointer-events-none absolute -inset-px rounded-(--sc-page-radius) border border-border" />}
       {dragPicture && !splitOn && <SplitDropZones picture={dragPicture} width={pagesWidth} height={slotHeight} />}
       {shownDocked > 0 && (
         <div className="absolute inset-y-0 right-0" style={{ width: shownDocked + SPLIT_GAP / 2 }}>
@@ -209,6 +213,7 @@ export function PageSlot() {
           </div>
         </>
       )}
+    </div>
     </div>
   )
 }

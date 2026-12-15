@@ -1,4 +1,4 @@
-import { AlignLeft, ArrowUp, AtSign, Columns2, Download, FileText, Globe, Hand, History, Lightbulb, ListChecks, Maximize2, MessageCircleDashed, MessageSquare, PenLine, Quote, Square, SquarePen, Trash2, X } from 'lucide-react'
+import { AlignLeft, AtSign, Columns2, Download, FileText, Globe, Hand, History, Lightbulb, ListChecks, Maximize2, MessageCircleDashed, MessageSquare, PenLine, Quote, Square, SquarePen, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, Chip, cx, IconButton } from '@scbrowser/ui'
 import { calendarDaysBetween, CODER_EFFORTS, CONTINUE_PROMPT, isCodeChat, REPLY_STYLES, contextWindowFor, type ChatSummary, isHttpUrl, noteMarkdown, reportVersions, shortCount, shownMessage, splitRemember, SUMMARISE_PROMPT, effectiveUrl, PDF_PAGE_URL, summarisePromptFor, VIDEO_SUMMARY_PROMPT } from '@scbrowser/shared'
@@ -128,6 +128,7 @@ export function AssistantReport() {
   if (!report) return null
   return (
     <ReportPane
+      card
       report={report}
       versions={reportVersions(turns, report.title)}
       onSelect={showReport}
@@ -199,7 +200,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
     return (
       <div className="group/ask ml-8 flex flex-col items-end gap-1.5 self-end">
         {turn.image && <img src={turn.image} alt="Picture you sent" draggable={false} className="max-h-40 max-w-full rounded-lg border border-border object-contain" />}
-        <SentText text={shownMessage(turn.content)} className="rounded-lg bg-surface-hover px-3 py-2" />
+        <SentText text={shownMessage(turn.content)} className="rounded-lg border border-border bg-surface-hover px-3 py-1.5" />
         <div className="-mt-1 flex h-6 opacity-0 transition-opacity group-focus-within/ask:opacity-100 group-hover/ask:opacity-100">
           <CopyReply text={shownMessage(turn.content)} label="Copy message" />
         </div>
@@ -208,6 +209,11 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
   }
   return (
     <div data-reply className="group/reply flex flex-col gap-1.5 select-text">
+      {/* Who's speaking, with the model quieter beside it, as on the assistant page. */}
+      <p className="flex min-w-0 items-baseline gap-2 text-xs">
+        <span className="font-semibold text-text">scAI</span>
+        {turn.model && <span className="min-w-0 truncate text-text-faint" title="The model that wrote this reply">{turn.model}</span>}
+      </p>
       {turn.pageTitle && (
         <div className="flex items-center gap-1 text-xs text-text-faint">
           <FileText aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
@@ -244,11 +250,6 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
           <SaveNoteReply onSave={saveNote} />
           <SpeakReply id={`panel:${chatId ?? 'new'}:${index}`} text={answer} />
           {newest && ready && !turn.error && <RetryReply onRetry={() => useAssistant.getState().retry()} />}
-          {turn.model && (
-            <span className="ml-auto min-w-0 self-center truncate pr-1 pl-2 text-2xs text-text-faint" title="The model that wrote this reply">
-              {turn.model}
-            </span>
-          )}
         </div>
       )}
       {turn.note && (
@@ -394,7 +395,7 @@ export function AssistantPanel() {
   const saved = turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs, model }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}), ...(model ? { model } : {}) }))
 
   return (
-    <aside ref={panelRef} aria-label="Assistant" className="relative flex shrink-0 flex-col border-l border-border bg-surface" style={{ width }}>
+    <aside ref={panelRef} aria-label="Assistant" className="relative flex shrink-0 flex-col mr-(--sc-page-inset) mb-(--sc-page-inset) rounded-(--sc-page-radius) border border-border bg-surface" style={{ width }}>
       <ResizeHandle
         label="Assistant width"
         edge="left"
@@ -621,7 +622,7 @@ export function AssistantPanel() {
                 </div>
               )}
               <div
-                className="flex flex-col rounded-lg border border-border bg-field transition-colors focus-within:border-border-strong"
+                className="flex flex-col rounded-lg border border-border bg-surface shadow-1 transition-colors focus-within:border-border-strong"
                 onDragOver={(e) => {
                   if ([...e.dataTransfer.items].some((item) => item.kind === 'file' && item.type.startsWith('image/'))) e.preventDefault()
                 }}
@@ -675,7 +676,7 @@ export function AssistantPanel() {
                   }}
                   className="max-h-40 min-h-13 w-full resize-none bg-transparent px-2.5 pt-2 text-sm text-text outline-none select-text [field-sizing:content] placeholder:text-text-faint"
                 />
-                {/* At the panel's usual width the three chips and the buttons don't all fit: Web keeps only its globe, so This page isn't cut to "This …". */}
+                {/* At the panel's usual width the three chips and the buttons don't all fit: Web keeps only its globe and Act on page says Act, so This page isn't cut to "This …". */}
                 <div className="@container flex items-center gap-1 p-1.5 text-xs">
                   {canRead && !siteOff && (
                     <Chip size="sm" on={sharing} title={sharing ? `Page text is sent to ${status.providerName}. Press to leave it out.` : 'Page text is not sent. Press to send it with your message.'} onClick={() => setIncludePage(!includePage)} className="min-w-0 shrink!" aria-label={`${splitOn ? 'Both pages' : tab?.title || 'This page'}: page text ${sharing ? 'goes with your message' : 'stays here'}`}>
@@ -686,7 +687,10 @@ export function AssistantPanel() {
                   {canRead && !siteOff && /^https?:/.test(pageUrl) && (
                     <Chip size="sm" on={agentMode} title="Lets the assistant act on this page. You approve every step." onClick={() => setAgentMode(!agentMode)}>
                       <Hand aria-hidden size={12} strokeWidth={1.75} />
-                      Act on page
+                      {/* "Act" alone at the usual width, so This page isn't cut short beside the Send button. */}
+                      <span>
+                        Act<span className="@max-[380px]:sr-only"> on page</span>
+                      </span>
                     </Chip>
                   )}
                   {!agentMode && (
@@ -720,13 +724,14 @@ export function AssistantPanel() {
                       </IconButton>
                     )}
                     {streamId ? (
-                      <IconButton label="Stop" shortcut="Esc" onClick={stop} className="size-7 bg-surface-active! text-text!">
-                        <Square size={11} strokeWidth={2} className="fill-current" />
-                      </IconButton>
+                      <Button size="sm" title="Stop (Esc)" onClick={stop} className="ml-0.5">
+                        <Square aria-hidden size={9} strokeWidth={2} className="fill-current" />
+                        Stop
+                      </Button>
                     ) : (
-                      <IconButton label="Send" disabled={!ready} className={cx('size-7', ready ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={submit}>
-                        <ArrowUp size={15} strokeWidth={2} />
-                      </IconButton>
+                      <Button size="sm" variant="primary" title="Send (Enter)" disabled={!ready} onClick={submit} className="ml-0.5">
+                        Send
+                      </Button>
                     )}
                   </div>
                 </div>

@@ -13,13 +13,18 @@ export class SiteNotifications {
   private nextId = 1
   private readonly recent = new Map<string, number[]>()
 
-  constructor(private readonly onChange: () => void = () => undefined) {}
+  constructor(
+    private readonly onChange: () => void,
+    /** Whether the person let this origin notify. The page's own check runs where the page can redefine it, so it's asked again here. */
+    private readonly allowed: (origin: string) => boolean
+  ) {}
 
   /** Notes a notification; true when it's held back rather than shown. */
   record(input: { url: string; title: unknown; body: unknown; tabId: number | null; hold: boolean }, now = Date.now()): boolean {
     const site = siteOf(input.url)
     if (!site || typeof input.title !== 'string') return false
     const origin = new URL(input.url).origin
+    if (!this.allowed(origin)) return false
     const times = (this.recent.get(origin) ?? []).filter((at) => now - at < 60_000)
     if (times.length >= PER_PAGE_PER_MINUTE) return input.hold
     this.recent.set(origin, [...times, now])

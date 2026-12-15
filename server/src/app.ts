@@ -129,7 +129,8 @@ function parseChat(text: string, config: Config): ChatBody | string {
   if (pictures > config.maxImages) return `Send at most ${config.maxImages} pictures at once.`
   if (conversation[0]?.role !== 'user' || conversation.at(-1)?.role !== 'user') return 'The conversation must start and end with a user message.'
 
-  const requested = typeof maxTokens === 'number' && maxTokens > 0 ? Math.floor(maxTokens) : config.maxOutputTokens
+  // Under one would floor to none, which every route turns down.
+  const requested = typeof maxTokens === 'number' && maxTokens >= 1 ? Math.floor(maxTokens) : config.maxOutputTokens
   return { system: system.join('\n\n'), messages: conversation, maxTokens: Math.min(requested, config.maxOutputTokens), ...(tools?.length ? { tools } : {}) }
 }
 

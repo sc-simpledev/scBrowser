@@ -96,7 +96,7 @@ export const CLOSE_TABS_TOOL: ToolSpec = {
 
 export const ACT_ON_PAGE_TOOL: ToolSpec = {
   name: 'act_on_page',
-  description: "Works in a tab for the person: reads the page, scrolls, clicks, types and goes to other pages until the task is done, then says what it did. Each click, entry and page it goes to is shown to the person to approve, and it never fills password or card fields. Use it for jobs on a page, such as filling a form or finding something behind several links. Leave tabId out for the tab that's showing.",
+  description: "Works in a tab for the person, with a real mouse and keyboard: reads the page, scrolls, clicks, opens menus, types (and presses Enter or other keys), goes back and to other pages until the task is done, then says what it did. Each click, entry, key and page it goes to is shown to the person to approve, and it never fills password or card fields. Use it for jobs on a page, such as filling a form, searching a site or finding something behind several links. Give the whole task in one call rather than one click at a time. Leave tabId out for the tab that's showing.",
   parameters: object({ tabId: TAB_ID, task: { type: 'string', description: 'What to do on the page, in full, and what to report back' } }, ['task'])
 }
 

@@ -48,11 +48,15 @@ export function SidebarHead({ view, onView, onHide }: { view: View; onView: (vie
   )
 }
 
-/** The first row of a sidebar, as Claude's "New" is: a plain plus and the words, in the rows' own line. */
+/** The first thing in a sidebar: a bordered button, as scSpace's "New chat" is, so it reads as the one action. */
 export function NewRow({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex h-8 w-full shrink-0 items-center gap-2.5 rounded-md px-2 text-left font-medium text-text transition-colors hover:bg-surface-hover active:bg-surface-active">
-      <Plus aria-hidden size={15} strokeWidth={2} className="shrink-0" />
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-8 w-full shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-left font-medium text-text shadow-1 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring active:bg-surface-active"
+    >
+      <Plus aria-hidden size={14} strokeWidth={2} className="shrink-0 text-text-muted" />
       {label}
     </button>
   )

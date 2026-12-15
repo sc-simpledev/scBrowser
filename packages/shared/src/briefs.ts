@@ -287,9 +287,6 @@ export function briefQuery(topic: string): string {
   return cleaned || topic.trim()
 }
 
-/** Local time of day as `HH:MM`, for a time input. */
-export const timeOf = (date: Date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-
 function at(day: Date, time: string): Date {
   const [hours, minutes] = time.split(':').map(Number)
   const date = new Date(day)
@@ -375,8 +372,6 @@ ${LENGTH_GUIDE[length]}
 
 ${CITATION_INSTRUCTIONS}`
 }
-
-export const isBriefLength = (value: unknown): value is BriefLength => (BRIEF_LENGTHS as readonly unknown[]).includes(value)
 
 /** A brief's opening words as plain text, for a line under its title. */
 export function briefPreview(text: string, max = 240): string {

@@ -663,23 +663,25 @@ function GetStarted({ onCustomise }: { onCustomise: () => void }) {
   const all = count === GETTING_STARTED.length
   const hide = () => void api().invoke('onboarding:set-shown', false).then(load)
   return (
-    <section aria-label="Get started" className="sc-glass col-span-2 flex flex-col gap-3 rounded-lg p-4 text-text shadow-1">
-      <div className="flex items-start gap-3">
+    <section aria-label="Get started" className="sc-glass col-span-2 flex flex-col overflow-hidden rounded-lg text-text shadow-1">
+      {/* A card head, as scSpace's are: what it is, how far along, and a way to put it away. */}
+      <div className="flex items-center gap-3 px-4 pt-3.5 pb-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h2 className="font-semibold">{all ? 'You’re all set' : 'Get started with scTerra'}</h2>
           <p className="text-xs text-text-muted">{all ? 'You’ve tried everything here. The command palette (Ctrl K) finds the rest.' : 'A few things worth a try. Each takes a moment.'}</p>
         </div>
-        <span className="mt-0.5 shrink-0 text-xs text-text-faint tabular-nums">
+        <div aria-hidden className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-surface-hover max-[480px]:hidden">
+          <div className="h-full rounded-full bg-accent transition-[width] duration-(--sc-duration-slow)" style={{ width: `${(count / GETTING_STARTED.length) * 100}%` }} />
+        </div>
+        <span className="shrink-0 text-xs text-text-faint tabular-nums">
           {count} of {GETTING_STARTED.length}
         </span>
         <IconButton size="sm" label={all ? 'Close' : 'Hide Get started'} onClick={hide}>
           <X size={12} strokeWidth={2} />
         </IconButton>
       </div>
-      <div aria-hidden className="h-1 overflow-hidden rounded-full bg-surface-hover">
-        <div className="h-full rounded-full bg-accent transition-[width] duration-(--sc-duration-slow)" style={{ width: `${(count / GETTING_STARTED.length) * 100}%` }} />
-      </div>
-      <ul className="grid grid-cols-2 gap-1 max-[640px]:grid-cols-1">
+      {/* A short row a step, so the list stays short under the search box. */}
+      <ul className="flex flex-col border-t border-border">
         {GETTING_STARTED.map((step) => {
           const done = state.done.includes(step.id)
           const Icon = STEP_ICONS[step.id]
@@ -690,21 +692,21 @@ function GetStarted({ onCustomise }: { onCustomise: () => void }) {
             } else void api().invoke('onboarding:try', step.id).then(load)
           }
           return (
-            <li key={step.id} className="min-w-0">
-              <button type="button" onClick={run} className="group flex w-full items-start gap-3 rounded-md p-2 text-left transition-colors hover:bg-surface-hover">
-                <span className={cx('mt-0.5 grid size-7 shrink-0 place-items-center rounded-md', done ? 'bg-accent text-on-accent' : 'border border-border bg-surface text-text-muted')}>
-                  {done ? <Check aria-hidden size={14} strokeWidth={2.25} /> : <Icon aria-hidden size={14} strokeWidth={1.75} />}
+            <li key={step.id} className="min-w-0 border-b border-border last:border-b-0">
+              <button type="button" onClick={run} title={step.detail} className="group flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-hover">
+                <span className={cx('grid size-6 shrink-0 place-items-center rounded-md', done ? 'bg-accent text-on-accent' : 'border border-border bg-surface text-text-muted')}>
+                  {done ? <Check aria-hidden size={13} strokeWidth={2.25} /> : <Icon aria-hidden size={13} strokeWidth={1.75} />}
                 </span>
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className={cx('font-medium', done && 'text-text-muted line-through decoration-text-faint')}>{step.title}</span>
-                  <span className="text-xs text-text-muted">{step.detail}</span>
-                  {!done && (
-                    <span className="mt-0.5 text-xs font-medium text-link group-hover:text-link-hover">
-                      {step.action}
-                      {step.shortcut && <span className="font-regular text-text-faint"> · {step.shortcut}</span>}
-                    </span>
-                  )}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className={cx('truncate font-medium', done && 'text-text-muted line-through decoration-text-faint')}>{step.title}</span>
+                  {!done && <span className="truncate text-xs text-text-muted">{step.detail}</span>}
                 </span>
+                {!done && (
+                  <span className="shrink-0 text-xs font-medium text-link group-hover:text-link-hover">
+                    {step.action}
+                    {step.shortcut && <span className="font-regular text-text-faint max-[560px]:hidden"> · {step.shortcut}</span>}
+                  </span>
+                )}
               </button>
             </li>
           )
@@ -1313,6 +1315,7 @@ function Backdrop({ config, image }: { config: NewTabConfig; image: string | nul
   if (config.background !== 'image' || !image)
     return (
       <>
+        <div aria-hidden className="sc-newtab-wash" />
         <div aria-hidden className="sc-aurora" />
         <Weather />
       </>

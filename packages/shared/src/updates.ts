@@ -42,6 +42,19 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.1.8',
+    date: '2026-12-15',
+    items: [
+      'A new look: the page sits as a rounded card on a soft grey frame, and tabs, sidebars and side panels sit on the frame with no lines between them. The tab you’re on is a light card of its own.',
+      'The assistant page has a header like the rest of scTerra: the date, a greeting, and Temporary beside them. Under the box, one card to start from: your open tabs, Get it done, Files, Write, Learn, Plan and Code, with Make a report at its end. Send and Stop are buttons with words, and each reply is headed scAI with the model that wrote it.',
+      'Act on page clicks with a real mouse and types with a real keyboard, so buttons that ignore pretend clicks now work, as do ones inside web components and frames from the same site. It sees whether a button is on or off, open or closed, or out of view, and says when a banner covers what it wants to press.',
+      'Act on page can also press Enter, Escape or the arrow keys, point at a menu to open it, scroll a list, go back a page and wait for one to finish loading. A task can take up to 30 steps.',
+      'A plain New Tab page has a soft wash of your accent colour, and Get started is shorter, one row a step.',
+      'Fixed: pressing Stop while the assistant searched the web or read pages could leave the chat waiting, and Stop didn’t count while tabs picked for research woke up. A message that couldn’t be sent now says so instead of waiting.',
+      'Fixed: unlocking passwords while a login was saved, or while the vault was reset, could lose the login or bring the old vault back. A site that wasn’t allowed to notify could still add to More › Notifications. Terra Code’s Open file did nothing on Windows when it found VS Code.'
+    ]
+  },
+  {
     version: '1.1.7',
     date: '2026-12-13',
     items: [

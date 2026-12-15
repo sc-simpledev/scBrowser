@@ -16,9 +16,14 @@
 
   /* Colour — light */
   --sc-bg: #f9f9f9;
+  /* The browser's own frame round the page (toolbar, sidebars), a step deeper than --sc-bg so the page reads as a card on it. */
+  --sc-frame: #f1f1f1;
   --sc-surface: #ffffff;
   --sc-surface-hover: #f3f3f3;
   --sc-surface-active: #ededed;
+  /* Hover and press on things that can sit on any surface (the frame, a card, a popup): a see-through shade, so they show on all of them. */
+  --sc-hover: oklch(0 0 0 / 0.05);
+  --sc-press: oklch(0 0 0 / 0.08);
   --sc-field: #ffffff;
   --sc-border: #e4e4e4;
   --sc-border-strong: #cfcfcf;
@@ -108,7 +113,9 @@
   /* Chrome layout */
   --sc-tabstrip-height: 40px;
   --sc-toolbar-height: 44px;
+  /* The page sits on the frame as a card: this far from the window's edges, with the radius popovers use. */
   --sc-page-inset: 6px;
+  --sc-page-radius: var(--sc-radius-lg);
 }
 
 /* A faint wash of the accent, for people who turn it on in Settings. */
@@ -176,10 +183,13 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
   --sc-bg: #171717;
+  --sc-frame: #171717;
   --sc-success: oklch(0.72 0.13 155);
   --sc-surface: #121212;
   --sc-surface-hover: #232323;
   --sc-surface-active: #2a2a2a;
+  --sc-hover: oklch(1 0 0 / 0.07);
+  --sc-press: oklch(1 0 0 / 0.1);
   --sc-field: #121212;
   --sc-border: #2e2e2e;
   --sc-border-strong: #404040;
@@ -207,10 +217,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --sc-bg: #171717;
+    --sc-frame: #171717;
     --sc-success: oklch(0.72 0.13 155);
     --sc-surface: #121212;
     --sc-surface-hover: #232323;
     --sc-surface-active: #2a2a2a;
+    --sc-hover: oklch(1 0 0 / 0.07);
+    --sc-press: oklch(1 0 0 / 0.1);
     --sc-field: #121212;
     --sc-border: #2e2e2e;
     --sc-border-strong: #404040;

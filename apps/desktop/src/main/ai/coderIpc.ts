@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { readdir, realpath, stat, writeFile } from 'node:fs/promises'
@@ -48,7 +47,7 @@ import { gitIsRepo, githubClientId, type CoderGithub } from './coderGithub'
 import { installAutomations } from './coderAutomations'
 import { cloneRepo, deviceStart, deviceWait, hasCommits, linkRepo, projectSetup, pushBranch, type DeviceCode } from './coderSetup'
 import { loadDefs, loadHooks, loadSkills, projectSettings, detectDiagnostics } from './coderProject'
-import { clip, commandEnv, findProgram, globFiles, inside, runCommand } from './coderTools'
+import { clip, findProgram, globFiles, inside, runCommand, startDetached } from './coderTools'
 import { runDoctor } from './coderDoctor'
 import { CoderTerminals } from './coderTerminal'
 import { prepareTerminal } from '../scTerminal'
@@ -443,10 +442,8 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       // VS Code (or VSCodium) opens at the line; otherwise the system's own app for the file.
       const editor = findProgram('code') ?? findProgram('codium')
       if (editor) {
-        const child = spawn(editor, ['-g', at ? `${full}:${at}` : full], { detached: true, stdio: 'ignore', env: commandEnv(), windowsHide: true })
-        // An editor that can't start (moved, or not allowed to run) would otherwise be an error nobody hears, which ends scTerra: the system's app opens it instead.
-        child.on('error', () => void shell.openPath(full))
-        child.unref()
+        // An editor that can't start (moved, not allowed to run, or a .cmd Windows won't start): the system's app opens it instead.
+        startDetached(editor, ['-g', at ? `${full}:${at}` : full], () => void shell.openPath(full))
       } else {
         const failed = await shell.openPath(full)
         if (failed) throw new Error(failed)

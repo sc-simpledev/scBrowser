@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { isCompactCommand, withSummary, MAX_CHAT_IMAGES, MAX_TWEAK_REQUEST, tweakCommand, conversationReports, REPAIR_PROMPT, settleReply, MAX_MENTIONED_TABS, MAX_SAVED_THINKING, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type AssistantPrompt, type ChatSummary, type Report, type SavedTurn } from '@scbrowser/shared'
 import { useTabs } from './tabs'
 import { useApp } from './app'
-import { CHAT_NOT_SAVED, STOP_NOTES } from '../shared/stopNotes'
+import { CHAT_NOT_SAVED, SEND_FAILED, STOP_NOTES } from '../shared/stopNotes'
 
 /** In split view the page being read is both halves, so the other one goes along with the active one. */
 export function splitPartner(activeId: number | null, splitIds: number[]): number | null {
@@ -252,7 +252,7 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
     const tabId = useTabs.getState().activeId
     const effort = useApp.getState().settings.assistantEffort
     if (agentMode && tabId !== null && !image) {
-      void window.scb.invoke('ai:agent-start', id, text.trim(), tabId)
+      void window.scb.invoke('ai:agent-start', id, text.trim(), tabId).catch(() => onEvent({ type: 'error', streamId: id, message: SEND_FAILED }))
       return
     }
     void window.scb.invoke('ai:send', id, {
@@ -266,7 +266,7 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
       ...(get().temporary ? { temporary: true } : {}),
       // The thinking level is the assistant page's, picked here from the reply style menu.
       ...(effort ? { effort } : {})
-    })
+    }).catch(() => onEvent({ type: 'error', streamId: id, message: SEND_FAILED }))
   },
 
   retry: () => {

@@ -10,6 +10,9 @@
   --color-surface: var(--sc-surface);
   --color-surface-hover: var(--sc-surface-hover);
   --color-surface-active: var(--sc-surface-active);
+  --color-hover: var(--sc-hover);
+  --color-press: var(--sc-press);
+  --color-frame: var(--sc-frame);
   --color-field: var(--sc-field);
   --color-border: var(--sc-border);
   --color-border-strong: var(--sc-border-strong);

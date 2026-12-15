@@ -488,6 +488,8 @@ interface ReportPaneProps {
   onClose: () => void
   /** When set, offers to continue on the full-page assistant. */
   onExpand?: () => void
+  /** Beside a web page, on the browser's frame: a card of its own, as the page is. */
+  card?: boolean
   width: number
   onWidth: (width: number) => void
   onWidthCommit: (width: number) => void
@@ -514,7 +516,7 @@ interface ReportPaneProps {
 
 /** A report beside the conversation, with room to read it, ways to change it and ways to take it elsewhere. */
 export function ReportPane(props: ReportPaneProps) {
-  const { report, versions, onSelect, onRevise, onAsk, busy, save, onClose, onExpand, width, onWidth, onWidthCommit, onDragging, sources, onOpenSource, onEdit, design: savedDesign, onDesign, quizMemory, loadHighlights, onSaveTemplate, speakerNotes = false, loadNotes } = props
+  const { report, versions, onSelect, onRevise, onAsk, busy, save, onClose, onExpand, width, onWidth, onWidthCommit, onDragging, sources, onOpenSource, onEdit, design: savedDesign, onDesign, quizMemory, loadHighlights, onSaveTemplate, speakerNotes = false, loadNotes, card = false } = props
   // A design is a way of looking at the report, so it carries across drafts.
   const [picked, setPicked] = useState<ReportThemeId | null>(null)
   const design = picked ?? savedDesign ?? null
@@ -576,7 +578,7 @@ export function ReportPane(props: ReportPaneProps) {
     ...(onExpand ? [{ label: 'Open in a full page', icon: <Maximize2 size={14} strokeWidth={1.75} />, onClick: onExpand }] : [])
   ]
   return (
-    <section aria-label="Report" className="relative flex min-w-0 shrink flex-col border-l border-border bg-bg" style={{ width, flexBasis: width }}>
+    <section aria-label="Report" className={cx('relative flex min-w-0 shrink flex-col bg-bg', card ? 'mr-(--sc-page-inset) mb-(--sc-page-inset) rounded-(--sc-page-radius) border border-border' : 'border-l border-border')} style={{ width, flexBasis: width }}>
       <ResizeHandle label="Report width" edge="left" width={width} min={MIN_WIDTH} max={Math.max(MIN_WIDTH, innerWidth - 320)} onWidth={onWidth} onCommit={onWidthCommit} onDragging={onDragging} />
       <header className="relative flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-surface pr-2 pl-4">
         {headings.length > 1 && !comparing ? <Outline headings={headings} onJump={jump} /> : <FileText aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-text-muted" />}

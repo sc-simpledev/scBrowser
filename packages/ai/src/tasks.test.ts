@@ -73,10 +73,24 @@ describe('parseAgentAction', () => {
     expect(parseAgentAction('{"action":"type","ref":1,"text":"hi"}')).toMatchObject({ action: 'type', text: 'hi' })
     expect(parseAgentAction('{"action":"scroll"}')).toMatchObject({ action: 'scroll', direction: 'down' })
     expect(parseAgentAction('{"action":"done","summary":"ok"}')).toEqual({ action: 'done', summary: 'ok' })
+    expect(parseAgentAction('{"action":"type","ref":1,"text":"maps","submit":true}')).toMatchObject({ submit: true })
+    expect(parseAgentAction('{"action":"key","key":"esc"}')).toMatchObject({ action: 'key', key: 'Escape' })
+    expect(parseAgentAction('{"action":"press","key":"Return"}')).toMatchObject({ action: 'key', key: 'Enter' })
+    expect(parseAgentAction('{"action":"hover","ref":4}')).toMatchObject({ action: 'hover', ref: 4 })
+    expect(parseAgentAction('{"action":"scroll","direction":"up","ref":2}')).toMatchObject({ direction: 'up', ref: 2 })
+    expect(parseAgentAction('{"action":"back"}')).toMatchObject({ action: 'back' })
+    expect(parseAgentAction('{"action":"wait","seconds":60}')).toMatchObject({ action: 'wait', seconds: 5 })
+  })
+
+  it('takes a ref however a model writes the number', () => {
+    expect(parseAgentAction('{"action":"click","ref":"2"}')).toMatchObject({ ref: 2 })
+    expect(parseAgentAction('{"action":"click","ref":"[7]"}')).toMatchObject({ ref: 7 })
   })
 
   it('refuses malformed or unsafe actions', () => {
-    expect(parseAgentAction('{"action":"click","ref":"2"}')).toBeNull()
+    expect(parseAgentAction('{"action":"click","ref":"two"}')).toBeNull()
+    expect(parseAgentAction('{"action":"click","ref":0}')).toBeNull()
+    expect(parseAgentAction('{"action":"key","key":"F12"}')).toBeNull()
     expect(parseAgentAction('{"action":"navigate","url":"javascript:alert(1)"}')).toBeNull()
     expect(parseAgentAction('{"action":"navigate","url":"sc://settings"}')).toBeNull()
     expect(parseAgentAction('{"action":"run_code"}')).toBeNull()

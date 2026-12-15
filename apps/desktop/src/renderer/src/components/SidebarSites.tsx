@@ -36,7 +36,7 @@ export function SidebarRail() {
   const state = useSidebarState()
   if (sites.length === 0) return null
   return (
-    <nav aria-label="Sidebar sites" className="flex w-11 shrink-0 flex-col items-center gap-1 border-l border-border bg-bg py-2">
+    <nav aria-label="Sidebar sites" className="flex w-11 shrink-0 flex-col items-center gap-1 pt-0.5 pb-2">
       {sites.map((site) => {
         const open = state?.home === site.url
         return (
@@ -94,7 +94,7 @@ export function SidebarSitePanel() {
   if (!state) return null
   const act = (action: 'back' | 'reload' | 'open-tab' | 'close') => void window.scb.invoke('sidebar-sites:action', action)
   return (
-    <aside aria-label={`${state.title || siteLabel(state.url)} in the sidebar`} className="relative flex shrink-0 flex-col border-l border-border bg-surface" style={{ width }}>
+    <aside aria-label={`${state.title || siteLabel(state.url)} in the sidebar`} className="relative flex shrink-0 flex-col overflow-clip mr-(--sc-page-inset) mb-(--sc-page-inset) rounded-(--sc-page-radius) border border-border bg-surface" style={{ width }}>
       <ResizeHandle
         label="Sidebar site width"
         edge="left"

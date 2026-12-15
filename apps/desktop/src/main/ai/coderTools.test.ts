@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { applyEdit, clip, commandEnv, inside, lineDiff, listFiles, readLines, runCommand, searchFiles, ToolError } from './coderTools'
+import { applyEdit, clip, commandEnv, inside, lineDiff, listFiles, readLines, runCommand, searchFiles, startDetached, ToolError } from './coderTools'
 
 let root = ''
 let outside = ''
@@ -90,5 +90,16 @@ describe('coder tools', () => {
     expect(result).toMatchObject({ ok: false, code: null })
     expect(result.output).toContain('stopped')
     await expect(readFile(join(root, 'stopped.txt'), 'utf8')).rejects.toThrow()
+  })
+})
+
+describe('starting an editor on its own (debug pass)', () => {
+  it('falls back, rather than throwing, when the program is refused before it starts or can’t be found', async () => {
+    // Windows refuses a .cmd such as VS Code's code.cmd before it starts; a name Node refuses outright stands in for it here.
+    const refused: string[] = []
+    expect(() => startDetached('code\0.cmd', ['-g', 'a.ts'], () => refused.push('fallback'))).not.toThrow()
+    expect(refused).toEqual(['fallback'])
+    const missing = await new Promise<string>((resolve) => startDetached(join(root, 'no-such-editor'), ['-g', 'a.ts'], () => resolve('fallback')))
+    expect(missing).toBe('fallback')
   })
 })

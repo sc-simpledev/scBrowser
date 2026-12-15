@@ -152,7 +152,8 @@ const MAX_PREVIEWS = 150
 /** Input that counts as the person doing something on the page, as Chromium's user activation does. */
 const ACTIVATING_INPUT = new Set(['mouseDown', 'mouseUp', 'rawKeyDown', 'keyDown', 'char', 'touchStart', 'touchEnd', 'gestureTap', 'gestureTapDown'])
 
-const PAGE_RADIUS = 0
+/** The page sits in a card the browser UI draws round it (PageSlot), 1px inside its edge, so it takes the card's curve less that pixel. */
+const PAGE_RADIUS = SPLIT_RADIUS - 1
 /** How long a page has to answer before Reload takes it for stuck and starts it again. */
 const ALIVE_MS = 2000
 /** An isolated world of its own for asking a page whether it's alive, which the page can't touch. */

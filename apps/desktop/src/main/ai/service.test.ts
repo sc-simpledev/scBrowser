@@ -6,13 +6,13 @@ import type { ChatEvent, ChatRequest, ToolUse } from '@scbrowser/ai'
 import type { AssistantEvent, AssistantRequest, ChatPermission } from '@scbrowser/shared'
 
 /** What the fake model says, request by request, and every request it was sent. */
-const model = vi.hoisted(() => ({ turns: [] as ((request: ChatRequest) => ChatEvent[])[], requests: [] as ChatRequest[], searched: [] as string[] }))
+const model = vi.hoisted(() => ({ turns: [] as ((request: ChatRequest) => ChatEvent[])[], requests: [] as ChatRequest[], searched: [] as string[], searching: null as (() => void) | null }))
 
 vi.mock('electron', () => ({}))
 // PDFs are read in a utility process, which only Electron has.
 vi.mock('./pdfText', () => ({ parsePdf: async () => null, readPdf: async () => null }))
 // Searches stay on this computer: the fake records what was asked.
-vi.mock('./webSearch', () => ({ webContext: async (query: string) => (model.searched.push(query), []), readResult: async () => null }))
+vi.mock('./webSearch', () => ({ webContext: async (query: string) => (model.searched.push(query), model.searching?.(), []), readResult: async () => null }))
 vi.mock('@scbrowser/ai', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@scbrowser/ai')>()),
   createProvider: () => ({
@@ -37,6 +37,7 @@ beforeEach(async () => {
   model.turns = []
   model.requests = []
   model.searched = []
+  model.searching = null
 })
 afterEach(() => rm(dir, { recursive: true, force: true }))
 
@@ -110,6 +111,30 @@ describe('retry with another model (1.1.7)', () => {
     expect(events.filter((event) => event.type === 'approval')).toEqual([])
     expect(model.requests[0]!.system).toContain('The person chose Full auto')
     expect(tabs.map((tab) => tab.url)).toContain('https://shop.example/checkout')
+  })
+})
+
+describe('stopping before the model is asked (debug pass)', () => {
+  it('still ends with done when Stop is pressed while the web is searched, so the chat isn’t left streaming', async () => {
+    const { ai } = service()
+    model.searching = () => ai.cancel('stream')
+    const events = await send(ai, { ...request('ask'), webSearch: true })
+    expect(model.searched).toHaveLength(1)
+    expect(model.requests).toEqual([])
+    expect(events.at(-1)).toEqual({ streamId: 'stream', type: 'done', stopReason: 'cancelled' })
+  })
+
+  it('stops at once when Stop is pressed while tabs to read are still waking, and asks the model nothing', async () => {
+    const { ai } = service()
+    const events: AssistantEvent[] = []
+    // A sleeping tab can take up to 15 seconds to load; Stop has to count from the moment it's pressed.
+    const waking = new Promise<void>(() => undefined)
+    const sending = ai.send('stream', request('full'), (event) => events.push(event), { before: () => waking })
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    ai.cancel('stream')
+    await sending
+    expect(model.requests).toEqual([])
+    expect(events).toEqual([{ streamId: 'stream', type: 'done', stopReason: 'cancelled' }])
   })
 })
 
@@ -195,9 +220,11 @@ describe('the assistant acting in the browser', () => {
       getURL: () => 'https://news.example/',
       getTitle: () => 'News',
       loadURL: async () => undefined,
+      // The agent clicks with the real mouse, aimed by a script, then asks the page whether it got it (1.1.8).
+      sendInputEvent: (event: { type: string }) => void (event.type === 'mouseDown' && clicked.push('click')),
       executeJavaScriptInIsolatedWorld: async (_world: number, scripts: { code: string }[]) => {
         if (scripts[0]!.code.includes('__scbElements = elements')) return { title: 'News', url: 'https://news.example/', text: 'Welcome', elements: [{ ref: 1, tag: 'a', type: '', name: 'Opening hours', sensitive: false }] }
-        clicked.push(scripts[0]!.code.includes('"action":"click"') ? 'click' : 'other')
+        if (scripts[0]!.code.includes("why: 'gone'")) return { ok: true, x: 20, y: 10 }
         return true
       }
     }

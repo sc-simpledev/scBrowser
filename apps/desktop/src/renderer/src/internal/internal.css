@@ -215,3 +215,22 @@
   color: var(--sc-text-faint);
   text-decoration: line-through;
 }
+
+/*
+ * The plain new tab isn't bare white: a still, soft wash of the accent with a hue either side of
+ * it (1.1.8). The aurora flag draws its moving one instead.
+ */
+.sc-newtab-wash {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  background:
+    radial-gradient(55% 45% at 18% -4%, color-mix(in oklab, var(--sc-accent) 22%, transparent), transparent 72%),
+    radial-gradient(45% 40% at 88% 6%, oklch(0.76 0.12 calc(var(--sc-hue) + 70) / 0.17), transparent 72%),
+    radial-gradient(60% 45% at 58% 106%, oklch(0.76 0.12 calc(var(--sc-hue) - 70) / 0.14), transparent 72%);
+}
+
+html[data-flag-aurora] .sc-newtab-wash {
+  display: none;
+}

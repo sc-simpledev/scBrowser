@@ -133,9 +133,14 @@ export class PasswordVault {
     const sealed = this.stored()
     if (!sealed?.device || !this.deps.device) return false
     const key = Buffer.from(await this.deps.device.decrypt(sealed.device), 'base64')
-    this.contents = open(sealed, key)
-    this.key = key
-    this.salt = Buffer.from(sealed.salt, 'base64')
+    const contents = open(sealed, key)
+    // As with a master password: a vault reset meanwhile stays gone, and logins saved meanwhile stay.
+    if (this.stored()?.salt !== sealed.salt) {
+      key.fill(0)
+      return false
+    }
+    this.useKey(key, Buffer.from(sealed.salt, 'base64'))
+    this.contents ??= contents
     this.deps.onChange()
     return true
   }
@@ -251,15 +256,22 @@ export class PasswordVault {
     if (this.failures > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(MAX_FAILED_DELAY_MS, this.failures * FAILED_DELAY_MS)))
     const salt = Buffer.from(sealed.salt, 'base64')
     const key = await deriveKey(master, salt)
+    let contents: Contents
     try {
-      this.contents = open(sealed, key)
+      contents = open(sealed, key)
     } catch {
       this.failures++
       return false
     }
+    // Reset or made again while the key was worked out: this password was for a vault that's gone.
+    if (this.stored()?.salt !== sealed.salt) {
+      key.fill(0)
+      return false
+    }
     this.failures = 0
-    this.key = key
-    this.salt = salt
+    this.useKey(key, salt)
+    // Already open, it holds what was saved while the key was worked out; what was read first doesn't.
+    this.contents ??= contents
     this.touch()
     this.deps.onChange()
     return true
