@@ -25,7 +25,7 @@ test('a new profile searches with Google', async () => {
   await expect(overlay.getByRole('option', { name: /Search Google/ })).toBeVisible()
 })
 
-test('tabs across the top join the toolbar, and only the open one is marked', async () => {
+test('tabs across the top sit in the strip as cards, and only the open one is marked', async () => {
   h = await launch()
   await setSetting(h, { tabLayout: 'horizontal' })
   await go(h, site.url('/alpha'))
@@ -33,9 +33,10 @@ test('tabs across the top join the toolbar, and only the open one is marked', as
   await expect(h.chrome.getByRole('tab')).toHaveCount(2)
   await expect(h.chrome.locator('[role="tab"][data-active]')).toHaveCount(1)
   await expect(h.chrome.locator('[role="tab"][data-active]')).toContainText('Beta page')
-  // The open tab reaches 1 px past the 40 px strip, over the line along the toolbar's top.
+  // Since 1.1.8 the open tab is a 32 px card in the middle of the 40 px strip, not joined to the toolbar.
   const tab = (await h.chrome.locator('[role="tab"][data-active]').boundingBox())!
-  expect(tab.y + tab.height).toBe(41)
+  expect(tab.height).toBe(32)
+  expect(tab.y).toBe(4)
 })
 
 test('split view shows each page in a card that can swap sides or take the window back', async () => {
