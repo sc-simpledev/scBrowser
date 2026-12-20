@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Focus timer</title>
+<link rel="stylesheet" href="scstudios.css">
+<style>
+body{margin:0}
+.page{display:flex;flex-wrap:wrap;min-height:100vh}
+.sc-sidebar{flex:1 0 220px}
+.grow{flex:1;min-height:16px}
+main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:32px;display:flex;flex-direction:column;gap:24px}
+.bar,.cols,.line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.cols>*{min-width:0}
+.form{display:flex;flex-direction:column;gap:16px}
+.form .sc-seg{display:flex}
+.sc-btn .sc-icon{width:14px;height:14px}
+.sc-icon-btn .sc-icon,.sc-check .sc-icon{width:14px;height:14px}
+</style>
+</head>
+<body class="sc-app">
+<!-- Sample content. Markup and classes are the reference. -->
+<div class="page">
+<nav class="sc-sidebar" aria-label="scTerra">
+<div class="sc-sidebar__app">scTerra</div>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#settings"/></svg>Settings</a>
+<div class="sc-nav-label">Library</div>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#history"/></svg>History</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#bookmarks"/></svg>Bookmarks</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#downloads"/></svg>Downloads</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#reading"/></svg>Reading list</a>
+<div class="sc-nav-label">AI</div>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#assistant"/></svg>Assistant</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#briefs"/></svg>Briefs</a>
+<div class="sc-nav-label">Focus</div>
+<a class="sc-nav-item" href="#" aria-current="page"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#timer"/></svg>Focus timer</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#stats"/></svg>Focus stats</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#blocker"/></svg>Site blocker</a>
+<div class="sc-nav-label">Privacy</div>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#passwords"/></svg>Passwords</a>
+<div class="grow"></div>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#terminal"/></svg>scTerminal</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#processes"/></svg>Task Manager</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#flags"/></svg>Flags</a>
+</nav>
+<main>
+<div class="bar"><h1>Focus timer</h1><div class="sc-seg" role="group" aria-label="Mode"><button aria-pressed="true">Stopwatch</button><button aria-pressed="false">Countdown</button></div></div>
+<div class="cols" style="gap:32px 64px">
+<section class="sc-panel" aria-label="Timer" style="flex:1 1 400px;padding:40px 24px;display:flex;flex-direction:column;align-items:center;gap:32px">
+<div class="sc-ring"><svg viewBox="0 0 360 360" role="img" aria-label="1 hour 42 minutes of a 3 hour goal"><circle class="sc-ring__track" cx="180" cy="180" r="150"/><circle class="sc-ring__value" cx="180" cy="180" r="150" pathLength="100" stroke-dasharray="57 100"/></svg><div class="sc-ring__text"><b>1:42</b>of 3 h today</div></div>
+<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px"><button class="sc-btn sc-btn--primary sc-btn--lg"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#pause"/></svg>Pause</button><button class="sc-btn sc-btn--lg">Take a break</button></div>
+</section>
+<div style="flex:1 1 320px">
+<h3>Activities</h3>
+<div class="sc-row" style="padding:0"><button class="sc-icon-btn sc-icon-btn--primary" aria-label="Pause Maths revision"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#pause"/></svg></button><span class="sc-row__text"><span class="sc-row__title" style="font-weight:600">Maths revision</span></span><span class="sc-row__time">0:55</span></div>
+<div class="sc-row" style="padding:0"><button class="sc-icon-btn" aria-label="Start Coding"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#play"/></svg></button><span class="sc-row__text"><span class="sc-row__title">Coding</span></span><span class="sc-row__time">0:32</span></div>
+<div class="sc-row" style="padding:0"><button class="sc-icon-btn" aria-label="Start Reading"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#play"/></svg></button><span class="sc-row__text"><span class="sc-row__title">Reading</span></span><span class="sc-row__time">0:15</span></div>
+<button class="sc-btn sc-btn--text"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Add activity</button>
+<h3 style="margin-top:32px">While timing</h3>
+<div class="line" style="height:48px;flex-wrap:nowrap">Pause when I step away<button class="sc-switch" role="switch" aria-checked="true" aria-label="Pause when I step away"></button></div>
+<div class="line" style="height:48px;flex-wrap:nowrap">Block distracting sites<button class="sc-switch" role="switch" aria-checked="false" aria-label="Block distracting sites"></button></div>
+</div>
+</div>
+</main>
+</div>
+</body>
+</html>

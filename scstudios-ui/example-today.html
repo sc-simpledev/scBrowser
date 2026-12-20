@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Today</title>
+<link rel="stylesheet" href="scstudios.css">
+<style>
+body{margin:0}
+.page{display:flex;flex-wrap:wrap;min-height:100vh}
+.sc-sidebar{flex:1 0 220px}
+.grow{flex:1;min-height:16px}
+main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:32px;display:flex;flex-direction:column;gap:24px}
+.bar,.cols,.line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.cols>*{min-width:0}
+.form{display:flex;flex-direction:column;gap:16px}
+.form .sc-seg{display:flex}
+.sc-btn .sc-icon{width:14px;height:14px}
+.sc-icon-btn .sc-icon,.sc-check .sc-icon{width:14px;height:14px}
+</style>
+</head>
+<body class="sc-app">
+<!-- Sample content. Markup and classes are the reference. -->
+<div class="page">
+<nav class="sc-sidebar" aria-label="scFlow">
+<div class="sc-sidebar__app"><svg class="sc-logo" aria-hidden="true"><use href="logos.svg#scflow"/></svg>scFlow</div>
+<a class="sc-nav-item" href="#" aria-current="page"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#home"/></svg>Today</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#tasks"/></svg>Tasks</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#events"/></svg>Events</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#notes"/></svg>Notes</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#streaks"/></svg>Streaks</a>
+<div class="sc-nav-label">Tools</div>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#assistant"/></svg>Assistant</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#timer"/></svg>Focus timer</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#timetable"/></svg>Timetable</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#calendar"/></svg>Calendar</a>
+<div class="sc-nav-label">Progress</div>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#progression"/></svg>Progression</a>
+<a class="sc-nav-item" href="#"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#rewards"/></svg>Rewards</a>
+<div class="grow"></div>
+<div class="sc-nav-label">scSuite</div>
+<a class="sc-nav-item" href="https://learn.scspace.app">scLearn</a>
+</nav>
+<main>
+<div class="bar"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px"><h1>Today</h1><span style="color:var(--sc-ink-2)">Wednesday 16 December</span></div><button class="sc-btn">Plan my day</button></div>
+<div class="sc-days"><button aria-label="Mon 14 December"><small>Mon</small><b>14</b></button><button aria-label="Tue 15 December"><small>Tue</small><b>15</b></button><button aria-current="date" aria-label="Wed 16 December"><small>Wed</small><b>16</b></button><button aria-label="Thu 17 December"><small>Thu</small><b>17</b></button><button aria-label="Fri 18 December"><small>Fri</small><b>18</b></button><button aria-label="Sat 19 December"><small>Sat</small><b>19</b></button><button aria-label="Sun 20 December"><small>Sun</small><b>20</b></button></div>
+<div class="cols" style="align-items:stretch">
+<section class="sc-panel sc-panel--list" aria-label="Today's list" style="flex:1.25 1 400px">
+<div class="line" style="padding:0 16px 8px 8px;color:var(--sc-ink-2)">1 of 3 tasks done<span class="sc-steps" aria-hidden="true"><span class="is-done"></span><span></span><span></span></span></div>
+<div class="sc-row is-done"><button class="sc-check" role="checkbox" aria-checked="true" aria-label="Maths revision"><span><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#tick"/></svg></span></button><span class="sc-row__text"><span class="sc-row__title">Maths revision</span><span class="sc-row__meta">Session, 55 min</span></span><span class="sc-row__time">4:00 pm</span></div>
+<div class="sc-row is-selected"><button class="sc-check" role="checkbox" aria-checked="false" aria-label="History essay outline"><span><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#tick"/></svg></span></button><span class="sc-row__text"><span class="sc-row__title">History essay outline</span><span class="sc-row__meta">Task, high priority</span></span><span class="sc-row__time">6:00 pm</span></div>
+<div class="sc-row "><span style="width:40px;display:grid;place-items:center;color:var(--sc-accent)"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#events"/></svg></span><span class="sc-row__text"><span class="sc-row__title">Band practice</span><span class="sc-row__meta">Event, 1 h</span></span><span class="sc-row__time">6:30 pm</span></div>
+<div class="sc-row "><button class="sc-icon-btn" aria-label="Start Coding"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#play"/></svg></button><span class="sc-row__text"><span class="sc-row__title">Coding</span><span class="sc-row__meta">Session, 45 min</span></span><span class="sc-row__time">8:00 pm</span></div>
+<div class="sc-row "><button class="sc-check" role="checkbox" aria-checked="false" aria-label="Reply to the club email"><span><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#tick"/></svg></span></button><span class="sc-row__text"><span class="sc-row__title">Reply to the club email</span><span class="sc-row__meta">Task</span></span><span class="sc-row__time">Any time</span></div>
+<div class="sc-row is-done"><button class="sc-check" role="checkbox" aria-checked="true" aria-label="Water the plants"><span><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#tick"/></svg></span></button><span class="sc-row__text"><span class="sc-row__title">Water the plants</span><span class="sc-row__meta">Task</span></span><span class="sc-row__time">Done</span></div>
+<button class="sc-btn sc-btn--text"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Add a task, event or session</button>
+</section>
+<section class="sc-panel form" aria-label="Task details" style="flex:1 1 300px">
+<h2>History essay outline</h2>
+<div><div class="sc-label">Priority</div><div class="sc-seg" role="group" aria-label="Priority"><button aria-pressed="false">Low</button><button aria-pressed="false">Medium</button><button aria-pressed="true">High</button></div></div>
+<div style="display:flex;gap:12px"><div style="flex:1"><label class="sc-label" for="due">Due</label><input class="sc-input" id="due" value="Today"></div><div style="flex:1"><label class="sc-label" for="time">Time</label><input class="sc-input" id="time" value="6:00 pm"></div></div>
+<div><label class="sc-label" for="notes">Notes</label><textarea class="sc-input" id="notes">Pick two causes and find one source for each.</textarea></div>
+<div class="line" style="flex-wrap:nowrap">Remind me 30 min before<button class="sc-switch" role="switch" aria-checked="true" aria-label="Remind me 30 min before"></button></div>
+<div style="display:flex;flex-wrap:wrap;gap:12px"><button class="sc-btn sc-btn--primary" style="flex:1.6 1 170px"><svg class="sc-icon" aria-hidden="true"><use href="icons.svg#play"/></svg>Start focus timer</button><button class="sc-btn" style="flex:1 1 122px">Mark done</button></div>
+</section>
+</div>
+</main>
+</div>
+</body>
+</html>
