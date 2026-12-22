@@ -1,6 +1,7 @@
 import { WebContentsView, type BaseWindow, type Input, type Session, type WebContents } from 'electron'
 import { linkPreviewLayout, type LinkPreviewState, type PageRect } from '@scbrowser/shared'
 import { isPreviewUrl } from './filePreview'
+import { takeOut } from './takeOut'
 
 interface PreviewHost {
   window: BaseWindow
@@ -123,7 +124,7 @@ export class LinkPreview {
     this.view = null
     this.state = null
     this.host.show(null, null)
-    if (!this.host.window.isDestroyed()) this.host.window.contentView.removeChildView(view)
+    takeOut(this.host.window, view)
     if (!view.webContents.isDestroyed()) view.webContents.close()
   }
 }

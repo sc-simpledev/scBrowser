@@ -1,5 +1,6 @@
 import { BrowserWindow, WebContentsView, type BaseWindow, type Input, type Session, type WebContents } from 'electron'
 import type { PageRect } from '@scbrowser/shared'
+import { takeOut } from './takeOut'
 import { menuOpenIn } from './themedMenus'
 
 /** Chrome's own limits for an extension's popup. */
@@ -165,10 +166,8 @@ export class ExtensionPopover {
     this.request = null
     this.closedId = request.extensionId
     this.closedAt = Date.now()
-    if (!request.window.isDestroyed()) {
-      this.host.frame(request.window, null, null)
-      request.window.contentView.removeChildView(view)
-    }
+    if (!request.window.isDestroyed()) this.host.frame(request.window, null, null)
+    takeOut(request.window, view)
     const contents = view.webContents as WebContents | undefined
     if (contents && !contents.isDestroyed()) contents.close()
   }

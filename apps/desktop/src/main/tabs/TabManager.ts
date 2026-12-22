@@ -28,6 +28,7 @@ import {
 import { guardPreviewFrames, isPreviewUrl } from '../filePreview'
 import { tabIcon } from '../siteIcons'
 import { runMedia, setMediaSpeed } from '../media'
+import { takeOut } from '../takeOut'
 
 /** A tab as saved to disk or held while asleep; `entries` is its back/forward list. */
 export interface SavedTab {
@@ -1784,9 +1785,7 @@ export class TabManager {
     this.leaveFullscreen(tab)
     if (tab.devTools) this.removeDevTools(tab, tab.devTools)
     if (!tab.view) return
-    // The window itself may already be gone when everything shuts down.
-    if (!this.window.isDestroyed()) this.window.contentView.removeChildView(tab.view)
-    // A page that was a popup's own window can lose its contents before the view does, as the window closes.
+    takeOut(this.window, tab.view)
     const contents = tab.view.webContents as WebContents | undefined
     if (contents && !contents.isDestroyed()) unloadPage(contents)
     tab.view = null

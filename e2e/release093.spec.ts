@@ -226,6 +226,9 @@ test('tabs: close duplicates, copy links, mute a site, move a tab to a new windo
   h = await launch()
   await setSetting(h, { httpsOnly: false })
   await go(h, site.url('/other'))
+  // Until it's there, the first tab is still the New Tab page, which is never a duplicate.
+  await expect(activeTab(h)).toContainText('Other page')
+  // Closed below while they may still be loading, which once crashed the browser (main/takeOut.ts).
   for (const path of ['/other', '/second', '/other#part']) await tabsApi(h, `(tabs) => tabs.create(${JSON.stringify(site.url(path))})`)
   await expect(h.chrome.getByRole('tab')).toHaveCount(4)
   await actions(h, 'closeDuplicates')
