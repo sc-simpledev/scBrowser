@@ -84,7 +84,7 @@ function SessionRow({ chat, current, running, waiting, onFlag, onDelete }: { cha
           ) : running ? (
             <span role="img" aria-label="Working" title="Working" className="size-1.5 animate-pulse rounded-full bg-accent" />
           ) : chat.pinned ? (
-            <Pin aria-label="Pinned" size={10} strokeWidth={2} className="text-text-faint" />
+            <Pin aria-label="Pinned" size={12} className="text-text-faint" />
           ) : (
             <span aria-hidden className="size-1 rounded-full bg-border-strong" />
           )}
@@ -96,16 +96,16 @@ function SessionRow({ chat, current, running, waiting, onFlag, onDelete }: { cha
       </a>
       <span className="absolute right-1 flex items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         <IconButton size="sm" label="Rename" className="size-5!" onClick={() => setRenaming(true)}>
-          <Pencil size={11} strokeWidth={1.75} />
+          <Pencil size={14} />
         </IconButton>
         <IconButton size="sm" label={chat.pinned ? 'Unpin' : 'Pin'} className="size-5!" onClick={() => onFlag({ pinned: !chat.pinned })}>
-          {chat.pinned ? <PinOff size={11} strokeWidth={1.75} /> : <Pin size={11} strokeWidth={1.75} />}
+          {chat.pinned ? <PinOff size={14} /> : <Pin size={14} />}
         </IconButton>
         <IconButton size="sm" label={chat.archived ? 'Bring back' : 'Archive'} className="size-5!" onClick={() => onFlag({ archived: !chat.archived, pinned: false })}>
-          {chat.archived ? <ArchiveRestore size={11} strokeWidth={1.75} /> : <Archive size={11} strokeWidth={1.75} />}
+          {chat.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
         </IconButton>
         <IconButton size="sm" label="Delete chat" className="size-5!" onClick={onDelete}>
-          <Trash2 size={11} strokeWidth={1.75} />
+          <Trash2 size={14} />
         </IconButton>
       </span>
     </li>
@@ -154,12 +154,12 @@ export function CodeSessions({ chats, current, onDelete, onChanged, onBoard, hea
           <NewRow label="New session" onClick={() => (location.href = 'sc://assistant/?mode=code')} />
           <span aria-hidden className="h-1.5" />
           <label className="flex h-8 items-center gap-2.5 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover focus-within:bg-surface-hover">
-            <Search aria-hidden size={14} strokeWidth={1.75} className="shrink-0" />
+            <Search aria-hidden size={16} className="shrink-0" />
             <input aria-label="Search sessions" value={query} placeholder="Search sessions" onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted" />
           </label>
           {onBoard && (
             <button type="button" onClick={onBoard} className="flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-              <LayoutGrid aria-hidden size={14} strokeWidth={1.75} className="shrink-0" />
+              <LayoutGrid aria-hidden size={16} className="shrink-0" />
               All sessions
             </button>
           )}
@@ -175,7 +175,7 @@ export function CodeSessions({ chats, current, onDelete, onChanged, onBoard, hea
           {groups.map(([folder, list]) => (
             <section key={folder} aria-label={folderName(folder)}>
               <button type="button" aria-expanded={!folded.has(folder)} onClick={() => toggleGroup(folder)} title={folder || undefined} className="flex w-full items-center gap-1 px-2 pt-2 pb-1 text-left text-xs font-medium text-text-faint hover:text-text-muted">
-                <ChevronRight aria-hidden size={10} strokeWidth={2} className={cx('shrink-0 transition-transform', !folded.has(folder) && 'rotate-90')} />
+                <ChevronRight aria-hidden size={12} className={cx('shrink-0 transition-transform', !folded.has(folder) && 'rotate-90')} />
                 <span className="min-w-0 flex-1 truncate">{folderName(folder)}</span>
                 {list.some((chat) => waiting.has(chat.id) || running.has(chat.id)) && folded.has(folder) && <span aria-hidden className="size-1.5 rounded-full bg-accent" />}
               </button>
@@ -185,7 +185,7 @@ export function CodeSessions({ chats, current, onDelete, onChanged, onBoard, hea
           {archived.length > 0 && (
             <section aria-label="Archived">
               <button type="button" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)} className="flex w-full items-center gap-1 px-2 pt-2 pb-1 text-left text-xs font-medium text-text-faint hover:text-text-muted">
-                <ChevronRight aria-hidden size={10} strokeWidth={2} className={cx('shrink-0 transition-transform', showArchived && 'rotate-90')} />
+                <ChevronRight aria-hidden size={12} className={cx('shrink-0 transition-transform', showArchived && 'rotate-90')} />
                 Archived
                 <span className="tabular-nums">{archived.length}</span>
               </button>
@@ -196,7 +196,7 @@ export function CodeSessions({ chats, current, onDelete, onChanged, onBoard, hea
       </nav>
       <div className="flex shrink-0 border-t border-border px-2.5 py-2">
         <a href="sc://settings/" className="flex h-8 items-center gap-2.5 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-          <Settings aria-hidden size={15} strokeWidth={1.75} />
+          <Settings aria-hidden size={18} />
           Settings
         </a>
       </div>

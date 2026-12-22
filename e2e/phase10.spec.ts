@@ -730,8 +730,8 @@ test.describe('windows and tools', () => {
       const { splitIds, devToolsWidth } = g.scbTabs.snapshot()
       const [left, right] = splitIds.map((id: number) => g.scbTabs.tabs.get(id).view.getBounds())
       const rect = g.scbTabs.page
-      // Each page sits 1 px inside its card, the cards 6 px from the edges and 6 px apart.
-      return right.x + right.width + 1 + 6 + 6 + devToolsWidth === rect.x + rect.width && left.x + left.width + 1 + 6 + 1 === right.x
+      // The pages fill what the docked tools leave, 6 px apart for each divider.
+      return right.x + right.width + 6 + devToolsWidth === rect.x + rect.width && left.x + left.width + 6 === right.x
     })
     expect(fits).toBe(true)
   })
@@ -980,9 +980,9 @@ test.describe('passwords, autofill and the rest', () => {
   test("every page of the browser's own has an icon, and source views too", async () => {
     await go(h, site.url('/alpha'))
     await expect(activeTab(h)).toContainText('Alpha page')
-    for (const [address, icon] of [['sc://vpn', 'lucide-network'], ['sc://passwords', 'lucide-key-round'], ['sc://blocker', 'lucide-shield-ban'], ['sc://tasks', 'lucide-activity']] as const) {
+    for (const [address, icon] of [['sc://vpn', 'vpn'], ['sc://passwords', 'passwords'], ['sc://blocker', 'blocker'], ['sc://tasks', 'processes']] as const) {
       await go(h, address)
-      await expect(activeTab(h).locator(`svg.${icon}`)).toBeVisible()
+      await expect(activeTab(h).locator(`svg[data-icon="${icon}"]`)).toBeVisible()
     }
     await go(h, `view-source:${site.url('/alpha')}`)
     await expect(activeTab(h).locator('svg.lucide-code-xml')).toBeVisible()

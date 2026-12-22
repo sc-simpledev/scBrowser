@@ -16,7 +16,6 @@ import {
   DEVTOOLS_BAR,
   SPLIT_RATIO,
   splitPanes,
-  SPLIT_RADIUS,
   type CleanupInput,
   type PageRect,
   type SearchEngine,
@@ -152,8 +151,6 @@ const MAX_PREVIEWS = 150
 /** Input that counts as the person doing something on the page, as Chromium's user activation does. */
 const ACTIVATING_INPUT = new Set(['mouseDown', 'mouseUp', 'rawKeyDown', 'keyDown', 'char', 'touchStart', 'touchEnd', 'gestureTap', 'gestureTapDown'])
 
-/** The page sits in a card the browser UI draws round it (PageSlot), 1px inside its edge, so it takes the card's curve less that pixel. */
-const PAGE_RADIUS = SPLIT_RADIUS - 1
 /** How long a page has to answer before Reload takes it for stuck and starts it again. */
 const ALIVE_MS = 2000
 /** An isolated world of its own for asking a page whether it's alive, which the page can't touch. */
@@ -1386,7 +1383,7 @@ export class TabManager {
       shownTools.setVisible(true)
     }
     if (this.split && !covers) {
-      // Each page sits in a card the browser UI draws round it (PageSlot), so it takes the card's curve.
+      // Each page sits under a bar the browser UI draws (PageSlot).
       const panes = splitPanes(area, this.splitRatio)
       for (const [id, pane] of [
         [left!, panes[0]],
@@ -1395,14 +1392,12 @@ export class TabManager {
         const side = this.tabs.get(id)?.view
         side?.setVisible(true)
         side?.setBounds(pane.page)
-        side?.setBorderRadius(SPLIT_RADIUS - 1)
       }
       return
     }
     // Fullscreen video covers the window, so the other half of a split steps aside.
     if (this.split) this.tabs.get(left === this.activeId ? right! : left!)?.view?.setVisible(false)
     view.setBounds(covers ? { x: 0, y: 0, width, height } : area)
-    view.setBorderRadius(covers ? 0 : PAGE_RADIUS)
   }
 
   get active(): TabState | null {
@@ -1694,7 +1689,6 @@ export class TabManager {
         ...(this.options.quietMedia(tab.state.url) ? { autoplayPolicy: 'document-user-activation-required' as const } : {})
       }
     })
-    view.setBorderRadius(PAGE_RADIUS)
     view.setVisible(false)
     tab.view = view
     tab.state.isSleeping = false

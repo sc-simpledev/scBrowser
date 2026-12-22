@@ -158,7 +158,7 @@ export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () =>
     <section aria-label="Terminal" className="relative flex shrink-0 flex-col border-t border-border bg-bg" style={{ height }}>
       <div role="separator" aria-orientation="horizontal" aria-label="Terminal height" onPointerDown={drag} className="absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize" />
       <header className="flex h-9 shrink-0 items-center gap-2 border-b border-border pr-1.5 pl-3 text-xs">
-        <SquareTerminal aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+        <SquareTerminal aria-hidden size={16} className="shrink-0 text-text-muted" />
         <span className="font-medium">Terminal</span>
         {info && <span className="min-w-0 truncate font-mono text-2xs text-text-faint">{info.folder.split(/[\\/]/).filter(Boolean).at(-1)}</span>}
         {info?.kind === 'pipes' && <span className="shrink-0 text-2xs text-text-faint">Basic: full-screen programs won’t draw here</span>}
@@ -172,22 +172,22 @@ export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () =>
             }}
             className="flex h-6 items-center gap-1.5 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
           >
-            <Send aria-hidden size={12} strokeWidth={1.75} />
+            <Send aria-hidden size={14} />
             Send to Terra Code
           </button>
           <IconButton size="sm" label="Open a terminal here in scTerminal, in its own tab" onClick={() => void api().invoke('browser:open', terminalUrl(folderRef.current))}>
-            <ExternalLink size={13} strokeWidth={1.75} />
+            <ExternalLink size={16} />
           </IconButton>
           <IconButton size="sm" label="Clear the terminal" onClick={() => term.current?.clear()}>
-            <Eraser size={13} strokeWidth={1.75} />
+            <Eraser size={16} />
           </IconButton>
           {ended !== false && (
             <IconButton size="sm" label="Start a new shell" onClick={start}>
-              <RotateCw size={13} strokeWidth={1.75} />
+              <RotateCw size={16} />
             </IconButton>
           )}
           <IconButton size="sm" label="Close the terminal" shortcut="Ctrl `" onClick={onClose}>
-            <ChevronDown size={14} strokeWidth={1.75} />
+            <ChevronDown size={16} />
           </IconButton>
         </span>
       </header>

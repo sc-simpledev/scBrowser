@@ -5,7 +5,8 @@ import { menuOpenIn } from './themedMenus'
 /** Chrome's own limits for an extension's popup. */
 const FIT = { minWidth: 200, maxWidth: 800, minHeight: 80, maxHeight: 600, width: 320, height: 420 }
 const TALL = { width: 400, height: 640 }
-const GAP = 4
+/** Room for the frame the overlay draws round it (6px), and as much again under the toolbar. */
+const GAP = 12
 const EDGE = 8
 /** A click outside closes it by taking focus, and that same click mustn't then open it again. */
 const REOPEN_AFTER_MS = 250
@@ -83,7 +84,6 @@ export class ExtensionPopover {
     this.view = view
     this.request = request
     this.size = request.kind === 'fit' ? { width: FIT.width, height: FIT.height } : { width: request.width ?? TALL.width, height: request.height ?? TALL.height }
-    view.setBorderRadius(10)
     view.setBackgroundColor('#ffffff')
     view.setVisible(false)
     request.window.contentView.addChildView(view)
@@ -150,7 +150,7 @@ export class ExtensionPopover {
     const { width: windowWidth, height: windowHeight } = request.window.getContentBounds()
     const anchor = this.host.anchor(request.window)
     const right = anchor ? anchor.x + anchor.width : windowWidth - EDGE
-    const top = (anchor ? anchor.y + anchor.height : 44) + GAP
+    const top = (anchor ? anchor.y + anchor.height : 48) + GAP
     const width = Math.min(this.size.width, windowWidth - EDGE * 2)
     const height = Math.min(this.size.height, windowHeight - top - EDGE)
     const rect = { x: Math.max(EDGE, Math.min(right, windowWidth - EDGE) - width), y: top, width, height: Math.max(FIT.minHeight, height) }

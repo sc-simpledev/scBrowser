@@ -9,30 +9,30 @@ export function AppWindowBar() {
     if (tab) void window.scb.invoke(channel, tab.id)
   }
   return (
-    // On the frame, like the main window's bar: the page below is a card, so no line is needed.
+    // On the frame, like the main window's bar, which its colour alone parts from the page.
     <div className="shrink-0">
-    <div className="sc-drag sc-wco-inset flex h-(--sc-tabstrip-height) items-center gap-1 px-1.5">
-      <span className="sc-no-drag flex items-center gap-1">
+    <div className="sc-drag sc-wco-inset flex h-(--sc-tabstrip-height) items-center gap-0.5 px-1.5">
+      <span className="sc-no-drag flex items-center gap-0.5">
         <IconButton label="Back" shortcut="Alt ←" disabled={!tab?.canGoBack} onClick={() => invoke('tabs:back')}>
-          <ArrowLeft size={16} strokeWidth={1.75} />
+          <ArrowLeft size={18} />
         </IconButton>
         <IconButton label="Forward" shortcut="Alt →" disabled={!tab?.canGoForward} onClick={() => invoke('tabs:forward')}>
-          <ArrowRight size={16} strokeWidth={1.75} />
+          <ArrowRight size={18} />
         </IconButton>
         {tab?.isLoading ? (
           <IconButton label="Stop" onClick={() => invoke('tabs:stop')}>
-            <X size={16} strokeWidth={1.75} />
+            <X size={18} />
           </IconButton>
         ) : (
           <IconButton label="Reload" shortcut="Ctrl R" disabled={!tab} onClick={() => invoke('tabs:reload')}>
-            <RotateCw size={15} strokeWidth={1.75} />
+            <RotateCw size={18} />
           </IconButton>
         )}
       </span>
-      <span className="min-w-0 flex-1 truncate px-2 text-text-muted">{tab?.title}</span>
+      <span className="min-w-0 flex-1 truncate px-2 text-ink-nav">{tab?.title}</span>
       <span className="sc-no-drag flex">
         <IconButton label="Open in scTerra" onClick={() => void window.scb.invoke('tabs:open-in-browser')}>
-          <ExternalLink size={15} strokeWidth={1.75} />
+          <ExternalLink size={18} />
         </IconButton>
       </span>
       {/* Always leave a strip of empty space to drag the window by. */}

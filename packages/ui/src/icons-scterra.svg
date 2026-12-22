@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<!-- scTerra's own additions to scstudios-ui/icons.svg, drawn to match it: solid, on the same 24px grid. -->
+<symbol id="highlights" viewBox="0 0 24 24"><path d="M14 3l7 7-8 8H8l-2-2v-5zM3 19h18v2.500H3z"/></symbol>
+<symbol id="watching" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 5C7 5 3.500 8.500 2 12c1.500 3.500 5 7 10 7s8.500-3.500 10-7c-1.500-3.500-5-7-10-7zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></symbol>
+<symbol id="archive" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 4h18v5H3zM4 10.500h16V20H4zM9 13v2h6v-2z"/></symbol>
+<symbol id="vpn" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.500l8 3V12c0 4.500-3.300 8-8 9.500C7.300 20 4 16.500 4 12V5.500zM11 8v3H8v2h3v3h2v-3h3v-2h-3V8z"/></symbol>
+<symbol id="ai" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M11 2h2v3h6v14H5V5h6zM8.500 9.500v3h2v-3zM13.500 9.500v3h2v-3zM9 15v1.500h6V15z"/></symbol>
+</svg>

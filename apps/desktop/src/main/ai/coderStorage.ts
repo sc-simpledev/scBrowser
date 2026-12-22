@@ -21,6 +21,8 @@ export interface CoderCheckpoint {
   originals: [string, string | null][]
   /** Files whose earlier version isn't text, as the snapshot object that holds them. */
   opaque: [string, string][]
+  /** Files that aren't text and were moved, as [where it is now, where it was]. */
+  moved?: [string, string][]
   seen: [string, number][]
   /** Where each turn started, and how the session's files were then, for rewinding to it. */
   marks?: [string, CoderMark][]
@@ -33,6 +35,10 @@ export interface CoderMark {
   at: number
   /** The session's changed files as they were when the turn started (null: missing). */
   files: [string, string | null][]
+  /** Files that weren't text then, so what they held isn't here: rewinding leaves them alone. */
+  whole?: string[]
+  /** `moved` as it stood then. */
+  moved?: [string, string][]
   task: string
 }
 
@@ -158,6 +164,17 @@ export class CoderSnapshots {
     const parts = out.toString('utf8').split('\0')
     const found: SnapshotChange[] = []
     for (let i = 0; i + 1 < parts.length; i += 2) found.push({ path: parts[i + 1]!, status: parts[i] === 'A' ? 'added' : parts[i] === 'D' ? 'deleted' : 'modified' })
+    return found
+  }
+
+  /** Files that only changed place between two snapshots, as [from, to]. */
+  async moved(sessionId: string, folder: string, before: string, after: string): Promise<[string, string][]> {
+    if (before === after) return []
+    const out = await this.git(sessionId, folder, ['diff-tree', '-r', '-z', '-M100%', '--diff-filter=R', '--name-status', before, after])
+    if (!out) return []
+    const parts = out.toString('utf8').split('\0')
+    const found: [string, string][] = []
+    for (let i = 0; i + 2 < parts.length; i += 3) found.push([parts[i + 1]!, parts[i + 2]!])
     return found
   }
 

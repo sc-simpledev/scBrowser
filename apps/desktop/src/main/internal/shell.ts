@@ -1,9 +1,9 @@
-import geistFont from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?inline'
-import tokensCss from '@scbrowser/ui/tokens.css?raw'
+import { standaloneTokens } from '@scbrowser/ui/standalone'
+import font from '../../../../../scstudios-ui/FamiljenGrotesk.woff2?inline'
 
 // Lightweight pages can't resolve package @imports, so tokens are inlined and the font
 // is embedded as a data URL.
-const tokens = tokensCss.replace(/^@import .*$/gm, '')
+const tokens = standaloneTokens()
 
 export function pageShell(title: string, css: string, body: string): string {
   return /* html */ `<!doctype html>
@@ -12,7 +12,7 @@ export function pageShell(title: string, css: string, body: string): string {
 <meta charset="utf-8">
 <title>${title}</title>
 <style>
-@font-face { font-family: 'Geist Variable'; font-weight: 100 900; src: url(${geistFont}) format('woff2'); }
+@font-face { font-family: 'Familjen Grotesk'; font-weight: 400 700; src: url(${font}) format('woff2'); }
 ${tokens}
 html, body { height: 100%; margin: 0; }
 body {

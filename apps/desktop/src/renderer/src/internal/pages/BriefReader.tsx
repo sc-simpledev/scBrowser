@@ -60,7 +60,7 @@ function SaveMenu({ issue, sources, prose, onDone }: { issue: BriefIssue; source
   return (
     <div ref={root} className="relative">
       <Button variant="ghost" size="sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Download aria-hidden size={13} strokeWidth={1.75} />
+        <Download aria-hidden size={16} />
         Save
       </Button>
       {open && (
@@ -74,15 +74,15 @@ function SaveMenu({ issue, sources, prose, onDone }: { issue: BriefIssue; source
               if (element) run(() => api().invoke('report:save', issue.title, 'pdf', briefHtml(issue, element, sources)), (saved) => (saved ? 'Saved as a PDF' : null))
             }}
           >
-            <FileText aria-hidden size={14} strokeWidth={1.75} className="text-text-faint" />
+            <FileText aria-hidden size={16} className="text-text-faint" />
             Save as PDF
           </button>
           <button type="button" role="menuitem" className={item} onClick={() => run(() => api().invoke('report:save', issue.title, 'md', briefMarkdown(issue, sources)), (saved) => (saved ? 'Saved as Markdown' : null))}>
-            <FileDown aria-hidden size={14} strokeWidth={1.75} className="text-text-faint" />
+            <FileDown aria-hidden size={16} className="text-text-faint" />
             Save as Markdown
           </button>
           <button type="button" role="menuitem" className={item} onClick={() => run(() => api().invoke('briefs:to-notes', issue.id), (message) => String(message))}>
-            <StickyNote aria-hidden size={14} strokeWidth={1.75} className="text-text-faint" />
+            <StickyNote aria-hidden size={16} className="text-text-faint" />
             Add to new tab notes
           </button>
         </div>
@@ -177,7 +177,7 @@ function BriefThread({ issue, keep, onState }: { issue: BriefIssue; keep: boolea
   }
   const question = (text: string, searched: boolean) => (
     <p className="max-w-[88%] self-end rounded-lg bg-surface-active px-3 py-1.5 text-sm break-words whitespace-pre-wrap">
-      {searched && <Globe aria-label="With a web search" size={11} strokeWidth={2} className="mr-1.5 inline align-[-1px] text-text-faint" />}
+      {searched && <Globe aria-label="With a web search" size={14} className="mr-1.5 inline align-[-1px] text-text-faint" />}
       {text}
     </p>
   )
@@ -206,7 +206,7 @@ function BriefThread({ issue, keep, onState }: { issue: BriefIssue; keep: boolea
                   onClick={() => ask(starter.text, starter.web === true || web)}
                   className="flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-left text-xs text-text-muted transition-colors enabled:hover:border-border-strong enabled:hover:bg-surface-hover enabled:hover:text-text"
                 >
-                  {starter.web && <Globe aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />}
+                  {starter.web && <Globe aria-hidden size={14} className="shrink-0" />}
                   {starter.text}
                 </button>
               ))}
@@ -222,7 +222,7 @@ function BriefThread({ issue, keep, onState }: { issue: BriefIssue; keep: boolea
                 className="opacity-0 transition-opacity group-hover/kept:opacity-100 focus-visible:opacity-100"
                 onClick={() => void api().invoke('briefs:forget-question', issue.id, entry.askedAt).then(onState)}
               >
-                <X size={12} strokeWidth={2} />
+                <X size={14} />
               </IconButton>
               {question(entry.question, (entry.sources?.length ?? 0) > 0)}
             </div>
@@ -274,12 +274,12 @@ function BriefThread({ issue, keep, onState }: { issue: BriefIssue; keep: boolea
         />
         <div className="flex items-center gap-1 px-2 pb-2">
           <Chip on={web} size="sm" title={web ? 'Each question searches the web too. Press to stop.' : 'Search the web with each question'} onClick={() => setWeb(!web)}>
-            <Globe aria-hidden size={12} strokeWidth={1.75} />
+            <Globe aria-hidden size={14} />
             Web search
           </Chip>
           <span className="flex-1" />
           <Button type="submit" variant="primary" aria-label="Ask" className="size-8 shrink-0 rounded-full px-0" disabled={!draft.trim() || busy}>
-            <ArrowUp aria-hidden size={15} strokeWidth={2} />
+            <ArrowUp aria-hidden size={18} />
           </Button>
         </div>
       </form>
@@ -342,15 +342,15 @@ export function BriefReader({
     <div className="fixed inset-0 z-30 flex flex-col bg-bg">
       <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-3">
         <Button variant="ghost" size="sm" onClick={onClose}>
-          <ArrowLeft aria-hidden size={14} strokeWidth={1.75} />
+          <ArrowLeft aria-hidden size={16} />
           All briefs
         </Button>
         <span aria-hidden className="mx-1 h-4 w-px bg-border" />
         <IconButton size="sm" label={newer ? `Newer: ${newer.title}` : 'Newer brief'} disabled={!newer} onClick={() => newer && onOpen(newer.id)}>
-          <ChevronLeft size={15} strokeWidth={1.75} />
+          <ChevronLeft size={18} />
         </IconButton>
         <IconButton size="sm" label={older ? `Older: ${older.title}` : 'Older brief'} disabled={!older} onClick={() => older && onOpen(older.id)}>
-          <ChevronRight size={15} strokeWidth={1.75} />
+          <ChevronRight size={18} />
         </IconButton>
         <span className="min-w-0 flex-1" />
         {note && (
@@ -359,7 +359,7 @@ export function BriefReader({
           </span>
         )}
         <Button variant="ghost" size="sm" aria-pressed={speech.speaking} onClick={() => speech.toggle(`${issue.title}. ${speechText(issue.text)}`)}>
-          {speech.speaking ? <Square aria-hidden size={11} strokeWidth={2} /> : <Volume2 aria-hidden size={13} strokeWidth={1.75} />}
+          {speech.speaking ? <Square aria-hidden size={14} /> : <Volume2 aria-hidden size={16} />}
           {speech.speaking ? 'Stop' : 'Listen'}
         </Button>
         <SaveMenu issue={issue} sources={sources} prose={() => proseRef.current} onDone={setNote} />
@@ -374,17 +374,17 @@ export function BriefReader({
               setFollowing(following === null ? cleanFollow(inside) : null)
             }}
           >
-            <BellPlus aria-hidden size={13} strokeWidth={1.75} />
+            <BellPlus aria-hidden size={16} />
             Follow a story
           </Button>
         )}
         <CopyReply text={issue.text} />
         <IconButton size="sm" label="Delete this brief" onClick={onDelete}>
-          <Trash2 size={13} strokeWidth={1.75} />
+          <Trash2 size={16} />
         </IconButton>
         <span aria-hidden className="mx-1 h-4 w-px bg-border" />
         <IconButton size="sm" label={chat ? 'Hide the chat' : 'Ask about this brief'} aria-pressed={chat} onClick={() => setChat(!chat)}>
-          <PanelRight size={15} strokeWidth={1.75} />
+          <PanelRight size={18} />
         </IconButton>
       </header>
       <div className="flex min-h-0 flex-1">
@@ -467,7 +467,7 @@ export function BriefReader({
                   <span className="truncate font-semibold">{older.title}</span>
                   <span className="truncate text-xs text-text-muted">{briefPreview(older.text, 140)}</span>
                 </span>
-                <ChevronRight aria-hidden size={15} strokeWidth={1.75} className={cx('shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5')} />
+                <ChevronRight aria-hidden size={18} className={cx('shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5')} />
               </button>
             )}
           </article>

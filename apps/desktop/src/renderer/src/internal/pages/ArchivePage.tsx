@@ -129,7 +129,7 @@ function SavedTabSets() {
             return (
               <li key={set.id} className="flex flex-col gap-1.5">
                 <div className={cx('flex items-center gap-2 rounded-md px-1.5 hover:bg-surface-hover', routine ? 'min-h-11 py-1' : 'h-9')}>
-                  {set.split ? <Columns2 aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" /> : <Layers aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" />}
+                  {set.split ? <Columns2 aria-hidden size={16} className="shrink-0 text-text-faint" /> : <Layers aria-hidden size={16} className="shrink-0 text-text-faint" />}
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate">{set.name}</span>
                     {routine && (
@@ -141,13 +141,13 @@ function SavedTabSets() {
                   </span>
                   <span className="shrink-0 text-xs text-text-faint">{set.split ? 'Split view' : `${set.tabs.length} ${set.tabs.length === 1 ? 'tab' : 'tabs'}`}</span>
                   <IconButton size="sm" label={routine ? `Change when ${set.name} opens` : `Set a timetable for ${set.name}`} className={routine ? 'text-accent' : undefined} onClick={() => setEditing(editing === set.id ? null : set.id)}>
-                    <CalendarClock size={13} strokeWidth={1.75} />
+                    <CalendarClock size={16} />
                   </IconButton>
                   <Button variant="ghost" onClick={() => void api().invoke('tabsets:open', set.id)}>
                     Open
                   </Button>
                   <IconButton size="sm" label={`Remove ${set.name}`} onClick={() => void api().invoke('tabsets:remove', set.id).then(load)}>
-                    <X size={13} strokeWidth={1.75} />
+                    <X size={16} />
                   </IconButton>
                 </div>
                 {editing === set.id && (
@@ -238,7 +238,7 @@ export function ArchivePage() {
           <ul className={LIST}>
             {snoozed.map((tab) => (
               <li key={tab.id} className={ROW}>
-                <AlarmClock aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+                <AlarmClock aria-hidden size={16} className="shrink-0 text-text-muted" />
                 <button type="button" className="min-w-0 flex-1 truncate text-left" title={tab.url} onClick={() => void api().invoke('snooze:wake', tab.id).then(load)}>
                   {tab.title || siteLabel(tab.url)}
                 </button>
@@ -248,7 +248,7 @@ export function ArchivePage() {
                     Open now
                   </Button>
                   <IconButton size="sm" label={`Forget ${tab.title || siteLabel(tab.url)}`} onClick={() => void api().invoke('snooze:remove', tab.id).then(load)}>
-                    <X size={12} strokeWidth={2} />
+                    <X size={14} />
                   </IconButton>
                 </div>
               </li>
@@ -262,7 +262,7 @@ export function ArchivePage() {
           <ul className={LIST}>
             {groups.map((group) => (
               <li key={group.id} className={ROW}>
-                <Layers aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+                <Layers aria-hidden size={16} className="shrink-0 text-text-muted" />
                 <button type="button" className="min-w-0 flex-1 truncate text-left" title={group.tabs.map((tab) => tab.title || tab.url).join('\n')} onClick={() => void api().invoke('groups:reopen', group.id).then(load)}>
                   {group.name}
                 </button>
@@ -271,11 +271,11 @@ export function ArchivePage() {
                 </span>
                 <div className={ON_HOVER}>
                   <Button variant="ghost" onClick={() => void api().invoke('groups:reopen', group.id).then(load)}>
-                    <RotateCcw aria-hidden size={12} strokeWidth={1.75} />
+                    <RotateCcw aria-hidden size={14} />
                     Reopen
                   </Button>
                   <IconButton size="sm" label="Forget this group" onClick={() => void api().invoke('groups:forget', group.id).then(load)}>
-                    <X size={12} strokeWidth={2} />
+                    <X size={14} />
                   </IconButton>
                 </div>
               </li>
@@ -305,11 +305,11 @@ export function ArchivePage() {
                 <span className="min-w-0 max-w-60 truncate text-xs text-text-faint">{siteLabel(tab.url)}</span>
                 <div className={ON_HOVER}>
                   <Button variant="ghost" onClick={() => void api().invoke('archive:restore', tab.id).then(load)}>
-                    <RotateCcw aria-hidden size={12} strokeWidth={1.75} />
+                    <RotateCcw aria-hidden size={14} />
                     Reopen
                   </Button>
                   <IconButton size="sm" label="Remove from archive" onClick={() => void api().invoke('archive:remove', tab.id).then(load)}>
-                    <X size={12} strokeWidth={2} />
+                    <X size={14} />
                   </IconButton>
                 </div>
               </li>

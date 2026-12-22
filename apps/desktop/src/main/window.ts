@@ -116,7 +116,7 @@ import { pluginServers } from './ai/coderPlugins'
 import { extraDirsFor } from './ai/coderDirs'
 import { worktreeProject } from './ai/coderIpc'
 
-const TABSTRIP_HEIGHT = 40 // keep in sync with --sc-tabstrip-height
+const TABSTRIP_HEIGHT = 44 // keep in sync with --sc-tabstrip-height
 const SLEEP_CHECK_MS = Number(process.env.SCB_E2E && process.env.SCB_SLEEP_CHECK_MS) || 60_000
 const VPN_MENU_ROWS = 15
 const WINDOW_KEY = 'window'
@@ -508,6 +508,10 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     setWindowControls: (shown) => {
       if (controlsShown === shown) return
       controlsShown = shown
+      syncTheme()
+    },
+    setFrameColours: (colours) => {
+      frameColours = colours
       syncTheme()
     },
     sendTargets: () => core.sync.devices(),
@@ -2324,6 +2328,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   let introActive = false
   /** The window's own buttons, hidden while the toolbar is. */
   let controlsShown = true
+  let frameColours: { background: string; foreground: string; dark: boolean } | null = null
   const disposeIpc = registerIpc(chromeUi, {
     window,
     tabs,
@@ -2403,7 +2408,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   reloadAfterCrash(chromeUi)
 
   function syncTheme() {
-    const { background, foreground } = nativeColors()
+    // The accent, its tint and the hue flags all change the frame, so the UI says what it drew. Until it has, the theme's own.
+    const { background, foreground } = frameColours?.dark === nativeTheme.shouldUseDarkColors ? frameColours : nativeColors()
     const intro = INTRO_COLORS[nativeTheme.shouldUseDarkColors ? 'dark' : 'light']
     window.setBackgroundColor(introActive ? intro.color : background)
     if (process.platform === 'darwin') return

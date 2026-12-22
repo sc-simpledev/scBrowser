@@ -4,7 +4,7 @@ import { cx, Keys } from '@scbrowser/ui'
 import { comboLabel, matchPalette, PALETTE_POPUP, shortcutLabel } from '@scbrowser/shared'
 import { isComposing } from '../shared/composing'
 
-const ROW_HEIGHT = 36
+const ROW_HEIGHT = 40
 
 export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: number; y: number; recent: string[]; skills: { id: string; name: string }[]; hidden: string[]; keys: Record<string, string> }) {
   const [query, setQuery] = useState('')
@@ -37,10 +37,10 @@ export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: numb
     <div
       role="dialog"
       aria-label="Command palette"
-      className="sc-glass-strong sc-tooltip absolute flex flex-col overflow-hidden rounded-lg shadow-3"
+      className="sc-popup sc-tooltip absolute flex flex-col overflow-hidden"
       style={{ left: x, top: y, width: PALETTE_POPUP.width, height: PALETTE_POPUP.height }}
     >
-      <Search aria-hidden size={15} strokeWidth={1.75} className="pointer-events-none absolute top-3.5 left-3.5 text-text-faint" />
+      <Search aria-hidden size={18} className="pointer-events-none absolute top-4.25 left-4.5 text-ink-2" />
       <input
         ref={inputRef}
         role="combobox"
@@ -68,14 +68,14 @@ export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: numb
             }
           }
         }}
-        className="h-11 shrink-0 border-b border-border bg-transparent pr-3 pl-10 text-md text-text outline-none placeholder:text-text-faint"
+        className="h-13 shrink-0 bg-transparent pr-4 pl-12 text-md text-ink outline-none"
       />
-      <ul ref={listRef} id={listId} role="listbox" aria-label="Commands" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-1">
-        {commands.length === 0 && <li className="px-2.5 py-2 text-text-muted">No matching commands.</li>}
+      <ul ref={listRef} id={listId} role="listbox" aria-label="Commands" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-1.5">
+        {commands.length === 0 && <li className="px-3 py-2 text-ink-2">No matching commands.</li>}
         {commands.map((command, index) => (
           <Fragment key={command.id}>
           {favourites > 0 && (index === 0 || index === favourites) && (
-            <li role="presentation" className={cx('px-2.5 pb-1 text-2xs font-medium text-text-faint', index === 0 ? 'pt-1.5' : 'pt-2.5')}>
+            <li role="presentation" className={cx('px-3 pb-1 text-xs text-ink-2', index === 0 ? 'pt-1.5' : 'pt-2.5')}>
               {index === 0 ? 'Used often' : 'All commands'}
             </li>
           )}
@@ -92,7 +92,7 @@ export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: numb
               setSelected(index)
             }}
             onClick={() => run(command.id)}
-            className={cx('flex items-center justify-between rounded-lg px-2.5', index === selected && 'bg-accent-soft')}
+            className={cx('flex items-center justify-between rounded-sm px-3', index === selected && 'bg-soft')}
           >
             <span className="min-w-0 truncate">{command.label}</span>
             {(() => {
@@ -101,8 +101,8 @@ export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: numb
               const key = command.id in keys ? keys[command.id] && comboLabel(keys[command.id]!, platform) : command.shortcut && shortcutLabel(command.shortcut, platform)
               return key ? <Keys label={key} /> : null
             })()}
-            {command.setting && <span className="text-2xs text-text-faint">Setting</span>}
-            {command.ai && <span className="text-2xs text-text-faint">AI</span>}
+            {command.setting && <span className="text-xs text-ink-2">Setting</span>}
+            {command.ai && <span className="text-xs text-ink-2">AI</span>}
           </li>
           </Fragment>
         ))}

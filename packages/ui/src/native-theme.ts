@@ -1,9 +1,9 @@
 /**
- * Hex equivalents of `--sc-frame` / `--sc-text` for native surfaces that can't read CSS
+ * Hex equivalents of `--sc-frame` / `--sc-ink` for native surfaces that can't read CSS
  * (the window-controls overlay, the window background before first paint).
- * Keep in sync with tokens.css.
+ * tokens.test.ts checks them against scstudios.css.
  */
 export const NATIVE_THEME = {
-  light: { background: '#f1f1f1', foreground: '#111111' },
-  dark: { background: '#171717', foreground: '#f2f2f2' }
+  light: { background: '#dfebea', foreground: '#14201f' },
+  dark: { background: '#1a2625', foreground: '#eef5f4' }
 } as const

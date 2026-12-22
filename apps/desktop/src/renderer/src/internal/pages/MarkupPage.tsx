@@ -198,7 +198,7 @@ export function MarkupPage() {
               onClick={() => setTool(id)}
               className={cx('flex h-8 items-center gap-1.5 rounded-md px-2 text-xs transition-colors', tool === id ? 'bg-accent-soft text-link' : 'text-text-muted hover:bg-surface-hover hover:text-text')}
             >
-              <Icon aria-hidden size={14} strokeWidth={1.75} />
+              <Icon aria-hidden size={16} />
               <span className="max-[720px]:sr-only">{label}</span>
             </button>
           ))}
@@ -211,22 +211,22 @@ export function MarkupPage() {
         </div>
         <span aria-hidden className="h-5 w-px bg-border" />
         <Button variant="ghost" disabled={marks.length === 0} onClick={() => setMarks((current) => current.slice(0, -1))} title="Undo (Ctrl Z)">
-          <Undo2 aria-hidden size={13} strokeWidth={1.75} />
+          <Undo2 aria-hidden size={16} />
           Undo
         </Button>
         <div className="ml-auto flex items-center gap-1.5">
           {said && (
             <span role="status" className="flex items-center gap-1 text-xs text-text-muted">
-              <Check aria-hidden size={12} strokeWidth={2} />
+              <Check aria-hidden size={14} />
               {said}
             </span>
           )}
           <Button onClick={copy} disabled={!picture}>
-            <Copy aria-hidden size={13} strokeWidth={1.75} />
+            <Copy aria-hidden size={16} />
             Copy
           </Button>
           <Button variant="primary" onClick={save} disabled={!picture}>
-            <Download aria-hidden size={13} strokeWidth={1.75} />
+            <Download aria-hidden size={16} />
             Save
           </Button>
         </div>

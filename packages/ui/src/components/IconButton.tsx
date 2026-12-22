@@ -7,14 +7,20 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string
   shortcut?: string
   side?: 'top' | 'bottom' | 'left' | 'right'
+  /** 36 px, or 28 px inside a bar or a row. */
   size?: 'sm' | 'md'
+  /** `quiet` shows only under the pointer, for a toolbar or a row of several; `filled` stands alone; `primary` while it's running. */
+  variant?: 'quiet' | 'filled' | 'primary'
   children: ReactNode
 }
 
-export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { label, shortcut, side, size = 'md', className, children, ...rest },
-  ref
-) {
+const variants = {
+  quiet: 'text-ink-nav hover:bg-hover active:bg-press aria-pressed:bg-accent-soft aria-pressed:text-on-accent-soft',
+  filled: 'bg-soft text-on-accent-soft hover:bg-soft-hover',
+  primary: 'bg-accent text-on-accent hover:bg-accent-hover'
+} as const
+
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({ label, shortcut, side, size = 'md', variant = 'quiet', className, children, ...rest }, ref) {
   return (
     <Tooltip label={label} shortcut={shortcut} side={side}>
       <button
@@ -22,11 +28,10 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         type="button"
         aria-label={label}
         className={cx(
-          'sc-no-drag inline-flex shrink-0 items-center justify-center rounded-md text-text-muted',
-          'transition-colors hover:bg-hover hover:text-text active:bg-press',
-          'disabled:pointer-events-none disabled:text-text-faint disabled:opacity-60',
-          'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring',
-          size === 'md' ? 'size-8' : 'size-6',
+          'sc-no-drag inline-flex shrink-0 items-center justify-center transition-colors',
+          'disabled:pointer-events-none disabled:opacity-40',
+          variants[variant],
+          size === 'md' ? 'size-9 rounded-md' : 'size-7 rounded-sm',
           className
         )}
         {...rest}

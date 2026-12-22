@@ -1,6 +1,6 @@
-import { Check, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { cx } from '@scbrowser/ui'
+import { cx, Icon } from '@scbrowser/ui'
 import { MENU_POPUP, type MenuPopupState, type MenuRow, type PageRect } from '@scbrowser/shared'
 
 const ROWS = '[role^="menuitem"]:not([aria-disabled="true"])'
@@ -181,7 +181,7 @@ function Panel({
         tabIndex={-1}
         onKeyDown={keys}
         onMouseEnter={onEnter}
-        className="sc-glass-strong absolute flex flex-col overflow-y-auto rounded-lg p-1 text-text shadow-3 outline-none"
+        className="sc-popup absolute flex flex-col overflow-y-auto p-1.5 outline-none"
         style={{
           left: spot?.x ?? at.x,
           top: spot?.y ?? at.y,
@@ -193,7 +193,7 @@ function Panel({
       >
         {rows.map((row) =>
           row.kind === 'separator' ? (
-            <div key={row.id} role="separator" className="mx-1 my-1 h-px shrink-0 bg-border" />
+            <div key={row.id} role="separator" className="mx-2.5 my-1.5 h-px shrink-0 bg-soft" />
           ) : (
             <div
               key={row.id}
@@ -217,23 +217,23 @@ function Panel({
               }}
               onClick={(event) => run(row, event.currentTarget, false)}
               className={cx(
-                'flex shrink-0 items-center gap-2.5 rounded-md px-2 text-sm whitespace-nowrap outline-none',
-                row.hint ? 'min-h-10 py-1' : 'h-7.5',
-                row.enabled ? 'focus:bg-surface-hover' : 'opacity-45',
-                row.kind === 'submenu' && openId === row.id && 'bg-surface-hover'
+                'flex shrink-0 items-center gap-3 rounded-sm px-2.5 text-sm whitespace-nowrap outline-none',
+                row.hint ? 'min-h-12 py-1' : 'h-9',
+                row.enabled ? 'focus:bg-soft' : 'opacity-45',
+                row.kind === 'submenu' && openId === row.id && 'bg-soft'
               )}
             >
               {marks && (
-                <span aria-hidden className="flex size-4 shrink-0 items-center justify-center">
-                  {row.icon ? <img src={row.icon} alt="" className="size-4 rounded-sm" /> : row.checked ? <Check size={14} strokeWidth={2} className="text-accent" /> : null}
+                <span aria-hidden className="flex size-4.5 shrink-0 items-center justify-center">
+                  {row.icon ? <img src={row.icon} alt="" className="size-4" /> : row.checked ? <Icon name="tick" size={16} className="text-accent" /> : null}
                 </span>
               )}
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate">{row.label}</span>
-                {row.hint && <span className="truncate text-2xs leading-[1.35] text-text-faint">{row.hint}</span>}
+                {row.hint && <span className="truncate text-xs leading-tight text-ink-2">{row.hint}</span>}
               </span>
-              {row.accelerator && <span className="ml-6 shrink-0 text-xs text-text-faint tabular-nums">{row.accelerator}</span>}
-              {row.kind === 'submenu' && <ChevronRight aria-hidden size={14} strokeWidth={1.75} className="-mr-0.5 ml-4 shrink-0 text-text-faint" />}
+              {row.accelerator && <span className="ml-8 shrink-0 text-xs text-ink-2 tabular-nums">{row.accelerator}</span>}
+              {row.kind === 'submenu' && <ChevronRight aria-hidden size={16} className="-mr-1 ml-6 shrink-0 text-ink-2" />}
             </div>
           )
         )}

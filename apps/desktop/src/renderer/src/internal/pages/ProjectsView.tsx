@@ -58,7 +58,7 @@ function ProjectList({ projects, chats, onOpen, onChanged }: { projects: Project
         {/* With none yet, the empty card below has the button. */}
         {!making && projects.length > 0 && (
           <Button variant="primary" className="shrink-0" onClick={() => setMaking(true)}>
-            <Plus aria-hidden size={14} strokeWidth={2} />
+            <Plus aria-hidden size={16} />
             New project
           </Button>
         )}
@@ -75,17 +75,17 @@ function ProjectList({ projects, chats, onOpen, onChanged }: { projects: Project
       )}
       {projects.length > 6 && (
         <label className="relative">
-          <Search aria-hidden size={15} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
+          <Search aria-hidden size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
           <Input type="search" aria-label="Search projects" placeholder="Search projects" className="h-9 w-full pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
       )}
       {projects.length === 0 && !making ? (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-12 text-center">
-          <FolderClosed aria-hidden size={18} strokeWidth={1.5} className="text-text-faint" />
+          <FolderClosed aria-hidden size={20} className="text-text-faint" />
           <p className="font-medium">No projects yet</p>
           <p className="max-w-96 text-xs text-text-muted">Make one for a trip, a course or a piece of work. Give it instructions and files, and every chat in it starts from them.</p>
           <Button size="sm" className="mt-2" onClick={() => setMaking(true)}>
-            <Plus aria-hidden size={13} strokeWidth={2} />
+            <Plus aria-hidden size={16} />
             New project
           </Button>
         </div>
@@ -97,7 +97,7 @@ function ProjectList({ projects, chats, onOpen, onChanged }: { projects: Project
               <li key={project.id}>
                 <button type="button" onClick={() => onOpen(project.id)} className="flex h-full w-full flex-col gap-2 rounded-lg border border-border bg-surface p-4 text-left transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-focus-ring">
                   <span className="flex items-center gap-2">
-                    <FolderClosed aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+                    <FolderClosed aria-hidden size={18} className="shrink-0 text-text-muted" />
                     <span className="min-w-0 truncate font-medium">{project.name}</span>
                   </span>
                   <span className="line-clamp-2 min-h-8 text-xs text-text-muted">{project.description || 'No description'}</span>
@@ -165,7 +165,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
         </div>
       )}
       <button type="button" onClick={onBack} className="-ml-1 flex h-7 items-center gap-1.5 self-start rounded-md px-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-        <ArrowLeft aria-hidden size={13} strokeWidth={1.75} />
+        <ArrowLeft aria-hidden size={16} />
         All projects
       </button>
       <header className="-mt-3 flex flex-col gap-1">
@@ -212,7 +212,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
                 {project.instructions.trim() || project.files.length ? `Uses the project’s ${[project.instructions.trim() && 'instructions', project.files.length && plural(project.files.length, 'file')].filter(Boolean).join(' and ')}` : 'Add instructions or files on the right, and every chat here uses them'}
               </span>
               <IconButton label="Start chat" disabled={!draft.trim()} className={cx('size-7', draft.trim() ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={start}>
-                <ArrowUp size={15} strokeWidth={2} />
+                <ArrowUp size={18} />
               </IconButton>
             </div>
           </div>
@@ -225,7 +225,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
                 {inProject.map((chat) => (
                   <li key={chat.id}>
                     <a href={`sc://assistant/?chat=${encodeURIComponent(chat.id)}`} className="flex h-11 items-center gap-3 px-3 transition-colors first:rounded-t-[inherit] last:rounded-b-[inherit] hover:bg-surface-hover">
-                      <MessageSquare aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+                      <MessageSquare aria-hidden size={16} className="shrink-0 text-text-faint" />
                       <span className="min-w-0 flex-1 truncate text-sm">{chat.title}</span>
                       <span className="shrink-0 text-2xs text-text-faint">{ago(chat.updatedAt)}</span>
                     </a>
@@ -293,7 +293,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
                     })
                 }
               >
-                <Plus aria-hidden size={13} strokeWidth={2} />
+                <Plus aria-hidden size={16} />
                 Add
               </Button>
             </div>
@@ -303,11 +303,11 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
               <ul className="-mx-1.5 flex flex-col">
                 {project.files.map((file) => (
                   <li key={file.name} className="group flex h-8 items-center gap-2 rounded-md px-1.5 hover:bg-surface-hover">
-                    <FileText aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+                    <FileText aria-hidden size={16} className="shrink-0 text-text-faint" />
                     <span className="min-w-0 flex-1 truncate text-xs">{file.name}</span>
                     <span className="shrink-0 text-2xs text-text-faint group-hover:hidden">{size(file.content.length)}</span>
                     <IconButton size="sm" label={`Remove ${file.name}`} className="hidden size-5! group-hover:grid focus-visible:grid" onClick={() => void api().invoke('projects:remove-file', project.id, file.name).then((next) => (setProject(next), onChanged()))}>
-                      <X size={11} strokeWidth={2} />
+                      <X size={14} />
                     </IconButton>
                   </li>
                 ))}

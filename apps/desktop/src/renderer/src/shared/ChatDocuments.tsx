@@ -8,7 +8,7 @@ function DocumentChip({ name, chars, cut, onRemove, onUnpaste }: { name: string;
   return (
     <li className="flex h-11 max-w-60 min-w-0 items-center gap-2 rounded-md border border-border bg-surface pr-1 pl-2 text-xs">
       <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-sm bg-surface-active text-text-muted">
-        <FileText size={14} strokeWidth={1.75} />
+        <FileText size={16} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="truncate text-text" title={name}>{name}</span>
@@ -20,12 +20,12 @@ function DocumentChip({ name, chars, cut, onRemove, onUnpaste }: { name: string;
       {onUnpaste && (
         // A long paste became a document; it can go back in the box as words, to change.
         <button type="button" aria-label="Put it in the box instead" title="Put it in the box instead" onClick={onUnpaste} className="grid size-6 shrink-0 place-items-center rounded-sm text-text-faint transition-colors hover:bg-surface-hover hover:text-text">
-          <TextCursorInput size={12} strokeWidth={1.75} />
+          <TextCursorInput size={14} />
         </button>
       )}
       {onRemove && (
         <button type="button" aria-label={`Remove ${name}`} onClick={onRemove} className="grid size-6 shrink-0 place-items-center rounded-sm text-text-faint transition-colors hover:bg-surface-hover hover:text-text">
-          <X size={12} strokeWidth={2} />
+          <X size={14} />
         </button>
       )}
     </li>

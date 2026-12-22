@@ -99,13 +99,13 @@ function AudioButton({ tab, corner }: { tab: TabState; corner: boolean }) {
       onMouseDown={(e) => e.stopPropagation()}
       onClick={() => void window.scb.invoke('tabs:mute', tab.id, !tab.muted)}
       className={cx(
-        'grid shrink-0 place-items-center rounded-sm transition-colors hover:bg-surface-active hover:text-text',
-        tab.muted ? 'text-text-faint' : 'text-accent',
+        'grid shrink-0 place-items-center rounded-sm transition-colors hover:bg-hover',
+        tab.muted ? 'text-ink-2' : 'text-accent-ink',
         // Tabs that are only an icon carry it on a corner.
-        corner ? 'absolute top-0.5 right-0.5 size-3.5 bg-surface' : 'size-5 @max-[64px]:hidden'
+        corner ? 'absolute top-0.5 right-0.5 size-4.5 rounded-xs bg-page' : 'size-6 @max-[64px]:hidden'
       )}
     >
-      <Icon aria-hidden size={corner ? 10 : 13} strokeWidth={2} />
+      <Icon aria-hidden size={corner ? 10 : 13} />
     </button>
   )
 }
@@ -122,9 +122,9 @@ function FaviconCloseButton({ tab, onClose }: { tab: TabState; onClose: () => vo
         aria-label="Close tab"
         onMouseDown={(e) => e.stopPropagation()}
         onClick={onClose}
-        className="absolute inset-0 grid place-items-center rounded-sm bg-surface-active text-text opacity-0 transition-opacity group-hover/icon:opacity-100 focus-visible:opacity-100"
+        className="absolute -inset-0.5 grid place-items-center rounded-sm bg-soft-hover text-ink opacity-0 transition-opacity group-hover/icon:opacity-100 focus-visible:opacity-100"
       >
-        <X size={12} strokeWidth={2.25} />
+        <X size={14} />
       </button>
     </span>
   )
@@ -137,7 +137,7 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
   const container = CONTAINERS.find((c) => c.id === tab.container)
   const sleepButton = useApp((s) => s.settings.tabSleepButton) && !iconOnly && !tab.isSleeping
   const groupColour = useApp((s) => (tab.group && Object.hasOwn(s.settings.tabGroupColours, tab.group) ? s.settings.tabGroupColours[tab.group] : undefined))
-  const inset = grouped && layout === 'vertical' && !tab.pinned ? 14 : 0
+  const inset = grouped && layout === 'vertical' && !tab.pinned ? 18 : 0
   // Side tabs get a hover card; across the top, the title is already most of what's there, unless it brings a picture of the page.
   const previews = useApp((s) => s.settings.tabPreviews)
   const card = useHoverCard(tab, side || previews, side ? 'right' : 'below', previews)
@@ -213,24 +213,24 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
         // Across the top, quiet lines part the tabs that aren't open (sc-htab in index.css).
         layout === 'horizontal' && 'sc-htab',
         // A size container has no width of its own to offer the strip, so it says how wide it would like to be.
-        layout === 'horizontal' && !tab.pinned && 'min-w-10 flex-[0_1_224px] gap-2 pr-1.5 pl-3 [contain-intrinsic-inline-size:224px]',
-        layout === 'horizontal' && tab.pinned && 'w-10 shrink-0 justify-center',
-        layout === 'horizontal' && 'h-8',
-        layout === 'vertical' && !tab.pinned && 'h-8 w-full shrink-0 gap-2 pr-1 pl-2',
-        // A pinned tile: a soft card of its own, frosted when open.
-        layout === 'vertical' && tab.pinned && 'h-10 w-full justify-center rounded-lg',
-        layout === 'vertical' && tab.pinned && !active && 'bg-[var(--sc-frost-soft)] shadow-[0_0_0_1px_var(--sc-frost-edge)] hover:bg-[var(--sc-frost)]',
+        layout === 'horizontal' && !tab.pinned && 'min-w-10 flex-[0_1_224px] gap-2.5 pr-1.5 pl-3 [contain-intrinsic-inline-size:224px]',
+        layout === 'horizontal' && tab.pinned && 'w-11 shrink-0 justify-center',
+        layout === 'horizontal' && 'h-9',
+        layout === 'vertical' && !tab.pinned && 'h-9 w-full shrink-0 gap-2.5 pr-1.5 pl-2.5',
+        // A pinned tile has a quiet fill of its own, so an icon alone still reads as something to press.
+        layout === 'vertical' && tab.pinned && 'h-10 w-full justify-center',
+        layout === 'vertical' && tab.pinned && !active && 'bg-tile hover:bg-soft-hover',
         layout === 'rail' && 'size-9 shrink-0 justify-center self-center',
         draggingId === tab.id && 'opacity-50',
-        picked && 'ring-1 ring-accent ring-inset',
+        picked && 'outline-2 -outline-offset-2 outline-accent',
         active
-          ? 'sc-frost font-medium text-text'
+          ? 'sc-open font-semibold'
           : picked
-            ? 'bg-accent-soft text-text'
+            ? 'bg-accent-soft text-on-accent-soft'
             : split
-              ? 'bg-surface-hover text-text'
-              : 'text-text-muted hover:bg-hover hover:text-text'
-        // The open tab is a raised card on the frame, down the side or across the top, like the selected row in theme.html's sidebar.
+              ? 'bg-hover text-ink'
+              : 'text-ink-nav hover:bg-hover'
+        // The open tab takes the page's own colour, so the two read as one thing.
       )}
     >
       {layout === 'rail' && !tab.pinned ? (
@@ -244,7 +244,7 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
         <Favicon url={tab.faviconUrl} pageUrl={tab.url} isLoading={tab.isLoading} />
       )}
       {!iconOnly && (
-        <span className={cx('min-w-0 flex-1 truncate @max-[64px]:hidden', tab.isSleeping && 'text-text-faint')}>
+        <span className={cx('min-w-0 flex-1 truncate @max-[64px]:hidden', tab.isSleeping && 'text-ink-2')}>
           {tabTitle(tab)}
         </span>
       )}
@@ -253,7 +253,7 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
           role="img"
           aria-label={`${container.name} container`}
           title={`${container.name} container`}
-          className={cx('size-2 shrink-0 rounded-full', iconOnly && 'absolute right-1 bottom-1')}
+          className={cx('size-2.5 shrink-0 rounded-xs', iconOnly && 'absolute right-1 bottom-1')}
           style={{ backgroundColor: containerColour(container.hue) }}
         />
       )}
@@ -266,11 +266,11 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
           onMouseDown={(e) => e.stopPropagation()}
           onClick={() => void window.scb.invoke('tabs:sleep', tab.id)}
           className={cx(
-            'flex size-5 shrink-0 items-center justify-center rounded-sm text-text-faint hover:bg-surface-active hover:text-text @max-[96px]:hidden',
+            'flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-2 hover:bg-hover hover:text-ink @max-[96px]:hidden',
             active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
           )}
         >
-          <Moon size={11} strokeWidth={2} />
+          <Moon size={14} />
         </button>
       )}
       {!iconOnly && (
@@ -280,11 +280,11 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
           onMouseDown={(e) => e.stopPropagation()}
           onClick={close}
           className={cx(
-            'flex size-5 shrink-0 items-center justify-center rounded-sm text-text-faint hover:bg-surface-active hover:text-text @max-[64px]:hidden',
+            'flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-2 hover:bg-hover hover:text-ink @max-[64px]:hidden',
             active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
           )}
         >
-          <X size={12} strokeWidth={2} />
+          <X size={14} />
         </button>
       )}
     </div>

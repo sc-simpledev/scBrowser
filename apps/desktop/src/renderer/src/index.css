@@ -14,22 +14,23 @@
 
   body {
     overflow: hidden;
-    background: var(--sc-wash), var(--sc-frame);
-    color: var(--sc-text);
+    background: var(--sc-frame);
+    color: var(--sc-ink);
     font-family: var(--sc-font-sans);
     font-size: var(--sc-text-sm);
-    font-weight: var(--sc-weight-regular);
-    font-feature-settings: 'tnum';
+    line-height: var(--sc-leading-normal);
     -webkit-font-smoothing: antialiased;
     user-select: none;
     cursor: default;
   }
 }
 
-:root {
-  /* Split view's cards, shared with the main process through SPLIT_BAR and SPLIT_RADIUS. */
-  --sc-split-bar: 32px;
-  --sc-split-radius: 10px;
+/* The browser's own bars are tighter than a page: 15px, and a closer focus ring. */
+#root {
+  background: none;
+  font-size: inherit;
+  --sc-focus-width: 2px;
+  --sc-focus-offset: 0px;
 }
 
 @utility sc-drag {
@@ -54,25 +55,25 @@
 [role='tab'][data-grouped]::before {
   content: '';
   position: absolute;
-  left: -3px;
+  left: -7px;
   top: -1px;
   bottom: -1px;
-  width: 1px;
+  width: 2px;
   /* A group with a colour shows it down its tabs, set on the tab as --sc-group-line. */
-  background: var(--sc-group-line, var(--sc-border));
+  background: var(--sc-group-line, var(--sc-soft-hover));
   pointer-events: none;
 }
 
-/* Tabs across the top: a quiet line parts two tabs that aren't open; the open one is a card and needs none. */
+/* Tabs across the top: a quiet line parts two tabs that aren't open; the open one is filled and needs none. */
 .sc-htab:not([data-active])::before {
   content: '';
   position: absolute;
   top: 50%;
-  left: -1px;
+  left: -2px;
   width: 1px;
-  height: 14px;
+  height: 16px;
   translate: 0 -50%;
-  background: var(--sc-border);
+  background: var(--sc-press);
   transition: opacity var(--sc-duration-fast);
 }
 
@@ -82,11 +83,6 @@
 .sc-htab:hover + .sc-htab::before,
 .sc-htab + :not(.sc-htab) + .sc-htab::before {
   opacity: 0;
-}
-
-/* The page card's own gap does beside a sidebar on the left, whose padding already parts the two. */
-[data-chrome-left] + .sc-page-wrap {
-  padding-left: 0;
 }
 
 .sc-tooltip {
@@ -169,11 +165,6 @@
   to {
     translate: 250% 0;
   }
-}
-
-/* The sidebar timer while it runs: a plain surface; its progress line says it's going. */
-.sc-sidebar-timer.is-live {
-  background: var(--sc-surface);
 }
 
 /* The sidebar that hides itself slides out from the window's edge when it's revealed. */

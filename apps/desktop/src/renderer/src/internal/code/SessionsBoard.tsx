@@ -32,11 +32,11 @@ export function SessionsBoard({ chats, onClose }: { chats: ChatSummary[]; onClos
         <h2 className="text-sm font-medium">All sessions</h2>
         <span className="text-xs text-text-faint">{sessions.length} in all</span>
         <Button size="sm" className="ml-auto" onClick={() => (location.href = 'sc://assistant/?mode=code')}>
-          <Plus aria-hidden size={13} strokeWidth={1.75} />
+          <Plus aria-hidden size={16} />
           New session
         </Button>
         <IconButton size="sm" label="Close the board" onClick={onClose}>
-          <X size={14} strokeWidth={1.75} />
+          <X size={16} />
         </IconButton>
       </header>
       {sessions.length === 0 ? (

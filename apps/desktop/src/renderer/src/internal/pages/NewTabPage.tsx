@@ -54,7 +54,7 @@ type Update = (patch: Partial<NewTabConfig>) => void
 /** A widget's card, headed as theme.html's are: its name, and a link to the page it comes from on the right. */
 function Card({ title, more, children }: { title?: string; more?: { label: string; page: string }; children: ReactNode }) {
   return (
-    <section aria-label={title} className="sc-glass flex flex-col gap-3 rounded-lg px-4 pt-3.5 pb-4 text-text shadow-1">
+    <section aria-label={title} className="bg-panel flex flex-col gap-3 rounded-lg px-4 pt-3.5 pb-4 text-text shadow-1">
       {title && (
         <div className="flex min-h-5 items-center justify-between gap-3">
           <h2 className="truncate text-sm font-semibold tracking-[-0.005em]">{title}</h2>
@@ -70,7 +70,7 @@ function MoreLink({ label, page }: { label: string; page: string }) {
   return (
     <button type="button" className="-mr-1 flex shrink-0 items-center gap-0.5 rounded-sm px-1 text-xs text-text-muted transition-colors hover:text-text" onClick={() => openNewTab(page)}>
       {label}
-      <ChevronRight aria-hidden size={12} strokeWidth={2} />
+      <ChevronRight aria-hidden size={14} />
     </button>
   )
 }
@@ -177,7 +177,7 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
       }}
     >
       <div className="flex h-11 items-center gap-2.5 rounded-lg bg-surface px-3.5 text-text shadow-1 focus-within:shadow-[0_0_0_1px_var(--sc-accent)]">
-        <Search aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+        <Search aria-hidden size={18} className="shrink-0 text-text-faint" />
         <input
           role="combobox"
           aria-expanded={showing}
@@ -223,7 +223,7 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
         />
       </div>
       {showing && (
-        <ul id="newtab-suggestions" role="listbox" aria-label="Suggestions" className="sc-glass-strong absolute inset-x-0 top-full z-20 mt-1 rounded-lg p-1 text-text shadow-3">
+        <ul id="newtab-suggestions" role="listbox" aria-label="Suggestions" className="sc-popup absolute inset-x-0 top-full z-20 mt-1 p-1">
           {suggestions.map((row, index) => {
             const Icon = SUGGESTION_ICONS[row.kind] ?? Search
             return (
@@ -238,7 +238,7 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
                 }}
                 className={cx('flex h-9 items-center gap-3 rounded-md px-2.5', index === selected ? 'bg-accent-soft' : 'hover:bg-surface-hover')}
               >
-                <Icon aria-hidden size={14} strokeWidth={1.75} className={cx('shrink-0', index === selected ? 'text-accent' : 'text-text-faint')} />
+                <Icon aria-hidden size={16} className={cx('shrink-0', index === selected ? 'text-accent' : 'text-text-faint')} />
                 <span className="min-w-0 shrink truncate">{row.title}</span>
                 {row.detail && <span className="min-w-0 flex-1 truncate text-xs text-text-faint">{row.detail}</span>}
                 {SUGGESTION_HINTS[row.kind] && <span className="ml-auto shrink-0 text-2xs font-medium text-text-muted">{SUGGESTION_HINTS[row.kind]}</span>}
@@ -315,8 +315,8 @@ function QuickAiWidget({ keepChats }: { keepChats: boolean }) {
 
   if (status && !status.ready) {
     return (
-      <section aria-label="Quick AI" className="sc-glass flex h-11 items-center gap-2.5 rounded-lg pr-1.5 pl-3.5 text-text shadow-1">
-        <Bot aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+      <section aria-label="Quick AI" className="bg-panel flex h-11 items-center gap-2.5 rounded-lg pr-1.5 pl-3.5 text-text shadow-1">
+        <Bot aria-hidden size={18} className="shrink-0 text-text-faint" />
         <p className="min-w-0 flex-1 truncate text-text-muted">Choose an AI provider to ask quick questions here</p>
         <Button size="sm" className="shrink-0" onClick={() => openHere('sc://ai')}>
           Set up
@@ -326,7 +326,7 @@ function QuickAiWidget({ keepChats }: { keepChats: boolean }) {
   }
 
   return (
-    <section aria-label="Quick AI" className="sc-glass flex flex-col rounded-lg text-text shadow-1">
+    <section aria-label="Quick AI" className="bg-panel flex flex-col rounded-lg text-text shadow-1">
       <form
         className="flex h-11 items-center gap-2.5 pr-1.5 pl-3.5"
         onSubmit={(e) => {
@@ -334,7 +334,7 @@ function QuickAiWidget({ keepChats }: { keepChats: boolean }) {
           ask()
         }}
       >
-        <Sparkles aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+        <Sparkles aria-hidden size={18} className="shrink-0 text-text-faint" />
         <input
           aria-label="Ask a quick question"
           placeholder="Ask AI a quick question"
@@ -351,11 +351,11 @@ function QuickAiWidget({ keepChats }: { keepChats: boolean }) {
               setStreamId(null)
             }}
           >
-            <Square size={13} strokeWidth={1.75} />
+            <Square size={16} />
           </IconButton>
         ) : (
           <button type="submit" aria-label="Ask" disabled={!question.trim()} className="grid size-7 shrink-0 place-items-center rounded-md bg-text text-bg transition-opacity disabled:opacity-0">
-            <ArrowUp size={14} strokeWidth={2} />
+            <ArrowUp size={16} />
           </button>
         )}
       </form>
@@ -416,7 +416,7 @@ function SiteTile({ link, pinned, onMenu }: { link: NewTabLink; pinned?: boolean
         onMenu(box.left + 8, box.bottom)
       }}
     >
-      {pinned && <Pin aria-label="Pinned" size={10} strokeWidth={2} className="absolute top-1.5 right-1.5 text-text-faint" />}
+      {pinned && <Pin aria-label="Pinned" size={12} className="absolute top-1.5 right-1.5 text-text-faint" />}
       {/* A letter rather than a favicon, so that opening a new tab contacts no website. */}
       <span aria-hidden className="grid size-10 place-items-center rounded-lg border border-border bg-surface text-md font-semibold text-text uppercase transition-colors group-hover/site:border-border-strong">
         {tileLetter(link)}
@@ -476,7 +476,7 @@ function ShortcutsWidget({ config, update }: { config: NewTabConfig; update: Upd
           onKeyDown={menuKeys}
           aria-label={`Shortcut: ${menu.link.title || siteLabel(menu.link.url)}`}
           style={{ left: Math.min(menu.x, innerWidth - 216), top: Math.min(menu.y, innerHeight - 120) }}
-          className="sc-glass-strong fixed z-50 flex w-52 flex-col rounded-lg p-1 shadow-3"
+          className="sc-popup fixed z-50 flex w-52 flex-col p-1"
           onPointerDown={(e) => e.stopPropagation()}
         >
           {[
@@ -663,7 +663,7 @@ function GetStarted({ onCustomise }: { onCustomise: () => void }) {
   const all = count === GETTING_STARTED.length
   const hide = () => void api().invoke('onboarding:set-shown', false).then(load)
   return (
-    <section aria-label="Get started" className="sc-glass col-span-2 flex flex-col overflow-hidden rounded-lg text-text shadow-1">
+    <section aria-label="Get started" className="bg-panel col-span-2 flex flex-col overflow-hidden rounded-lg text-text shadow-1">
       {/* A card head, as scSpace's are: what it is, how far along, and a way to put it away. */}
       <div className="flex items-center gap-3 px-4 pt-3.5 pb-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -677,7 +677,7 @@ function GetStarted({ onCustomise }: { onCustomise: () => void }) {
           {count} of {GETTING_STARTED.length}
         </span>
         <IconButton size="sm" label={all ? 'Close' : 'Hide Get started'} onClick={hide}>
-          <X size={12} strokeWidth={2} />
+          <X size={14} />
         </IconButton>
       </div>
       {/* A short row a step, so the list stays short under the search box. */}
@@ -695,7 +695,7 @@ function GetStarted({ onCustomise }: { onCustomise: () => void }) {
             <li key={step.id} className="min-w-0 border-b border-border last:border-b-0">
               <button type="button" onClick={run} title={step.detail} className="group flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-hover">
                 <span className={cx('grid size-6 shrink-0 place-items-center rounded-md', done ? 'bg-accent text-on-accent' : 'border border-border bg-surface text-text-muted')}>
-                  {done ? <Check aria-hidden size={13} strokeWidth={2.25} /> : <Icon aria-hidden size={13} strokeWidth={1.75} />}
+                  {done ? <Check aria-hidden size={16} /> : <Icon aria-hidden size={16} />}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className={cx('truncate font-medium', done && 'text-text-muted line-through decoration-text-faint')}>{step.title}</span>
@@ -762,9 +762,9 @@ function BriefBanner({ issues }: { issues: BriefIssue[] }) {
   const latest = waiting[0]
   if (!latest || hidden) return null
   return (
-    <section aria-label="New brief" className="sc-glass col-span-2 flex items-center gap-3 rounded-lg p-3 text-text shadow-1">
+    <section aria-label="New brief" className="bg-panel col-span-2 flex items-center gap-3 rounded-lg p-3 text-text shadow-1">
       <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface text-text-muted">
-        <Newspaper size={15} strokeWidth={1.75} />
+        <Newspaper size={18} />
       </span>
       <button type="button" className="flex min-w-0 flex-1 flex-col text-left" onClick={() => openBrief(latest.id)}>
         <span className="truncate font-medium">
@@ -783,7 +783,7 @@ function BriefBanner({ issues }: { issues: BriefIssue[] }) {
           void api().invoke('briefs:issue', latest.id).then((issue) => issue && speech.toggle(`${issue.title}. ${speechText(issue.text)}`))
         }}
       >
-        {speech.speaking ? <Square size={11} strokeWidth={2} /> : <Volume2 size={13} strokeWidth={1.75} />}
+        {speech.speaking ? <Square size={14} /> : <Volume2 size={16} />}
       </IconButton>
       <Button variant="primary" className="shrink-0" onClick={() => openBrief(latest.id)}>
         Read
@@ -796,7 +796,7 @@ function BriefBanner({ issues }: { issues: BriefIssue[] }) {
           void api().invoke('briefs:seen', null)
         }}
       >
-        <X size={12} strokeWidth={2} />
+        <X size={14} />
       </IconButton>
     </section>
   )
@@ -828,12 +828,12 @@ function BriefsMenu({ issues }: { issues: BriefIssue[] }) {
         className="flex h-8 items-center gap-1.5 rounded-md bg-surface px-2.5 text-text-muted shadow-1 transition-colors hover:text-text"
         onClick={() => setOpen(!open)}
       >
-        <Newspaper aria-hidden size={14} strokeWidth={1.75} />
+        <Newspaper aria-hidden size={16} />
         Briefs
         {unseen > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-2xs font-medium text-on-accent tabular-nums">{unseen}</span>}
       </button>
       {open && (
-        <div role="menu" onKeyDown={menuKeys} aria-label="AI Briefs" className="sc-glass absolute right-0 bottom-10 flex w-80 flex-col gap-0.5 rounded-lg p-1.5 text-text shadow-2">
+        <div role="menu" onKeyDown={menuKeys} aria-label="AI Briefs" className="bg-panel absolute right-0 bottom-10 flex w-80 flex-col gap-0.5 rounded-lg p-1.5 text-text shadow-2">
           <div className="px-2 pt-1 pb-1.5 text-xs font-medium text-text-muted">AI Briefs</div>
           {issues.length === 0 && <p className="px-2 pb-2 text-xs text-text-muted">scAI can research a topic for you at a set time, like the latest AI news every morning.</p>}
           {issues.slice(0, 6).map((issue) => (
@@ -852,7 +852,7 @@ function BriefsMenu({ issues }: { issues: BriefIssue[] }) {
               All briefs
             </button>
             <button type="button" role="menuitem" className="flex h-7 items-center gap-1 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text" onClick={() => openHere('sc://briefs/?new')}>
-              <Plus aria-hidden size={12} strokeWidth={2} />
+              <Plus aria-hidden size={14} />
               New brief
             </button>
           </div>
@@ -911,7 +911,7 @@ function FocusWidget() {
               className={cx('sc-hued flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors', on ? 'bg-[var(--hued-soft)] text-[var(--hued)]' : 'text-text-muted hover:bg-surface-hover hover:text-text')}
               onClick={() => act(on ? api().invoke('study:stop') : api().invoke('study:start', subject.id))}
             >
-              {on ? <Pause aria-hidden size={11} strokeWidth={2.25} /> : <Play aria-hidden size={11} strokeWidth={2.25} className="text-[var(--hued)]" />}
+              {on ? <Pause aria-hidden size={14} /> : <Play aria-hidden size={14} className="text-[var(--hued)]" />}
               {subject.name}
             </button>
           )
@@ -1065,13 +1065,13 @@ function WidgetList({ config, update }: { config: NewTabConfig; update: Update }
           <div className="flex items-center gap-0.5">
             <span className="min-w-0 flex-1 truncate font-medium">{name(id)}</span>
             <IconButton size="sm" label={`Move ${name(id)} up`} disabled={index === 0} onClick={() => move(index, -1)}>
-              <ArrowUp size={13} strokeWidth={1.75} />
+              <ArrowUp size={16} />
             </IconButton>
             <IconButton size="sm" label={`Move ${name(id)} down`} disabled={index === widgets.length - 1} onClick={() => move(index, 1)}>
-              <ArrowDown size={13} strokeWidth={1.75} />
+              <ArrowDown size={16} />
             </IconButton>
             <IconButton size="sm" label={`Remove ${name(id)}`} onClick={() => update({ widgets: widgets.filter((w) => w.id !== id) })}>
-              <X size={13} strokeWidth={1.75} />
+              <X size={16} />
             </IconButton>
           </div>
           <div className="flex gap-1.5">
@@ -1114,7 +1114,7 @@ function WidgetList({ config, update }: { config: NewTabConfig; update: Update }
             className="flex h-8 items-center justify-between gap-2 rounded-md px-1.5 text-left text-text-muted transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-focus-ring"
           >
             <span className="min-w-0 truncate">{label}</span>
-            <Plus aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+            <Plus aria-hidden size={16} className="shrink-0 text-text-faint" />
           </button>
         ))}
       </div>
@@ -1207,7 +1207,7 @@ function ShortcutOptions({ config, update }: { config: NewTabConfig; update: Upd
         <div key={link.url} className="flex items-center justify-between gap-1">
           <span className="min-w-0 truncate">{siteLabel(link.url)}</span>
           <IconButton label={`Remove ${siteLabel(link.url)}`} onClick={() => update({ links: config.links.filter((l) => l.url !== link.url) })}>
-            <X size={14} strokeWidth={1.75} />
+            <X size={16} />
           </IconButton>
         </div>
       ))}
@@ -1235,7 +1235,7 @@ function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; upd
       <header className="flex items-center justify-between p-3">
         <h2 className="font-medium">Customise</h2>
         <IconButton label="Close" onClick={onClose}>
-          <X size={15} strokeWidth={1.75} />
+          <X size={18} />
         </IconButton>
       </header>
       <div className="sc-scroll-quiet flex flex-1 flex-col gap-4 overflow-y-auto px-3 pb-4">
@@ -1411,7 +1411,7 @@ export function NewTabPage() {
             className="flex h-8 items-center gap-1.5 rounded-md bg-surface px-2.5 text-text-muted shadow-1 transition-colors hover:text-text"
             onClick={() => setCustomising(true)}
           >
-            <Settings2 aria-hidden size={14} strokeWidth={1.75} />
+            <Settings2 aria-hidden size={16} />
             Customise
           </button>
         </div>

@@ -34,7 +34,7 @@ export function VpnRemoved({ onInstalled }: { onInstalled: () => void }) {
   const [busy, setBusy] = useState(false)
   return (
     <section aria-label="VPN removed" className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface px-5 py-4">
-      <Globe aria-hidden size={20} strokeWidth={1.5} className="text-text-faint" />
+      <Globe aria-hidden size={22} className="text-text-faint" />
       <div className="flex flex-col gap-1">
         <h2 className="text-md font-semibold">The VPN is removed</h2>
         <p className="text-sm text-text-muted">Its button, menu rows and Xray core are switched off, and nothing goes through it. Install it again to bring it all back, with any connections you kept.</p>
@@ -49,7 +49,7 @@ export function VpnRemoved({ onInstalled }: { onInstalled: () => void }) {
             .finally(() => setBusy(false))
         }}
       >
-        <Download aria-hidden size={13} strokeWidth={1.75} />
+        <Download aria-hidden size={16} />
         {busy ? 'Installing…' : 'Install VPN'}
       </Button>
     </section>

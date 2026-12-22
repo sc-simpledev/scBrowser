@@ -41,7 +41,7 @@ export function ExtensionPanel() {
 
   if (!panel) return null
   return (
-    <aside aria-label={`${panel.name} side panel`} className="relative flex shrink-0 flex-col overflow-clip mr-(--sc-page-inset) mb-(--sc-page-inset) rounded-(--sc-page-radius) border border-border bg-surface" style={{ width }}>
+    <aside aria-label={`${panel.name} side panel`} className="relative ml-(--sc-panel-gap) flex shrink-0 flex-col bg-page" style={{ width }}>
       <ResizeHandle
         label="Side panel width"
         edge="left"
@@ -52,10 +52,10 @@ export function ExtensionPanel() {
         onCommit={(extensionPanelWidth) => void window.scb.invoke('settings:set', { extensionPanelWidth })}
         onDragging={(dragging) => void window.scb.invoke('layout:resizing', dragging)}
       />
-      <header className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
-        <span className="min-w-0 flex-1 truncate font-medium">{panel.name}</span>
+      <header className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-3.5">
+        <span className="min-w-0 flex-1 truncate font-semibold">{panel.name}</span>
         <IconButton size="sm" label="Close side panel" onClick={() => void window.scb.invoke('extensions:panel-close')}>
-          <X size={14} strokeWidth={1.75} />
+          <X size={16} />
         </IconButton>
       </header>
       <div ref={slot} className="min-h-0 flex-1" />

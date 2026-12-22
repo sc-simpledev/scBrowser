@@ -15,8 +15,8 @@ export function ReasoningBlock({ text, live = false }: { text: string; live?: bo
   return (
     <section aria-label={live ? 'Thinking' : 'Reasoning'} className="flex flex-col">
       <button type="button" aria-expanded={open} onClick={() => setChosen(!open)} className="group flex h-7 max-w-full min-w-0 items-center gap-2 self-start rounded-md px-1.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-hover">
-        <ChevronRight aria-hidden size={12} strokeWidth={1.75} className={cx('shrink-0 text-text-faint transition-transform', open && 'rotate-90')} />
-        <Brain aria-hidden size={13} strokeWidth={1.75} className={cx('shrink-0', live ? 'text-accent' : 'text-text-faint')} />
+        <ChevronRight aria-hidden size={14} className={cx('shrink-0 text-text-faint transition-transform', open && 'rotate-90')} />
+        <Brain aria-hidden size={16} className={cx('shrink-0', live ? 'text-accent' : 'text-text-faint')} />
         <span className={cx('shrink-0', live ? 'sc-shimmer text-text' : 'text-text')}>{live ? 'Thinking' : 'Thought'}</span>
         {!open && <span className="min-w-0 truncate text-text-faint">{gist}</span>}
       </button>

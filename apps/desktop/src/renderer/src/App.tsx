@@ -15,6 +15,7 @@ import { BookmarksSidebar, useVerticalBookmarks } from './components/VerticalBoo
 import { VerticalTabs } from './components/VerticalTabs'
 import { connectApp, useApp } from './state/app'
 import { connectAssistant } from './state/assistant'
+import { connectFrame } from './state/frame'
 import { connectOverlay, overlayTooltipHost } from './state/overlay'
 import { connectTabs } from './state/tabs'
 import { playChime } from './shared/chime'
@@ -26,6 +27,7 @@ export function App() {
   useEffect(connectTabs, [])
   useEffect(connectApp, [])
   useEffect(connectOverlay, [])
+  useEffect(connectFrame, [])
   useEffect(connectAssistant, [])
   useEffect(() => window.scb.on('study:sound', ({ sound, volume }) => playChime(sound, volume)), [])
   const vertical = useApp((s) => s.settings.tabLayout === 'vertical')
@@ -136,7 +138,7 @@ function HidingToolbar({ bookmarks }: { bookmarks: boolean }) {
   // Kept in place while away, folded to nothing, so Ctrl L can still reach the address bar.
   return (
     <>
-      {!shown && <div aria-hidden data-testid="toolbar-edge" onMouseEnter={show} className="h-1.5 shrink-0 border-b border-border bg-bg" />}
+      {!shown && <div aria-hidden data-testid="toolbar-edge" onMouseEnter={show} className="h-1.5 shrink-0" />}
       <div
         ref={box}
         data-testid="hiding-toolbar"

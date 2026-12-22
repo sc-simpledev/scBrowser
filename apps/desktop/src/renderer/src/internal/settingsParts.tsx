@@ -133,7 +133,7 @@ export function Row({ label, hint, keywords = '', tone, setting, children }: { l
       {changed ? (
         <div className="flex items-center gap-1">
           <IconButton size="sm" label={`Reset ${label} to default`} className="text-text-faint" onClick={() => reset(setting!)}>
-            <RotateCcw aria-hidden size={12} strokeWidth={2} />
+            <RotateCcw aria-hidden size={14} />
           </IconButton>
           {children}
         </div>
@@ -229,7 +229,7 @@ export function ChangedLately({ values, reset }: { values: Settings; reset: (key
               </button>
               <span className="shrink-0 text-xs text-text-faint tabular-nums">{ago(at)}</span>
               <IconButton size="sm" label={`Reset ${label} to default`} className="text-text-faint" onClick={() => reset(key as keyof Settings)}>
-                <RotateCcw aria-hidden size={12} strokeWidth={2} />
+                <RotateCcw aria-hidden size={14} />
               </IconButton>
             </li>
           )

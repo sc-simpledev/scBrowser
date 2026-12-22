@@ -295,7 +295,7 @@ export function PdfPage() {
     return (
       <main className="grid h-full place-items-center p-8">
         <div className="flex max-w-100 flex-col items-center gap-3 text-center">
-          <FileText aria-hidden size={24} strokeWidth={1.5} className="text-text-faint" />
+          <FileText aria-hidden size={24} className="text-text-faint" />
           <h1 className="text-lg font-semibold">{failed === 'locked' ? 'This PDF is password protected' : "This PDF couldn't be opened"}</h1>
           <p className="text-text-muted">The basic viewer may still be able to show it.</p>
           <Button onClick={() => void api().invoke('pdf:basic')}>Open in basic viewer</Button>
@@ -309,11 +309,11 @@ export function PdfPage() {
       <div className="flex h-full flex-col">
         <header role="toolbar" aria-label="PDF" className="sc-pdf-chrome flex h-11 shrink-0 items-center gap-1 border-b border-border bg-surface px-2">
           <IconButton label="Pages" aria-pressed={thumbnails} onClick={() => setThumbnails(!thumbnails)}>
-            <PanelLeft size={15} strokeWidth={1.75} />
+            <PanelLeft size={18} />
           </IconButton>
           <span className="min-w-0 flex-1 truncate px-2 font-medium">{document.title}</span>
           <IconButton label="Previous page" disabled={page <= 1} onClick={() => goTo(page - 1)}>
-            <ChevronLeft size={16} strokeWidth={1.75} />
+            <ChevronLeft size={18} />
           </IconButton>
           <form
             className="flex items-center gap-1.5 text-text-muted tabular-nums"
@@ -327,35 +327,35 @@ export function PdfPage() {
             of {doc?.numPages ?? '…'}
           </form>
           <IconButton label="Next page" disabled={!doc || page >= doc.numPages} onClick={() => goTo(page + 1)}>
-            <ChevronRight size={16} strokeWidth={1.75} />
+            <ChevronRight size={18} />
           </IconButton>
           <span aria-hidden className="mx-1 h-4 border-l border-border" />
           <IconButton label="Zoom out" onClick={() => zoom(1 / ZOOM_STEP)}>
-            <Minus size={15} strokeWidth={1.75} />
+            <Minus size={18} />
           </IconButton>
           <span aria-label="Zoom" className="w-11 text-center text-xs text-text-muted tabular-nums">
             {Math.round(scale * 100)}%
           </span>
           <IconButton label="Zoom in" onClick={() => zoom(ZOOM_STEP)}>
-            <Plus size={15} strokeWidth={1.75} />
+            <Plus size={18} />
           </IconButton>
           <IconButton label="Fit to width" aria-pressed={fit} onClick={() => setFit(true)}>
-            <Maximize2 size={14} strokeWidth={1.75} />
+            <Maximize2 size={16} />
           </IconButton>
           <IconButton label="Rotate" onClick={() => setRotation((rotation + 90) % 360)}>
-            <RotateCw size={14} strokeWidth={1.75} />
+            <RotateCw size={16} />
           </IconButton>
           <span aria-hidden className="mx-1 h-4 border-l border-border" />
           <IconButton label="Download" onClick={() => void api().invoke('pdf:save')}>
-            <Download size={15} strokeWidth={1.75} />
+            <Download size={18} />
           </IconButton>
           <IconButton label="Print" disabled={!doc} onClick={() => setPrintBox(true)}>
-            <Printer size={15} strokeWidth={1.75} />
+            <Printer size={18} />
           </IconButton>
         </header>
         {isScan && !scanWords && (
           <div role="status" className="sc-pdf-chrome flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
-            <ScanText aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+            <ScanText aria-hidden size={18} className="shrink-0 text-text-faint" />
             <span className="min-w-0 flex-1 truncate text-text-muted">{scanProgress ?? 'This is a scan. Read its text to search and select it. It stays on this computer.'}</span>
             {!scanProgress && <Button onClick={() => void startScan()}>Read text</Button>}
           </div>

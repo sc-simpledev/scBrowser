@@ -51,45 +51,45 @@ export function NowPlaying({ variant }: { variant: 'sidebar' | 'rail' | 'toolbar
     return (
       <IconButton label={toggleLabel} className="relative size-9 self-center" onClick={() => act(tab, 'toggle')} onContextMenu={(e) => menuAt(tab, e)}>
         <Favicon url={tab.faviconUrl} pageUrl={tab.url} isLoading={false} />
-        <span aria-hidden className="absolute right-1 bottom-1 grid size-3.5 place-items-center rounded-full bg-surface text-text shadow-1">
-          <PlayPause size={8} strokeWidth={3} className={cx(!playing && 'translate-x-px')} />
+        <span aria-hidden className="absolute right-0.5 bottom-0.5 grid size-4.5 place-items-center rounded-xs bg-page text-ink">
+          <PlayPause size={10} className={cx(!playing && 'translate-x-px')} />
         </span>
       </IconButton>
     )
 
   if (variant === 'toolbar')
     return (
-      <span className="sc-no-drag flex h-7 max-w-56 shrink-0 items-center rounded-md border border-border bg-surface text-xs" onContextMenu={(e) => menuAt(tab, e)}>
-        <button type="button" aria-label={`Go to ${title}`} title={`Go to ${title}`} onClick={() => act(tab, 'focus')} className="flex h-full min-w-0 items-center gap-1.5 rounded-l-md pr-1 pl-1.5 transition-colors hover:bg-surface-hover">
+      <span className="sc-no-drag flex h-8 max-w-60 shrink-0 items-center rounded-md bg-tile text-sm" onContextMenu={(e) => menuAt(tab, e)}>
+        <button type="button" aria-label={`Go to ${title}`} title={`Go to ${title}`} onClick={() => act(tab, 'focus')} className="flex h-full min-w-0 items-center gap-2 pr-1 pl-2.5">
           <Favicon url={tab.faviconUrl} pageUrl={tab.url} isLoading={false} />
           {!compact && <span className="min-w-0 truncate">{title}</span>}
         </button>
-        <button type="button" aria-label={toggleLabel} title={playing ? 'Pause' : 'Play'} onClick={() => act(tab, 'toggle')} className="grid h-full w-7 shrink-0 place-items-center rounded-r-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-          <PlayPause aria-hidden size={12} strokeWidth={2.25} className={cx(!playing && 'translate-x-px')} />
+        <button type="button" aria-label={toggleLabel} title={playing ? 'Pause' : 'Play'} onClick={() => act(tab, 'toggle')} className="mr-1 grid size-6 shrink-0 place-items-center rounded-sm transition-colors hover:bg-hover">
+          <PlayPause aria-hidden size={14} className={cx(!playing && 'translate-x-px')} />
         </button>
       </span>
     )
 
   return (
-    <section aria-label="Now playing" className="group/media flex shrink-0 items-center gap-1 rounded-lg border border-border bg-surface py-1 pr-1 pl-2" onContextMenu={(e) => menuAt(tab, e)}>
-      <button type="button" aria-label={`Go to ${title}`} title={`Go to ${title}`} onClick={() => act(tab, 'focus')} className="flex min-w-0 flex-1 items-center gap-2 rounded-sm py-0.5 text-left">
+    <section aria-label="Now playing" className="group/media flex shrink-0 items-center gap-0.5 rounded-md bg-tile py-1.5 pr-1.5 pl-2.5" onContextMenu={(e) => menuAt(tab, e)}>
+      <button type="button" aria-label={`Go to ${title}`} title={`Go to ${title}`} onClick={() => act(tab, 'focus')} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left">
         <Favicon url={tab.faviconUrl} pageUrl={tab.url} isLoading={false} />
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-xs font-medium">{title}</span>
-          <span className="truncate text-2xs text-text-faint">
+          <span className="truncate text-sm font-medium">{title}</span>
+          <span className="truncate text-xs text-ink-2">
             {playing ? 'Playing' : 'Paused'} · {siteLabel(tab.url)}
             {tab.mediaSpeed ? ` · ${tab.mediaSpeed}×` : ''}
           </span>
         </span>
       </button>
       <IconButton size="sm" label={toggleLabel} onClick={() => act(tab, 'toggle')}>
-        <PlayPause size={13} strokeWidth={2} className={cx(!playing && 'translate-x-px')} />
+        <PlayPause size={16} className={cx(!playing && 'translate-x-px')} />
       </IconButton>
       <IconButton size="sm" label="Picture in picture" onClick={() => act(tab, 'pip')}>
-        <PictureInPicture2 size={14} strokeWidth={1.75} />
+        <PictureInPicture2 size={16} />
       </IconButton>
       <IconButton size="sm" label="More: speed, mute" onClick={(e) => menuAt(tab, e)}>
-        <EllipsisVertical size={14} strokeWidth={1.75} />
+        <EllipsisVertical size={16} />
       </IconButton>
     </section>
   )

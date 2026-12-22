@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { Spinner } from '@scbrowser/ui'
-import { Columns2, ExternalLink, Loader2, PanelTopOpen, Sparkles, X } from 'lucide-react'
+import { Button, Spinner } from '@scbrowser/ui'
+import { Columns2, ExternalLink, PanelTopOpen, X } from 'lucide-react'
 import { LINK_PREVIEW, type LinkPreviewState } from '@scbrowser/shared'
 import { siteLabel } from '../shared/urls'
 
@@ -13,7 +13,7 @@ function HeaderButton({ label, onClick, children }: { label: string; onClick: ()
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="grid size-7 shrink-0 place-items-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-focus-ring"
+      className="grid size-9 shrink-0 place-items-center rounded-md text-ink-nav transition-colors hover:bg-hover"
     >
       {children}
     </button>
@@ -39,45 +39,40 @@ export function LinkPreviewCard({ preview, origin }: { preview: LinkPreviewState
       <div
         role="dialog"
         aria-label={`Preview of ${siteLabel(preview.url)}`}
-        className="absolute flex flex-col overflow-hidden rounded-lg border border-border shadow-3"
-        style={{ left: card.x - origin.x - 1, top: card.y - origin.y - 1, width: card.width + 2, height: card.height + 2 }}
+        className="absolute flex flex-col rounded-bar shadow-3"
+        style={{ left: card.x - origin.x, top: card.y - origin.y, width: card.width, height: card.height }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') act('close')
         }}
       >
-        <header className="flex shrink-0 items-center gap-2 border-b border-border bg-surface pr-1.5 pl-3" style={{ height: LINK_PREVIEW.header }}>
+        <header className="flex shrink-0 items-center gap-1.5 rounded-[inherit] bg-page pr-2 pl-4" style={{ height: LINK_PREVIEW.header }}>
           {preview.loading ? (
             <Spinner label="Loading" className="size-3.5" />
           ) : (
-            <PanelTopOpen aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+            <PanelTopOpen aria-hidden size={16} className="shrink-0 text-ink-2" />
           )}
-          <div className="min-w-0 flex-1 leading-tight">
-            <div className="truncate text-sm font-medium">{preview.title || siteLabel(preview.url)}</div>
-            <div className="truncate text-2xs text-text-faint">{siteLabel(preview.url)}</div>
+          <div className="min-w-0 flex-1 pl-1 leading-tight">
+            <div className="truncate text-sm font-semibold">{preview.title || siteLabel(preview.url)}</div>
+            <div className="truncate text-xs text-ink-2">{siteLabel(preview.url)}</div>
           </div>
-          <button
-            type="button"
-            onClick={() => act('open')}
-            className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-accent px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-focus-ring"
-          >
-            <ExternalLink aria-hidden size={12} strokeWidth={2} />
+          <Button size="sm" variant="primary" onClick={() => act('open')}>
+            <ExternalLink aria-hidden size={16} />
             Open as tab
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
             disabled={preview.loading}
             title="A short summary in the assistant, without opening it"
             onClick={() => act('summarise')}
-            className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-text-muted transition-colors enabled:hover:bg-surface-hover enabled:hover:text-text disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-focus-ring"
           >
-            <Sparkles aria-hidden size={12} strokeWidth={1.75} />
             Summarise
-          </button>
+          </Button>
           <HeaderButton label="Open in split view" onClick={() => act('split')}>
-            <Columns2 size={14} strokeWidth={1.75} />
+            <Columns2 size={16} />
           </HeaderButton>
           <HeaderButton label="Close preview (Esc)" onClick={() => act('close')}>
-            <X size={14} strokeWidth={1.75} />
+            <X size={16} />
           </HeaderButton>
         </header>
       </div>

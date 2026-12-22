@@ -18,9 +18,9 @@ export function ScrollToEnd({ log, watch }: { log: RefObject<HTMLElement | null>
       type="button"
       aria-label="Go to the newest message"
       onClick={() => log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' })}
-      className="sc-glass absolute bottom-3 left-1/2 z-10 grid size-8 -translate-x-1/2 place-items-center rounded-full border border-border text-text-muted shadow-2 transition-colors hover:text-text"
+      className="bg-panel absolute bottom-3 left-1/2 z-10 grid size-8 -translate-x-1/2 place-items-center rounded-full border border-border text-text-muted shadow-2 transition-colors hover:text-text"
     >
-      <ArrowDown size={15} strokeWidth={1.75} />
+      <ArrowDown size={18} />
     </button>
   )
 }

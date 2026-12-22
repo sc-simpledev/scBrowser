@@ -136,20 +136,20 @@ export function PresentMode({ report, loadNotes, onClose }: { report: Report; lo
         </span>
         {loadNotes && (
           <Button className="shrink-0 px-2.5 text-xs" aria-pressed={showNotes} title="What to say for each slide, written by your AI" onClick={toggleNotes}>
-            <NotebookPen aria-hidden size={14} strokeWidth={1.75} />
+            <NotebookPen aria-hidden size={16} />
             Speaker notes
           </Button>
         )}
         <IconButton label="Full screen" shortcut="F" onClick={fill}>
-          <Maximize2 size={15} strokeWidth={1.75} />
+          <Maximize2 size={18} />
         </IconButton>
         <IconButton label="Close slides" shortcut="Esc" onClick={onClose}>
-          <X size={15} strokeWidth={1.75} />
+          <X size={18} />
         </IconButton>
       </header>
       <div className="flex min-h-0 flex-1 items-center justify-center gap-3 p-4">
         <IconButton label="Previous slide" disabled={index === 0} onClick={() => setIndex(index - 1)}>
-          <ChevronLeft size={18} strokeWidth={1.75} />
+          <ChevronLeft size={20} />
         </IconButton>
         {/* As big as fits at 16:9, with the type scaled to it. */}
         <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center self-stretch [container-type:size]">
@@ -158,7 +158,7 @@ export function PresentMode({ report, loadNotes, onClose }: { report: Report; lo
           </div>
         </div>
         <IconButton label="Next slide" disabled={index === last} onClick={() => setIndex(index + 1)}>
-          <ChevronRight size={18} strokeWidth={1.75} />
+          <ChevronRight size={20} />
         </IconButton>
       </div>
       {showNotes && (

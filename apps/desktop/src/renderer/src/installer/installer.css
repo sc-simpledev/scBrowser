@@ -11,11 +11,11 @@
     height: 100%;
     margin: 0;
     overflow: hidden;
-    background: var(--sc-surface);
+    background: var(--sc-page);
   }
 
   body {
-    color: var(--sc-text);
+    color: var(--sc-ink);
     font-family: var(--sc-font-sans);
     font-size: var(--sc-text-sm);
     -webkit-font-smoothing: antialiased;

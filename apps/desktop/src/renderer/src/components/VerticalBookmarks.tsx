@@ -15,9 +15,9 @@ function open(url: string, tabId: number | undefined) {
 
 function Icon({ bookmark, size }: { bookmark: Bookmark; size: number }) {
   return bookmark.icon ? (
-    <img src={bookmark.icon} alt="" draggable={false} className="shrink-0 rounded-sm object-contain" style={{ width: size, height: size }} />
+    <img src={bookmark.icon} alt="" draggable={false} className="shrink-0 object-contain" style={{ width: size, height: size }} />
   ) : (
-    <Globe aria-hidden size={size - 2} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+    <Globe aria-hidden size={size} className="shrink-0 text-ink-2" />
   )
 }
 
@@ -32,8 +32,8 @@ function Tile({ bookmark, tabId, active }: { bookmark: Bookmark; tabId: number |
       onAuxClick={(e) => e.button === 1 && void window.scb.invoke('tabs:open-in-background', bookmark.url)}
       onContextMenu={() => void window.scb.invoke('bookmarks:context-menu', bookmark.id)}
       className={cx(
-        'grid h-10 min-w-0 place-items-center rounded-lg transition-[background-color,box-shadow]',
-        active ? 'sc-frost' : 'bg-[var(--sc-frost-soft)] shadow-[0_0_0_1px_var(--sc-frost-edge)] hover:bg-[var(--sc-frost)]'
+        'grid h-10 min-w-0 place-items-center rounded-md transition-colors',
+        active ? 'sc-open' : 'bg-tile hover:bg-soft-hover'
       )}
     >
       <Icon bookmark={bookmark} size={16} />
@@ -49,8 +49,8 @@ function Row({ bookmark, depth, tabId }: { bookmark: Bookmark; depth: number; ta
       onClick={() => open(bookmark.url, tabId)}
       onAuxClick={(e) => e.button === 1 && void window.scb.invoke('tabs:open-in-background', bookmark.url)}
       onContextMenu={() => void window.scb.invoke('bookmarks:context-menu', bookmark.id)}
-      className="flex h-8 w-full min-w-0 shrink-0 items-center gap-2 rounded-md pr-2 text-left text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-      style={{ paddingLeft: 8 + depth * 14 }}
+      className="flex h-9 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-md pr-2 text-left text-ink-nav transition-colors hover:bg-hover"
+      style={{ paddingLeft: 10 + depth * 16 }}
     >
       <span className="grid size-5 shrink-0 place-items-center">
         <Icon bookmark={bookmark} size={14} />
@@ -70,14 +70,14 @@ function FolderRow({ group, depth, groups, bookmarks, tabId }: { group: Bookmark
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="group flex h-8 w-full min-w-0 shrink-0 items-center gap-2 rounded-md pr-2 text-left text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-        style={{ paddingLeft: 8 + depth * 14 }}
+        className="group flex h-9 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-md pr-2 text-left text-ink-nav transition-colors hover:bg-hover"
+        style={{ paddingLeft: 10 + depth * 16 }}
       >
         <span className="grid size-5 shrink-0 place-items-center">
-          {open ? <FolderOpen aria-hidden size={15} strokeWidth={1.75} /> : <Folder aria-hidden size={15} strokeWidth={1.75} />}
+          {open ? <FolderOpen aria-hidden size={18} /> : <Folder aria-hidden size={18} />}
         </span>
         <span className="min-w-0 truncate">{group.name}</span>
-        <ChevronRight aria-hidden size={12} strokeWidth={1.75} className={cx('shrink-0 text-text-faint transition-transform duration-(--sc-duration-fast)', open && 'rotate-90')} />
+        <ChevronRight aria-hidden size={14} className={cx('shrink-0 text-ink-2 transition-transform duration-(--sc-duration-fast)', open && 'rotate-90')} />
       </button>
       {open && (
         <div role="group" aria-label={group.name} className="flex flex-col">
@@ -88,7 +88,7 @@ function FolderRow({ group, depth, groups, bookmarks, tabId }: { group: Bookmark
             <Row key={bookmark.id} bookmark={bookmark} depth={depth + 1} tabId={tabId} />
           ))}
           {children.length + inside.length === 0 && (
-            <span className="h-7 truncate text-xs leading-7 text-text-faint" style={{ paddingLeft: 36 + depth * 14 }}>
+            <span className="h-8 truncate text-xs leading-8 text-ink-2" style={{ paddingLeft: 40 + depth * 16 }}>
               Empty
             </span>
           )}
@@ -134,7 +134,7 @@ export function VerticalBookmarks({ rail = false, alone = false }: { rail?: bool
   if (rail) {
     if (loose.length === 0) return null
     return (
-      <nav aria-label="Bookmarks" className="flex shrink-0 flex-col items-center gap-1 border-b border-border pb-1">
+      <nav aria-label="Bookmarks" className="flex shrink-0 flex-col items-center gap-1 pb-1">
         {loose.slice(0, 8).map((bookmark) => (
           <button
             key={bookmark.id}
@@ -142,7 +142,7 @@ export function VerticalBookmarks({ rail = false, alone = false }: { rail?: bool
             title={bookmark.title || bookmark.url}
             aria-label={bookmark.title || bookmark.url}
             onClick={() => open(bookmark.url, tab?.id)}
-            className="grid size-9 place-items-center rounded-md text-text-muted hover:bg-surface-hover"
+            className="grid size-9 place-items-center rounded-md hover:bg-hover"
           >
             <Icon bookmark={bookmark} size={16} />
           </button>
@@ -152,17 +152,17 @@ export function VerticalBookmarks({ rail = false, alone = false }: { rail?: bool
   }
 
   return (
-    <nav aria-label="Bookmarks" className={cx('sc-scroll-quiet flex flex-col gap-1 overflow-y-auto', alone ? 'min-h-0 flex-1' : 'max-h-[45%] shrink-0 border-b border-border pb-2')}>
+    <nav aria-label="Bookmarks" className={cx('sc-scroll-quiet flex flex-col gap-1 overflow-y-auto', alone ? 'min-h-0 flex-1' : 'max-h-[45%] shrink-0 pb-1')}>
       {/* A heading that folds the section away, so bookmarks don't push the tabs down when they aren't wanted. */}
       {!alone && (
-        <button type="button" aria-expanded={!folded} onClick={() => setFolded(!folded)} className="group flex h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-left text-xs font-medium text-text-faint transition-colors hover:text-text-muted">
+        <button type="button" aria-expanded={!folded} onClick={() => setFolded(!folded)} className="group flex h-7.5 shrink-0 items-center gap-1 rounded-sm px-2.5 text-left text-xs text-ink-2 transition-colors hover:bg-hover">
           <span className="min-w-0 flex-1 truncate">Bookmarks</span>
-          <ChevronRight aria-hidden size={12} strokeWidth={1.75} className={cx('shrink-0 opacity-0 transition-[transform,opacity] duration-(--sc-duration-fast) group-hover:opacity-100 group-focus-visible:opacity-100', !folded && 'rotate-90')} />
+          <ChevronRight aria-hidden size={14} className={cx('shrink-0 opacity-0 transition-[transform,opacity] duration-(--sc-duration-fast) group-hover:opacity-100 group-focus-visible:opacity-100', !folded && 'rotate-90')} />
         </button>
       )}
-      {!folded && bookmarks.length === 0 && groups.length === 0 && <p className="px-2 py-1 text-xs text-text-faint">Press Ctrl D to bookmark a page</p>}
+      {!folded && bookmarks.length === 0 && groups.length === 0 && <p className="px-2.5 py-1 text-xs text-ink-2">Press Ctrl D to bookmark a page</p>}
       {!folded && loose.length > 0 && (
-        <div className="grid shrink-0 grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5 p-0.5">
+        <div className="grid shrink-0 grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5 pb-1">
           {loose.map((bookmark) => (
             <Tile key={bookmark.id} bookmark={bookmark} tabId={tab?.id} active={host(bookmark.url) === activeHost} />
           ))}
@@ -179,7 +179,7 @@ export function VerticalBookmarks({ rail = false, alone = false }: { rail?: bool
 /** With tabs along the top, bookmarks down the side get a column of their own. */
 export function BookmarksSidebar() {
   return (
-    <aside data-chrome-left aria-label="Bookmarks sidebar" className="flex w-60 shrink-0 flex-col gap-1 px-1.5 pt-0.5 pb-1.5">
+    <aside data-chrome-left aria-label="Bookmarks sidebar" className="flex w-60 shrink-0 flex-col gap-1 px-2 pt-0.5 pb-2">
       <VerticalBookmarks alone />
     </aside>
   )

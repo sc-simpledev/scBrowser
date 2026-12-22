@@ -9,7 +9,7 @@ const close = () => void window.scbOverlay.invoke('overlay:downloads-close')
 /** The panel opens by itself when a page starts a download, over that page: a click it lured there mustn't open the file. */
 const ARM_DELAY_MS = 500
 
-const SMALL = 'grid size-7 shrink-0 place-items-center rounded-md text-text-muted transition-colors hover:bg-surface-active hover:text-text'
+const SMALL = 'grid size-7 shrink-0 place-items-center rounded-sm text-ink-nav transition-colors hover:bg-hover'
 
 function Row({ download, preview, armed }: { download: DownloadInfo; preview?: string; armed: boolean }) {
   const running = download.state === 'progressing' || download.state === 'paused'
@@ -17,7 +17,7 @@ function Row({ download, preview, armed }: { download: DownloadInfo; preview?: s
   const fraction = download.totalBytes > 0 ? Math.min(1, download.receivedBytes / download.totalBytes) : null
   return (
     <li
-      className="group flex items-center gap-3 rounded-md px-2.5 hover:bg-surface-hover"
+      className="group flex items-center gap-3 rounded-md px-2.5 hover:bg-soft"
       style={{ height: DOWNLOADS_POPUP.row }}
       // A finished file can be dragged out, into a folder, an email or a chat.
       draggable={done}
@@ -33,23 +33,23 @@ function Row({ download, preview, armed }: { download: DownloadInfo; preview?: s
         title={done ? `Open ${download.filename}` : undefined}
         className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
       >
-        <span aria-hidden className={cx('grid size-8 shrink-0 place-items-center overflow-hidden rounded-md border border-border', running ? 'bg-surface text-accent' : 'bg-bg text-text-muted')}>
+        <span aria-hidden className={cx('grid size-9 shrink-0 place-items-center overflow-hidden rounded-sm', running ? 'bg-accent-soft text-on-accent-soft' : 'bg-soft text-on-accent-soft group-hover:bg-soft-hover')}>
           {running ? (
-            <ArrowDownToLine size={15} strokeWidth={1.75} />
+            <ArrowDownToLine size={18} />
           ) : preview ? (
             <img src={preview} alt="" draggable={false} data-testid="download-preview" className={isPictureFile(download.filename) ? 'size-full object-cover' : 'size-5 object-contain'} />
           ) : (
-            <File size={15} strokeWidth={1.75} />
+            <File size={18} />
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className={cx('truncate text-sm', download.state === 'cancelled' || download.state === 'interrupted' ? 'text-text-muted line-through decoration-text-faint' : 'text-text')}>{download.filename}</span>
+          <span className={cx('truncate text-sm', download.state === 'cancelled' || download.state === 'interrupted' ? 'text-ink-2 line-through' : 'text-ink')}>{download.filename}</span>
           {running && (
-            <span role="progressbar" aria-label={`${download.filename} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={fraction === null ? undefined : Math.round(fraction * 100)} className="block h-1 overflow-hidden rounded-full bg-surface-active">
-              <span className={cx('block h-full rounded-full', download.state === 'paused' ? 'bg-text-faint' : 'bg-accent', fraction === null && 'sc-indeterminate w-1/3')} style={fraction === null ? undefined : { width: `${Math.max(2, fraction * 100)}%` }} />
+            <span role="progressbar" aria-label={`${download.filename} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={fraction === null ? undefined : Math.round(fraction * 100)} className="block h-1 overflow-hidden rounded-full bg-track">
+              <span className={cx('block h-full rounded-full', download.state === 'paused' ? 'bg-outline' : 'bg-accent', fraction === null && 'sc-indeterminate w-1/3')} style={fraction === null ? undefined : { width: `${Math.max(2, fraction * 100)}%` }} />
             </span>
           )}
-          <span className="truncate text-2xs text-text-faint tabular-nums">{downloadLine(download)}</span>
+          <span className="truncate text-xs text-ink-2 tabular-nums">{downloadLine(download)}</span>
         </span>
       </button>
       <span className="flex shrink-0 items-center">
@@ -61,44 +61,44 @@ function Row({ download, preview, armed }: { download: DownloadInfo; preview?: s
             title={download.openWhenDone ? 'Opens when it’s done' : 'Open when it’s done'}
             disabled={!armed}
             onClick={() => act(download.id, 'open-when-done')}
-            className={cx(SMALL, download.openWhenDone ? 'bg-surface-active text-accent' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
+            className={cx(SMALL, download.openWhenDone ? 'bg-accent-soft text-on-accent-soft' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
           >
-            <SquareArrowOutUpRight size={13} strokeWidth={1.75} />
+            <SquareArrowOutUpRight size={16} />
           </button>
         )}
         {download.state === 'progressing' && (
           <button type="button" aria-label={`Pause ${download.filename}`} onClick={() => act(download.id, 'pause')} className={SMALL}>
-            <Pause size={13} strokeWidth={2} />
+            <Pause size={16} />
           </button>
         )}
         {download.state === 'paused' && (
           <button type="button" aria-label={`Resume ${download.filename}`} onClick={() => act(download.id, 'resume')} className={SMALL}>
-            <Play size={13} strokeWidth={2} />
+            <Play size={16} />
           </button>
         )}
         {running && (
           <button type="button" aria-label={`Cancel ${download.filename}`} onClick={() => act(download.id, 'cancel')} className={SMALL}>
-            <X size={14} strokeWidth={2} />
+            <X size={16} />
           </button>
         )}
         {done && isPictureFile(download.filename) && (
           <button type="button" aria-label={`Copy ${download.filename}`} title="Copy picture" onClick={() => act(download.id, 'copy-image')} className={cx(SMALL, 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}>
-            <Copy size={14} strokeWidth={1.75} />
+            <Copy size={16} />
           </button>
         )}
         {done && (
           <button type="button" aria-label={`Show ${download.filename} in its folder`} title="Show in folder" onClick={() => act(download.id, 'show')} className={cx(SMALL, 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}>
-            <FolderOpen size={14} strokeWidth={1.75} />
+            <FolderOpen size={16} />
           </button>
         )}
         {canRetryDownload(download) && (
           <button type="button" aria-label={`Try ${download.filename} again`} title="Try again" onClick={() => act(download.id, 'retry')} className={SMALL}>
-            <RotateCw size={14} strokeWidth={1.75} />
+            <RotateCw size={16} />
           </button>
         )}
         {download.state === 'interrupted' && (
           <button type="button" aria-label={`Remove ${download.filename} from the list`} onClick={() => act(download.id, 'remove')} className={SMALL}>
-            <X size={14} strokeWidth={2} />
+            <X size={16} />
           </button>
         )}
       </span>
@@ -129,31 +129,31 @@ export function DownloadsPanel({ popup, x, y }: { popup: DownloadsPopupState; x:
   }, [])
   const running = popup.items.filter((item) => item.state === 'progressing' || item.state === 'paused').length
   return (
-    <div role="dialog" aria-label="Downloads" className="sc-glass-strong sc-tooltip absolute flex flex-col overflow-hidden rounded-lg shadow-3" style={{ left: x, top: y, width: DOWNLOADS_POPUP.width, height: downloadsPopupHeight(popup) }}>
-      <header className="flex shrink-0 items-center gap-2 border-b border-border px-3.5" style={{ height: DOWNLOADS_POPUP.header }}>
-        <span className="font-medium">Downloads</span>
-        {running > 0 && <span className="text-xs text-text-faint">{running} in progress</span>}
+    <div role="dialog" aria-label="Downloads" className="sc-popup sc-tooltip absolute flex flex-col overflow-hidden" style={{ left: x, top: y, width: DOWNLOADS_POPUP.width, height: downloadsPopupHeight(popup) }}>
+      <header className="flex shrink-0 items-center gap-2.5 px-4" style={{ height: DOWNLOADS_POPUP.header }}>
+        <span className="text-md font-semibold">Downloads</span>
+        {running > 0 && <span className="text-xs text-ink-2">{running} in progress</span>}
         {/* With two or more going, all of them pause or resume at once, older ones out of sight too (1.1.7). */}
         {(() => {
           const [label, action] = downloadsForAll(popup.items, 'pause').length >= 2 ? ['Pause all', 'pause' as const] : downloadsForAll(popup.items, 'resume').length >= 2 ? ['Resume all', 'resume' as const] : [null, null]
           if (!label || !action) return null
           return (
-            <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-every', action)} className="h-7 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-active hover:text-text">
+            <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-every', action)} className="h-8 rounded-sm px-2.5 text-sm font-semibold text-accent-ink transition-colors hover:bg-hover">
               {label}
             </button>
           )
         })()}
         {popup.items.some((item) => item.state !== 'progressing' && item.state !== 'paused') && (
-          <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-clear')} className="ml-auto h-7 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-active hover:text-text">
+          <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-clear')} className="ml-auto h-8 rounded-sm px-2.5 text-sm font-semibold text-accent-ink transition-colors hover:bg-hover">
             Clear finished
           </button>
         )}
         <button type="button" aria-label="Close downloads" onClick={close} className={cx(SMALL, '-mr-1.5', !popup.items.some((item) => item.state !== 'progressing' && item.state !== 'paused') && 'ml-auto')}>
-          <X size={14} strokeWidth={1.75} />
+          <X size={16} />
         </button>
       </header>
       {popup.items.length === 0 ? (
-        <p className="flex flex-1 items-center justify-center px-6 text-center text-xs text-text-muted">Files you download show here with their progress.</p>
+        <p className="flex flex-1 items-center justify-center px-6 text-center text-sm text-ink-2">Files you download show here with their progress.</p>
       ) : (
         <ul aria-label="Recent downloads" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-1">
           {popup.items.map((download) => (
@@ -161,7 +161,7 @@ export function DownloadsPanel({ popup, x, y }: { popup: DownloadsPopupState; x:
           ))}
         </ul>
       )}
-      <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-all')} className="flex shrink-0 items-center justify-center border-t border-border text-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text" style={{ height: DOWNLOADS_POPUP.footer }}>
+      <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-all')} className="flex shrink-0 items-center justify-center bg-panel text-sm font-semibold text-accent-ink transition-colors hover:bg-soft" style={{ height: DOWNLOADS_POPUP.footer }}>
         Show all downloads
       </button>
     </div>

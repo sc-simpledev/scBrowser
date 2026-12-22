@@ -1,4 +1,4 @@
-import { CODER_MAX_STEPS, type CoderContextBreakdown, type CoderDoctorItem, type CoderAgentRun, type CoderAnswer, type CoderCloudRun, type CoderQuestion, type CoderQuestionAnswer, type CoderApprovalKind, type CoderChange, type CoderEvent, type CoderJob, type CoderTodo, type CoderToolName, type CoderRunMode } from '@scbrowser/shared'
+import { CODER_MAX_STEPS, type CoderContextBreakdown, type CoderDoctorItem, type CoderAgentRun, type CoderAnswer, type CoderCloudRun, type CoderQuestion, type CoderQuestionAnswer, type CoderApprovalKind, type CoderChange, type CoderEvent, type CoderOutcomeFile, type CoderJob, type CoderTodo, type CoderToolName, type CoderRunMode } from '@scbrowser/shared'
 
 export type Item =
   /** What the person sent. `turnId` names the turn it started, for rewinding to before it. */
@@ -10,6 +10,8 @@ export type Item =
   | { kind: 'tool'; id: string; tool: CoderToolName; summary: string; ok: boolean | null; output: string; live?: string; agent?: string; undoable?: boolean; undone?: boolean }
   | { kind: 'approval'; id: string; type: CoderApprovalKind; summary: string; detail: string; answer: CoderAnswer | null; rule?: string; always?: string }
   | { kind: 'note'; text: string; error: boolean; network?: boolean }
+  /** How a run ended and what it left changed. `silent` when the model's last reply said nothing. */
+  | { kind: 'outcome'; state: 'finished' | 'stopped' | 'failed'; files: CoderOutcomeFile[]; total: number; ms: number | null; silent: boolean; untracked?: boolean }
   /** Questions the model asked. `answers` is undefined while it waits, null if they were closed unanswered. */
   | { kind: 'question'; id: string; questions: CoderQuestion[]; answers?: CoderQuestionAnswer[] | null }
   /** A task sent to the cloud, and what it did once read back (not saved: it's fetched again when asked). */
@@ -49,6 +51,18 @@ export interface CodeState {
 }
 
 export const emptyState = (): CodeState => ({ items: [], todo: [], changes: [], jobs: [], agents: [], context: null, streaming: '', reasoning: '', step: null, working: false, retrySeconds: null, runStartedAt: null, lastRunMs: null })
+
+type Outcome = Extract<Item, { kind: 'outcome' }>
+
+export const OUTCOME_WORDS: Record<CoderOutcomeFile['change'], string> = { created: 'Created', changed: 'Changed', moved: 'Moved', deleted: 'Deleted' }
+
+/** The run in one line: how it ended, and how many files it left changed. */
+export function outcomeTitle({ state, total, silent, untracked }: Pick<Outcome, 'state' | 'total' | 'silent' | 'untracked'>): string {
+  const files = total === 1 ? '1 file changed' : `${total} files changed`
+  if (state !== 'finished') return `${state === 'failed' ? 'Failed' : 'Stopped'}, with ${files}`
+  const what = total > 0 ? files : untracked ? 'this folder is too big to list what the commands changed' : 'no files changed'
+  return `Finished, ${what}${silent ? '. The model ended without a message' : ''}`
+}
 
 const DONE_NOTES: Record<string, string | null> = { finished: null, stopped: 'Stopped.', 'step-limit': `Stopped after ${CODER_MAX_STEPS} steps. Send a message to carry on.` }
 
@@ -108,6 +122,13 @@ export function applyEvent(state: CodeState, event: CoderEvent): CodeState {
       return { ...next, items: [...next.items, { kind: 'note', text: event.text, error: false }] }
     case 'compacted':
       return { ...next, items: [...next.items.filter((item) => !(item.kind === 'note' && item.text.startsWith('Summarising'))), { kind: 'note', text: `Summarised the conversation so far to make room (about ${shortTokens(event.before)} down to ${shortTokens(event.after)}).`, error: false }] }
+    case 'outcome': {
+      const items = settleAsks(next.items)
+      // Nothing said since the model's last step, or at all: the line has to speak for the run.
+      const last = items.findLast((item) => item.kind !== 'note' && !(item.kind === 'tool' && item.tool === 'hook'))
+      const silent = event.state === 'finished' && last?.kind !== 'text'
+      return { ...next, items: [...items, { kind: 'outcome', state: event.state, files: event.files, total: event.total, ms: next.runStartedAt ? Date.now() - next.runStartedAt : null, silent, ...(event.untracked ? { untracked: true } : {}) }] }
+    }
     case 'done': {
       const note = DONE_NOTES[event.reason]
       const items = settleAsks(next.items)
@@ -188,6 +209,7 @@ export function sessionMarkdown(title: string, items: Item[], todo: CoderTodo[])
     else if (item.kind === 'tool') lines.push(`- ${item.ok === false ? '✗' : '✓'} ${item.summary}`)
     else if (item.kind === 'approval' && item.answer === 'deny') lines.push(`- Declined: ${item.summary}`)
     else if (item.kind === 'note') lines.push(`> ${item.text}`, '')
+    else if (item.kind === 'outcome') lines.push(`> ${outcomeTitle(item)}`, ...item.files.map((file) => `> - ${OUTCOME_WORDS[file.change]}: ${file.from ? `${file.from} → ` : ''}${file.path}`), '')
     else if (item.kind === 'doctor') lines.push('### Setup', '', ...item.items.map((one) => `- ${one.state === 'ok' ? '✓' : one.state === 'warn' ? '⚠' : '–'} **${one.label}:** ${one.detail}`), '')
     else if (item.kind === 'shell') lines.push('```console', `$ ${item.command}`, ...(item.output ? [item.output] : []), '```', '')
     else if (item.kind === 'cloud') lines.push(`> ${item.run.where === 'server' ? `Run on ${item.run.host ?? 'a server'}` : 'Cloud run'} on ${item.run.branch}: ${item.run.state}${item.run.prUrl ? ` (${item.run.prUrl})` : ''}`, '', ...(item.run.summary ? [item.run.summary, ''] : []))
@@ -216,6 +238,7 @@ export function sessionHtml(title: string, items: Item[], todo: CoderTodo[], sav
       out.push(item.output ? `<details class="step"><summary>${mark} ${escapeHtml(item.summary)}</summary><pre>${escapeHtml(item.output)}</pre></details>` : `<div class="step">${mark} ${escapeHtml(item.summary)}</div>`)
     } else if (item.kind === 'approval' && item.answer === 'deny') out.push(`<div class="step"><span class="bad">✗</span> Declined: ${escapeHtml(item.summary)}</div>`)
     else if (item.kind === 'note') out.push(`<div class="note">${escapeHtml(item.text)}</div>`)
+    else if (item.kind === 'outcome') out.push(`<div class="note">${escapeHtml([outcomeTitle(item), ...item.files.map((file) => `${OUTCOME_WORDS[file.change]}: ${file.from ? `${file.from} → ` : ''}${file.path}`)].join('\n')).replaceAll('\n', '<br>')}</div>`)
     else if (item.kind === 'shell') out.push(`<pre>$ ${escapeHtml(item.command)}${item.output ? `\n${escapeHtml(item.output)}` : ''}</pre>`)
     else if (item.kind === 'question') out.push(`<ul>${item.questions.map((question, index) => `<li><b>${escapeHtml(question.question)}</b> ${escapeHtml(item.answers ? (item.answers[index] ?? []).join(', ') || '(skipped)' : '(not answered)')}</li>`).join('')}</ul>`)
   }

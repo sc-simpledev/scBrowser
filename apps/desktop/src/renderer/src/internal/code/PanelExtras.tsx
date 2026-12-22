@@ -66,14 +66,14 @@ export function PluginsSettings({ onChanged }: { onChanged: () => void }) {
           {plugins.map((plugin) => (
             <li key={plugin.name} className="flex flex-col gap-1 rounded-md border border-border p-1.5">
               <div className="flex items-center gap-1.5">
-                <Package aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+                <Package aria-hidden size={14} className="shrink-0 text-text-faint" />
                 <span className="min-w-0 flex-1 truncate text-xs font-medium" title={plugin.source}>
                   {plugin.name}
                   {plugin.version && <span className="font-regular text-text-faint"> {plugin.version}</span>}
                 </span>
                 <Switch label={`${plugin.name} on`} checked={plugin.enabled} disabled={busy} onChange={(on) => run(api().invoke('coder:plugin-toggle', plugin.name, on), changed)} />
                 <IconButton size="sm" label={`Remove ${plugin.name}`} disabled={busy} onClick={() => run(api().invoke('coder:plugin-remove', plugin.name), changed)}>
-                  <Trash2 size={12} strokeWidth={1.75} />
+                  <Trash2 size={14} />
                 </IconButton>
               </div>
               {plugin.description && <p className="line-clamp-2 text-2xs text-text-faint">{plugin.description}</p>}
@@ -86,7 +86,7 @@ export function PluginsSettings({ onChanged }: { onChanged: () => void }) {
           <div className="flex items-center gap-1.5">
             <span className="min-w-0 flex-1 truncate text-2xs text-text-muted">In {preview.source}</span>
             <IconButton size="sm" label="Close the preview" onClick={() => setPreview(null)}>
-              <X size={12} strokeWidth={2} />
+              <X size={14} />
             </IconButton>
           </div>
           {preview.plugins.map((plugin) => (
@@ -159,7 +159,7 @@ export function DirsSettings() {
                 {dir}
               </code>
               <IconButton size="sm" label={`Stop using ${dir}`} onClick={() => void api().invoke('coder:remove-dir', dir).then(setDirs)}>
-                <X size={12} strokeWidth={2} />
+                <X size={14} />
               </IconButton>
             </li>
           ))}
@@ -167,7 +167,7 @@ export function DirsSettings() {
       )}
       <div>
         <Button onClick={add}>
-          <FolderPlus aria-hidden size={12} strokeWidth={1.75} />
+          <FolderPlus aria-hidden size={14} />
           Add a folder
         </Button>
       </div>

@@ -48,14 +48,14 @@ function PageMenu({ marks, projects, onStatus }: { marks: Highlight[]; projects:
       width="w-60"
       trigger={(props) => (
         <IconButton {...props} size="sm" label="More for this page">
-          <Ellipsis size={14} strokeWidth={1.75} />
+          <Ellipsis size={16} />
         </IconButton>
       )}
     >
       {(close) => (
         <>
           <MenuItem
-            icon={<Copy size={14} strokeWidth={1.75} />}
+            icon={<Copy size={16} />}
             label="Copy as Markdown"
             onClick={() => {
               close()
@@ -63,7 +63,7 @@ function PageMenu({ marks, projects, onStatus }: { marks: Highlight[]; projects:
             }}
           />
           <MenuItem
-            icon={<Download size={14} strokeWidth={1.75} />}
+            icon={<Download size={16} />}
             label="Save as Markdown…"
             onClick={() => {
               close()
@@ -77,7 +77,7 @@ function PageMenu({ marks, projects, onStatus }: { marks: Highlight[]; projects:
               {projects.slice(0, 8).map((project) => (
                 <MenuItem
                   key={project.id}
-                  icon={<FolderPlus size={14} strokeWidth={1.75} />}
+                  icon={<FolderPlus size={16} />}
                   label={project.name}
                   onClick={() => {
                     close()
@@ -128,7 +128,7 @@ export function HighlightsPage() {
       <div className="flex gap-2">
         <Input ref={searchBox} aria-label="Search highlights" placeholder="Search highlights and notes" className="flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
         <Button disabled={shown.length === 0} onClick={() => report(shown.map((highlight) => highlight.id))}>
-          <FileText aria-hidden size={14} strokeWidth={1.75} />
+          <FileText aria-hidden size={16} />
           Write a report from {query ? 'these' : 'all'}
         </Button>
         <Button variant="ghost" title={query ? 'Save these highlights and notes as a Markdown file' : 'Save all highlights and notes as a Markdown file'} disabled={shown.length === 0} onClick={() => void api().invoke('highlights:export', query ? shown.map((highlight) => highlight.id) : undefined)}>
@@ -137,7 +137,7 @@ export function HighlightsPage() {
       </div>
       <div className="-mt-3 flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" disabled={shown.length === 0} onClick={() => void api().invoke('highlights:to-notes', shown.map((highlight) => highlight.id)).then(setStatus)}>
-          <StickyNote aria-hidden size={13} strokeWidth={1.75} />
+          <StickyNote aria-hidden size={16} />
           Add {query ? 'these' : 'all'} to new tab notes
         </Button>
         <Button
@@ -151,7 +151,7 @@ export function HighlightsPage() {
               .catch((error: unknown) => setStatus(error instanceof Error ? error.message.replace(/^.*Error: /, '') : "Couldn't set up the brief"))
           }
         >
-          <Newspaper aria-hidden size={13} strokeWidth={1.75} />
+          <Newspaper aria-hidden size={16} />
           Brief me on what's new about {query ? 'these' : 'them'}
         </Button>
         {status && (
@@ -190,7 +190,7 @@ export function HighlightsPage() {
                   <NoteField highlight={highlight} onSaved={load} />
                 </div>
                 <IconButton size="sm" label="Remove highlight" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => void api().invoke('highlights:remove', highlight.id).then(load)}>
-                  <X size={12} strokeWidth={2} />
+                  <X size={14} />
                 </IconButton>
               </li>
             ))}

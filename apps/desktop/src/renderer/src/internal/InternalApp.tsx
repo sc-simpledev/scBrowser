@@ -81,7 +81,7 @@ function NavLink({ page, current }: { page: InternalPage; current: InternalPage 
         // The open page is in the accent, as theme.html marks it. Narrow, Settings' own pages are hidden, so it is marked itself.
         className={cx('flex h-8 shrink-0 items-center gap-2.5 rounded-md px-2.5 transition-colors', page === current ? (page === 'settings' ? 'font-medium text-text hover:bg-surface-hover max-[720px]:bg-surface-active max-[720px]:text-link' : 'bg-surface-active font-medium text-link') : 'text-text-muted hover:bg-surface-hover hover:text-text')}
       >
-        <Icon aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
+        <Icon aria-hidden size={18} className="shrink-0" />
         <span className="truncate max-[720px]:sr-only">{title}</span>
       </a>
       {page === 'settings' && current === 'settings' && <SettingsSections />}
@@ -159,7 +159,7 @@ function SettingsSections() {
             openSettingsGroup(id)
           }}
         >
-          <Icon aria-hidden size={13} strokeWidth={1.75} className="shrink-0 opacity-75" />
+          <Icon aria-hidden size={16} className="shrink-0 opacity-75" />
           <span className="truncate">{title}</span>
         </a>
       ))}

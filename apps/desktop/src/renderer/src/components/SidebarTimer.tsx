@@ -1,5 +1,5 @@
 import { ChevronDown, Coffee, Pause, Play } from 'lucide-react'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
 import { cx, IconButton } from '@scbrowser/ui'
 import { stopwatch, type StudySummary } from '@scbrowser/shared'
 import { useApp } from '../state/app'
@@ -54,7 +54,7 @@ export function ToolbarTimer() {
   const { big, progress } = reading(summary, now)
   const label = breakUntil ? `Focus timer: break, ${big} left. End the session` : running ? `Focus timer: ${running.subject}, ${big}. Stop` : `Focus timer: ${big} today. Start ${activity?.subject ?? ''}`.trim()
   return (
-    <span style={{ '--hue': activity?.hue ?? 200 } as CSSProperties} className="sc-hued sc-no-drag relative flex h-7 shrink-0 items-center overflow-hidden rounded-md border border-border bg-surface text-xs">
+    <span className="sc-no-drag relative flex h-8 shrink-0 items-center overflow-hidden rounded-md bg-tile text-sm">
       <button
         type="button"
         aria-label="Focus timer menu"
@@ -63,23 +63,23 @@ export function ToolbarTimer() {
           const { left, bottom } = event.currentTarget.getBoundingClientRect()
           void window.scb.invoke('study:menu', left, bottom + 4)
         }}
-        className="flex h-full items-center gap-1.5 pr-1.5 pl-2 font-medium tabular-nums transition-colors hover:bg-surface-hover"
+        className="flex h-full items-center gap-2 pr-1.5 pl-2.5 font-medium tabular-nums transition-colors hover:bg-hover"
       >
-        {breakUntil ? <Coffee aria-hidden size={12} strokeWidth={1.75} className="text-text-muted" /> : <span aria-hidden className={cx('size-1.5 shrink-0 rounded-full', live ? 'bg-[var(--hued)]' : 'bg-text-faint')} />}
-        {!compact && running?.endsAt && running.rounds > 1 && <span className="text-text-faint">{running.round}/{running.rounds}</span>}
-        <span role="timer" className={cx(breakUntil && 'text-text-muted', running && 'text-[var(--hued)]')}>{big}</span>
+        {breakUntil ? <Coffee aria-hidden size={14} className="text-ink-2" /> : <span aria-hidden className={cx('size-2 shrink-0 rounded-xs', live ? 'bg-accent' : 'bg-outline')} />}
+        {!compact && running?.endsAt && running.rounds > 1 && <span className="text-ink-2">{running.round}/{running.rounds}</span>}
+        <span role="timer" className={cx(breakUntil && 'text-ink-2', running && 'text-accent-ink')}>{big}</span>
       </button>
       <button
         type="button"
         aria-label={label}
         title={running || breakUntil ? 'Stop' : 'Start'}
         onClick={() => void window.scb.invoke('study:toggle')}
-        className="grid h-full w-7 place-items-center border-l border-border text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+        className="grid h-full w-8 place-items-center transition-colors hover:bg-hover"
       >
-        {running || breakUntil ? <Pause aria-hidden size={12} strokeWidth={2.25} /> : <Play aria-hidden size={12} strokeWidth={2.25} className="translate-x-px" />}
+        {running || breakUntil ? <Pause aria-hidden size={14} /> : <Play aria-hidden size={14} className="translate-x-px" />}
       </button>
-      <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-surface-active">
-        <span className={cx('block h-full transition-[width] duration-500', live ? 'bg-[var(--hued)]' : 'bg-text-faint')} style={{ width: `${Math.min(100, progress * 100)}%` }} />
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-track">
+        <span className={cx('block h-full transition-[width] duration-500', live ? 'bg-accent' : 'bg-outline')} style={{ width: `${Math.min(100, progress * 100)}%` }} />
       </span>
     </span>
   )
@@ -96,44 +96,43 @@ export function SidebarTimer({ rail }: { rail: boolean }) {
     const { left, bottom } = element.getBoundingClientRect()
     void window.scb.invoke('study:menu', left, bottom + 4)
   }
-  const style = { '--hue': activity?.hue ?? 200 } as CSSProperties
   const label = breakUntil ? `Focus timer: break, ${big} left. End the session` : running ? `Focus timer: ${running.subject}, ${big}. Stop` : `Focus timer: ${big} today. Start ${activity?.subject ?? ''}`.trim()
 
   if (rail)
     return (
-      <IconButton label={label} style={style} className="sc-hued relative size-9 self-center" onClick={toggle}>
+      <IconButton label={label} className="relative size-9 self-center" onClick={toggle}>
         <svg aria-hidden viewBox="0 0 36 36" className="absolute inset-0 size-full -rotate-90">
-          <circle cx="18" cy="18" r="15" fill="none" strokeWidth="2.5" className="stroke-surface-active" />
-          <circle cx="18" cy="18" r="15" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={RING} strokeDashoffset={RING * (1 - Math.min(1, progress))} className={cx('transition-[stroke-dashoffset] duration-500', live ? 'stroke-[var(--hued)]' : 'stroke-text-faint')} />
+          <circle cx="18" cy="18" r="15" fill="none" strokeWidth="2.5" className="stroke-track" />
+          <circle cx="18" cy="18" r="15" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={RING} strokeDashoffset={RING * (1 - Math.min(1, progress))} className={cx('transition-[stroke-dashoffset] duration-500', live ? 'stroke-accent' : 'stroke-outline')} />
         </svg>
-        {breakUntil ? <Coffee size={13} strokeWidth={1.75} /> : running ? <Pause size={12} strokeWidth={2.25} className="text-[var(--hued)]" /> : <Play size={12} strokeWidth={2.25} className="translate-x-px" />}
+        {breakUntil ? <Coffee size={16} /> : running ? <Pause size={14} className="text-accent-ink" /> : <Play size={14} className="translate-x-px" />}
       </IconButton>
     )
 
   return (
-    <section aria-label="Focus timer" style={style} className={cx('sc-hued sc-sidebar-timer group/timer relative shrink-0 overflow-hidden rounded-lg border border-border bg-surface px-2.5 pt-2 pb-2.5', live && 'is-live')}>
+    <section aria-label="Focus timer" className="group/timer relative shrink-0 overflow-hidden rounded-md bg-tile px-3 pt-2 pb-3">
       <div className="flex items-center gap-1">
         <button
           type="button"
           aria-label="Focus timer menu"
-          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm py-0.5 text-left text-xs font-medium text-text-muted transition-colors hover:text-text"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm py-0.5 text-left text-xs text-ink-nav"
           onClick={(event) => menu(event.currentTarget)}
         >
           {breakUntil ? (
-            <Coffee aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+            <Coffee aria-hidden size={14} className="shrink-0" />
           ) : (
-            <span aria-hidden className={cx('size-1.5 shrink-0 rounded-full', live ? 'bg-[var(--hued)]' : 'bg-text-faint')} />
+            <span aria-hidden className={cx('size-2 shrink-0 rounded-xs', live ? 'bg-accent' : 'bg-outline')} />
           )}
           <span className="truncate">{breakUntil ? 'On a break' : (activity?.subject ?? 'Focus timer')}</span>
-          <ChevronDown aria-hidden size={12} strokeWidth={2} className="shrink-0 text-text-faint opacity-0 transition-opacity group-hover/timer:opacity-100" />
+          <ChevronDown aria-hidden size={14} className="shrink-0 text-ink-2 opacity-0 transition-opacity group-hover/timer:opacity-100" />
         </button>
       </div>
       <div className="mt-1 flex items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-col">
-          <span role="timer" className={cx('text-[22px] leading-none font-[300] tracking-[-0.04em] tabular-nums', breakUntil && 'text-text-muted')}>
+          <span role="timer" className={cx('text-xl leading-none font-semibold tracking-[-0.02em] tabular-nums', breakUntil && 'text-ink-2')}>
             {big}
           </span>
-          <span className="mt-1 truncate text-2xs text-text-faint tabular-nums">{under}</span>
+          <span className="mt-1 truncate text-xs text-ink-2 tabular-nums">{under}</span>
         </div>
         <button
           type="button"
@@ -141,15 +140,15 @@ export function SidebarTimer({ rail }: { rail: boolean }) {
           title={running || breakUntil ? 'Stop' : 'Start'}
           onClick={toggle}
           className={cx(
-            'grid size-8 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring',
-            running ? 'bg-[var(--hued)] text-on-accent hover:opacity-90' : 'bg-text text-surface hover:opacity-85'
+            'grid size-9 shrink-0 place-items-center rounded-md transition-colors',
+            running ? 'bg-accent text-on-accent hover:bg-accent-hover' : 'bg-soft-hover text-on-accent-soft hover:bg-press'
           )}
         >
-          {running || breakUntil ? <Pause aria-hidden size={13} strokeWidth={2.25} /> : <Play aria-hidden size={13} strokeWidth={2.25} className="translate-x-px" />}
+          {running || breakUntil ? <Pause aria-hidden size={16} /> : <Play aria-hidden size={16} className="translate-x-px" />}
         </button>
       </div>
-      <div aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-surface-active">
-        <div className={cx('h-full transition-[width] duration-500', live ? 'bg-[var(--hued)]' : 'bg-text-faint')} style={{ width: `${Math.min(100, progress * 100)}%` }} />
+      <div aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-track">
+        <div className={cx('h-full transition-[width] duration-500', live ? 'bg-accent' : 'bg-outline')} style={{ width: `${Math.min(100, progress * 100)}%` }} />
       </div>
     </section>
   )

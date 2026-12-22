@@ -182,7 +182,7 @@ export function TerminalPage() {
     // Pinned to the window: a scrollbar coming and going would resize the terminal, which would bring it back, over and over.
     <div className="fixed inset-0 flex flex-col overflow-hidden bg-bg">
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border pr-2 pl-4 text-sm">
-        <SquareTerminal aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+        <SquareTerminal aria-hidden size={18} className="shrink-0 text-text-muted" />
         <h1 className="shrink-0 font-medium">scTerminal</h1>
         {folder && (
           <span title={folder} className="min-w-0 truncate font-mono text-xs text-text-faint" aria-label={`Folder: ${folder}`}>
@@ -200,7 +200,7 @@ export function TerminalPage() {
                 onClick={() => setSudoOpen(!sudoOpen)}
                 className={cx('flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors hover:bg-surface-hover', allow ? 'border-danger/50 text-danger' : 'border-border text-text-muted hover:text-text')}
               >
-                {sudo.level === 'off' ? <ShieldOff aria-hidden size={12} strokeWidth={1.75} /> : <ShieldCheck aria-hidden size={12} strokeWidth={1.75} />}
+                {sudo.level === 'off' ? <ShieldOff aria-hidden size={14} /> : <ShieldCheck aria-hidden size={14} />}
                 {sudoChipLabel(sudo.level)}
               </button>
               {sudoOpen && (
@@ -212,17 +212,17 @@ export function TerminalPage() {
             </div>
           )}
           <Button size="sm" variant="ghost" disabled={!folder} onClick={askTerraCode} title="Opens Terra Code in this folder with what the terminal last printed in its box">
-            <MessageSquareShare aria-hidden size={13} strokeWidth={1.75} />
+            <MessageSquareShare aria-hidden size={16} />
             Ask Terra Code
           </Button>
           <IconButton size="sm" label="Open Terra Code in this folder" disabled={!folder} onClick={() => folderRef.current && openCode(folderRef.current, null)}>
-            <Code2 size={14} strokeWidth={1.75} />
+            <Code2 size={16} />
           </IconButton>
           <IconButton size="sm" label="Clear" onClick={() => term.current?.clear()}>
-            <Eraser size={14} strokeWidth={1.75} />
+            <Eraser size={16} />
           </IconButton>
           <IconButton size="sm" label="New terminal in this folder" onClick={() => void api().invoke('browser:open', terminalUrl(folderRef.current))}>
-            <Plus size={15} strokeWidth={1.75} />
+            <Plus size={18} />
           </IconButton>
         </span>
       </header>
@@ -238,7 +238,7 @@ export function TerminalPage() {
             <>
               <span>The shell ended{ended ? ` with code ${ended}` : ''}.</span>
               <Button size="sm" onClick={start}>
-                <RotateCw aria-hidden size={12} strokeWidth={1.75} />
+                <RotateCw aria-hidden size={14} />
                 Start again
               </Button>
             </>

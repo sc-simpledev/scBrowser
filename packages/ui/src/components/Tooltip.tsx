@@ -121,9 +121,9 @@ export function Tooltip({ label, shortcut, side = 'bottom', children }: TooltipP
 /** The tooltip's visuals, shared by the Radix and hosted renderers. */
 export function TooltipBubble({ label, shortcut }: { label: string; shortcut?: string }) {
   return (
-    <div className="sc-tooltip flex items-center gap-2 whitespace-nowrap rounded-md bg-surface px-2 py-1 text-xs text-text shadow-2">
+    <div className="sc-tooltip flex h-7 items-center gap-2.5 whitespace-nowrap rounded-sm bg-ink px-2.5 text-xs text-page">
       {label}
-      {shortcut && <kbd className="font-sans text-2xs text-text-faint">{shortcut}</kbd>}
+      {shortcut && <kbd className="font-sans text-xs opacity-70">{shortcut}</kbd>}
     </div>
   )
 }

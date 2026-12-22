@@ -49,7 +49,7 @@ function ConnectionRow({ connection, active, ping, groups, onSelect, reload }: {
         </Select>
       )}
       <IconButton size="sm" label={`Remove ${connection.name}`} onClick={() => void api().invoke('vpn:remove', connection.id).then(reload)}>
-        <X size={12} strokeWidth={2} />
+        <X size={14} />
       </IconButton>
     </li>
   )
@@ -138,7 +138,7 @@ function TunCheckNote({ check }: { check: TunCheck }) {
           : 'Couldn’t check whether other apps go through the VPN.'
   return (
     <p role="status" className={`flex items-center gap-1.5 px-2 pt-1 text-xs ${tone}`}>
-      {check.state === 'through' ? <ShieldCheck aria-hidden size={13} strokeWidth={1.75} /> : check.state === 'leaking' ? <ShieldAlert aria-hidden size={13} strokeWidth={1.75} /> : <Shield aria-hidden size={13} strokeWidth={1.75} />}
+      {check.state === 'through' ? <ShieldCheck aria-hidden size={16} /> : check.state === 'leaking' ? <ShieldAlert aria-hidden size={16} /> : <Shield aria-hidden size={16} />}
       {text}
     </p>
   )
@@ -401,7 +401,7 @@ export function VpnPage() {
         </div>
         <details className="group">
           <summary className="flex h-7 cursor-default list-none items-center gap-1.5 text-xs text-text-muted hover:text-text [&::-webkit-details-marker]:hidden">
-            <ChevronRight aria-hidden size={12} strokeWidth={1.75} className="transition-transform group-open:rotate-90" />
+            <ChevronRight aria-hidden size={14} className="transition-transform group-open:rotate-90" />
             Subscriptions and groups
           </summary>
           <div className="flex flex-col gap-2 pt-1">

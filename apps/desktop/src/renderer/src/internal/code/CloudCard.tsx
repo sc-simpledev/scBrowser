@@ -58,20 +58,20 @@ export function CloudCard({ run, events, onOpen, onCancel, onPr, onFetch, onStep
     <section aria-label={onServer ? 'Run on your server' : 'Cloud run'} className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface">
       <div className="flex min-w-0 items-start gap-2.5 px-2.5 py-2">
         <span className={cx('mt-px grid size-5 shrink-0 place-items-center rounded-md', finished ? 'bg-surface-hover text-text-muted' : 'border border-border bg-surface text-text-muted')}>
-          {onServer ? <Server aria-hidden size={12} strokeWidth={1.75} /> : <Cloud aria-hidden size={12} strokeWidth={1.75} />}
+          {onServer ? <Server aria-hidden size={14} /> : <Cloud aria-hidden size={14} />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-1.5 text-xs">
             {!finished && <Spinner className="size-2.5 border-[1.5px]" label={words[run.state]} />}
-            {run.state === 'done' && <Check aria-hidden size={12} strokeWidth={2} className="shrink-0 text-success" />}
-            {run.state === 'failed' && <CircleAlert aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-danger" />}
-            {run.state === 'cancelled' && <X aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />}
+            {run.state === 'done' && <Check aria-hidden size={14} className="shrink-0 text-success" />}
+            {run.state === 'failed' && <CircleAlert aria-hidden size={14} className="shrink-0 text-danger" />}
+            {run.state === 'cancelled' && <X aria-hidden size={14} className="shrink-0 text-text-faint" />}
             <span className="shrink-0 font-medium">{words[run.state]}</span>
             <span aria-hidden className="text-text-faint">·</span>
             <span className="shrink-0 text-text-faint tabular-nums">{shortDuration(elapsed)}</span>
           </span>
           <span className="flex min-w-0 items-center gap-1.5 text-2xs text-text-faint">
-            <GitBranch aria-hidden size={11} strokeWidth={1.75} className="shrink-0" />
+            <GitBranch aria-hidden size={14} className="shrink-0" />
             <span className="min-w-0 truncate font-mono">{run.branch}</span>
             <span className="shrink-0">from {run.base}</span>
             {onServer && run.host && <span className="min-w-0 truncate">on {run.host}</span>}
@@ -80,7 +80,7 @@ export function CloudCard({ run, events, onOpen, onCancel, onPr, onFetch, onStep
         {run.runUrl && (
           <Button variant="ghost" size="sm" onClick={() => onOpen(run.runUrl!)}>
             Log
-            <ExternalLink aria-hidden size={11} strokeWidth={1.75} />
+            <ExternalLink aria-hidden size={14} />
           </Button>
         )}
       </div>
@@ -94,7 +94,7 @@ export function CloudCard({ run, events, onOpen, onCancel, onPr, onFetch, onStep
         <ul aria-label="Latest steps" className="flex flex-col gap-0.5 border-t border-border px-2.5 py-2">
           {run.live.map((step, index) => (
             <li key={index} className={cx('flex min-w-0 items-center gap-2 text-2xs', index === run.live!.length - 1 ? 'text-text' : 'text-text-faint')}>
-              {index === run.live!.length - 1 ? <Spinner className="size-2.5 border-[1.5px]" /> : <Check aria-hidden size={11} strokeWidth={2} className="shrink-0" />}
+              {index === run.live!.length - 1 ? <Spinner className="size-2.5 border-[1.5px]" /> : <Check aria-hidden size={14} className="shrink-0" />}
               <span className="min-w-0 truncate">{step}</span>
             </li>
           ))}
@@ -117,7 +117,7 @@ export function CloudCard({ run, events, onOpen, onCancel, onPr, onFetch, onStep
             }}
             className="flex h-7.5 w-full min-w-0 items-center gap-2 px-2.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-hover"
           >
-            <ChevronRight aria-hidden size={12} strokeWidth={1.75} className={cx('shrink-0 text-text-faint transition-transform', open && 'rotate-90')} />
+            <ChevronRight aria-hidden size={14} className={cx('shrink-0 text-text-faint transition-transform', open && 'rotate-90')} />
             <span className="min-w-0 flex-1 truncate">{steps ? `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}` : 'Steps it took'}</span>
           </button>
           {open && (
@@ -129,7 +129,7 @@ export function CloudCard({ run, events, onOpen, onCancel, onPr, onFetch, onStep
                   {steps.map((item) =>
                     item.kind === 'tool' ? (
                       <li key={item.id} className="flex min-w-0 items-center gap-2 text-2xs">
-                        {item.ok === false ? <X aria-hidden size={11} strokeWidth={2} className="shrink-0 text-danger" /> : <Check aria-hidden size={11} strokeWidth={2} className="shrink-0 text-text-faint" />}
+                        {item.ok === false ? <X aria-hidden size={14} className="shrink-0 text-danger" /> : <Check aria-hidden size={14} className="shrink-0 text-text-faint" />}
                         <span className="min-w-0 truncate text-text-muted">{item.summary}</span>
                       </li>
                     ) : null
@@ -156,7 +156,7 @@ export function CloudCard({ run, events, onOpen, onCancel, onPr, onFetch, onStep
               </Button>
             )}
             <Button variant="ghost" onClick={onFetch} title={onServer ? `Brings ${run.branch} here from ${run.host ?? 'the server'}` : `git fetch origin ${run.branch}`}>
-              <Download aria-hidden size={12} strokeWidth={1.75} />
+              <Download aria-hidden size={14} />
               Fetch the branch
             </Button>
             <Button variant="ghost" onClick={onContinue} title="Fetch its branch, and tell Terra Code here what it did">
@@ -164,7 +164,7 @@ export function CloudCard({ run, events, onOpen, onCancel, onPr, onFetch, onStep
             </Button>
             {onGithub && (
               <Button variant="primary" onClick={onPr}>
-                <GitPullRequest aria-hidden size={12} strokeWidth={1.75} />
+                <GitPullRequest aria-hidden size={14} />
                 {run.prUrl ? 'Open pull request' : 'Make a pull request'}
               </Button>
             )}

@@ -72,7 +72,7 @@ function NavRow({ icon: Icon, label, active, onClick, trailing }: { icon: Lucide
       onClick={onClick}
       className={cx('flex h-8 w-full shrink-0 items-center gap-2.5 rounded-md px-2 text-left transition-colors', active ? 'bg-surface-active font-medium text-link' : 'text-text-muted hover:bg-hover hover:text-text')}
     >
-      <Icon aria-hidden size={15} strokeWidth={1.75} className="shrink-0" />
+      <Icon aria-hidden size={18} className="shrink-0" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {trailing}
     </button>
@@ -105,19 +105,19 @@ function ChatRow({ chat, current, projects, find, onDelete, onChanged }: { chat:
         title={project ? `${chat.title} · ${project.name}` : isCodeChat(chat.id) ? `Terra Code: ${chat.title}` : chat.title}
         className={cx('flex h-8 min-w-0 flex-1 items-center gap-2 px-2 group-hover:pr-8 group-focus-within:pr-8', menu && 'pr-8', current ? 'font-medium text-text' : 'text-text-muted group-hover:text-text')}
       >
-        {isCodeChat(chat.id) && <SquareTerminal aria-label="Terra Code" size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />}
+        {isCodeChat(chat.id) && <SquareTerminal aria-label="Terra Code" size={16} className="shrink-0 text-text-faint" />}
         <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-        {project && <FolderClosed aria-label={`In ${project.name}`} size={12} strokeWidth={1.75} className="shrink-0 text-text-faint group-hover:hidden" />}
+        {project && <FolderClosed aria-label={`In ${project.name}`} size={14} className="shrink-0 text-text-faint group-hover:hidden" />}
       </a>
       <span className={cx('absolute right-1 flex items-center transition-opacity group-focus-within:opacity-100 group-hover:opacity-100', menu ? 'opacity-100' : 'opacity-0')}>
         <IconButton size="sm" label="Chat options" aria-haspopup="menu" aria-expanded={!!menu} className="size-6!" onClick={(e) => setMenu(menu ? null : e.currentTarget)}>
-          <Ellipsis size={14} strokeWidth={1.75} />
+          <Ellipsis size={16} />
         </IconButton>
       </span>
       {menu && (
         <RowMenu label={`Options for ${chat.title}`} anchor={menu} onClose={() => setMenu(null)}>
           <MenuItem
-            icon={chat.pinned ? <StarOff size={14} strokeWidth={1.75} /> : <Star size={14} strokeWidth={1.75} />}
+            icon={chat.pinned ? <StarOff size={16} /> : <Star size={16} />}
             label={chat.pinned ? 'Unstar' : 'Star'}
             onClick={() => {
               setMenu(null)
@@ -125,7 +125,7 @@ function ChatRow({ chat, current, projects, find, onDelete, onChanged }: { chat:
             }}
           />
           <MenuItem
-            icon={<Pencil size={14} strokeWidth={1.75} />}
+            icon={<Pencil size={16} />}
             label="Rename chat"
             onClick={() => {
               setMenu(null)
@@ -161,7 +161,7 @@ function ChatRow({ chat, current, projects, find, onDelete, onChanged }: { chat:
           )}
           <MenuSeparator />
           <MenuItem
-            icon={chat.archived ? <ArchiveRestore size={14} strokeWidth={1.75} /> : <Archive size={14} strokeWidth={1.75} />}
+            icon={chat.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
             label={chat.archived ? 'Unarchive' : 'Archive'}
             hint={chat.archived ? undefined : 'Out of the list, kept to find again'}
             onClick={() => {
@@ -171,7 +171,7 @@ function ChatRow({ chat, current, projects, find, onDelete, onChanged }: { chat:
           />
           <MenuItem
             danger
-            icon={<Trash2 size={14} strokeWidth={1.75} />}
+            icon={<Trash2 size={16} />}
             label="Delete chat"
             onClick={() => {
               setMenu(null)
@@ -262,7 +262,7 @@ export function ChatSidebar({
       </nav>
       {searching && (
         <div className="relative mx-2.5 mt-2 shrink-0">
-          <Search aria-hidden size={13} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-text-faint" />
+          <Search aria-hidden size={16} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-text-faint" />
           <input
             autoFocus
             type="search"
@@ -280,7 +280,7 @@ export function ChatSidebar({
           />
           {query && (
             <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded-sm text-text-faint hover:text-text">
-              <X size={12} strokeWidth={2} />
+              <X size={14} />
             </button>
           )}
         </div>
@@ -308,7 +308,7 @@ export function ChatSidebar({
         {archived.length > 0 && (
           <div className="mt-3 border-t border-border pt-2">
             <button type="button" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)} className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-xs font-medium text-text-faint transition-colors hover:bg-surface-hover hover:text-text-muted">
-              <ChevronRight aria-hidden size={12} strokeWidth={2} className={cx('transition-transform duration-(--sc-duration-fast)', showArchived && 'rotate-90')} />
+              <ChevronRight aria-hidden size={14} className={cx('transition-transform duration-(--sc-duration-fast)', showArchived && 'rotate-90')} />
               Archived
               <span className="ml-auto font-regular tabular-nums">{archived.length}</span>
             </button>
@@ -319,7 +319,7 @@ export function ChatSidebar({
       {/* The model is picked under the message box, so the foot holds Settings alone. */}
       <div className="flex shrink-0 items-center px-2.5 py-2">
         <a href="sc://settings/" className="flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-          <Settings aria-hidden size={15} strokeWidth={1.75} className="shrink-0" />
+          <Settings aria-hidden size={18} className="shrink-0" />
           Settings
         </a>
       </div>

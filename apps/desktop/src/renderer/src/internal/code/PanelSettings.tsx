@@ -25,10 +25,10 @@ export function SettingRow({ icon: Icon, label, value, open, onToggle, children,
         onClick={onToggle}
         className={cx('-mx-1 flex h-7 min-w-0 items-center gap-2 rounded-md px-1 text-left text-xs transition-colors hover:bg-surface-hover', open && 'bg-surface-hover')}
       >
-        {Icon && <Icon aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />}
+        {Icon && <Icon aria-hidden size={16} className="shrink-0 text-text-faint" />}
         <span className={cx('min-w-0 flex-1 truncate', mono && 'font-mono text-2xs')}>{label}</span>
         {value !== undefined && <span className="max-w-[55%] shrink-0 truncate text-text-muted">{value}</span>}
-        <ChevronRight aria-hidden size={12} strokeWidth={1.75} className={cx('shrink-0 text-text-faint transition-transform duration-(--sc-duration-fast)', open && 'rotate-90')} />
+        <ChevronRight aria-hidden size={14} className={cx('shrink-0 text-text-faint transition-transform duration-(--sc-duration-fast)', open && 'rotate-90')} />
       </button>
       {open && <div className="mt-1 mb-1.5 flex flex-col gap-2 border-l-2 border-border pl-3">{children}</div>}
     </div>
@@ -66,7 +66,7 @@ export function Choices<T extends string | null>({ label, value, options, onChan
             <span className={cx('text-xs', value === option.id && 'font-medium')}>{option.label}</span>
             {option.hint && <span className="text-2xs text-text-faint">{option.hint}</span>}
           </span>
-          {value === option.id && <Check aria-hidden size={12} strokeWidth={2} className="mt-0.5 shrink-0 text-accent" />}
+          {value === option.id && <Check aria-hidden size={14} className="mt-0.5 shrink-0 text-accent" />}
         </button>
       ))}
     </div>
@@ -148,7 +148,7 @@ function RuleList({ label, rules, placeholder, onChange }: { label: string; rule
             <li key={rule} className="group flex h-6.5 items-center gap-2 rounded-md px-1 hover:bg-surface-hover">
               <code className="min-w-0 flex-1 truncate font-mono text-2xs">{rule}</code>
               <IconButton size="sm" label={`Remove ${rule}`} className="size-5! opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => onChange(rules.filter((other) => other !== rule))}>
-                <X size={11} strokeWidth={1.75} />
+                <X size={14} />
               </IconButton>
             </li>
           ))}
@@ -280,7 +280,7 @@ function ServerRow({ server, onChange, onEdit }: { server: McpServerView; onChan
         {server.tools.length > 0 && <span className="shrink-0 text-2xs text-text-faint tabular-nums">{server.tools.length} tools</span>}
         {server.state === 'signin' && (
           <Button disabled={signing} onClick={signIn}>
-            <LogIn aria-hidden size={12} strokeWidth={1.75} />
+            <LogIn aria-hidden size={14} />
             {signing ? 'Waiting…' : 'Sign in'}
           </Button>
         )}
@@ -301,18 +301,18 @@ function ServerRow({ server, onChange, onEdit }: { server: McpServerView; onChan
         {own && (
           <span className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
             <IconButton size="sm" label={`Restart ${server.name}`} className="size-5!" onClick={() => act(api().invoke('coder:mcp-restart', server.name))}>
-              <RotateCw size={11} strokeWidth={1.75} />
+              <RotateCw size={14} />
             </IconButton>
             <IconButton size="sm" label={`Change ${server.name}`} className="size-5!" onClick={onEdit}>
-              <Pencil size={11} strokeWidth={1.75} />
+              <Pencil size={14} />
             </IconButton>
             {server.type === 'http' && (
               <IconButton size="sm" label={`Sign out of ${server.name}`} className="size-5!" onClick={() => act(api().invoke('coder:mcp-signout', server.name))}>
-                <LogOut size={11} strokeWidth={1.75} />
+                <LogOut size={14} />
               </IconButton>
             )}
             <IconButton size="sm" label={`Remove ${server.name}`} className="size-5!" onClick={() => act(api().invoke('coder:mcp-remove', server.name))}>
-              <Trash2 size={11} strokeWidth={1.75} />
+              <Trash2 size={14} />
             </IconButton>
           </span>
         )}
@@ -573,7 +573,7 @@ export function SettingsTab({ prefs, onPrefs, sandboxAvailable, devContainer, fo
                 {browsing ? 'Hide servers' : 'Browse servers'}
               </Button>
               <Button variant="ghost" onClick={() => setEditing('new')}>
-                <Plus aria-hidden size={12} strokeWidth={1.75} />
+                <Plus aria-hidden size={14} />
                 Add your own
               </Button>
             </div>

@@ -56,22 +56,22 @@ export function FilesTab({ sessionId, changes, pins, onPin, onAttach, onOpenFile
                 onClick={() => (entry.dir ? toggle(entry.path) : onAttach(entry.path))}
                 className="flex h-7 min-w-0 flex-1 items-center gap-1.5 text-left text-xs"
               >
-                <ChevronRight aria-hidden size={12} strokeWidth={1.75} className={cx('shrink-0 text-text-faint transition-transform', !entry.dir && 'invisible', open.has(entry.path) && 'rotate-90')} />
-                {entry.dir ? open.has(entry.path) ? <FolderOpen aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" /> : <Folder aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" /> : <File aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />}
+                <ChevronRight aria-hidden size={14} className={cx('shrink-0 text-text-faint transition-transform', !entry.dir && 'invisible', open.has(entry.path) && 'rotate-90')} />
+                {entry.dir ? open.has(entry.path) ? <FolderOpen aria-hidden size={16} className="shrink-0 text-text-faint" /> : <Folder aria-hidden size={16} className="shrink-0 text-text-faint" /> : <File aria-hidden size={16} className="shrink-0 text-text-faint" />}
                 <span className={cx('min-w-0 truncate', entry.dir ? 'text-text' : 'font-mono text-2xs text-text')}>{entry.name}</span>
-                {pins.includes(entry.path) && <Pin role="img" aria-label="Pinned" size={11} strokeWidth={1.75} className="shrink-0 text-text-muted" />}
+                {pins.includes(entry.path) && <Pin role="img" aria-label="Pinned" size={14} className="shrink-0 text-text-muted" />}
                 {(changed.has(entry.path) || (entry.dir && !open.has(entry.path) && holdsChange(entry.path))) && <span role="img" aria-label="Changed in this session" className="size-1.5 shrink-0 rounded-full bg-accent" />}
               </button>
               {!entry.dir && (
                 <span className="flex shrink-0 opacity-0 group-hover/file:opacity-100 focus-within:opacity-100">
                   <IconButton size="sm" label={`Attach ${entry.name}`} onClick={() => onAttach(entry.path)}>
-                    <AtSign size={12} strokeWidth={1.75} />
+                    <AtSign size={14} />
                   </IconButton>
                   <IconButton size="sm" label={pins.includes(entry.path) ? `Unpin ${entry.name}` : `Pin ${entry.name} to every message`} aria-pressed={pins.includes(entry.path)} onClick={() => onPin(entry.path)}>
-                    {pins.includes(entry.path) ? <PinOff size={12} strokeWidth={1.75} /> : <Pin size={12} strokeWidth={1.75} />}
+                    {pins.includes(entry.path) ? <PinOff size={14} /> : <Pin size={14} />}
                   </IconButton>
                   <IconButton size="sm" label={`Open ${entry.name} in your editor`} onClick={() => onOpenFile(entry.path)}>
-                    <SquareArrowOutUpRight size={12} strokeWidth={1.75} />
+                    <SquareArrowOutUpRight size={14} />
                   </IconButton>
                 </span>
               )}

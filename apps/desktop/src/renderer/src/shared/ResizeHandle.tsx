@@ -38,7 +38,7 @@ export function ResizeHandle({ label, edge, width, min, max, onWidth, onCommit, 
       aria-valuemin={min}
       aria-valuemax={max}
       tabIndex={0}
-      className={`sc-no-drag absolute inset-y-0 z-10 w-1.5 cursor-col-resize transition-colors outline-none hover:bg-border-strong focus-visible:bg-accent active:bg-accent ${edge === 'left' ? '-left-0.75' : '-right-0.75'} ${className}`}
+      className={`sc-no-drag absolute inset-y-0 z-10 w-1.5 cursor-col-resize transition-colors outline-none hover:bg-accent focus-visible:bg-accent active:bg-accent ${edge === 'left' ? '-left-0.75' : '-right-0.75'} ${className}`}
       onPointerDown={(e) => {
         e.preventDefault()
         stopDrag.current?.()

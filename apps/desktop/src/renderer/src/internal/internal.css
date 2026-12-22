@@ -13,12 +13,11 @@
   }
 
   body {
-    background: var(--sc-wash), var(--sc-surface);
-    color: var(--sc-text);
+    background: var(--sc-page);
+    color: var(--sc-ink);
     font-family: var(--sc-font-sans);
-    /* 14px for pages read at length, as in scSpace; the browser's own toolbar keeps 13px. */
-    font-size: 14px;
-    font-weight: var(--sc-weight-regular);
+    font-size: var(--sc-text-base);
+    line-height: var(--sc-leading-normal);
     -webkit-font-smoothing: antialiased;
   }
 }
@@ -93,7 +92,7 @@
   padding: 0 0.35em;
   border: 1px solid var(--sc-border-strong);
   border-bottom-width: 2px;
-  border-radius: var(--sc-radius-sm, 4px);
+  border-radius: var(--sc-radius-small);
   font: inherit;
   /* One size wherever a key is shown, whatever the text around it. */
   font-size: 11px;

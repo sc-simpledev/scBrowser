@@ -1,7 +1,7 @@
 import { ArrowUp, BookmarkPlus, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, EllipsisVertical, FileText, GitCompareArrows, GraduationCap, Highlighter, List, Maximize2, MessageCircleQuestion, Pencil, Presentation, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import contentCss from '@scbrowser/ui/content.css?raw'
-import tokensCss from '@scbrowser/ui/tokens.css?raw'
+import { standaloneTokens } from '@scbrowser/ui/standalone'
 import { Button, cx, IconButton, menuKeys, Select } from '@scbrowser/ui'
 import {
   cardKey,
@@ -31,7 +31,7 @@ import { ResizeHandle } from './ResizeHandle'
 import { PresentMode } from './PresentMode'
 
 // A saved report stands alone, so it takes the tokens but not the fonts they import.
-const REPORT_CSS = `${tokensCss.replace(/^@import .*$/gm, '')}\n${contentCss}`
+const REPORT_CSS = `${standaloneTokens()}\n${contentCss}`
 
 export type SaveReport = (title: string, format: ReportFormat, content: string) => Promise<boolean>
 
@@ -77,7 +77,7 @@ function DownloadMenu({ report, save, speakerNotes }: { report: Report; save: Sa
       {note && <span role="status" className="text-xs whitespace-nowrap text-text-muted">{note}</span>}
       <Button aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
         Download
-        <ChevronDown aria-hidden size={14} strokeWidth={1.75} />
+        <ChevronDown aria-hidden size={16} />
       </Button>
       {open && (
         <div role="menu" onKeyDown={menuKeys} aria-label="Download as" className={cx(menuPanel, 'w-56')}>
@@ -116,7 +116,7 @@ function MoreMenu({ items }: { items: { label: string; icon: ReactNode; onClick:
   return (
     <div ref={root} className="relative">
       <IconButton label="More report actions" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
-        <EllipsisVertical size={15} strokeWidth={1.75} />
+        <EllipsisVertical size={18} />
       </IconButton>
       {open && (
         <div role="menu" onKeyDown={menuKeys} aria-label="More report actions" className={cx(menuPanel, 'w-52')}>
@@ -148,7 +148,7 @@ function Outline({ headings, onJump }: { headings: { text: string; level: 2 | 3;
   return (
     <div ref={root} className="relative -ml-2 shrink-0">
       <IconButton label="Sections" side="bottom" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
-        <List size={15} strokeWidth={1.75} />
+        <List size={18} />
       </IconButton>
       {open && (
         <div role="menu" onKeyDown={menuKeys} aria-label="Sections" className="sc-scroll-quiet absolute top-full left-0 z-10 mt-1 flex max-h-96 w-64 flex-col overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-2">
@@ -225,13 +225,13 @@ function QuizMode({ cards, memory, progress, onClose }: { cards: QuizCard[]; mem
   return (
     <div role="dialog" aria-label="Quiz" className="absolute inset-0 z-20 flex flex-col bg-bg">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface pr-2 pl-4">
-        <GraduationCap aria-hidden size={15} strokeWidth={1.75} className="text-text-muted" />
+        <GraduationCap aria-hidden size={18} className="text-text-muted" />
         <div className="flex-1 font-medium">Quiz</div>
         <span className="text-xs text-text-muted tabular-nums">
           {done} of {cards.length}
         </span>
         <IconButton label="Close quiz" onClick={onClose}>
-          <X size={15} strokeWidth={1.75} />
+          <X size={18} />
         </IconButton>
       </header>
       <div className="h-0.5 shrink-0 bg-border">
@@ -257,11 +257,11 @@ function QuizMode({ cards, memory, progress, onClose }: { cards: QuizCard[]; mem
             {shown ? (
               <div className="flex gap-2">
                 <Button onClick={() => answer(false)}>
-                  <RotateCcw aria-hidden size={14} strokeWidth={1.75} />
+                  <RotateCcw aria-hidden size={16} />
                   Again
                 </Button>
                 <Button variant="primary" onClick={() => answer(true)}>
-                  <Check aria-hidden size={14} strokeWidth={1.75} />
+                  <Check aria-hidden size={16} />
                   Got it
                 </Button>
               </div>
@@ -275,7 +275,7 @@ function QuizMode({ cards, memory, progress, onClose }: { cards: QuizCard[]; mem
         ) : (
           <div className="flex flex-col items-center gap-3 text-center">
             <div className="grid size-12 place-items-center rounded-full border border-border bg-surface text-text-muted">
-              <Check aria-hidden size={22} strokeWidth={2} />
+              <Check aria-hidden size={22} />
             </div>
             <p className="text-md font-medium">All {cards.length} done</p>
             <p className="text-text-muted">
@@ -375,7 +375,7 @@ function ChangeBox({ busy, onRevise, onAsk }: { busy: boolean; onRevise?: (chang
           <div className="flex items-start gap-2">
             <p className="min-w-0 flex-1 text-xs font-medium text-text-muted">{answer.question}</p>
             <IconButton size="sm" label="Close answer" onClick={() => setAnswer(null)}>
-              <X size={12} strokeWidth={2} />
+              <X size={14} />
             </IconButton>
           </div>
           {answer.text !== null ? (
@@ -413,7 +413,7 @@ function ChangeBox({ busy, onRevise, onAsk }: { busy: boolean; onRevise?: (chang
                 onClick={() => setMode(id)}
                 className={cx('flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs transition-colors', mode === id ? 'bg-surface text-text shadow-1' : 'text-text-muted hover:text-text')}
               >
-                <Icon aria-hidden size={11} strokeWidth={1.75} />
+                <Icon aria-hidden size={14} />
                 {label}
               </button>
             ))}
@@ -427,7 +427,7 @@ function ChangeBox({ busy, onRevise, onAsk }: { busy: boolean; onRevise?: (chang
           className="h-8 min-w-0 flex-1 bg-transparent px-2 text-sm text-text outline-none select-text placeholder:text-text-faint"
         />
         <IconButton size="sm" label={mode === 'change' ? 'Ask for this change' : 'Ask this question'} type="submit" disabled={busy || asking || !text.trim()} className={text.trim() && !busy && !asking ? 'bg-text! text-surface! hover:opacity-85' : ''}>
-          <ArrowUp size={14} strokeWidth={2} />
+          <ArrowUp size={16} />
         </IconButton>
       </form>
     </div>
@@ -565,7 +565,7 @@ export function ReportPane(props: ReportPaneProps) {
   const more = [
     {
       label: copied ? 'Copied' : 'Copy as Markdown',
-      icon: <Copy size={14} strokeWidth={1.75} />,
+      icon: <Copy size={16} />,
       onClick: () =>
         void navigator.clipboard.writeText(reportMarkdown(withSources)).then(() => {
           setCopied(true)
@@ -573,15 +573,15 @@ export function ReportPane(props: ReportPaneProps) {
           setTimeout(() => setCopied(false), 1500)
         })
     },
-    { label: 'Present as slides', icon: <Presentation size={14} strokeWidth={1.75} />, onClick: () => setPresenting(true) },
-    ...(onSaveTemplate ? [{ label: 'Save as a template', icon: <BookmarkPlus size={14} strokeWidth={1.75} />, onClick: () => setNaming(true) }] : []),
-    ...(onExpand ? [{ label: 'Open in a full page', icon: <Maximize2 size={14} strokeWidth={1.75} />, onClick: onExpand }] : [])
+    { label: 'Present as slides', icon: <Presentation size={16} />, onClick: () => setPresenting(true) },
+    ...(onSaveTemplate ? [{ label: 'Save as a template', icon: <BookmarkPlus size={16} />, onClick: () => setNaming(true) }] : []),
+    ...(onExpand ? [{ label: 'Open in a full page', icon: <Maximize2 size={16} />, onClick: onExpand }] : [])
   ]
   return (
-    <section aria-label="Report" className={cx('relative flex min-w-0 shrink flex-col bg-bg', card ? 'mr-(--sc-page-inset) mb-(--sc-page-inset) rounded-(--sc-page-radius) border border-border' : 'border-l border-border')} style={{ width, flexBasis: width }}>
+    <section aria-label="Report" className={cx('relative flex min-w-0 shrink flex-col bg-page', card ? 'ml-(--sc-panel-gap)' : 'border-l border-border')} style={{ width, flexBasis: width }}>
       <ResizeHandle label="Report width" edge="left" width={width} min={MIN_WIDTH} max={Math.max(MIN_WIDTH, innerWidth - 320)} onWidth={onWidth} onCommit={onWidthCommit} onDragging={onDragging} />
       <header className="relative flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-surface pr-2 pl-4">
-        {headings.length > 1 && !comparing ? <Outline headings={headings} onJump={jump} /> : <FileText aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-text-muted" />}
+        {headings.length > 1 && !comparing ? <Outline headings={headings} onJump={jump} /> : <FileText aria-hidden size={18} className="shrink-0 text-text-muted" />}
         <div className="mr-2 min-w-0 flex-1 truncate font-medium" title={report.title}>
           {report.title}
         </div>
@@ -592,14 +592,14 @@ export function ReportPane(props: ReportPaneProps) {
         )}
         {cards.length > 0 && (
           <Button className="shrink-0 px-2.5 text-xs whitespace-nowrap" onClick={() => setQuiz(true)}>
-            <GraduationCap aria-hidden size={14} strokeWidth={1.75} />
+            <GraduationCap aria-hidden size={16} />
             Quiz me
             {due > 0 && <span className="rounded-sm bg-accent-soft px-1 text-2xs text-link tabular-nums">{due} due</span>}
           </Button>
         )}
         {onEdit && (
           <IconButton label={editing ? 'Done editing' : 'Edit text'} aria-pressed={editing} disabled={busy || comparing} onClick={() => setEditing(!editing)} className={editing ? 'bg-accent-soft! text-accent!' : ''}>
-            {editing ? <Check size={15} strokeWidth={1.75} /> : <Pencil size={15} strokeWidth={1.75} />}
+            {editing ? <Check size={18} /> : <Pencil size={18} />}
           </IconButton>
         )}
         <Select
@@ -620,7 +620,7 @@ export function ReportPane(props: ReportPaneProps) {
         <DownloadMenu report={withSources} save={save} speakerNotes={speakerNotes} />
         <MoreMenu items={more} />
         <IconButton label="Close report" onClick={onClose}>
-          <X size={15} strokeWidth={1.75} />
+          <X size={18} />
         </IconButton>
         {naming && onSaveTemplate && (
           <TemplateNamer
@@ -636,13 +636,13 @@ export function ReportPane(props: ReportPaneProps) {
       {versions.length > 1 && index !== -1 && (
         <nav aria-label="Versions" className="flex h-8 shrink-0 items-center justify-center gap-1 border-b border-border bg-surface text-xs text-text-muted tabular-nums">
           <IconButton size="sm" label="Earlier version" disabled={index === 0} onClick={() => onSelect(versions[index - 1]!)}>
-            <ChevronLeft size={13} strokeWidth={1.75} />
+            <ChevronLeft size={16} />
           </IconButton>
           <span role="status">
             Version {index + 1} of {versions.length}
           </span>
           <IconButton size="sm" label="Later version" disabled={index === versions.length - 1} onClick={() => onSelect(versions[index + 1]!)}>
-            <ChevronRight size={13} strokeWidth={1.75} />
+            <ChevronRight size={16} />
           </IconButton>
           {earlier && (
             <button
@@ -655,7 +655,7 @@ export function ReportPane(props: ReportPaneProps) {
               }}
               className={cx('ml-1 flex h-6 items-center gap-1 rounded-sm px-1.5 transition-colors hover:bg-surface-hover', comparing ? 'bg-accent-soft text-link' : 'hover:text-text')}
             >
-              <GitCompareArrows aria-hidden size={12} strokeWidth={1.75} />
+              <GitCompareArrows aria-hidden size={14} />
               {counts ? (counts.added + counts.removed === 0 ? 'No changes' : `${counts.added} added, ${counts.removed} removed`) : 'What changed'}
             </button>
           )}
@@ -663,12 +663,12 @@ export function ReportPane(props: ReportPaneProps) {
       )}
       {editing && (
         <div role="status" className="relative flex h-9 shrink-0 items-center gap-1.5 border-b border-border bg-accent-soft pr-2 pl-4 text-xs text-link">
-          <Pencil aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+          <Pencil aria-hidden size={14} className="shrink-0" />
           <span className="min-w-0 flex-1 truncate">Click any text to change it. Empty a line to remove it. Esc undoes the one you're in.</span>
           {loadHighlights && onEdit && (
             <div className="relative shrink-0">
               <Button size="sm" className="bg-surface!" aria-expanded={picking} onClick={() => setPicking(!picking)}>
-                <Highlighter aria-hidden size={12} strokeWidth={1.75} />
+                <Highlighter aria-hidden size={14} />
                 Add a highlight
               </Button>
               {picking && (

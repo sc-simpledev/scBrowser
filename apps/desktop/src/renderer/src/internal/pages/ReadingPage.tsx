@@ -52,15 +52,15 @@ function ReadingRow({ item, reload }: { item: ReadingItem; reload: () => void })
                 .finally(() => setBusy(false))
             }}
           >
-            <Sparkles aria-hidden size={12} strokeWidth={1.75} />
+            <Sparkles aria-hidden size={14} />
             {busy ? 'Summarising…' : 'Summarise'}
           </Button>
         )}
         <IconButton size="sm" label={read ? 'Mark as unread' : 'Mark as read'} aria-pressed={read} onClick={() => void api().invoke('reading:set-read', item.id, !read).then(reload)}>
-          <Check size={12} strokeWidth={2} className={read ? 'text-accent' : undefined} />
+          <Check size={14} className={read ? 'text-accent' : undefined} />
         </IconButton>
         <IconButton size="sm" label="Remove from reading list" onClick={() => void api().invoke('reading:remove', item.id).then(reload)}>
-          <X size={12} strokeWidth={2} />
+          <X size={14} />
         </IconButton>
       </div>
       {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
@@ -94,7 +94,7 @@ function QuickRead({ items, reload }: { items: ReadingItem[]; reload: () => void
         onClick={() => pick && void api().invoke('reading:open', pick.id).then(reload)}
         className="flex h-full items-center gap-1 px-2 text-text-muted hover:bg-surface-hover hover:text-text disabled:opacity-50"
       >
-        <Clock aria-hidden size={11} strokeWidth={1.75} />
+        <Clock aria-hidden size={14} />
         Read something in
       </button>
       <select aria-label="Minutes to read" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="h-full border-l border-border bg-transparent px-1 text-text outline-none">
@@ -173,7 +173,7 @@ export function ReadingPage() {
             onClick={() => void summariseAll()}
             className="ml-auto flex h-7 items-center gap-1 rounded-md border border-border px-2.5 text-text-muted hover:bg-surface-hover hover:text-text disabled:pointer-events-none disabled:opacity-50"
           >
-            <Sparkles aria-hidden size={11} strokeWidth={1.75} />
+            <Sparkles aria-hidden size={14} />
             Summarise unread{waiting.length > 0 ? ` (${waiting.length})` : ''}
           </button>
         )}

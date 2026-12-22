@@ -61,7 +61,7 @@ export function OutputsCard({ outputs, working, actions, onUndone }: { outputs: 
   return (
     <section aria-label={`Changes in ${outputs.folder.name}`} className="flex w-full max-w-120 flex-col overflow-hidden rounded-lg border border-border text-xs">
       <header className="flex h-9 items-center gap-2 pr-1.5 pl-3 text-text-muted">
-        <FolderOpen aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
+        <FolderOpen aria-hidden size={16} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate" title={outputs.folder.path}>
           <span className="font-medium text-text">{outputs.folder.name}</span>
           <span> · {files ? plural(files, 'file') : plural(outputs.files.length, 'folder')}</span>
@@ -72,7 +72,7 @@ export function OutputsCard({ outputs, working, actions, onUndone }: { outputs: 
           !working &&
           !confirming && (
             <Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
-              <Undo2 aria-hidden size={12} strokeWidth={1.75} />
+              <Undo2 aria-hidden size={14} />
               Undo
             </Button>
           )
@@ -95,7 +95,7 @@ export function OutputsCard({ outputs, working, actions, onUndone }: { outputs: 
           const gone = file.kind === 'deleted' || outputs.undone || file.undone
           return (
             <li key={`${file.kind}:${file.path}`} className="group/file flex min-h-7 items-center gap-2 pr-1 pl-3">
-              <Icon aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+              <Icon aria-hidden size={16} className="shrink-0 text-text-muted" />
               <span className="flex min-w-0 flex-1 items-baseline gap-2">
                 {gone ? (
                   <span className="truncate text-text-muted" title={file.path}>{file.path}</span>
@@ -109,12 +109,12 @@ export function OutputsCard({ outputs, working, actions, onUndone }: { outputs: 
               {/* One file put back on its own, leaving the rest of the reply's changes. */}
               {oneByOne && undoableAlone(file) && (
                 <IconButton size="sm" label={`Undo ${file.path}`} disabled={busy} className="opacity-0 group-focus-within/file:opacity-100 group-hover/file:opacity-100 [@media(hover:none)]:opacity-100" onClick={() => void undoOne(file.path)}>
-                  <Undo2 size={12} strokeWidth={1.75} />
+                  <Undo2 size={14} />
                 </IconButton>
               )}
               {!gone && (
                 <IconButton size="sm" label="Show in folder" className="opacity-0 group-focus-within/file:opacity-100 group-hover/file:opacity-100 [@media(hover:none)]:opacity-100" onClick={() => actions.show(outputs.undoId, file.path)}>
-                  <ExternalLink size={12} strokeWidth={1.75} />
+                  <ExternalLink size={14} />
                 </IconButton>
               )}
             </li>

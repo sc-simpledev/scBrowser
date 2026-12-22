@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { cx, IconButton, Input } from '@scbrowser/ui'
+import { IconButton, Input } from '@scbrowser/ui'
 import { isComposing } from '../shared/composing'
 import { useActiveTab } from '../state/tabs'
 
@@ -65,12 +65,12 @@ export function FindBar() {
 
   if (!open) return null
   return (
-    <div role="search" className="flex h-9 shrink-0 items-center justify-end gap-1 px-2 pb-1">
+    <div role="search" className="flex h-11 shrink-0 items-center justify-end gap-1 px-2 pb-2">
       <Input
         ref={inputRef}
         aria-label="Find in page"
         placeholder="Find in page"
-        className="w-60"
+        className="h-9 w-64 border-transparent bg-page"
         value={text}
         onChange={(e) => {
           setText(e.target.value)
@@ -86,7 +86,7 @@ export function FindBar() {
         size="sm"
         label="Match case"
         aria-pressed={matchCase}
-        className={cx('font-sans text-xs font-medium tracking-[-0.02em]', matchCase ? 'bg-accent-soft text-link hover:bg-accent-soft' : 'text-text-muted')}
+        className="text-sm font-medium"
         onClick={() => {
           matchCaseRef.current = !matchCase
           setMatchCase(!matchCase)
@@ -96,17 +96,17 @@ export function FindBar() {
       >
         Aa
       </IconButton>
-      <span aria-live="polite" className="w-20 text-center text-xs text-text-faint tabular-nums">
+      <span aria-live="polite" className="w-24 text-center text-xs text-ink-2 tabular-nums">
         {result ? (result.total === 0 ? 'No matches' : `${result.active} of ${result.total}`) : ''}
       </span>
       <IconButton size="sm" label="Previous match" disabled={result?.total === 0} onClick={() => search(text, false, true)}>
-        <ChevronUp size={14} strokeWidth={1.75} />
+        <ChevronUp size={16} />
       </IconButton>
       <IconButton size="sm" label="Next match" disabled={result?.total === 0} onClick={() => search(text, true, true)}>
-        <ChevronDown size={14} strokeWidth={1.75} />
+        <ChevronDown size={16} />
       </IconButton>
       <IconButton size="sm" label="Close find bar" onClick={close}>
-        <X size={14} strokeWidth={1.75} />
+        <X size={16} />
       </IconButton>
     </div>
   )

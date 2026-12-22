@@ -13,15 +13,15 @@ export function ToolSteps({ steps, working, className }: { steps: string[]; work
   return (
     <div className={cx('flex w-full max-w-120 flex-col overflow-hidden rounded-lg border border-border text-xs', className)}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex h-9 items-center gap-2 px-3 text-left text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-        {working ? <span aria-hidden className="size-1.5 shrink-0 animate-pulse rounded-full bg-accent" /> : <Wrench aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />}
+        {working ? <span aria-hidden className="size-1.5 shrink-0 animate-pulse rounded-full bg-accent" /> : <Wrench aria-hidden size={16} className="shrink-0" />}
         <span className="min-w-0 flex-1 truncate">{working ? last : steps.length === 1 ? last : `${steps.length} steps · ${last}`}</span>
-        <ChevronRight aria-hidden size={13} strokeWidth={1.75} className={cx('shrink-0 transition-transform duration-(--sc-duration-fast)', open && 'rotate-90')} />
+        <ChevronRight aria-hidden size={16} className={cx('shrink-0 transition-transform duration-(--sc-duration-fast)', open && 'rotate-90')} />
       </button>
       {open && (
         <ol className="sc-scroll-quiet flex max-h-72 flex-col gap-1 overflow-y-auto border-t border-border px-3 py-2 text-text-muted">
           {steps.map((step, index) => (
             <li key={index} className="flex min-w-0 items-center gap-2">
-              <Check aria-hidden size={12} strokeWidth={2} className="shrink-0 text-accent" />
+              <Check aria-hidden size={14} className="shrink-0 text-accent" />
               <span className="min-w-0 [overflow-wrap:anywhere]">{step}</span>
             </li>
           ))}

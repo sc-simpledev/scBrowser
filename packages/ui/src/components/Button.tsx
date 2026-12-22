@@ -2,40 +2,25 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react'
 import { cx } from '../cx'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'ghost'
-  /** 28, 32 or 40 px high, as theme.html's `.mini`, `.bt` and `.add`. */
+  /**
+   * `primary` is the page's one main action, `ghost` is words alone, `danger` is words in red, and
+   * `danger-fill` is the yes in a box that asks before something that can't be undone.
+   */
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-fill'
+  /** 36, 44 or 52 px high. */
   size?: 'sm' | 'md' | 'lg'
 }
 
 const variants = {
-  primary: 'bg-text text-surface hover:opacity-85',
-  secondary: 'bg-surface text-text shadow-1 hover:bg-surface-hover',
-  ghost: 'text-text-muted hover:bg-hover hover:text-text'
+  primary: 'sc-btn--primary',
+  secondary: '',
+  ghost: 'sc-btn--text',
+  danger: 'sc-btn--danger',
+  'danger-fill': 'sc-btn--danger-fill'
 } as const
 
-const sizes = {
-  sm: 'h-7 gap-1.5 px-2.5 text-xs',
-  md: 'h-8 gap-2 px-3 text-sm',
-  lg: 'h-10 gap-2 px-5 text-sm'
-} as const
+const sizes = { sm: 'sc-btn--sm', md: '', lg: 'sc-btn--lg' } as const
 
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', size = 'md', className, type = 'button', ...rest },
-  ref
-) {
-  return (
-    <button
-      ref={ref}
-      type={type}
-      className={cx(
-        'sc-no-drag inline-flex shrink-0 items-center justify-center rounded-md font-medium whitespace-nowrap transition-[background-color,color,opacity,scale] active:scale-[0.98]',
-        'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring',
-        'disabled:pointer-events-none disabled:opacity-40',
-        sizes[size],
-        variants[variant],
-        className
-      )}
-      {...rest}
-    />
-  )
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = 'secondary', size = 'md', className, type = 'button', ...rest }, ref) {
+  return <button ref={ref} type={type} className={cx('sc-btn sc-no-drag shrink-0', variants[variant], sizes[size], className)} {...rest} />
 })

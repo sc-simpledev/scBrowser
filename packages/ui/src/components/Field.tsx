@@ -1,40 +1,18 @@
 import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { cx } from '../cx'
+import { Icon } from './Icon'
 
-const control =
-  'h-8 rounded-md border border-border bg-field px-2.5 text-sm text-text outline-none placeholder:text-text-faint ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring'
-
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
-  { className, ...rest },
-  ref
-) {
-  return <input ref={ref} spellCheck={false} className={cx(control, className)} {...rest} />
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
+  return <input ref={ref} spellCheck={false} className={cx('sc-input', className)} {...rest} />
 })
 
 /** A text box of several lines, styled as `Input`. */
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
-  { className, ...rest },
-  ref
-) {
-  return (
-    <textarea
-      ref={ref}
-      className={cx(
-        'min-h-16 resize-y rounded-md border border-border bg-field px-2.5 py-2 text-sm leading-[1.6] text-text outline-none placeholder:text-text-faint',
-        'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring',
-        className
-      )}
-      {...rest}
-    />
-  )
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
+  return <textarea ref={ref} className={cx('sc-input', className)} {...rest} />
 })
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
-  { className, ...rest },
-  ref
-) {
-  return <select ref={ref} className={cx(control, 'sc-select', className)} {...rest} />
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, ...rest }, ref) {
+  return <select ref={ref} className={cx('sc-input sc-select', className)} {...rest} />
 })
 
 interface SwitchProps {
@@ -45,28 +23,7 @@ interface SwitchProps {
 }
 
 export function Switch({ checked, onChange, label, disabled }: SwitchProps) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cx(
-        'relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:pointer-events-none',
-        'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring',
-        checked ? 'bg-accent' : 'bg-border-strong'
-      )}
-    >
-      <span
-        className={cx(
-          'absolute top-0.5 left-0.5 size-4 rounded-full bg-surface shadow-1 transition-transform',
-          checked && 'translate-x-4'
-        )}
-      />
-    </button>
-  )
+  return <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)} className="sc-switch disabled:pointer-events-none" />
 }
 
 interface CheckboxProps {
@@ -80,32 +37,26 @@ interface CheckboxProps {
   className?: string
 }
 
-/**
- * theme.html's checkbox: a 16 px box with a hairline border, filled teal with a white tick once
- * checked. A real input underneath, so it takes the keyboard and Playwright's `check()`.
- */
+/** The tick box by itself, for a row that is its own label. `checked` alone draws it without an input. */
+export function Tick({ checked }: { checked: boolean }) {
+  return (
+    <span aria-hidden className={cx('grid size-5.5 shrink-0 place-items-center rounded-sm', checked ? 'bg-accent text-on-accent' : 'border-2 border-outline bg-raised')}>
+      {checked && <Icon name="tick" size={14} />}
+    </span>
+  )
+}
+
+/** A tick box and its words. A real input underneath, so it takes the keyboard and Playwright's `check()`. */
 export function Checkbox({ checked, onChange, children, hint, disabled, className }: CheckboxProps) {
   return (
-    <label className={cx('flex min-w-0 items-start gap-2 text-xs text-text', disabled ? 'opacity-50' : 'cursor-pointer', className)}>
-      <span className="relative mt-px grid size-4 shrink-0 place-items-center">
-        <input
-          type="checkbox"
-          checked={checked}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.checked)}
-          className={cx(
-            'peer size-4 cursor-[inherit] appearance-none rounded-sm border border-border-strong bg-field transition-colors',
-            'checked:border-accent checked:bg-accent',
-            'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring'
-          )}
-        />
-        <svg aria-hidden viewBox="0 0 16 16" className="pointer-events-none absolute hidden size-3 text-on-accent peer-checked:block">
-          <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+    <label className={cx('flex min-w-0 items-start gap-2.5 text-sm text-ink', disabled ? 'opacity-50' : 'cursor-pointer', className)}>
+      <span className="sc-tick">
+        <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+        <Icon name="tick" size={14} />
       </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex min-w-0 flex-col">
         <span>{children}</span>
-        {hint && <span className="text-2xs text-text-faint">{hint}</span>}
+        {hint && <span className="text-xs text-ink-2">{hint}</span>}
       </span>
     </label>
   )

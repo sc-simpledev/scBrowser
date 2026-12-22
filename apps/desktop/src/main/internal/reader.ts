@@ -34,8 +34,8 @@ h1, h2, h3 { line-height: var(--sc-leading-tight); }
 p { color: inherit; margin: 0 0 calc(var(--sc-space) * 4); }
 .byline { color: var(--sc-text-muted); font-size: var(--sc-text-sm); margin-bottom: calc(var(--sc-space) * 8); }
 a { color: var(--sc-accent); }
-img, video { max-width: 100%; height: auto; border-radius: var(--sc-radius-md); }
-pre { overflow-x: auto; padding: calc(var(--sc-space) * 3); border-radius: var(--sc-radius-md); background: var(--sc-field); }
+img, video { max-width: 100%; height: auto; border-radius: var(--sc-radius-control); }
+pre { overflow-x: auto; padding: calc(var(--sc-space) * 3); border-radius: var(--sc-radius-control); background: var(--sc-field); }
 blockquote { margin-left: 0; padding-left: calc(var(--sc-space) * 4); border-left: 2px solid var(--sc-border-strong); color: var(--sc-text-muted); }`
 
 const plain = (html: string) =>

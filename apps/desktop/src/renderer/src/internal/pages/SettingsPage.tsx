@@ -214,7 +214,7 @@ function SearchBox({ query, setQuery }: { query: string; setQuery: (query: strin
   useSlashSearch(input)
   return (
     <div role="search" className="relative">
-      <Search aria-hidden size={14} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-text-faint" />
+      <Search aria-hidden size={16} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-text-faint" />
       <Input
         ref={input}
         type="search"
@@ -240,7 +240,7 @@ function SearchBox({ query, setQuery }: { query: string; setQuery: (query: strin
           }}
           className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-text-faint hover:bg-surface-hover hover:text-text"
         >
-          <X aria-hidden size={13} strokeWidth={2} />
+          <X aria-hidden size={16} />
         </button>
       )}
     </div>
@@ -1626,7 +1626,7 @@ function ZoomedSites() {
             >
               <span className="max-w-40 truncate">{site}</span>
               <span className="text-text-faint tabular-nums">{percent}%</span>
-              <X aria-hidden size={11} strokeWidth={2} className="text-text-faint" />
+              <X aria-hidden size={14} className="text-text-faint" />
             </Chip>
           </li>
         ))}

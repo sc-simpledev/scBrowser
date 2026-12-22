@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdir, readdir, readFile, realpath, stat, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { homedir } from 'node:os'
 import {
@@ -51,6 +51,7 @@ import {
 import {
   acceptHunk,
   CODER_MAX_STEPS,
+  MAX_OUTCOME_FILES,
   fileHunks,
   unifiedPatch,
   binaryPatch,
@@ -69,6 +70,7 @@ import {
   type CoderHookEvent,
   type CoderMention,
   type CoderMode,
+  type CoderOutcomeFile,
   type CoderQuestion,
   type CoderQuestionAnswer,
   type CoderReview,
@@ -86,7 +88,7 @@ import {
 import { CoderJobs } from './coderJobs'
 import { detectDiagnostics, formatterFor, loadDefs, type Formatter, loadHooks, loadSkills, projectSettings, type HookSet, type MarkdownDef } from './coderProject'
 import { asText, MAX_COMMAND_FILES, type CoderCheckpoints, type CoderMark, type CoderSnapshots } from './coderStorage'
-import { applyEdits, clip, commandEnv, deleteFile, globFiles, inside, lineDiff, listFiles, moveFile, readLines, readText, runCommand, searchFiles, setExtraRoots, shown, ToolError, writeText, type SandboxMode } from './coderTools'
+import { applyEdits, clip, commandEnv, deleteFile, globFiles, inside, lineDiff, listFiles, moveFile, readEditable, readLines, readText, runCommand, searchFiles, setExtraRoots, shown, ToolError, writeText, type SandboxMode } from './coderTools'
 import type { AppControl } from '../desktopApps/control'
 import { MemoryCoderTrust, type CoderTrust } from './coderTrust'
 
@@ -142,6 +144,8 @@ const HOOK_TIMEOUT_MS = 60_000
 const DIAGNOSTICS_TIMEOUT_MS = 180_000
 /** Rewind points kept per session: each holds the changed files as they were. */
 const MAX_MARKS = 40
+/** A moved file past this size is undone by moving it back rather than from its text. */
+const MAX_MOVED_TEXT = 2_000_000
 const MAX_MARK_CHARS = 20_000_000
 const MENTION_CHARS = 20_000
 /** Files whose presence means the project has something worth running after a change. */
@@ -172,6 +176,12 @@ interface Session {
   seen: Map<string, number>
   /** Files whose earlier version isn't text, as the snapshot object that holds them. Also listed in `originals`. */
   opaque: Map<string, string>
+  /**
+   * Files that aren't text and were moved, by where they are now, with where each was before the
+   * session. They're undone by moving them back, so it never depends on a copy having been kept.
+   * What one held before it was changed is under its first path in `originals`, wherever it is now.
+   */
+  moved: Map<string, string>
   /** Set once a snapshot fails, so a folder too big to scan doesn't slow down every command. */
   noSnapshots: boolean
   /** Its chat was deleted: a run still winding down mustn't save it again, or copy its files. */
@@ -203,7 +213,21 @@ interface Session {
   project?: Project | null
   /** The extra folders the model was last told about, so it hears again only when they change. */
   toldDirs?: string
+  /** What the run under way (or the last one) has done to files. */
+  run: CoderRunRecord
 }
+
+/** Files a run has touched, for saying at its end what it left changed. */
+interface CoderRunRecord {
+  /** Each file as it was when the run first touched it: null if it wasn't there, undefined if it was but isn't text. */
+  before: Map<string, string | null | undefined>
+  /** Files moved, by where they are now, with where each was when the run started. */
+  moved: Map<string, string>
+  /** A command ran without its changes being seen, as the folder is too big to compare. */
+  untracked: boolean
+}
+
+const newRunRecord = (): CoderRunRecord => ({ before: new Map(), moved: new Map(), untracked: false })
 
 /** One step's files, as they were before it and after it (null: missing). */
 export interface CoderStep {
@@ -494,6 +518,7 @@ export class Coder {
         messages: session.messages,
         originals: [...session.originals],
         opaque: [...session.opaque],
+        moved: [...session.moved],
         seen: [...session.seen],
         marks: [...session.marks],
         steps: [...session.steps]
@@ -514,6 +539,7 @@ export class Coder {
       queue: [],
       seen: new Map(),
       opaque: new Map(),
+      moved: new Map(),
       noSnapshots: false,
       marks: new Map(),
       model: null,
@@ -527,7 +553,8 @@ export class Coder {
       lspAllowed: null,
       todo: [],
       todoNote: null,
-      notes: []
+      notes: [],
+      run: newRunRecord()
     }
   }
 
@@ -547,6 +574,7 @@ export class Coder {
     session.introduced = saved.introduced
     session.seen = new Map((saved.seen ?? []).filter(within))
     session.opaque = new Map((saved.opaque ?? []).filter(within))
+    session.moved = new Map((saved.moved ?? []).filter(([to, from]) => within([to, null]) && within([from, null])))
     session.marks = new Map((saved.marks ?? []).map(([id, mark]) => [id, { ...mark, files: mark.files.filter(within) }]))
     session.steps = new Map((saved.steps ?? []).filter(([, step]) => step.files.every(([full]) => full.startsWith(saved.folder + sep))))
     if (saved.native && !session.native) session.messages = flattenToolTurns(session.messages)
@@ -571,6 +599,13 @@ export class Coder {
       const { added, removed } = countLines(before ?? '', after ?? '')
       files.push({ path: shown(session.folder, full), status, added, removed })
     }
+    for (const [to, from] of session.moved) {
+      if (!(await there(to))) continue
+      for (const [full, status] of [[from, 'deleted'], [to, 'created']] as const) {
+        const path = shown(session.folder, full)
+        if (!files.some((file) => file.path === path)) files.push({ path, status, added: 0, removed: 0 })
+      }
+    }
     return files.sort((a, b) => a.path.localeCompare(b.path))
   }
 
@@ -589,6 +624,7 @@ export class Coder {
       const after = await readFile(full, 'utf8').catch(() => null)
       if (after !== before) parts.push(unifiedPatch(path, before, after))
     }
+    for (const [to] of session.moved) if (await there(to)) parts.push(binaryPatch(shown(session.folder, to).replaceAll('\\', '/')))
     return parts.sort((a, b) => a.localeCompare(b)).join('')
   }
 
@@ -610,8 +646,13 @@ export class Coder {
     if (session.controller) throw new Error('Stop Terra Code before undoing its changes.')
     let restored = 0
     const only = path === undefined ? null : await inside(session.folder, path)
+    const moved = [...session.moved].filter(([to, from]) => !only || to === only || from === only)
+    // Moved files go back first, so what's restored below lands on them; and again after, for one whose place a new file had taken.
+    const waiting = await moveAll(moved)
+    restored += moved.length - waiting.length
+    const handled: string[] = []
     for (const [full, before] of [...session.originals]) {
-      if (only && full !== only) continue
+      if (only && full !== only && !moved.some((pair) => pair.includes(full))) continue
       const object = session.opaque.get(full)
       if (object !== undefined) {
         const bytes = await this.deps.snapshots?.show(sessionId, session.folder, object)
@@ -619,15 +660,16 @@ export class Coder {
         await mkdir(dirname(full), { recursive: true })
         await writeFile(full, bytes)
         session.opaque.delete(full)
+        handled.push(full)
         restored++
         continue
       }
       if (await putBack(full, before)) restored++
+      handled.push(full)
     }
-    if (only) session.originals.delete(only)
-    else {
-      for (const full of session.originals.keys()) if (!session.opaque.has(full)) session.originals.delete(full)
-    }
+    restored += waiting.length - (await moveAll(waiting)).length
+    for (const [to] of moved) session.moved.delete(to)
+    for (const full of handled) session.originals.delete(full)
     session.seen.clear()
     // The files are as before the session, so no turn can be rewound to something else any more.
     session.marks.clear()
@@ -649,8 +691,13 @@ export class Coder {
     const then = new Map(mark.files)
     let files = 0
     if (what !== 'conversation') {
+      const start = new Map((mark.moved ?? []).map(([to, from]) => [from, to]))
+      const back = [...session.moved].map(([now, from]): [string, string] => [now, start.get(from) ?? from]).filter(([now, then]) => now !== then)
+      files += back.length - (await moveAll(back)).length
+      session.moved = new Map(mark.moved ?? [])
+      const whole = new Set(mark.whole ?? [])
       for (const [full, before] of [...session.originals]) {
-        if (session.opaque.has(full)) continue
+        if (session.opaque.has(full) || whole.has(full)) continue
         // A file first touched after this turn started was still as it was before the session.
         const target = then.has(full) ? then.get(full)! : before
         if (await putBack(full, target)) files++
@@ -715,8 +762,37 @@ export class Coder {
     return { undone: step.undone, files }
   }
 
+  /** Notes a file the run is changing, as it was before the run first did. */
+  private touch(session: Session, full: string, before: string | null | undefined): void {
+    if (!session.run.before.has(full)) session.run.before.set(full, before)
+  }
+
+
+  /** What the run has left changed, a moved file as one line rather than one gone and one new. */
+  private async outcomeFiles(session: Session): Promise<CoderOutcomeFile[]> {
+    const { before, moved } = session.run
+    const changes = new Map<string, CoderOutcomeFile['change']>()
+    for (const [full, was] of before) {
+      const there = await stat(full).then(() => true, () => false)
+      if (!there && was === null) continue
+      // Put back as it was, by the run or by hand.
+      if (there && typeof was === 'string' && (await readFile(full, 'utf8').catch(() => null)) === was) continue
+      changes.set(full, was === null ? 'created' : there ? 'changed' : 'deleted')
+    }
+    const files: CoderOutcomeFile[] = []
+    for (const [to, from] of moved) {
+      if (to === from || changes.get(to) !== 'created' || changes.get(from) !== 'deleted') continue
+      changes.delete(to)
+      changes.delete(from)
+      files.push({ path: shown(session.folder, to), change: 'moved', from: shown(session.folder, from) })
+    }
+    for (const [full, change] of changes) files.push({ path: shown(session.folder, full), change })
+    return files.sort((a, b) => a.path.localeCompare(b.path))
+  }
+
   /** Remembers what a step did to its files, for undoing it alone. */
   private async recordStep(session: Session, id: string, summary: string, files: [string, string | null][]): Promise<void> {
+    for (const [full, before] of files) this.touch(session, full, before)
     const record: CoderStep = { summary, files: [], undone: false }
     for (const [full, before] of files) record.files.push([full, before, await readFile(full, 'utf8').catch(() => null)])
     session.steps.set(id, record)
@@ -731,6 +807,7 @@ export class Coder {
       ...this.fresh(from.folder, structuredClone(from.messages)),
       native: from.native,
       originals: new Map(from.originals),
+      moved: new Map(from.moved),
       introduced: from.introduced,
       seen: new Map(from.seen),
       marks: new Map(structuredClone([...from.marks])),
@@ -749,8 +826,10 @@ export class Coder {
     const session = await this.loaded(sessionId)
     if (!session) return null
     const full = await inside(session.folder, path)
-    if (!session.originals.has(full)) return null
     const name = shown(session.folder, full)
+    const move = [...session.moved].find((pair) => pair.includes(full))
+    if (move && !session.originals.has(full)) return { path: name, status: move[0] === full ? 'created' : 'deleted', whole: true, binary: true, hunks: [] }
+    if (!session.originals.has(full)) return null
     if (session.opaque.has(full)) return { path: name, status: 'modified', whole: true, binary: true, hunks: [] }
     const before = session.originals.get(full) ?? null
     const after = await readFile(full, 'utf8').catch(() => null)
@@ -764,11 +843,15 @@ export class Coder {
     if (!session) return []
     if (session.controller) throw new Error('Stop Terra Code before reviewing its changes.')
     const full = await inside(session.folder, path)
-    if (!session.originals.has(full)) return this.changes(sessionId)
-    if (hunk === null) {
+    const move = [...session.moved].find((pair) => pair.includes(full))
+    if (!session.originals.has(full) && !move) return this.changes(sessionId)
+    if (hunk === null || !session.originals.has(full)) {
       if (decision === 'reject') await this.undo(sessionId, path)
-      session.originals.delete(full)
-      session.opaque.delete(full)
+      for (const one of new Set([full, ...(move ?? [])])) {
+        session.originals.delete(one)
+        session.opaque.delete(one)
+        session.moved.delete(one)
+      }
     } else {
       const before = session.originals.get(full) ?? ''
       const after = await readFile(full, 'utf8')
@@ -799,6 +882,7 @@ export class Coder {
     if (!session) return
     session.originals.clear()
     session.opaque.clear()
+    session.moved.clear()
     session.marks.clear()
     await this.persist(sessionId, session)
   }
@@ -901,6 +985,15 @@ export class Coder {
     const controller = new AbortController()
     session.controller = controller
     session.emit = emit
+    session.run = newRunRecord()
+    // Every run ends by saying how, and what it left changed: a model's last reply can be empty.
+    const working = session
+    const end = async (event: Extract<CoderEvent, { type: 'done' | 'error' }>): Promise<void> => {
+      const state = event.type === 'error' ? 'failed' : event.reason === 'finished' ? 'finished' : 'stopped'
+      const files = await this.outcomeFiles(working).catch(() => [])
+      if (state === 'finished' || files.length > 0) emit({ sessionId, type: 'outcome', state, files: files.slice(0, MAX_OUTCOME_FILES), total: files.length, ...(working.run.untracked ? { untracked: true } : {}) })
+      emit(event)
+    }
     if (options.model !== undefined) session.model = options.model
     if (options.effort !== undefined) session.effort = options.effort
     // A model chosen for this session may not do tool calling even when the assistant's does.
@@ -928,8 +1021,7 @@ export class Coder {
       const prompted = await this.runHooks('beforePrompt', session, project, { prompt: task }, signal, emit, sessionId)
       if (prompted.block) {
         stopHooksRan = true
-        emit({ sessionId, type: 'error', message: `A hook stopped this message: ${prompted.block}` })
-        return
+        return await end({ sessionId, type: 'error', message: `A hook stopped this message: ${prompted.block}` })
       }
       const started = first ? await this.runHooks('sessionStart', session, project, {}, signal, emit, sessionId) : null
       session.introduced = true
@@ -953,16 +1045,16 @@ export class Coder {
       const repeats = new Map<string, number>()
       let refusedRepeats = 0
       for (let step = 1; ; step++) {
-        if (signal.aborted) return emit({ sessionId, type: 'done', reason: 'stopped' })
+        if (signal.aborted) return await end({ sessionId, type: 'done', reason: 'stopped' })
         if (step > CODER_MAX_STEPS) {
           session.messages.push({ role: 'assistant', content: '(Stopped: step limit reached.)' })
           await this.persist(sessionId, session)
-          return emit({ sessionId, type: 'done', reason: 'step-limit' })
+          return await end({ sessionId, type: 'done', reason: 'step-limit' })
         }
         const budget = this.deps.budget?.() ?? 0
         if (budget > 0 && session.usage.input + session.usage.output >= budget) {
           await this.persist(sessionId, session)
-          return emit({ sessionId, type: 'error', message: `Stopped: this session has used its budget of ${Math.round(budget / 1000).toLocaleString()}k tokens. Raise it in Terra Code settings, or start a new session.` })
+          return await end({ sessionId, type: 'error', message: `Stopped: this session has used its budget of ${Math.round(budget / 1000).toLocaleString()}k tokens. Raise it in Terra Code settings, or start a new session.` })
         }
         emit({ sessionId, type: 'thinking', step })
         for (const text of session.queue.splice(0)) session.messages.push({ role: 'user', content: `(The person added this while you were working:)\n${text}` })
@@ -999,7 +1091,7 @@ export class Coder {
         )
         if (thought.trim()) emit({ sessionId, type: 'reasoning', text: thought.trim(), final: true })
         this.reportContext(sessionId, session, emit)
-        if (signal.aborted) return emit({ sessionId, type: 'done', reason: 'stopped' })
+        if (signal.aborted) return await end({ sessionId, type: 'done', reason: 'stopped' })
         const usedNative = reply.uses.length > 0
         const kept = reply.blocks?.length ? { blocks: reply.blocks } : {}
         session.messages.push(usedNative ? { role: 'assistant', content: reply.text, toolUses: reply.uses, ...kept } : { role: 'assistant', content: reply.text, ...kept })
@@ -1028,7 +1120,7 @@ export class Coder {
               continue
             }
             await this.persist(sessionId, session)
-            return emit({ sessionId, type: 'done', reason: 'finished' })
+            return await end({ sessionId, type: 'done', reason: 'finished' })
           }
           nudges++
           session.messages.push({ role: 'user', content: session.native ? CODER_NATIVE_NUDGE : CODER_NUDGE })
@@ -1111,9 +1203,9 @@ export class Coder {
         await this.persist(sessionId, session)
       }
     } catch (error) {
-      if (signal.aborted) return emit({ sessionId, type: 'done', reason: 'stopped' })
+      if (signal.aborted) return await end({ sessionId, type: 'done', reason: 'stopped' })
       const network = isNetwork(error)
-      emit({ sessionId, type: 'error', message: error instanceof Error ? error.message : 'Something went wrong.', ...(network ? { network: true } : {}) })
+      await end({ sessionId, type: 'error', message: error instanceof Error ? error.message : 'Something went wrong.', ...(network ? { network: true } : {}) })
     } finally {
       session.controller = null
       // The run is over, so any app it was using is let go.
@@ -1126,11 +1218,15 @@ export class Coder {
   /** Remembers the session's files as they are, so this turn can be rewound. */
   private async mark(session: Session, turnId: string, task: string): Promise<void> {
     const files: [string, string | null][] = []
+    const whole: string[] = []
     for (const full of session.originals.keys()) {
       if (session.opaque.has(full)) continue
-      files.push([full, await readFile(full, 'utf8').catch(() => null)])
+      const bytes = await readFile(full).catch(() => null)
+      const text = bytes && asText(bytes, Infinity)
+      if (bytes && text === null) whole.push(full)
+      else files.push([full, text])
     }
-    session.marks.set(turnId, { at: session.messages.length, files, task })
+    session.marks.set(turnId, { at: session.messages.length, files, ...(whole.length ? { whole } : {}), ...(session.moved.size ? { moved: [...session.moved] } : {}), task })
     // Oldest first out, by count and by how much text they hold.
     const ids = [...session.marks.keys()]
     let total = [...session.marks.values()].reduce((sum, mark) => sum + mark.files.reduce((n, [, text]) => n + (text?.length ?? 0), 0), 0)
@@ -1376,27 +1472,54 @@ export class Coder {
   /** Records everything a command changed, so it can be reviewed and undone. Returns a note for the model. */
   private async trackCommand(sessionId: string, session: Session, before: string | null, emit: Emit): Promise<string> {
     const { snapshots } = this.deps
-    if (!snapshots || before === null || session.forgotten) return ''
+    if (session.forgotten) return ''
+    if (!snapshots || before === null) {
+      session.run.untracked = true
+      return ''
+    }
     const after = await snapshots.take(sessionId, session.folder)
     if (after === null) {
       session.noSnapshots = true
+      session.run.untracked = true
       return ''
     }
     const found = await snapshots.changed(sessionId, session.folder, before, after)
     if (found.length === 0) return ''
-    for (const { path, status } of found.slice(0, MAX_COMMAND_FILES)) {
+    for (const { path, status } of found) this.touch(session, join(session.folder, path), status === 'added' ? null : undefined)
+    const moves = new Map<string, string>()
+    if (found.some((file) => file.status === 'added') && found.some((file) => file.status === 'deleted'))
+      for (const [from, to] of await snapshots.moved(sessionId, session.folder, before, after)) {
+        moves.set(join(session.folder, to), join(session.folder, from))
+        noteMove(session.run.moved, join(session.folder, from), join(session.folder, to))
+      }
+    const left = new Set(moves.values())
+    let kept = 0
+    // Something changed or went whose earlier version couldn't be kept, being too big or one of too many.
+    let lost = false
+    for (const { path, status } of found) {
       const full = join(session.folder, path)
-      if (session.originals.has(full)) continue
-      if (status === 'added') {
-        session.originals.set(full, null)
+      const first = session.moved.get(full) ?? full
+      if (status === 'deleted' && !left.has(full)) session.moved.delete(full)
+      if (status === 'added' || session.originals.has(first)) continue
+      const object = `${before}:${path}`
+      const bytes = kept++ < MAX_COMMAND_FILES ? await snapshots.show(sessionId, session.folder, object) : null
+      const text = bytes && asText(bytes)
+      // Moved whole and not text: undone by moving it back, below.
+      if (text === null && left.has(full)) continue
+      if (!bytes) {
+        lost = true
         continue
       }
-      const object = `${before}:${path}`
-      const bytes = await snapshots.show(sessionId, session.folder, object)
-      if (!bytes) continue
-      const text = asText(bytes)
-      session.originals.set(full, text ?? '')
-      if (text === null) session.opaque.set(full, object)
+      session.originals.set(first, text ?? '')
+      if (text === null) session.opaque.set(first, object)
+    }
+    for (const { path, status } of found) {
+      const full = join(session.folder, path)
+      if (status !== 'added') continue
+      const from = moves.get(full)
+      if (from !== undefined && (session.moved.has(from) || !session.originals.has(from) || session.opaque.has(from))) noteMove(session.moved, from, full)
+      // A new file may hold what was lost (a big one changed as it was moved), so undoing mustn't delete it.
+      else if (!lost && !session.originals.has(full)) session.originals.set(full, null)
     }
     await this.publishChanges(sessionId, emit)
     const names = found.slice(0, 20).map((file) => file.path).join(', ')
@@ -1759,7 +1882,7 @@ export class Coder {
           const full = await inside(root, call.path)
           const name = shown(root, full)
           const exists = await stat(full).then((info) => info.isFile(), () => false)
-          const before = exists ? await readText(full) : ''
+          const before = exists ? await readEditable(full) : ''
           const lastSeen = session.seen.get(full)
           if (exists && lastSeen !== undefined && (await stat(full)).mtimeMs !== lastSeen) throw new ToolError('That file changed since you read it. Read it again, then redo this change.')
           if (call.tool === 'edit' && !exists) throw new ToolError("That file doesn't exist. Use write to create it.")
@@ -1784,9 +1907,8 @@ export class Coder {
             const full = await inside(root, file.path)
             const name = shown(root, full)
             if (planned.some((other) => other.full === full)) throw new ToolError(`${name} appears twice. Put all its edits together.`)
-            const before = await readText(full).catch(() => {
-              throw new ToolError(`${name} doesn't exist. Create new files with write.`)
-            })
+            if (!(await there(full))) throw new ToolError(`${name} doesn't exist. Create new files with write.`)
+            const before = await readEditable(full)
             const lastSeen = session.seen.get(full)
             if (lastSeen !== undefined && (await stat(full)).mtimeMs !== lastSeen) throw new ToolError(`${name} changed since you read it. Read it again, then redo this change.`)
             let after: string
@@ -1816,7 +1938,7 @@ export class Coder {
           announce(`Delete ${call.path}`)
           const full = await inside(root, call.path)
           const name = shown(root, full)
-          const before = await readText(full)
+          const before = await readEditable(full)
           if (!(await approve('change', `Delete ${name}`, lineDiff(before, '', 0)))) return report(false, 'The person declined deleting this file.', true)
           await this.remember(session, full)
           await deleteFile(full)
@@ -1831,12 +1953,21 @@ export class Coder {
           const to = await inside(root, call.to)
           const summary = `Move ${shown(root, from)} to ${shown(root, to)}`
           if (!(await approve('change', summary, `${shown(root, from)}\n→ ${shown(root, to)}`))) return report(false, 'The person declined this move.', true)
-          await this.remember(session, from)
-          await this.remember(session, to)
-          const moved = await readFile(from, 'utf8').catch(() => null)
+          const size = await stat(from).then((info) => info.size, () => 0)
+          const moved = size > MAX_MOVED_TEXT ? null : await readFile(from).then((bytes) => asText(bytes, MAX_MOVED_TEXT), () => null)
+          // Text is remembered whole, so later edits to it can be undone too. Anything else is undone by moving it back.
+          const byText = moved !== null || (session.originals.has(from) && !session.opaque.has(from))
+          if (byText) {
+            await this.remember(session, from)
+            await this.remember(session, to)
+          }
           await moveFile(from, to)
+          if (!byText) noteMove(session.moved, from, to)
           session.seen.delete(from)
           await this.publishChanges(sessionId, emit)
+          this.touch(session, from, moved ?? undefined)
+          this.touch(session, to, null)
+          noteMove(session.run.moved, from, to)
           // Text files only: a picture moved isn't something a step can put back from memory.
           if (moved !== null) await this.recordStep(session, id, summary, [[from, moved], [to, null]])
           return report(true, `${summary}.`, false, true, undefined, moved !== null)
@@ -2045,6 +2176,48 @@ export function mcpNote(servers: { name: string; state: string; error: string | 
 }
 
 /** Writes a file back as it was (null: it didn't exist). True if anything changed. */
+const there = (full: string): Promise<boolean> => stat(full).then(() => true, () => false)
+
+/** Follows a file from where it was to where it is, however many times it moves. */
+function noteMove(moved: Map<string, string>, from: string, to: string): void {
+  const start = moved.get(from) ?? from
+  moved.delete(from)
+  if (start !== to) moved.set(to, start)
+}
+
+/**
+ * Moves each file from its first place to its second, where the first still has one and the second
+ * is free. Never over anything. Returns the ones that couldn't be moved.
+ */
+async function moveAll(moves: [string, string][]): Promise<[string, string][]> {
+  const left = moves.map(([from, to]) => ({ from, to }))
+  for (;;) {
+    let any = false
+    for (const move of [...left]) {
+      if (!(await there(move.from)) || (await there(move.to))) continue
+      await mkdir(dirname(move.to), { recursive: true })
+      await rename(move.from, move.to)
+      left.splice(left.indexOf(move), 1)
+      any = true
+    }
+    if (any) continue
+    // Files that took each other's names each wait for the other, so one steps aside.
+    const ring = left.find((move) => {
+      let next: typeof move | undefined = move
+      for (let steps = 0; next && steps <= left.length; steps++) {
+        const at: string = next.to
+        next = left.find((other) => other.from === at)
+        if (next === move) return true
+      }
+      return false
+    })
+    const aside = ring && `${ring.from}.undo-${process.pid}`
+    if (!ring || !aside || !(await there(ring.from)) || (await there(aside))) return left.map(({ from, to }) => [from, to])
+    await rename(ring.from, aside)
+    ring.from = aside
+  }
+}
+
 async function putBack(full: string, before: string | null): Promise<boolean> {
   const now = await readFile(full, 'utf8').catch(() => null)
   if (now === before) return false

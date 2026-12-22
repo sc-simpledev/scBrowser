@@ -171,7 +171,7 @@ const isOverlayState = (value: unknown): value is OverlayState => {
       isShortString(tooltip.label, 600) &&
       (tooltip.shortcut === undefined || isShortString(tooltip.shortcut, 40)) &&
       (tooltip.detail === undefined || isShortString(tooltip.detail, 200)) &&
-      (tooltip.placement === undefined || tooltip.placement === 'below' || tooltip.placement === 'right') &&
+      (tooltip.placement === undefined || ['below', 'above', 'right'].includes(tooltip.placement as string)) &&
       (tooltip.wrap === undefined || typeof tooltip.wrap === 'boolean'))
   return omniboxOk && tooltipOk
 }
@@ -236,6 +236,7 @@ const validators: Validators = {
   'passwords:menu': (args): args is [number, number] => args.length === 2 && typeof args[0] === 'number' && typeof args[1] === 'number',
   'layout:resizing': (args): args is [boolean] => args.length === 1 && typeof args[0] === 'boolean',
   'window:controls': (args): args is [boolean] => args.length === 1 && typeof args[0] === 'boolean',
+  'window:frame': (args): args is [string, string, boolean] => args.length === 3 && [args[0], args[1]].every((colour) => typeof colour === 'string' && /^#[0-9a-f]{6}$/.test(colour)) && typeof args[2] === 'boolean',
   'window:control': (args): args is ['minimize' | 'maximize' | 'close'] => args.length === 1 && (args[0] === 'minimize' || args[0] === 'maximize' || args[0] === 'close'),
   'extensions:summary': noArgs,
   'extensions:menu': (args): args is [number, number] => args.length === 2 && Number.isFinite(args[0]) && Number.isFinite(args[1]),
@@ -535,6 +536,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'flags:get': () => readFlags(),
     'passwords:menu': (x, y) => openPasswordMenu(x, y),
     'window:controls': (shown) => actions.setWindowControls(shown),
+    'window:frame': (background, foreground, dark) => actions.setFrameColours({ background, foreground, dark }),
     'window:control': (action) => {
       if (action === 'minimize') window.minimize()
       else if (action === 'maximize') (window.isMaximized() ? window.unmaximize() : window.maximize())

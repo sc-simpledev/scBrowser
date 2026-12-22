@@ -188,10 +188,10 @@ function WatchCard({ watch, reload, focused = false }: { watch: Watch; reload: (
               })
           }}
         >
-          <RefreshCw size={12} strokeWidth={1.75} className={checking ? 'animate-spin' : undefined} />
+          <RefreshCw size={14} className={checking ? 'animate-spin' : undefined} />
         </IconButton>
         <IconButton size="sm" label="Stop watching" onClick={() => void api().invoke('watch:remove', watch.id).then(reload)}>
-          <X size={12} strokeWidth={2} />
+          <X size={14} />
         </IconButton>
       </div>
       {watch.selector && typeof watch.value === 'number' && <NumberAlert watch={watch} reload={reload} />}

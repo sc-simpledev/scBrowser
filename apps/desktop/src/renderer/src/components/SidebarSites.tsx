@@ -1,6 +1,6 @@
 import { ArrowLeft, ExternalLink, Plus, RotateCw, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { cx, IconButton } from '@scbrowser/ui'
+import { IconButton } from '@scbrowser/ui'
 import { MAX_SIDEBAR_SITES, type SidebarSite, type SidebarSiteState } from '@scbrowser/shared'
 import { ResizeHandle } from '../shared/ResizeHandle'
 import { useApp } from '../state/app'
@@ -26,8 +26,8 @@ function useSidebarState() {
  */
 function SiteIcon({ site }: { site: SidebarSite }) {
   const icon = useApp((s) => s.bookmarks.find((bookmark) => bookmark.icon && siteLabel(bookmark.url) === siteLabel(site.url))?.icon ?? null)
-  if (icon) return <img src={icon} alt="" className="size-4 rounded-sm" draggable={false} />
-  return <span className="grid size-5 place-items-center rounded-sm bg-surface-active text-2xs font-semibold text-text-muted uppercase">{siteLabel(site.url).charAt(0)}</span>
+  if (icon) return <img src={icon} alt="" className="size-4.5" draggable={false} />
+  return <span className="grid size-6 place-items-center rounded-xs bg-accent-soft text-xs font-semibold text-on-accent-soft uppercase">{siteLabel(site.url).charAt(0)}</span>
 }
 
 /** A slim column at the window's right edge with a button for each sidebar site. */
@@ -36,7 +36,7 @@ export function SidebarRail() {
   const state = useSidebarState()
   if (sites.length === 0) return null
   return (
-    <nav aria-label="Sidebar sites" className="flex w-11 shrink-0 flex-col items-center gap-1 pt-0.5 pb-2">
+    <nav aria-label="Sidebar sites" className="flex w-12 shrink-0 flex-col items-center gap-1 pt-0.5 pb-2">
       {sites.map((site) => {
         const open = state?.home === site.url
         return (
@@ -44,21 +44,19 @@ export function SidebarRail() {
             key={site.url}
             label={site.title || siteLabel(site.url)}
             aria-pressed={open}
-            className={cx('relative', open && 'bg-surface-active')}
             onClick={() => void window.scb.invoke('sidebar-sites:toggle', site.url)}
             onContextMenu={(e) => {
               e.preventDefault()
               void window.scb.invoke('sidebar-sites:menu', site.url, e.clientX, e.clientY)
             }}
           >
-            {open && <span aria-hidden className="absolute top-1.5 bottom-1.5 left-[-6px] w-0.5 rounded-full bg-accent" />}
             <SiteIcon site={site} />
           </IconButton>
         )
       })}
       {sites.length < MAX_SIDEBAR_SITES && (
         <IconButton label="Add this page to the sidebar" onClick={() => void window.scb.invoke('sidebar-sites:add-current')}>
-          <Plus size={14} strokeWidth={1.75} />
+          <Plus size={16} />
         </IconButton>
       )}
     </nav>
@@ -94,7 +92,7 @@ export function SidebarSitePanel() {
   if (!state) return null
   const act = (action: 'back' | 'reload' | 'open-tab' | 'close') => void window.scb.invoke('sidebar-sites:action', action)
   return (
-    <aside aria-label={`${state.title || siteLabel(state.url)} in the sidebar`} className="relative flex shrink-0 flex-col overflow-clip mr-(--sc-page-inset) mb-(--sc-page-inset) rounded-(--sc-page-radius) border border-border bg-surface" style={{ width }}>
+    <aside aria-label={`${state.title || siteLabel(state.url)} in the sidebar`} className="relative ml-(--sc-panel-gap) flex shrink-0 flex-col bg-page" style={{ width }}>
       <ResizeHandle
         label="Sidebar site width"
         edge="left"
@@ -105,19 +103,19 @@ export function SidebarSitePanel() {
         onCommit={(sidebarSiteWidth) => void window.scb.invoke('settings:set', { sidebarSiteWidth })}
         onDragging={(dragging) => void window.scb.invoke('layout:resizing', dragging)}
       />
-      <header className="flex h-9 shrink-0 items-center gap-0.5 border-b border-border pr-1 pl-1">
+      <header className="flex h-11 shrink-0 items-center gap-0.5 px-2">
         <IconButton size="sm" label="Back" disabled={!state.canGoBack} onClick={() => act('back')}>
-          <ArrowLeft size={14} strokeWidth={1.75} />
+          <ArrowLeft size={16} />
         </IconButton>
-        <span className="min-w-0 flex-1 truncate px-1 font-medium">{state.title || siteLabel(state.url)}</span>
+        <span className="min-w-0 flex-1 truncate px-1 font-semibold">{state.title || siteLabel(state.url)}</span>
         <IconButton size="sm" label="Reload" onClick={() => act('reload')}>
-          <RotateCw size={13} strokeWidth={1.75} className={state.loading ? 'animate-spin' : undefined} />
+          <RotateCw size={16} className={state.loading ? 'animate-spin' : undefined} />
         </IconButton>
         <IconButton size="sm" label="Open as tab" onClick={() => act('open-tab')}>
-          <ExternalLink size={13} strokeWidth={1.75} />
+          <ExternalLink size={16} />
         </IconButton>
         <IconButton size="sm" label="Close" onClick={() => act('close')}>
-          <X size={14} strokeWidth={1.75} />
+          <X size={16} />
         </IconButton>
       </header>
       <div ref={slot} className="min-h-0 flex-1" />

@@ -386,7 +386,7 @@ export const SIDEBAR_COLORS: { id: string; name: string }[] = [
 ]
 
 /** The sidebar's background for a colour: a wash over the theme's own, so text stays readable in both themes. */
-export const sidebarBackground = (color: string): string | undefined => (color === 'default' ? undefined : `color-mix(in oklab, ${color} 18%, var(--color-bg))`)
+export const sidebarBackground = (color: string): string | undefined => (color === 'default' ? undefined : `color-mix(in oklab, ${color} 18%, var(--sc-frame))`)
 
 export const DEFAULT_SETTINGS: Settings = {
   searchEngine: 'google',

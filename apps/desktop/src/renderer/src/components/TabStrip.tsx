@@ -31,7 +31,7 @@ export function TabStrip() {
   }, [activeId, tabs.length])
 
   return (
-    <div className="sc-drag sc-wco-inset relative z-10 flex h-(--sc-tabstrip-height) shrink-0 items-center pl-2">
+    <div className="sc-drag sc-wco-inset relative z-10 flex h-(--sc-tabstrip-height) shrink-0 items-center pl-1.5">
       <div className="flex">
         <WorkspaceBar direction="row" showAdd={false} />
       </div>
@@ -42,7 +42,7 @@ export function TabStrip() {
         onWheel={(e) => {
           if (e.deltaY !== 0 && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) e.currentTarget.scrollLeft += e.deltaY
         }}
-        className="relative flex h-full min-w-0 items-center gap-px overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:none]"
+        className="relative flex h-full min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden px-1 [scrollbar-width:none]"
       >
         {tabs.map((tab, index) => (
           <Fragment key={tab.id}>
@@ -63,10 +63,10 @@ export function TabStrip() {
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
         <IconButton label="New tab" shortcut="Ctrl T" onClick={() => void window.scb.invoke('tabs:create')}>
-          <Plus size={16} strokeWidth={1.75} />
+          <Plus size={18} />
         </IconButton>
         <IconButton label="Search tabs" shortcut="Ctrl Shift E" onClick={() => void window.scb.invoke('tabs:search')}>
-          <Search size={15} strokeWidth={1.75} />
+          <Search size={18} />
         </IconButton>
       </div>
       {/* Always leave a strip of empty space to drag the window by. */}

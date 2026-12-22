@@ -76,7 +76,7 @@ export function HistoryPage() {
       <div className="flex flex-col gap-2">
         <div className="flex gap-2">
           <label className="relative min-w-0 flex-1">
-            <Search aria-hidden size={15} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
+            <Search aria-hidden size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
             <Input ref={searchBox} aria-label="Search history" placeholder="Search, or describe a page you remember" className={cx('h-9 w-full pl-9', describing && 'pr-28')} value={query} onChange={(e) => setQuery(e.target.value)} />
             {describing && (
               <Button
@@ -101,7 +101,7 @@ export function HistoryPage() {
                     })
                 }}
               >
-                <Sparkles aria-hidden size={12} strokeWidth={1.75} />
+                <Sparkles aria-hidden size={14} />
                 {asking ? 'Searching…' : 'Ask AI'}
               </Button>
             )}
@@ -114,7 +114,7 @@ export function HistoryPage() {
         </PageActions>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-0.5 flex items-center gap-1 text-xs text-text-faint">
-            <Sparkles aria-hidden size={12} strokeWidth={1.75} />
+            <Sparkles aria-hidden size={14} />
             Recap with AI
           </span>
           <Button
@@ -174,7 +174,7 @@ export function HistoryPage() {
                     className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-[inherit] px-3 text-left"
                   >
                     <span className="w-16 shrink-0 text-xs text-text-faint tabular-nums">{last}</span>
-                    <ChevronRight aria-hidden size={14} strokeWidth={2} className={cx('-mx-0.5 shrink-0 text-text-faint transition-transform', open && 'rotate-90')} />
+                    <ChevronRight aria-hidden size={16} className={cx('-mx-0.5 shrink-0 text-text-faint transition-transform', open && 'rotate-90')} />
                     <span className="truncate font-medium">{row.host}</span>
                     <span className="shrink-0 text-xs text-text-faint tabular-nums">{row.entries.length} pages</span>
                     {/* The span of the visits, when there is one: the newest is already at the start of the row. */}
@@ -184,7 +184,7 @@ export function HistoryPage() {
                   {siteOf(row.entries[0]!.url) && (
                     <span className={cx(ON_HOVER, 'pr-2')}>
                       <IconButton size="sm" label={`Forget ${siteOf(row.entries[0]!.url)}…`} onClick={() => void api().invoke('history:forget-site', row.entries[0]!.url).then((forgotten) => forgotten && load())}>
-                        <Eraser size={13} strokeWidth={1.75} />
+                        <Eraser size={16} />
                       </IconButton>
                     </span>
                   )}
@@ -217,7 +217,7 @@ function VisitRow({ entry, onRemove, hideHost, nested }: { entry: HistoryEntry; 
       {!hideHost && <span className="min-w-0 max-w-60 truncate text-xs text-text-faint">{hostOf(entry.url)}</span>}
       <div className={ON_HOVER}>
         <IconButton size="sm" label="Remove from history" onClick={() => onRemove(entry.url)}>
-          <X size={12} strokeWidth={2} />
+          <X size={14} />
         </IconButton>
       </div>
     </li>

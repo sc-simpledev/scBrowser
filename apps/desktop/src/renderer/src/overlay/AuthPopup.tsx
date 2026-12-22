@@ -13,7 +13,7 @@ export function AuthPopup({ auth, x, y }: { auth: AuthPopupState; x: number; y: 
     <form
       role="dialog"
       aria-label="Sign in"
-      className="sc-glass-strong sc-tooltip absolute flex flex-col gap-2 rounded-lg p-3 shadow-3"
+      className="sc-popup sc-tooltip absolute flex flex-col gap-3 p-4"
       style={{ left: x, top: y, width: AUTH_POPUP.width, height: AUTH_POPUP.height }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') cancel()
@@ -24,26 +24,26 @@ export function AuthPopup({ auth, x, y }: { auth: AuthPopupState; x: number; y: 
       }}
     >
       <div className="min-w-0">
-        <div className="truncate font-medium">Sign in to {auth.host}</div>
-        {auth.realm && <div className="truncate text-xs text-text-muted">“{auth.realm}”</div>}
+        <div className="truncate font-semibold">Sign in to {auth.host}</div>
+        {auth.realm && <div className="truncate text-xs text-ink-2">“{auth.realm}”</div>}
       </div>
       {auth.insecure && (
         <p className="flex items-center gap-1.5 text-xs text-danger">
-          <TriangleAlert aria-hidden size={12} strokeWidth={2} className="shrink-0" />
+          <TriangleAlert aria-hidden size={14} className="shrink-0" />
           This connection isn't encrypted
         </p>
       )}
-      <label className="flex flex-col gap-1 text-xs text-text-muted">
+      <label className="flex flex-col gap-1.5 text-xs text-ink-nav">
         Username
-        <Input autoFocus autoComplete="off" spellCheck={false} aria-label="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
+        <Input autoFocus className="h-10" autoComplete="off" spellCheck={false} aria-label="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
       </label>
-      <label className="flex flex-col gap-1 text-xs text-text-muted">
+      <label className="flex flex-col gap-1.5 text-xs text-ink-nav">
         Password
-        <Input type="password" autoComplete="off" aria-label="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Input type="password" className="h-10" autoComplete="off" aria-label="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
       <div className="mt-auto flex justify-end gap-2">
-        <Button onClick={cancel}>Cancel</Button>
-        <Button type="submit" variant="primary">
+        <Button size="sm" onClick={cancel}>Cancel</Button>
+        <Button size="sm" type="submit" variant="primary">
           Sign in
         </Button>
       </div>

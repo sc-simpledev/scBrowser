@@ -76,11 +76,11 @@ function WindowButtons({ rail }: { rail: boolean }) {
   const control = (action: 'minimize' | 'maximize' | 'close') => () => void window.scb.invoke('window:control', action)
   const [maximized, setMaximized] = useState(false)
   if (window.scb.platform === 'darwin') return <div aria-hidden className="sc-drag h-7 shrink-0" />
-  const button = 'sc-no-drag grid size-6 place-items-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text'
+  const button = 'sc-no-drag grid size-7 place-items-center rounded-sm text-ink-nav transition-colors hover:bg-hover'
   return (
-    <div role="group" aria-label="Window" className={cx('sc-drag flex shrink-0 items-center gap-0.5 pb-1', rail ? 'flex-col' : 'h-7 justify-end')}>
+    <div role="group" aria-label="Window" className={cx('sc-drag flex shrink-0 items-center gap-0.5 pb-1', rail ? 'flex-col' : 'h-8 justify-end')}>
       <button type="button" aria-label="Minimise window" className={button} onClick={control('minimize')}>
-        <Minus aria-hidden size={13} strokeWidth={1.75} />
+        <Minus aria-hidden size={16} />
       </button>
       <button
         type="button"
@@ -91,10 +91,10 @@ function WindowButtons({ rail }: { rail: boolean }) {
           setMaximized(!maximized)
         }}
       >
-        {maximized ? <Copy aria-hidden size={11} strokeWidth={1.75} /> : <Square aria-hidden size={11} strokeWidth={1.75} />}
+        {maximized ? <Copy aria-hidden size={14} /> : <Square aria-hidden size={14} />}
       </button>
-      <button type="button" aria-label="Close window" className={cx(button, 'hover:bg-danger hover:text-on-accent')} onClick={control('close')}>
-        <X aria-hidden size={13} strokeWidth={1.75} />
+      <button type="button" aria-label="Close window" className={cx(button, 'hover:bg-danger hover:text-on-danger')} onClick={control('close')}>
+        <X aria-hidden size={16} />
       </button>
     </div>
   )
@@ -135,8 +135,8 @@ export function VerticalTabs() {
       onMouseEnter={autoHide ? peek.stay : undefined}
       onMouseLeave={autoHide ? peek.leave : undefined}
       className={cx(
-        'relative flex shrink-0 flex-col gap-1 px-1.5 pt-0.5 pb-1.5 ease-out',
-        collapsed && 'w-12',
+        'relative flex shrink-0 flex-col gap-1.5 px-2 pt-0.5 pb-2 ease-out',
+        collapsed && 'w-13',
         autoHide && 'sc-sidebar-reveal',
         dragWidth === null && 'transition-[width] duration-(--sc-duration-base)'
       )}
@@ -167,11 +167,11 @@ export function VerticalTabs() {
         onDoubleClick={(e) => {
           if (e.target === e.currentTarget) void window.scb.invoke('tabs:create')
         }}
-        className="sc-scroll-quiet flex min-h-0 flex-1 flex-col gap-px overflow-y-auto"
+        className="group/tabs sc-scroll-quiet flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto"
       >
         {/* Pinned tabs are tiles, a grid of the sites kept open, as Arc and Zen keep theirs. */}
         {pinnedCount > 0 && (
-          <div className={cx('shrink-0', collapsed ? 'flex flex-col items-center gap-0.5 border-b border-border pb-1' : 'grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5 pb-2')}>
+          <div className={cx('shrink-0', collapsed ? 'flex flex-col items-center gap-0.5 pb-2' : 'grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5 pb-2')}>
             {tabs.slice(0, pinnedCount).map((tab, index) => (
               <Tab
                 key={tab.id}
@@ -190,12 +190,12 @@ export function VerticalTabs() {
           <Fragment key={tab.id}>
             {tab.group !== (tabs[index - 1]?.group ?? null) &&
               (collapsed ? (
-                <div aria-hidden className="mx-3 my-1 shrink-0 border-t border-border-strong" />
+                <div aria-hidden className="mx-3 my-1.5 h-0.5 shrink-0 bg-press" />
               ) : tab.group ? (
                 <TabGroupHeader name={tab.group} tabs={tabs.filter((other) => other.group === tab.group)} layout="vertical" />
               ) : (
-                // Out of a group again: a hairline says so, without a heading to read.
-                <div role="presentation" className="mx-2 my-1.5 shrink-0 border-t border-border" />
+                // Out of a group again: a gap says so, without a heading to read.
+                <div role="presentation" className="h-2 shrink-0" />
               ))}
             {/* A folded group still shows its open tab, so the page in view is never hidden. */}
             {!(tab.group && folded.includes(tab.group) && tab.id !== activeId && !collapsed) && <Tab
@@ -212,59 +212,61 @@ export function VerticalTabs() {
         ))}
         {collapsed ? (
           <IconButton label="New tab" shortcut="Ctrl T" className="size-9 self-center" onClick={newTab}>
-            <Plus size={15} strokeWidth={1.75} />
+            <Plus size={18} />
           </IconButton>
         ) : (
-          // Laid out like a tab, so the icon and text line up with the tabs above.
-          <button
-            type="button"
-            onClick={newTab}
-            className="flex h-8 w-full shrink-0 items-center gap-2 rounded-md px-2 text-text-muted transition-colors hover:bg-hover hover:text-text"
-          >
-            <span className="grid size-5 shrink-0 place-items-center">
-              <Plus aria-hidden size={15} strokeWidth={1.75} />
-            </span>
-            New tab
-          </button>
+          <div className="flex shrink-0 items-center gap-0.5">
+            {/* Laid out like a tab, so the icon and text line up with the tabs above. */}
+            <button
+              type="button"
+              onClick={newTab}
+              className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-ink-nav transition-colors hover:bg-hover"
+            >
+              <span className="grid size-5 shrink-0 place-items-center">
+                <Plus aria-hidden size={18} />
+              </span>
+              <span className="truncate">New tab</span>
+            </button>
+            {/* The two that work on the tabs above stay out of sight until the pointer or keyboard is among the tabs. */}
+            <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/tabs:opacity-100 group-hover/tabs:opacity-100 [@media(hover:none)]:opacity-100">
+              <IconButton size="sm" label="Clean up tabs" onClick={() => void window.scb.invoke('tabs:cleanup')}>
+                <BrushCleaning size={16} />
+              </IconButton>
+              <IconButton size="sm" label="Organise tabs" onClick={() => void window.scb.invoke('tabs:organise')}>
+                <Layers size={16} />
+              </IconButton>
+            </div>
+          </div>
         )}
       </div>
       <NowPlaying variant={collapsed ? 'rail' : 'sidebar'} />
       {showTimer && <SidebarTimer rail={collapsed} />}
       {collapsed && (
-        <div className="shrink-0 self-center border-t border-border pt-1">
+        <div className="shrink-0 self-center pt-1">
           <WorkspaceBar direction="column" showAdd />
         </div>
       )}
       {collapsed ? (
         <>
           <IconButton label="Search tabs" shortcut="Ctrl Shift E" className="size-9 self-center" onClick={searchTabs}>
-            <Search size={15} strokeWidth={1.75} />
+            <Search size={18} />
           </IconButton>
           {!compact && (
             <IconButton label="Expand tabs" className="size-9 self-center" onClick={toggle}>
-              <PanelLeftOpen size={15} strokeWidth={1.75} />
+              <PanelLeftOpen size={18} />
             </IconButton>
           )}
         </>
       ) : (
-        <div className="group/footer flex shrink-0 items-center gap-0.5 pt-1">
+        <div className="flex shrink-0 items-center gap-0.5 pt-1">
           <div className="min-w-0 flex-1">
             <WorkspaceBar direction="row" showAdd />
           </div>
-          {/* The two less used ones stay out of sight until the pointer is here. */}
-          <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/footer:opacity-100 group-hover/footer:opacity-100 [@media(hover:none)]:opacity-100">
-            <IconButton size="sm" label="Clean up tabs" onClick={() => void window.scb.invoke('tabs:cleanup')}>
-              <BrushCleaning size={14} strokeWidth={1.75} />
-            </IconButton>
-            <IconButton size="sm" label="Organise tabs" onClick={() => void window.scb.invoke('tabs:organise')}>
-              <Layers size={14} strokeWidth={1.75} />
-            </IconButton>
-          </div>
           <IconButton size="sm" label="Search tabs" shortcut="Ctrl Shift E" onClick={searchTabs}>
-            <Search size={14} strokeWidth={1.75} />
+            <Search size={16} />
           </IconButton>
           <IconButton size="sm" label="Collapse tabs" onClick={toggle}>
-            <PanelLeftClose size={14} strokeWidth={1.75} />
+            <PanelLeftClose size={16} />
           </IconButton>
         </div>
       )}

@@ -51,8 +51,8 @@ function formatUrl(url: string): { prefix: string; host: string; rest: string } 
 }
 
 function SecurityIcon({ url, editing }: { url: string; editing: boolean }) {
-  const props = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
-  if (editing || !url || !/^https?:/.test(url)) return <Search {...props} className="text-text-faint" />
+  const props = { size: 16, 'aria-hidden': true } as const
+  if (editing || !url || !/^https?:/.test(url)) return <Search {...props} className="shrink-0 text-ink-2" />
   const secure = url.startsWith('https:')
   // On a website, the padlock opens the site's controls: permissions, protection, AI, zoom.
   return (
@@ -66,9 +66,9 @@ function SecurityIcon({ url, editing }: { url: string; editing: boolean }) {
         const rect = e.currentTarget.getBoundingClientRect()
         void window.scb.invoke('site:controls', Math.round(rect.left - 8), Math.round(rect.bottom + 8))
       }}
-      className="sc-no-drag -m-1 grid size-6 shrink-0 place-items-center rounded-md transition-colors hover:bg-surface-hover"
+      className="sc-no-drag -mx-1 grid size-7 shrink-0 place-items-center rounded-sm transition-colors hover:bg-hover"
     >
-      {secure ? <Lock {...props} className="text-text-faint" /> : <TriangleAlert {...props} className="text-danger" />}
+      {secure ? <Lock {...props} className="text-ink-2" /> : <TriangleAlert {...props} className="text-danger" />}
     </button>
   )
 }
@@ -453,8 +453,8 @@ export function Omnibox() {
     <div
       ref={boxRef}
       className={cx(
-        'sc-no-drag relative flex h-8 w-full min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 transition-[background-color,box-shadow]',
-        focused ? 'bg-surface shadow-[0_0_0_1px_var(--sc-accent)]' : 'bg-surface shadow-1 hover:shadow-[0_0_0_1px_var(--sc-border-strong)]'
+        'sc-no-drag relative flex h-9 w-full min-w-0 flex-1 items-center gap-2.5 rounded-md bg-page pr-1 pl-3',
+        focused && 'outline-2 outline-accent'
       )}
       onMouseDown={(e) => {
         if (selectOnPress.current) {
@@ -469,7 +469,7 @@ export function Omnibox() {
     >
       <SecurityIcon url={url} editing={focused && draft !== null} />
       {scope && (
-        <span className="-ml-0.5 shrink-0 rounded-sm bg-accent-soft px-1.5 text-xs font-medium leading-5 text-link">
+        <span className="shrink-0 rounded-sm bg-accent-soft px-2 text-xs leading-6 font-semibold text-on-accent-soft">
           {OMNIBOX_SCOPES.find((option) => option.id === scope)!.name}
         </span>
       )}
@@ -529,15 +529,15 @@ export function Omnibox() {
           }}
           onKeyDown={onKeyDown}
           className={cx(
-            'w-full bg-transparent text-sm text-text outline-none placeholder:text-text-faint',
-            formatted && 'text-transparent'
+            'block w-full bg-transparent text-sm outline-none',
+            formatted ? 'text-transparent' : 'text-ink'
           )}
         />
         {formatted && (
           <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center truncate text-sm">
             {formatted.prefix && <span className="text-danger">{formatted.prefix}</span>}
-            <span className="text-text">{formatted.host}</span>
-            <span className="truncate text-text-faint">{formatted.rest}</span>
+            <span className="text-ink">{formatted.host}</span>
+            <span className="truncate text-ink-2">{formatted.rest}</span>
           </div>
         )}
       </div>
@@ -545,15 +545,15 @@ export function Omnibox() {
         <IconButton
           size="sm"
           label={tab.blockedPopups!.length === 1 ? 'Pop-up blocked' : `${tab.blockedPopups!.length} pop-ups blocked`}
-          className="w-auto min-w-6 gap-0.5 px-1 text-text-muted"
+          className="w-auto min-w-7 gap-0.5 px-1"
           onClick={(e) => {
             const { left, bottom } = e.currentTarget.getBoundingClientRect()
             void window.scb.invoke('popups:menu', left, bottom + 4)
           }}
         >
           <span className="relative mr-0.5 grid place-items-center">
-            <AppWindow size={14} strokeWidth={1.75} />
-            <span aria-hidden className="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-danger ring-[1.5px] ring-surface" />
+            <AppWindow size={16} />
+            <span aria-hidden className="absolute -right-1 -bottom-1 size-2.5 rounded-xs border-2 border-page bg-danger" />
           </span>
           {tab.blockedPopups!.length > 1 && <span className="text-2xs font-medium">{tab.blockedPopups!.length}</span>}
         </IconButton>
@@ -562,23 +562,23 @@ export function Omnibox() {
         <IconButton
           size="sm"
           label={protectionOff ? 'Tracking protection is off here' : `${tab.blockedCount} blocked. Turn off for this site`}
-          className="w-auto min-w-6 gap-0.5 px-1"
+          className="w-auto min-w-7 gap-1 px-1.5"
           onClick={() => void window.scb.invoke('privacy:toggle-site', new URL(tab.url).host)}
         >
-          {protectionOff ? <ShieldOff size={14} strokeWidth={1.75} /> : <ShieldCheck size={14} strokeWidth={1.75} />}
+          {protectionOff ? <ShieldOff size={16} /> : <ShieldCheck size={16} />}
           {!protectionOff && tab.blockedCount > 0 && <span className="text-2xs font-medium">{tab.blockedCount}</span>}
         </IconButton>
       )}
       {/* A site asked to send notifications without being clicked: held here, rather than a popup over the page. */}
       {quietRequest && (
-        <IconButton size="sm" label={`${quietRequest.origin.replace(/^https?:\/\//, '')} wants to send notifications. Show the request`} className="text-text-muted" onClick={() => void window.scb.invoke('permissions:show-quiet', quietRequest.requestId)}>
-          <BellOff size={14} strokeWidth={1.75} />
+        <IconButton size="sm" label={`${quietRequest.origin.replace(/^https?:\/\//, '')} wants to send notifications. Show the request`} onClick={() => void window.scb.invoke('permissions:show-quiet', quietRequest.requestId)}>
+          <BellOff size={16} />
         </IconButton>
       )}
       {/* Only a browser with a coding agent can offer this: the repository, issue or pull request, in Terra Code. */}
       {tab && !compact && githubTarget(tab.url) && (
         <IconButton size="sm" label={githubTarget(tab.url)!.kind === 'pull' ? 'Review in Terra Code' : githubTarget(tab.url)!.kind === 'issue' ? 'Work on this issue in Terra Code' : 'Open in Terra Code'} onClick={() => void window.scb.invoke('coder:open-github')}>
-          <SquareTerminal size={14} strokeWidth={1.75} />
+          <SquareTerminal size={16} />
         </IconButton>
       )}
       {tab && (/^https?:/.test(tab.url) || isReaderUrl(tab.url)) && !hidden.includes('reader') && !compact && (
@@ -587,17 +587,16 @@ export function Omnibox() {
           label={isReaderUrl(tab.url) ? 'Leave reader view' : 'Reader view'}
           shortcut="F9"
           aria-pressed={isReaderUrl(tab.url)}
-          className={isReaderUrl(tab.url) ? 'text-accent' : undefined}
           onClick={() => void window.scb.invoke('reader:toggle')}
         >
-          <BookOpen size={14} strokeWidth={1.75} />
+          <BookOpen size={16} />
         </IconButton>
       )}
       {tab && isReaderUrl(tab.url) && (
         <IconButton
           size="sm"
           label="Text size, font and colours"
-          className="font-sans text-xs font-medium tracking-[-0.02em] text-text-muted"
+          className="text-sm font-medium"
           onClick={(e) => {
             const { left, bottom } = e.currentTarget.getBoundingClientRect()
             void window.scb.invoke('reader:menu', left, bottom + 4)
@@ -611,7 +610,7 @@ export function Omnibox() {
           type="button"
           aria-label={`Zoom ${tab.zoomPercent}%, reset`}
           onClick={() => void window.scb.invoke('zoom:reset')}
-          className="shrink-0 rounded-sm px-1.5 text-2xs font-medium text-text-muted hover:bg-surface-active hover:text-text"
+          className="h-7 shrink-0 rounded-sm px-2 text-xs font-medium text-ink-nav hover:bg-hover"
         >
           {tab.zoomPercent}%
         </button>
@@ -622,13 +621,10 @@ export function Omnibox() {
           label={bookmarked ? 'Edit bookmark' : 'Bookmark this page'}
           shortcut="Ctrl D"
           aria-pressed={bookmarked}
+          className="aria-pressed:bg-transparent aria-pressed:text-accent-ink"
           onClick={() => void window.scb.invoke('bookmarks:edit-page', effectiveUrl(tab.url), tab.title)}
         >
-          <Star
-            size={14}
-            strokeWidth={1.75}
-            className={bookmarked ? 'fill-accent text-accent' : undefined}
-          />
+          <Star size={16} className={bookmarked ? 'fill-current' : undefined} />
         </IconButton>
       )}
     </div>

@@ -13,7 +13,7 @@ export function PlanCard({ steps, working, tokens }: { steps: PlanStep[]; workin
   return (
     <section aria-label="Plan" className="flex w-full max-w-120 flex-col overflow-hidden rounded-lg border border-border text-xs">
       <header className="flex h-9 items-center gap-2 px-3 text-text-muted">
-        <ListChecks aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
+        <ListChecks aria-hidden size={16} className="shrink-0" />
         <span className="flex-1 font-medium text-text">Plan</span>
         <span className="tabular-nums">
           {done} of {steps.length} done
@@ -27,13 +27,13 @@ export function PlanCard({ steps, working, tokens }: { steps: PlanStep[]; workin
         {steps.map((step, index) => (
           <li key={index} aria-current={index === current ? 'step' : undefined} className={cx('flex min-w-0 items-start gap-2', step.done ? 'text-text-faint' : index === current ? 'text-text' : 'text-text-muted')}>
             {step.done ? (
-              <CircleCheck aria-label="Done" size={13} strokeWidth={2} className="mt-px shrink-0 text-accent" />
+              <CircleCheck aria-label="Done" size={16} className="mt-px shrink-0 text-accent" />
             ) : index === current ? (
               <span aria-label="Working on it" className="mt-[3px] grid size-[11px] shrink-0 place-items-center rounded-full border-[1.5px] border-accent">
                 <span className="size-1 animate-pulse rounded-full bg-accent" />
               </span>
             ) : (
-              <Circle aria-label="To do" size={13} strokeWidth={1.75} className="mt-px shrink-0" />
+              <Circle aria-label="To do" size={16} className="mt-px shrink-0" />
             )}
             <span className={cx('min-w-0 [overflow-wrap:anywhere]', step.done && 'line-through decoration-text-faint/60')}>{step.text}</span>
           </li>

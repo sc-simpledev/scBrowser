@@ -50,7 +50,7 @@ describe('overlayBounds', () => {
 
 describe('the downloads panel', () => {
   it('blocks clicks only where it is drawn, as tall as its rows', async () => {
-    const { DOWNLOADS_POPUP, downloadsPopupHeight } = await import('./overlay')
+    const { DOWNLOADS_POPUP, downloadsPopupHeight, OVERLAY_MARGIN } = await import('./overlay')
     const item = { id: 'a', url: 'https://x/', filename: 'a.zip', path: '/a.zip', receivedBytes: 1, totalBytes: 2, state: 'progressing' as const, startedAt: 1 }
     const empty = downloadsPopupHeight({ items: [] })
     const one = downloadsPopupHeight({ items: [item] })
@@ -59,7 +59,7 @@ describe('the downloads panel', () => {
     expect(many).toBe(DOWNLOADS_POPUP.header + DOWNLOADS_POPUP.footer + DOWNLOADS_POPUP.maxRows * DOWNLOADS_POPUP.row + 8)
     expect(empty).toBeGreaterThan(DOWNLOADS_POPUP.header + DOWNLOADS_POPUP.footer)
     const [region] = overlayRegions(view({ downloads: { items: [item], x: 900, y: 48 } }))
-    expect(region).toMatchObject({ x: 900 - 12, y: 48 - 12, width: DOWNLOADS_POPUP.width + 24, height: one + 24 })
+    expect(region).toMatchObject({ x: 900 - OVERLAY_MARGIN, y: 48 - OVERLAY_MARGIN, width: DOWNLOADS_POPUP.width + OVERLAY_MARGIN * 2, height: one + OVERLAY_MARGIN * 2 })
   })
 })
 

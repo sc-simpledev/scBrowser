@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { cx } from '../cx'
+import { Icon } from './Icon'
 
 /** Closes something open when the pointer goes down outside `ref`, or on Escape. */
 export function useDismiss(ref: RefObject<HTMLElement | null>, onClose: () => void, active = true) {
@@ -35,10 +36,10 @@ export function menuKeys(event: KeyboardEvent<HTMLElement>) {
   rows[next]!.focus()
 }
 
-/** The floating box every menu and picker sits in: opaque, hairline edge, one shadow. */
+/** The floating box every menu and picker sits in. */
 export function MenuPanel({ label, role = 'menu', className, style, children }: { label: string; role?: 'menu' | 'dialog' | 'listbox'; className?: string; style?: CSSProperties; children: ReactNode }) {
   return (
-    <div role={role} aria-label={label} tabIndex={-1} onKeyDown={menuKeys} style={style} className={cx('sc-glass-strong z-30 flex flex-col rounded-lg p-1 text-text shadow-3 outline-none', className)}>
+    <div role={role} aria-label={label} tabIndex={-1} onKeyDown={menuKeys} style={style} className={cx('sc-popup z-30 flex flex-col p-1.5 outline-none', className)}>
       {children}
     </div>
   )
@@ -156,27 +157,23 @@ export function MenuItem({
       title={title}
       onClick={onClick}
       className={cx(
-        'flex min-h-8 w-full shrink-0 items-center gap-2.5 rounded-md px-2 py-1 text-left text-sm outline-none transition-colors',
-        'enabled:hover:bg-surface-hover focus-visible:bg-surface-hover disabled:opacity-45',
-        danger ? 'text-danger' : 'text-text'
+        'flex min-h-9 w-full shrink-0 items-center gap-3 rounded-sm px-2.5 py-1.5 text-left text-sm outline-none transition-colors',
+        'enabled:hover:bg-soft focus-visible:bg-soft disabled:opacity-45',
+        danger ? 'text-danger' : 'text-ink'
       )}
     >
-      {icon && <span className={cx('flex size-4 shrink-0 items-center justify-center', danger ? 'text-danger' : 'text-text-muted')}>{icon}</span>}
+      {icon && <span className={cx('flex size-4.5 shrink-0 items-center justify-center', danger ? 'text-danger' : 'text-ink-nav')}>{icon}</span>}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{label}</span>
-        {hint && <span className="text-2xs leading-[1.35] text-text-faint">{hint}</span>}
+        {hint && <span className="text-xs leading-tight text-ink-2">{hint}</span>}
       </span>
       {trailing}
-      {checked && (
-        <svg aria-hidden viewBox="0 0 16 16" className="size-3.5 shrink-0 text-accent">
-          <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )}
+      {checked && <Icon name="tick" size={16} className="text-accent" />}
     </button>
   )
 }
 
 /** A small heading over a group of rows. */
-export const MenuLabel = ({ children }: { children: ReactNode }) => <p className="px-2 pt-2 pb-1 text-2xs font-medium text-text-faint">{children}</p>
+export const MenuLabel = ({ children }: { children: ReactNode }) => <p className="px-2.5 pt-2 pb-1 text-xs text-ink-2">{children}</p>
 
-export const MenuSeparator = () => <div role="separator" className="mx-1 my-1 h-px shrink-0 bg-border" />
+export const MenuSeparator = () => <div role="separator" className="mx-2.5 my-1.5 h-px shrink-0 bg-soft" />

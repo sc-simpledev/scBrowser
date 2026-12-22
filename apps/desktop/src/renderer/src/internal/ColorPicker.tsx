@@ -53,8 +53,8 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (col
         aria-valuenow={Math.round(hsv.s * 100)}
         aria-valuetext={value}
         tabIndex={0}
-        className="relative h-32 w-full cursor-crosshair touch-none rounded-sm"
-        style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), hsl(${hsv.h} 100% 50%)` }}
+        // Not rounded itself: a rounded corner takes no clicks, and the purest colour is in one.
+        className="relative h-32 w-full cursor-crosshair touch-none"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
           pick(e.clientX, e.clientY)
@@ -69,6 +69,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (col
           set({ ...hsv, s: Math.min(1, Math.max(0, hsv.s + step[0]!)), v: Math.min(1, Math.max(0, hsv.v + step[1]!)) })
         }}
       >
+        <span aria-hidden className="absolute inset-0 rounded-sm" style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), hsl(${hsv.h} 100% 50%)` }} />
         <span aria-hidden className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-1" style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%`, background: value }} />
       </div>
       <input

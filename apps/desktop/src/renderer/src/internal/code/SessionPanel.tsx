@@ -26,7 +26,7 @@ function Section({ title, aside, children, className }: { title: string; aside?:
 function Row({ icon: Icon, label, value, title, onClick }: { icon: LucideIcon; label: ReactNode; value?: ReactNode; title?: string; onClick?: () => void }) {
   const body = (
     <>
-      <Icon aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+      <Icon aria-hidden size={16} className="shrink-0 text-text-faint" />
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       {value !== undefined && <span className="shrink-0 text-text-muted tabular-nums">{value}</span>}
     </>
@@ -53,7 +53,7 @@ function AgentRow({ run }: { run: CoderAgentRun }) {
   const Icon = run.name === 'explore' ? Compass : Bot
   return (
     <li className="flex min-w-0 items-start gap-2 text-xs">
-      <Icon aria-hidden size={13} strokeWidth={1.75} className={cx('mt-0.5 shrink-0', run.state === 'running' ? 'text-accent' : 'text-text-faint')} />
+      <Icon aria-hidden size={16} className={cx('mt-0.5 shrink-0', run.state === 'running' ? 'text-accent' : 'text-text-faint')} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="shrink-0 font-medium">{run.name.charAt(0).toUpperCase() + run.name.slice(1)}</span>
@@ -245,7 +245,7 @@ export function SessionPanel(props: SessionPanelProps) {
           </span>
         )}
         <IconButton size="sm" label="Hide the session panel" className="ml-auto" onClick={onClose}>
-          <PanelRightClose size={14} strokeWidth={1.75} />
+          <PanelRightClose size={16} />
         </IconButton>
       </div>
       <div className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto">
@@ -408,7 +408,7 @@ export function SessionPanel(props: SessionPanelProps) {
                     <span aria-hidden className="size-1.5 shrink-0 animate-pulse rounded-full bg-accent" />
                     <code className="min-w-0 flex-1 truncate font-mono text-2xs">{job.command}</code>
                     <IconButton size="sm" label={`Stop ${job.command}`} onClick={() => onStopJob(job.id)}>
-                      <Square size={10} strokeWidth={2} />
+                      <Square size={12} />
                     </IconButton>
                   </li>
                 ))}
@@ -432,7 +432,7 @@ export function SessionPanel(props: SessionPanelProps) {
                   return (
                     <li key={file.path} className="group flex min-w-0 items-center">
                       <button type="button" onClick={() => onReview(file.path)} title={file.path} className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left text-xs transition-colors hover:bg-surface-hover">
-                        <Icon aria-label={file.status} size={13} strokeWidth={1.75} className={cx('shrink-0', file.status === 'created' ? 'text-success' : file.status === 'deleted' ? 'text-danger' : 'text-text-faint')} />
+                        <Icon aria-label={file.status} size={16} className={cx('shrink-0', file.status === 'created' ? 'text-success' : file.status === 'deleted' ? 'text-danger' : 'text-text-faint')} />
                         <span dir="rtl" className="min-w-0 flex-1 truncate text-left font-mono text-2xs">
                           {file.path}
                         </span>
@@ -442,7 +442,7 @@ export function SessionPanel(props: SessionPanelProps) {
                       </button>
                       {file.status !== 'deleted' && (
                         <IconButton size="sm" label={`Open ${file.path.split('/').at(-1)} in your editor`} className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => onOpenFile(file.path)}>
-                          <SquareArrowOutUpRight size={12} strokeWidth={1.75} />
+                          <SquareArrowOutUpRight size={14} />
                         </IconButton>
                       )}
                     </li>

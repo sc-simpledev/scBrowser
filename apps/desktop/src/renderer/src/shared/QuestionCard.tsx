@@ -22,13 +22,13 @@ function Answered({ questions, answers }: { questions: CoderQuestion[]; answers:
     <section aria-label="Your answers" className="flex flex-col gap-1 rounded-lg border border-border px-2.5 py-2 text-xs">
       {answers === null ? (
         <p className="flex items-center gap-2 text-text-muted">
-          <MessageCircleQuestion aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+          <MessageCircleQuestion aria-hidden size={16} className="shrink-0 text-text-faint" />
           <span className="min-w-0 truncate">Skipped: {questions.map((question) => question.question).join(' · ')}</span>
         </p>
       ) : (
         questions.map((question, index) => (
           <p key={index} className="flex min-w-0 items-baseline gap-2">
-            <Check aria-hidden size={12} strokeWidth={2} className="shrink-0 translate-y-0.5 text-success" />
+            <Check aria-hidden size={14} className="shrink-0 translate-y-0.5 text-success" />
             <span className="min-w-0 flex-1">
               <span className="text-text-muted">{question.question}</span> <span className="font-medium">{(answers[index] ?? []).join(', ') || 'Skipped'}</span>
             </span>
@@ -70,7 +70,7 @@ export function QuestionCard({ questions, answers, onAnswer, asker = 'A question
   return (
     <section role="group" aria-label={asker} className="flex flex-col gap-2.5 rounded-lg border border-border-strong bg-surface p-2.5">
       <div className="flex min-w-0 items-center gap-2 px-0.5 text-xs text-text-muted">
-        <MessageCircleQuestion aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+        <MessageCircleQuestion aria-hidden size={16} className="shrink-0 text-text-muted" />
         <span className="min-w-0 flex-1 truncate">{asker}</span>
         {many && (
           <span className="shrink-0 tabular-nums">
@@ -89,7 +89,7 @@ export function QuestionCard({ questions, answers, onAnswer, asker = 'A question
               onClick={() => setTab(index)}
               className={cx('flex h-6 items-center gap-1.5 rounded-md border px-2 text-2xs transition-colors', index === tab ? 'border-border-strong bg-surface-hover font-medium text-text' : 'border-border text-text-muted hover:text-text')}
             >
-              {has(index) && <Check aria-hidden size={10} strokeWidth={2.5} className="text-success" />}
+              {has(index) && <Check aria-hidden size={12} className="text-success" />}
               {one.header}
             </button>
           ))}

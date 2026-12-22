@@ -98,6 +98,16 @@ export async function readText(full: string): Promise<string> {
   return bytes.toString('utf8')
 }
 
+/**
+ * A file about to be changed or deleted through its text. One in another encoding reads with its odd
+ * letters replaced, so writing it back, or undoing that, would damage it: it's refused instead.
+ */
+export async function readEditable(full: string): Promise<string> {
+  const text = await readText(full)
+  if (text.includes('\uFFFD') && !Buffer.from(text, 'utf8').equals(await readFile(full))) throw new ToolError("That file isn't UTF-8 text, so changing it here would damage it. Use a command that knows its encoding, or tell the person.")
+  return text
+}
+
 export async function readLines(root: string, path: string, offset: number, limit: number): Promise<string> {
   const text = await readText(await inside(root, path))
   const lines = text.split('\n')

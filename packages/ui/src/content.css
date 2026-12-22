@@ -22,7 +22,7 @@
   align-items: center;
   justify-content: center;
   vertical-align: 2px;
-  border-radius: var(--sc-radius-sm);
+  border-radius: var(--sc-radius-small);
   background: var(--sc-accent-soft);
   color: var(--sc-link);
   font: var(--sc-weight-medium) var(--sc-text-2xs) / 1 var(--sc-font-sans);
@@ -97,7 +97,7 @@
 
 .sc-prose code {
   padding: 0 var(--sc-space);
-  border-radius: var(--sc-radius-sm);
+  border-radius: var(--sc-radius-small);
   background: var(--sc-surface-hover);
   font-family: var(--sc-font-mono);
   font-size: var(--sc-text-xs);
@@ -107,7 +107,7 @@
   overflow-x: auto;
   padding: calc(var(--sc-space) * 3);
   border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-md);
+  border-radius: var(--sc-radius-control);
   background: var(--sc-bg);
 }
 
@@ -131,7 +131,7 @@
 .sc-prose .sc-table {
   overflow-x: auto;
   border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-md);
+  border-radius: var(--sc-radius-control);
 }
 
 .sc-prose table {
@@ -313,7 +313,7 @@
 .sc-report .callout {
   padding: calc(var(--sc-space) * 3) calc(var(--sc-space) * 4);
   border-left: 2px solid var(--sc-accent);
-  border-radius: 0 var(--sc-radius-md) var(--sc-radius-md) 0;
+  border-radius: var(--sc-radius-small);
   background: var(--sc-accent-soft);
 }
 
@@ -329,7 +329,7 @@
 .sc-report .table {
   overflow-x: auto;
   border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-md);
+  border-radius: var(--sc-radius-control);
 }
 
 .sc-report table {
@@ -434,7 +434,7 @@
 .sc-report .stat {
   padding: calc(var(--sc-space) * 3.5) calc(var(--sc-space) * 4);
   border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-lg);
+  border-radius: var(--sc-radius-panel);
 }
 
 .sc-report .stat-value {
@@ -506,7 +506,7 @@
   padding: calc(var(--sc-space) * 3.5) calc(var(--sc-space) * 4);
   border: 1px solid var(--sc-border);
   border-top: 2px solid var(--side);
-  border-radius: var(--sc-radius-md);
+  border-radius: var(--sc-radius-control);
 }
 
 .sc-report .pros {
@@ -549,7 +549,7 @@
   gap: var(--sc-space);
   padding: calc(var(--sc-space) * 3.5) calc(var(--sc-space) * 4);
   border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-lg);
+  border-radius: var(--sc-radius-panel);
   background: var(--sc-surface);
 }
 
@@ -608,7 +608,7 @@
 .sc-report .quiz > li {
   counter-increment: question;
   border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-md);
+  border-radius: var(--sc-radius-control);
   background: var(--sc-surface);
 }
 
@@ -679,7 +679,7 @@
 /* Editing in place: each piece of text shows where it can be typed into. */
 /* Outlines rather than padding, so nothing moves when editing starts. */
 .sc-report[data-editing] [contenteditable] {
-  border-radius: var(--sc-radius-sm);
+  border-radius: var(--sc-radius-small);
   outline: 1px dashed transparent;
   outline-offset: 3px;
   cursor: text;
@@ -732,7 +732,7 @@
   flex: none;
   width: 4px;
   height: 0.9em;
-  border-radius: var(--sc-radius-sm);
+  border-radius: var(--sc-radius-small);
   background: var(--sc-accent);
 }
 
@@ -744,7 +744,7 @@
 
 .sc-report[data-theme='modern'] .callout {
   border-left: 0;
-  border-radius: var(--sc-radius-lg);
+  border-radius: var(--sc-radius-panel);
 }
 
 /* Magazine: a feature, with a big headline and a rule above each section. */
@@ -840,7 +840,7 @@
 
 .sc-report[data-theme='academic'] .callout {
   border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-sm);
+  border-radius: var(--sc-radius-small);
   background: transparent;
 }
 
@@ -858,7 +858,7 @@
   margin-left: calc(var(--sc-space) * -3);
   padding: var(--sc-space) 0 var(--sc-space) calc(var(--sc-space) * 2.5);
   border-left: 2px solid var(--mark);
-  border-radius: 0 var(--sc-radius-sm) var(--sc-radius-sm) 0;
+  border-radius: var(--sc-radius-small);
   background: color-mix(in oklab, var(--mark) 8%, transparent);
 }
 
@@ -898,7 +898,7 @@
 
 .sc-report[data-theme='notebook'] .callout {
   border-left: 0;
-  border-radius: var(--sc-radius-md);
+  border-radius: var(--sc-radius-control);
   /* Ruled under each line of text: the lines start where the text does, not at the padding. */
   background:
     repeating-linear-gradient(transparent 0 calc(1.75em - 1px), color-mix(in oklab, var(--sc-accent) 22%, transparent) calc(1.75em - 1px) 1.75em) content-box,

@@ -54,7 +54,7 @@ export function checksLabel(pr: CoderPullRequest): string {
 }
 
 function Row({ icon: Icon, label, hint, disabled, danger, current, onClick }: { icon: LucideIcon; label: string; hint?: string; disabled?: boolean; danger?: boolean; current?: boolean; onClick: () => void }) {
-  return <MenuItem icon={<Icon size={14} strokeWidth={1.75} />} label={label} hint={hint} disabled={disabled} danger={danger} checked={current} onClick={current ? () => undefined : onClick} />
+  return <MenuItem icon={<Icon size={16} />} label={label} hint={hint} disabled={disabled} danger={danger} checked={current} onClick={current ? () => undefined : onClick} />
 }
 
 /**
@@ -104,21 +104,21 @@ export function GitMenu({ session, git, busy, working, onAction }: { session: st
           }}
           className={cx('flex h-7 min-w-0 max-w-64 items-center gap-1 rounded-md px-1.5 font-mono text-2xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text', open && 'bg-surface-hover text-text')}
         >
-          {busy ? <Spinner label="Working" /> : <GitBranch aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />}
+          {busy ? <Spinner label="Working" /> : <GitBranch aria-hidden size={14} className="shrink-0" />}
           <span className="truncate">{name}</span>
           {git.ahead > 0 && (
             <span className="flex shrink-0 items-center text-accent">
-              <ArrowUp aria-hidden size={10} strokeWidth={2} />
+              <ArrowUp aria-hidden size={12} />
               {git.ahead}
             </span>
           )}
           {git.behind > 0 && (
             <span className="flex shrink-0 items-center text-text">
-              <ArrowDown aria-hidden size={10} strokeWidth={2} />
+              <ArrowDown aria-hidden size={12} />
               {git.behind}
             </span>
           )}
-          {git.conflicts.length > 0 && <CircleAlert aria-hidden size={11} strokeWidth={2} className="shrink-0 text-danger" />}
+          {git.conflicts.length > 0 && <CircleAlert aria-hidden size={14} className="shrink-0 text-danger" />}
           {pr && pr.state === 'open' && <PrDot pr={pr} />}
         </button>
       )}
@@ -126,14 +126,14 @@ export function GitMenu({ session, git, busy, working, onAction }: { session: st
       {() =>
         commit ? (
           <>
-            <MenuItem icon={<ArrowLeft size={14} strokeWidth={1.75} />} label="Back" onClick={() => setCommit(null)} />
+            <MenuItem icon={<ArrowLeft size={16} />} label="Back" onClick={() => setCommit(null)} />
             <MenuSeparator />
             <MenuLabel>
               <span className="font-mono">{commit.sha.slice(0, 7)}</span> · {commit.author} · {since(commit.when)} ago
             </MenuLabel>
             <p className="px-2 pb-1.5 text-xs text-text">{commit.subject}</p>
-            <MenuItem icon={<MessageSquareText size={14} strokeWidth={1.75} />} label="Explain this commit" hint="Terra Code reads it and says what it did" disabled={working} onClick={() => act(`explain:${commit.sha}`)} />
-            <MenuItem icon={<Undo2 size={14} strokeWidth={1.75} />} label="Revert it" hint="A new commit that undoes it, asking before it runs git" disabled={working || !!git.midway} onClick={() => act(`revert:${commit.sha}`)} />
+            <MenuItem icon={<MessageSquareText size={16} />} label="Explain this commit" hint="Terra Code reads it and says what it did" disabled={working} onClick={() => act(`explain:${commit.sha}`)} />
+            <MenuItem icon={<Undo2 size={16} />} label="Revert it" hint="A new commit that undoes it, asking before it runs git" disabled={working || !!git.midway} onClick={() => act(`revert:${commit.sha}`)} />
           </>
         ) : (
         <>
@@ -201,7 +201,7 @@ export function GitMenu({ session, git, busy, working, onAction }: { session: st
               <MenuLabel>Recent commits</MenuLabel>
               <div className="sc-scroll-quiet flex max-h-44 shrink-0 flex-col overflow-y-auto">
                 {commits.slice(0, 10).map((entry) => (
-                  <MenuItem key={entry.sha} icon={<GitCommitHorizontal size={14} strokeWidth={1.75} />} label={entry.subject} hint={`${entry.sha.slice(0, 7)} · ${since(entry.when)} ago`} onClick={() => setCommit(entry)} />
+                  <MenuItem key={entry.sha} icon={<GitCommitHorizontal size={16} />} label={entry.subject} hint={`${entry.sha.slice(0, 7)} · ${since(entry.when)} ago`} onClick={() => setCommit(entry)} />
                 ))}
               </div>
             </>
@@ -217,7 +217,7 @@ function PrDot({ pr }: { pr: CoderPullRequest }) {
   const colour = pr.checks === 'failing' ? 'text-danger' : pr.checks === 'passing' ? 'text-success' : pr.checks === 'pending' ? 'text-text-muted' : 'text-text-faint'
   return (
     <span title={`#${pr.number}: ${checksLabel(pr)}`} className={cx('flex shrink-0 items-center gap-0.5', colour)}>
-      <GitPullRequest aria-hidden size={11} strokeWidth={1.75} />#{pr.number}
+      <GitPullRequest aria-hidden size={14} />#{pr.number}
     </span>
   )
 }
@@ -227,7 +227,7 @@ export function ConflictBar({ git, working, onResolve, onAbort }: { git: CoderGi
   if (!git.midway) return null
   return (
     <section aria-label="Merge conflicts" className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/40 bg-danger/5 px-2.5 py-1.5 text-xs">
-      <CircleAlert aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-danger" />
+      <CircleAlert aria-hidden size={16} className="shrink-0 text-danger" />
       <span className="min-w-0 flex-1">
         {git.midway === 'rebase' ? 'A rebase' : 'A merge'} stopped{git.conflicts.length ? ` on conflicts in ${git.conflicts.length === 1 ? git.conflicts[0] : plural(git.conflicts.length, 'file')}` : ''}.
       </span>
@@ -247,10 +247,10 @@ function CardShell({ icon: Icon, title, children, onCancel }: { icon: LucideIcon
   return (
     <section aria-label={title} className="flex flex-col gap-2 rounded-lg border border-border-strong bg-surface p-2.5">
       <div className="flex items-center gap-2 px-0.5 text-sm font-medium">
-        <Icon aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+        <Icon aria-hidden size={16} className="shrink-0 text-text-muted" />
         <span className="min-w-0 flex-1 truncate">{title}</span>
         <button type="button" aria-label="Close" onClick={onCancel} className="grid size-6 place-items-center rounded-md text-text-faint hover:bg-surface-hover hover:text-text">
-          <X aria-hidden size={13} strokeWidth={2} />
+          <X aria-hidden size={16} />
         </button>
       </div>
       {children}
@@ -379,7 +379,7 @@ export function MergeCard({ session, pr, onDone, onCancel }: { session: string; 
       <p className="px-0.5 text-xs text-text-muted">{pr.title}</p>
       {(pr.checks === 'failing' || pr.checks === 'pending' || pr.mergeable === false) && (
         <p className="flex items-center gap-1.5 px-0.5 text-xs text-danger">
-          <CircleDot aria-hidden size={12} strokeWidth={2} />
+          <CircleDot aria-hidden size={14} />
           {pr.mergeable === false ? 'GitHub says it has conflicts with the base: pull the base in first.' : pr.checks === 'failing' ? 'Its checks are failing. /fix-ci can look into why.' : 'Its checks are still running.'}
         </p>
       )}

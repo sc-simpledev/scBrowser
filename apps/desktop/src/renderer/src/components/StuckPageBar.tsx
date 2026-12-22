@@ -18,10 +18,10 @@ export function StuckPageBar() {
 
   if (!tab || !stuck || waiting === tab.id) return null
   return (
-    <div role="alert" className="flex h-11 shrink-0 items-center gap-3 border-b border-border bg-surface px-4 text-sm">
-      <CircleAlert className="size-4 shrink-0 text-danger" aria-hidden />
+    <div role="alert" className="flex h-13 shrink-0 items-center gap-3 bg-danger-soft px-4 text-sm">
+      <CircleAlert className="size-4.5 shrink-0 text-danger" aria-hidden />
       <p className="min-w-0 flex-1 truncate">
-        <span className="font-medium">This page isn’t responding.</span> <span className="text-text-muted">You can wait for it, or start it again where it was.</span>
+        <span className="font-semibold">This page isn’t responding.</span> <span className="text-ink-nav">You can wait for it, or start it again where it was.</span>
       </p>
       <Button size="sm" onClick={() => setWaiting(tab.id)}>
         Wait

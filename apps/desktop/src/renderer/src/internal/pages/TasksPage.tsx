@@ -30,7 +30,7 @@ export function TasksPage() {
               return (
                 <li key={index} className="last:rounded-b-[inherit]">
                   <button type="button" onClick={() => void api().invoke('browser:open', task.page)} className="flex w-full min-w-0 items-center gap-3 rounded-[inherit] px-5 py-2.5 text-left transition-colors hover:bg-surface-hover">
-                    <Icon aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+                    <Icon aria-hidden size={16} className="shrink-0 text-text-faint" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate">{task.name}</span>
                       <span className="truncate text-xs text-text-muted">{task.detail}</span>

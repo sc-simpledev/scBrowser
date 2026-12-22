@@ -11,7 +11,7 @@ button {
   height: calc(var(--sc-space) * 8);
   padding: 0 calc(var(--sc-space) * 3);
   border: 1px solid transparent;
-  border-radius: var(--sc-radius-md);
+  border-radius: var(--sc-radius-control);
   background: var(--sc-text);
   color: var(--sc-surface);
   font: inherit;

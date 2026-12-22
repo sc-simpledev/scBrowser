@@ -13,10 +13,10 @@ export function UpdatingScreen() {
   }, [])
   if (update?.phase !== 'installing') return null
   return (
-    <div role="status" className="sc-drag absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-surface text-center">
-      <span aria-hidden className="size-6 animate-spin rounded-full border-2 border-border-strong border-t-accent motion-reduce:animate-none" />
-      <p className="font-medium">Updating scTerra{update.version ? ` to ${update.version}` : ''}</p>
-      <p className="text-xs text-text-muted">It reopens by itself when it's finished.</p>
+    <div role="status" className="sc-drag absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-page text-center">
+      <span aria-hidden className="size-6 animate-spin rounded-full border-2 border-track border-t-accent motion-reduce:animate-none" />
+      <p className="text-md font-semibold">Updating scTerra{update.version ? ` to ${update.version}` : ''}</p>
+      <p className="text-sm text-ink-2">It reopens by itself when it's finished.</p>
     </div>
   )
 }

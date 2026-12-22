@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react'
+import { WORKSPACE_POPUP } from '@scbrowser/shared'
 import { cx, IconButton } from '@scbrowser/ui'
 import { useTabs } from '../state/tabs'
 
@@ -10,7 +11,7 @@ export function WorkspaceBar({ direction, showAdd }: { direction: 'row' | 'colum
   const active = useTabs((s) => s.activeWorkspace)
   const edit = (id: string | null, element: HTMLElement) => {
     const { left, top, bottom } = element.getBoundingClientRect()
-    void window.scb.invoke('workspaces:edit', id, left, direction === 'row' ? top - 188 - POPUP_GAP : bottom + POPUP_GAP)
+    void window.scb.invoke('workspaces:edit', id, left, direction === 'row' ? top - WORKSPACE_POPUP.height - POPUP_GAP : bottom + POPUP_GAP)
   }
   if (!showAdd && workspaces.length < 2) return null
 
@@ -25,9 +26,9 @@ export function WorkspaceBar({ direction, showAdd }: { direction: 'row' | 'colum
           title={`${single.name}. Right-click to rename it or set its Focus Mode`}
           onClick={() => void window.scb.invoke('workspaces:switch', single.id)}
           onContextMenu={(e) => edit(single.id, e.currentTarget)}
-          className="flex h-8 max-w-28 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-text-muted transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
+          className="flex h-9 max-w-32 min-w-0 items-center gap-2.5 rounded-md px-2.5 text-sm text-ink-nav transition-colors hover:bg-hover"
         >
-          <span aria-hidden className={cx('size-1.5 shrink-0 rounded-full', single.focus ? 'bg-accent' : 'bg-text-faint')} />
+          <span aria-hidden className={cx('size-2.5 shrink-0 rounded-xs', single.focus ? 'bg-accent' : 'bg-outline')} />
           <span className="truncate">{single.name}</span>
         </button>
       )}
@@ -37,17 +38,17 @@ export function WorkspaceBar({ direction, showAdd }: { direction: 'row' | 'colum
           label={workspace.name}
           shortcut={index < 9 ? `Ctrl Alt ${index + 1}` : undefined}
           aria-pressed={workspace.id === active}
-          className={cx('relative text-xs font-medium', workspace.id === active && 'sc-frost text-text')}
+          className={cx('relative text-sm font-medium', workspace.id === active && 'aria-pressed:bg-page aria-pressed:text-ink')}
           onClick={() => void window.scb.invoke('workspaces:switch', workspace.id)}
           onContextMenu={(e) => edit(workspace.id, e.currentTarget)}
         >
           {[...workspace.name][0]?.toUpperCase()}
-          {workspace.focus && <span aria-hidden className="absolute top-1 right-1 size-1 rounded-full bg-accent" />}
+          {workspace.focus && <span aria-hidden className="absolute top-1 right-1 size-2 rounded-xs bg-accent" />}
         </IconButton>
       ))}
       {showAdd && (
         <IconButton label="New workspace" onClick={(e) => edit(null, e.currentTarget)}>
-          <Plus size={14} strokeWidth={1.75} />
+          <Plus size={16} />
         </IconButton>
       )}
     </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildSuggestions, completeDomain, scopeFromInput } from './omnibox'
-import { tooltipBox, tooltipSize } from './overlay'
+import { overlayRegions, tooltipBox, tooltipSize, type OverlayView } from './overlay'
 import type { TabState } from './tabs'
 import { convertUnits } from './units'
 
@@ -69,6 +69,27 @@ describe('tooltip cards', () => {
     const box = tooltipBox(card)
     expect(box.x).toBe(214)
     expect(box.y + box.height / 2).toBeCloseTo(118, 0)
+  })
+
+  it('start level with a tab near the top, rather than over the toolbar', () => {
+    const card = { anchor: { x: 8, y: 86, width: 200, height: 36 }, label: 'A page', detail: 'site.test', placement: 'right' as const, image: 'data:image/jpeg;base64,x' }
+    expect(tooltipBox(card).y).toBe(86)
+  })
+
+  it('go above a button at the foot of the window', () => {
+    const anchor = { x: 100, y: 760, width: 28, height: 28 }
+    const box = tooltipBox({ anchor, label: 'Search tabs', placement: 'above' })
+    expect(box.y + box.height).toBeLessThan(anchor.y)
+  })
+
+  it('take clicks nowhere on what they point at, though a card has room for its edge', () => {
+    const anchor = { x: 8, y: 300, width: 200, height: 36 }
+    for (const tooltip of [{ anchor, label: 'A page', detail: 'site.test', placement: 'right' as const }, { anchor, label: 'https://example.com/a', wrap: true }, { anchor, label: 'Back' }, { anchor, label: 'Back', placement: 'above' as const }]) {
+      const [region] = overlayRegions({ omnibox: null, tooltip } as unknown as OverlayView)
+      const box = tooltipBox(tooltip)
+      expect(region!.x < anchor.x + anchor.width && anchor.x < region!.x + region!.width && region!.y < anchor.y + anchor.height && anchor.y < region!.y + region!.height).toBe(false)
+      expect(region!.x + region!.width).toBeGreaterThanOrEqual(box.x + box.width)
+    }
   })
 
   it('grow with a long address', () => {

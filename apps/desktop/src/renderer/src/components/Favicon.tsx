@@ -1,32 +1,35 @@
-import { Activity, AppWindow, Archive, Bookmark, BookMarked, Highlighter, BookOpen, Bot, CodeXml, Download, Eye, FileText, FlaskConical, Globe, History, House, KeyRound, MessageCircle, Network, Newspaper, Settings, ShieldBan, Sparkles, SquareTerminal, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { AppWindow, BookOpen, CodeXml, FileText, Globe, Sparkles, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { cx } from '@scbrowser/ui'
+import { cx, Icon, type IconName } from '@scbrowser/ui'
 
-const INTERNAL_ICONS: Record<string, LucideIcon> = {
+/** scTerra's own pages wear the icon their sidebar gives them, or a line icon where the set has none. */
+const OWN_ICONS: Record<string, IconName | LucideIcon> = {
   // Not a plus, which would look like the New tab button beside it.
-  newtab: House,
-  briefs: Newspaper,
+  newtab: 'home',
+  briefs: 'briefs',
   pdf: FileText,
-  settings: Settings,
-  ai: Bot,
-  assistant: MessageCircle,
-  flags: FlaskConical,
-  history: History,
-  bookmarks: Bookmark,
-  downloads: Download,
-  tasks: Activity,
-  watching: Eye,
-  reading: BookMarked,
-  highlights: Highlighter,
-  archive: Archive,
-  passwords: KeyRound,
-  vpn: Network,
-  blocker: ShieldBan,
-  blocked: ShieldBan,
+  settings: 'settings',
+  ai: 'ai',
+  assistant: 'assistant',
+  flags: 'flags',
+  history: 'history',
+  bookmarks: 'bookmarks',
+  downloads: 'downloads',
+  tasks: 'processes',
+  watching: 'watching',
+  reading: 'reading',
+  highlights: 'highlights',
+  archive: 'archive',
+  passwords: 'passwords',
+  vpn: 'vpn',
+  blocker: 'blocker',
+  blocked: 'blocker',
+  focus: 'timer',
   reader: BookOpen,
   error: TriangleAlert,
   welcome: Sparkles,
-  code: SquareTerminal
+  code: 'terminal',
+  terminal: 'terminal'
 }
 
 interface FaviconProps {
@@ -34,7 +37,7 @@ interface FaviconProps {
   /** The tab's address, which picks an icon for scTerra's own pages. */
   pageUrl: string
   isLoading: boolean
-  /** Smaller, 12 px, as in a folded group's row of icons. */
+  /** Smaller, 14 px, as in a folded group's row of icons. */
   small?: boolean
 }
 
@@ -45,18 +48,19 @@ export function Favicon({ url, pageUrl, isLoading, small = false }: FaviconProps
     return (
       <span
         aria-hidden
-        className="sc-tab-spinner size-3.5 shrink-0 animate-spin rounded-full border-2 border-border-strong border-t-accent"
+        className="sc-tab-spinner size-4 shrink-0 animate-spin rounded-full border-2 border-track border-t-accent"
       />
     )
   }
-  const Internal = /^sc:\/\/(\w+)/.exec(pageUrl)?.[1]
+  const page = /^sc:\/\/(\w+)/.exec(pageUrl)?.[1]
   // Own keys only: sc://constructor would otherwise draw Object as a component and take the whole bar down.
-  const Icon = Internal && Object.hasOwn(INTERNAL_ICONS, Internal) ? INTERNAL_ICONS[Internal] : undefined
+  const icon = page && Object.hasOwn(OWN_ICONS, page) ? OWN_ICONS[page] : undefined
+  if (typeof icon === 'string') return <Icon name={icon} size={small ? 14 : 16} className="shrink-0" />
   // Anything of scTerra's own always has something to show, and source views have no icon of their own.
-  const Own = Icon ?? (Internal ? AppWindow : pageUrl.startsWith('view-source:') ? CodeXml : undefined)
-  if (Own) return <Own aria-hidden size={small ? 12 : 14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+  const Line = icon ?? (page ? AppWindow : pageUrl.startsWith('view-source:') ? CodeXml : undefined)
+  if (Line) return <Line aria-hidden size={small ? 14 : 16} className="shrink-0" />
   if (!url || failedUrl === url) {
-    return <Globe aria-hidden size={small ? 12 : 14} strokeWidth={1.5} className="shrink-0 text-text-faint" />
+    return <Globe aria-hidden size={small ? 14 : 16} className="shrink-0 text-ink-2" />
   }
   return (
     <img
@@ -64,7 +68,7 @@ export function Favicon({ url, pageUrl, isLoading, small = false }: FaviconProps
       alt=""
       draggable={false}
       onError={() => setFailedUrl(url)}
-      className={cx('shrink-0 rounded-sm object-contain', small ? 'size-3' : 'size-4')}
+      className={cx('shrink-0 object-contain', small ? 'size-3.5' : 'size-4')}
     />
   )
 }

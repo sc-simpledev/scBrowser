@@ -11,7 +11,7 @@ a {
   height: calc(var(--sc-space) * 8);
   padding: 0 calc(var(--sc-space) * 3);
   border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-md);
+  border-radius: var(--sc-radius-control);
   background: var(--sc-surface);
   color: var(--sc-text);
   font-weight: var(--sc-weight-medium);

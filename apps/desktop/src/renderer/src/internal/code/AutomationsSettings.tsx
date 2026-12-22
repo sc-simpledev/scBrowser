@@ -81,7 +81,7 @@ export function AutomationsSettings({ canAct, onState }: { canAct: boolean; onSt
                 <span className="text-2xs text-text-faint">{one.label}</span>
               </span>
               <IconButton size="sm" label={`Remove ${one.task}`} className="size-5! opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => setSchedules(schedules.filter((_, at) => at !== index))}>
-                <X size={11} strokeWidth={1.75} />
+                <X size={14} />
               </IconButton>
             </li>
           ))}
@@ -116,7 +116,7 @@ export function AutomationsSettings({ canAct, onState }: { canAct: boolean; onSt
           </div>
         ) : (
           <button type="button" onClick={() => setAdding(true)} className="-mx-1 flex h-6 w-fit items-center gap-1.5 rounded-md px-1 text-xs text-text-faint transition-colors hover:bg-surface-hover hover:text-text">
-            <Plus aria-hidden size={13} strokeWidth={1.5} />
+            <Plus aria-hidden size={16} />
             Add a scheduled task
           </button>
         )}
@@ -130,7 +130,7 @@ export function AutomationsSettings({ canAct, onState }: { canAct: boolean; onSt
         {state.prUrl && (
           <Button variant="ghost" onClick={() => void api().invoke('browser:open', state.prUrl!)}>
             Its pull request
-            <ExternalLink aria-hidden size={11} strokeWidth={1.75} />
+            <ExternalLink aria-hidden size={14} />
           </Button>
         )}
       </div>

@@ -130,7 +130,7 @@ export function VoiceButton({ onText, onError }: { onText: (text: string) => voi
       className={cx(state === 'recording' ? 'text-danger' : 'text-text-faint')}
       onClick={() => (state === 'recording' ? stop() : void start())}
     >
-      {state === 'working' ? <Spinner label="Writing it out" /> : state === 'recording' ? <Square size={11} strokeWidth={2.25} /> : <Mic size={13} strokeWidth={1.75} />}
+      {state === 'working' ? <Spinner label="Writing it out" /> : state === 'recording' ? <Square size={14} /> : <Mic size={16} />}
     </IconButton>
   )
 }

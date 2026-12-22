@@ -41,7 +41,7 @@ export function TabPicker({ load, picked, onChange, onClose }: { load: () => Pro
           </span>
         )}
         <IconButton size="sm" label="Done" onClick={onClose}>
-          <X size={14} strokeWidth={1.75} />
+          <X size={16} />
         </IconButton>
       </header>
       {/* A whole group at once, as in "turn the tabs in Shopping into a table". */}
@@ -59,7 +59,7 @@ export function TabPicker({ load, picked, onChange, onClose }: { load: () => Pro
                 onClick={() => onChange(toggleGroup(tabs, picked, group))}
                 className={cx('flex h-6 max-w-48 items-center gap-1.5 rounded-sm border px-2 text-xs transition-colors disabled:opacity-50', all ? 'border-accent bg-accent/10 text-text' : 'border-border text-text-muted enabled:hover:bg-surface-hover enabled:hover:text-text')}
               >
-                <Layers aria-hidden size={11} strokeWidth={1.75} className="shrink-0" />
+                <Layers aria-hidden size={14} className="shrink-0" />
                 <span className="min-w-0 truncate">{group}</span>
                 <span className="text-text-faint tabular-nums">{members.length}</span>
               </button>
@@ -82,13 +82,13 @@ export function TabPicker({ load, picked, onChange, onClose }: { load: () => Pro
                 className="flex h-10 w-full items-center gap-2.5 rounded-md px-2 text-left transition-colors enabled:hover:bg-surface-hover disabled:opacity-50"
               >
                 <span aria-hidden className={cx('grid size-4 shrink-0 place-items-center rounded-sm transition-colors', on ? 'bg-accent text-on-accent' : 'shadow-[0_0_0_1px_var(--sc-border-strong)]')}>
-                  {on && <Check size={11} strokeWidth={3} />}
+                  {on && <Check size={14} />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{tab.title || siteLabel(tab.url)}</span>
                   <span className="block truncate text-2xs text-text-faint">{siteLabel(tab.url)}</span>
                 </span>
-                {tab.isSleeping && <Moon aria-label="Asleep, loads when sent" size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />}
+                {tab.isSleeping && <Moon aria-label="Asleep, loads when sent" size={14} className="shrink-0 text-text-faint" />}
               </button>
             </li>
           )
@@ -109,7 +109,7 @@ export function PickedTabs({ tabs, onRemove }: { tabs: PickableTab[]; onRemove: 
           <span className="font-medium text-link tabular-nums">{index + 1}</span>
           <span className="min-w-0 truncate">{tab.title || siteLabel(tab.url)}</span>
           <IconButton size="sm" label={`Stop researching ${tab.title || siteLabel(tab.url)}`} className="size-5" onClick={() => onRemove(tab.id)}>
-            <X size={11} strokeWidth={2} />
+            <X size={14} />
           </IconButton>
         </li>
       ))}

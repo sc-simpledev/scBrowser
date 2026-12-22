@@ -19,7 +19,7 @@ export function BookmarkEditor({ editor, x, y }: { editor: BookmarkEditorState; 
     <form
       role="dialog"
       aria-label="Edit bookmark"
-      className="sc-glass-strong sc-tooltip absolute flex flex-col gap-2 rounded-lg p-3 shadow-3"
+      className="sc-popup sc-tooltip absolute flex flex-col gap-3 p-4"
       style={{ left: x, top: y, width: BOOKMARK_POPUP.width }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') close()
@@ -29,19 +29,19 @@ export function BookmarkEditor({ editor, x, y }: { editor: BookmarkEditorState; 
         void window.scbOverlay.invoke('overlay:bookmark-save', { id: editor.id, title, url, groupId }).then(setProblem)
       }}
     >
-      <label className="flex flex-col gap-1 text-xs text-text-muted">
+      <label className="flex flex-col gap-1.5 text-xs text-ink-nav">
         Name
-        <Input ref={nameRef} autoFocus aria-label="Bookmark name" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Input ref={nameRef} autoFocus className="h-10" aria-label="Bookmark name" value={title} onChange={(e) => setTitle(e.target.value)} />
       </label>
       {editor.editUrl && (
-        <label className="flex flex-col gap-1 text-xs text-text-muted">
+        <label className="flex flex-col gap-1.5 text-xs text-ink-nav">
           Address
-          <Input aria-label="Bookmark address" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <Input aria-label="Bookmark address" className="h-10" value={url} onChange={(e) => setUrl(e.target.value)} />
         </label>
       )}
-      <label className="flex flex-col gap-1 text-xs text-text-muted">
+      <label className="flex flex-col gap-1.5 text-xs text-ink-nav">
         Folder
-        <Select aria-label="Bookmark folder" value={groupId ?? ''} onChange={(e) => setGroupId(e.target.value ? Number(e.target.value) : null)}>
+        <Select aria-label="Bookmark folder" className="h-10 w-full" value={groupId ?? ''} onChange={(e) => setGroupId(e.target.value ? Number(e.target.value) : null)}>
           <option value="">None</option>
           {folderTree(editor.groups).map(({ group, path }) => (
             <option key={group.id} value={group.id}>
@@ -56,12 +56,12 @@ export function BookmarkEditor({ editor, x, y }: { editor: BookmarkEditorState; 
         </p>
       )}
       <div className="mt-1 flex justify-between gap-2">
-        <Button variant="ghost" onClick={() => void window.scbOverlay.invoke('overlay:bookmark-remove', editor.id)}>
+        <Button size="sm" variant="danger" className="-ml-2.5" onClick={() => void window.scbOverlay.invoke('overlay:bookmark-remove', editor.id)}>
           Remove
         </Button>
         <div className="flex gap-2">
-          <Button onClick={close}>Cancel</Button>
-          <Button type="submit" variant="primary">
+          <Button size="sm" onClick={close}>Cancel</Button>
+          <Button size="sm" type="submit" variant="primary">
             Save
           </Button>
         </div>

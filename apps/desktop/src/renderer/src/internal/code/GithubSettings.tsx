@@ -111,7 +111,7 @@ export function GithubSettings({ prefs, onPrefs, github }: { prefs: Settings; on
         )}
         {status.cliReady && !deviceCode ? (
           <Button variant={status.deviceFlow ? 'secondary' : 'primary'} disabled={busy} onClick={() => act(api().invoke('coder:github-use-cli'))} className="self-start">
-            <Terminal aria-hidden size={13} strokeWidth={1.75} />
+            <Terminal aria-hidden size={16} />
             Use the GitHub CLI’s sign-in
           </Button>
         ) : status.deviceFlow || deviceCode ? null : (
@@ -135,7 +135,7 @@ export function GithubSettings({ prefs, onPrefs, github }: { prefs: Settings; on
               </Button>
               <Button variant="ghost" onClick={() => void api().invoke('browser:open', NEW_TOKEN_URL)}>
                 Make a token
-                <ExternalLink aria-hidden size={11} strokeWidth={1.75} />
+                <ExternalLink aria-hidden size={14} />
               </Button>
               <Button variant="ghost" onClick={() => setPasting(false)}>
                 Cancel
@@ -167,7 +167,7 @@ export function GithubSettings({ prefs, onPrefs, github }: { prefs: Settings; on
           <span className="text-2xs text-text-faint">{status.source === 'cli' ? 'With the GitHub CLI’s sign-in' : 'With a token, kept encrypted'}</span>
         </span>
         <Button variant="ghost" disabled={busy} onClick={() => act(api().invoke('coder:github-disconnect'))}>
-          <LogOut aria-hidden size={12} strokeWidth={1.75} />
+          <LogOut aria-hidden size={14} />
           Disconnect
         </Button>
       </div>
@@ -199,7 +199,7 @@ function Steps({ step }: { step: 1 | 2 | 3 }) {
         return (
           <li key={name} aria-current={number === step ? 'step' : undefined} className={cx('flex items-center gap-1', number === step ? 'font-medium text-text' : 'text-text-faint')}>
             <span aria-hidden className={cx('grid size-3.5 place-items-center rounded-full border text-[9px]', done ? 'border-accent bg-accent text-on-accent' : number === step ? 'border-accent text-accent' : 'border-border-strong')}>
-              {done ? <Check size={8} strokeWidth={3} /> : number}
+              {done ? <Check size={10} /> : number}
             </span>
             {name}
           </li>
@@ -243,7 +243,7 @@ function ProjectStep({ status, onStatus }: { status: CoderGithubStatus; onStatus
       {status.project === 'no-folder' && <p className="text-2xs text-text-muted">Choose a project folder first. If it’s only on GitHub, use Clone from GitHub on Terra Code’s start screen.</p>}
       {linked && (
         <p className="flex min-w-0 items-center gap-1.5 text-2xs text-text-muted">
-          <FolderGit2 aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+          <FolderGit2 aria-hidden size={14} className="shrink-0 text-text-faint" />
           <span className="min-w-0 truncate">
             This project is <span className="font-mono text-text">{status.repo}</span> on GitHub.
           </span>
@@ -262,7 +262,7 @@ function ProjectStep({ status, onStatus }: { status: CoderGithubStatus; onStatus
           <p className="text-2xs text-text-muted">{status.project === 'not-git' ? `${folderName || 'This folder'} isn’t on GitHub yet (it isn’t a git repository either; linking starts one).` : `${folderName || 'This project'} uses git but isn’t on GitHub yet.`} Put it there, or link it to a repository you already have:</p>
           <div className="flex flex-wrap gap-1">
             <Button variant="primary" onClick={() => { setName(folderName.replace(/[^\w.-]+/g, '-')); setMode('create') }}>
-              <Plus aria-hidden size={12} strokeWidth={1.75} />
+              <Plus aria-hidden size={14} />
               Create a repository
             </Button>
             <Button variant="secondary" onClick={() => setMode('link')}>
@@ -339,13 +339,13 @@ export function GithubStartLine({ folder, onSetUp }: { folder: string; onSetUp: 
   if (status.source && status.repo)
     return (
       <p className="flex items-center gap-1.5 text-xs text-text-faint">
-        <FolderGit2 aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
+        <FolderGit2 aria-hidden size={16} className="shrink-0" />
         On GitHub as <span className="font-mono text-text-muted">{status.repo}</span>
       </p>
     )
   return (
     <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-text-faint">
-      <FolderGit2 aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
+      <FolderGit2 aria-hidden size={16} className="shrink-0" />
       {words}
       <button type="button" onClick={onSetUp} className="font-medium text-link hover:text-link-hover">
         {status.source ? 'Put it on GitHub' : 'Connect GitHub'}

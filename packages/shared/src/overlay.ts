@@ -36,8 +36,8 @@ export interface TooltipState {
   shortcut?: string
   /** A second, quieter line, which makes it a small card (tab hover cards). */
   detail?: string
-  /** Below the anchor, or beside it to the right (for side tabs). */
-  placement?: 'below' | 'right'
+  /** Below the anchor, above it (near the window's foot), or beside it to the right (for side tabs). */
+  placement?: 'below' | 'above' | 'right'
   /** Lets a long label wrap, for full addresses. */
   wrap?: boolean
   /** A small picture of the tab's page, over the title (tab hover cards with previews on). */
@@ -45,9 +45,9 @@ export interface TooltipState {
 }
 
 /** A card's width: a label over this many characters wraps. */
-export const TOOLTIP_CARD = { width: 300, wrapWidth: 480, lineHeight: 16, padding: 12 }
+export const TOOLTIP_CARD = { width: 316, wrapWidth: 520, lineHeight: 20, padding: 14, top: 96 }
 /** The picture of a page in a hover card, inside the card's padding. */
-export const TAB_PREVIEW = { width: 276, height: 156, gap: 8 }
+export const TAB_PREVIEW = { width: 288, height: 162, gap: 10 }
 
 /** How much room a tooltip or card takes, worked out from its text, since the overlay sizes to fit before drawing. */
 export function tooltipSize(tooltip: Pick<TooltipState, 'label' | 'shortcut' | 'detail' | 'wrap' | 'image'>): { width: number; height: number } {
@@ -72,12 +72,22 @@ export function tooltipSize(tooltip: Pick<TooltipState, 'label' | 'shortcut' | '
 export function tooltipBox(tooltip: TooltipState): PageRect {
   const { anchor } = tooltip
   const { width, height } = tooltipSize(tooltip)
-  // Centred on the tab beside it, but never above the window's top, where a tall card with a picture would start for the first tabs.
-  if (tooltip.placement === 'right') return { x: anchor.x + anchor.width + TOOLTIP_GAP, y: Math.max(TOOLTIP_GAP, Math.round(anchor.y + anchor.height / 2 - height / 2)), width, height }
+  // Centred on the tab beside it. A tall card with a picture would climb over the toolbar for the first tabs, so there it starts level with the tab.
+  if (tooltip.placement === 'right') return { x: anchor.x + anchor.width + TOOLTIP_GAP, y: Math.max(tooltip.image ? Math.min(anchor.y, TOOLTIP_CARD.top) : TOOLTIP_GAP, Math.round(anchor.y + anchor.height / 2 - height / 2)), width, height }
   // A wrapped address starts where the text does; anything else centres under its anchor.
   const x = tooltip.wrap ? anchor.x - TOOLTIP_CARD.padding / 2 : anchor.x + anchor.width / 2 - width / 2
   // A card under the first tab across the top would start off the window's left edge.
-  return { x: Math.max(TOOLTIP_GAP, x), y: anchor.y + anchor.height + TOOLTIP_GAP, width, height }
+  return { x: Math.max(TOOLTIP_GAP, x), y: tooltip.placement === 'above' ? anchor.y - TOOLTIP_GAP - height : anchor.y + anchor.height + TOOLTIP_GAP, width, height }
+}
+
+/** Whether a tooltip has more to say than a label, and is drawn as a card. */
+export const isTooltipCard = (tooltip: TooltipState): boolean => !!tooltip.detail || !!tooltip.wrap || tooltip.placement === 'right'
+
+/** The room a tooltip takes in the overlay. A card has an edge and a shadow, kept clear of what it points at so that still takes clicks. */
+function tooltipRegion(tooltip: TooltipState): PageRect {
+  const box = tooltipBox(tooltip)
+  if (!isTooltipCard(tooltip)) return box
+  return { x: box.x - TOOLTIP_GAP, y: box.y - TOOLTIP_GAP, width: box.width + TOOLTIP_GAP + OVERLAY_MARGIN, height: box.height + TOOLTIP_GAP + OVERLAY_MARGIN }
 }
 
 export interface OverlayState {
@@ -129,7 +139,7 @@ export interface PasswordSuggestState {
   width: number
 }
 
-export const PASSWORD_SUGGEST = { rowHeight: 34, maxRows: 5, minWidth: 260, maxWidth: 380, footer: 30 }
+export const PASSWORD_SUGGEST = { rowHeight: 40, maxRows: 5, minWidth: 300, maxWidth: 400, footer: 42 }
 
 export function passwordSuggestHeight(state: Pick<PasswordSuggestState, 'logins' | 'locked' | 'generate'>): number {
   const rows = state.locked ? 1 : Math.min(PASSWORD_SUGGEST.maxRows, state.logins.length) + (state.generate ? 1 : 0)
@@ -198,7 +208,7 @@ export interface DownloadsPopupState {
   y: number
 }
 
-export const DOWNLOADS_POPUP = { width: 372, row: 60, header: 44, footer: 45, maxRows: 5, empty: 96 }
+export const DOWNLOADS_POPUP = { width: 400, row: 68, header: 52, footer: 48, maxRows: 5, empty: 96 }
 
 export const downloadsPopupHeight = (state: Pick<DownloadsPopupState, 'items'>) =>
   DOWNLOADS_POPUP.header + DOWNLOADS_POPUP.footer + (state.items.length === 0 ? DOWNLOADS_POPUP.empty : Math.min(state.items.length, DOWNLOADS_POPUP.maxRows) * DOWNLOADS_POPUP.row + 8)
@@ -267,11 +277,11 @@ export type SiteAction = 'tracking' | 'ai' | 'forget-on-close' | `forget:${'keep
 export const isSiteAction = (value: unknown): value is SiteAction =>
   typeof value === 'string' && (/^(tracking|ai|forget-on-close|forget:(?:keep|quit|tabs)|zoom-in|zoom-out|zoom-reset|forget-now|settings|blocked-toggle|qr-toggle|copy-link|content-toggle|content:(?:scripts|images|popups|drm|autoplay|dark)|font:(?:default|sans|serif|mono))$/.test(value) || /^permission:[\w:.-]{1,64}$/.test(value) || /^workspace:[\w-]{0,64}$/.test(value))
 
-export const SITE_POPUP = { width: 320, header: 58, row: 44, permissionRow: 36, contentRow: 42, footer: 48, blockedRow: 24, maxBlockedRows: 6, qr: 280 }
+export const SITE_POPUP = { width: 360, header: 64, row: 52, permissionRow: 40, contentRow: 50, footer: 56, blockedRow: 28, maxBlockedRows: 6, qr: 296 }
 
 export function siteControlsHeight(state: Pick<SiteControlsState, 'permissions'> & Partial<Pick<SiteControlsState, 'blockedOpen' | 'blockedHosts' | 'qrOpen' | 'workspaces' | 'content' | 'contentOpen'>>): number {
   if (state.qrOpen) return SITE_POPUP.header + SITE_POPUP.qr + SITE_POPUP.footer
-  const permissions = state.permissions.length > 0 ? 28 + state.permissions.length * SITE_POPUP.permissionRow : 0
+  const permissions = state.permissions.length > 0 ? 34 + state.permissions.length * SITE_POPUP.permissionRow : 0
   const blocked = state.blockedOpen ? Math.min(state.blockedHosts?.length ?? 0, SITE_POPUP.maxBlockedRows) * SITE_POPUP.blockedRow + 8 : 0
   const rows = 5 + ((state.workspaces?.length ?? 0) > 1 ? 1 : 0)
   const content = state.content ? SITE_POPUP.permissionRow + (state.contentOpen ? state.content.length * SITE_POPUP.contentRow + 4 : 0) : 0
@@ -345,7 +355,7 @@ export interface MenuPopupState {
 }
 
 /** A menu's row height and width, for keeping it inside the window. */
-export const MENU_POPUP = { row: 30, separator: 9, padding: 4, minWidth: 200, maxWidth: 340, gap: 2 }
+export const MENU_POPUP = { row: 36, separator: 13, padding: 6, minWidth: 220, maxWidth: 400, gap: 4 }
 
 export interface OverlayView extends OverlayState {
   permission: PermissionPopupState | null
@@ -377,26 +387,26 @@ export interface OverlayView extends OverlayState {
 export const EMPTY_OVERLAY: OverlayState = { omnibox: null, tooltip: null }
 
 /** Transparent space kept around popups so their shadows aren't clipped. */
-export const OVERLAY_MARGIN = 12
-export const SUGGESTION_ROW_HEIGHT = 36
-export const POPUP_PADDING = 4
-export const POPUP_GAP = 4
+export const OVERLAY_MARGIN = 16
+export const SUGGESTION_ROW_HEIGHT = 40
+export const POPUP_PADDING = 6
+export const POPUP_GAP = 6
 export const TOOLTIP_GAP = 6
 /** Tooltips block clicks where they're drawn, so they take no more room than their text needs. */
-export const TOOLTIP_REGION = { maxWidth: 320, height: 28, charWidth: 7, padding: 24 }
-export const PALETTE_POPUP = { width: 560, height: 380, top: 72 }
-export const TOAST_POPUP = { width: 300, height: 40, inset: 8 }
-export const BOOKMARK_POPUP = { width: 320, height: 248, inset: 8 }
-export const PERMISSION_POPUP = { width: 340, height: 120, inset: 8 }
-export const ANSWER_HEIGHT = 300
-export const AUTH_POPUP = { width: 340, height: 248 }
-export const EXTENSIONS_POPUP = { width: 320, rowHeight: 36, chrome: 98, maxHeight: 460 }
-export const APP_LINK_POPUP = { width: 360, height: 132 }
-export const PASSWORD_POPUP = { width: 340, height: 96, inset: 8 }
-export const CLEANUP_POPUP = { width: 480, height: 420, top: 72 }
-export const WORKSPACE_POPUP = { width: 320, height: 362 }
+export const TOOLTIP_REGION = { maxWidth: 380, height: 28, charWidth: 8, padding: 32 }
+export const PALETTE_POPUP = { width: 600, height: 440, top: 72 }
+export const TOAST_POPUP = { width: 340, height: 48, inset: 8 }
+export const BOOKMARK_POPUP = { width: 360, height: 316, inset: 8 }
+export const PERMISSION_POPUP = { width: 380, height: 134, inset: 8 }
+export const ANSWER_HEIGHT = 340
+export const AUTH_POPUP = { width: 380, height: 318 }
+export const EXTENSIONS_POPUP = { width: 340, rowHeight: 40, chrome: 106, maxHeight: 500 }
+export const APP_LINK_POPUP = { width: 400, height: 166 }
+export const PASSWORD_POPUP = { width: 392, height: 126, inset: 8 }
+export const CLEANUP_POPUP = { width: 560, height: 480, top: 72 }
+export const WORKSPACE_POPUP = { width: 372, height: 412 }
 /** The header above a link preview's page, and how far the card keeps from the page's edges. */
-export const LINK_PREVIEW = { header: 44, inset: 40, maxWidth: 1180, minWidth: 360 }
+export const LINK_PREVIEW = { header: 52, inset: 40, maxWidth: 1180, minWidth: 360 }
 
 /** Where a link preview's card goes in the page area, and where its page sits inside the card. */
 export function linkPreviewLayout(page: PageRect): { card: PageRect; view: PageRect } {
@@ -434,7 +444,7 @@ export function overlayRegions(state: OverlayView): PageRect[] {
   for (const popup of popups) {
     if (popup) regions.push({ x: popup.x - OVERLAY_MARGIN, y: popup.y - OVERLAY_MARGIN, width: popup.width + OVERLAY_MARGIN * 2, height: popup.height + OVERLAY_MARGIN * 2 })
   }
-  if (state.tooltip) regions.push(tooltipBox(state.tooltip))
+  if (state.tooltip) regions.push(tooltipRegion(state.tooltip))
   if (state.bookmarkEditor) {
     regions.push({
       x: state.bookmarkEditor.x - OVERLAY_MARGIN,

@@ -25,7 +25,7 @@ test('a new profile searches with Google', async () => {
   await expect(overlay.getByRole('option', { name: /Search Google/ })).toBeVisible()
 })
 
-test('tabs across the top sit in the strip as cards, and only the open one is marked', async () => {
+test('tabs across the top sit in the middle of the strip, and only the open one is marked', async () => {
   h = await launch()
   await setSetting(h, { tabLayout: 'horizontal' })
   await go(h, site.url('/alpha'))
@@ -33,13 +33,13 @@ test('tabs across the top sit in the strip as cards, and only the open one is ma
   await expect(h.chrome.getByRole('tab')).toHaveCount(2)
   await expect(h.chrome.locator('[role="tab"][data-active]')).toHaveCount(1)
   await expect(h.chrome.locator('[role="tab"][data-active]')).toContainText('Beta page')
-  // Since 1.1.8 the open tab is a 32 px card in the middle of the 40 px strip, not joined to the toolbar.
+  // The open tab is 36 px high in the middle of the 44 px strip, not joined to the toolbar.
   const tab = (await h.chrome.locator('[role="tab"][data-active]').boundingBox())!
-  expect(tab.height).toBe(32)
+  expect(tab.height).toBe(36)
   expect(tab.y).toBe(4)
 })
 
-test('split view shows each page in a card that can swap sides or take the window back', async () => {
+test('split view shows each page under its own bar, and can swap sides or take the window back', async () => {
   h = await launch()
   await go(h, site.url('/alpha'))
   await expect(activeTab(h)).toContainText('Alpha page')
@@ -50,11 +50,11 @@ test('split view shows each page in a card that can swap sides or take the windo
   await expect(cards).toHaveCount(2)
   const [beta, alpha] = [h.chrome.getByRole('region', { name: 'Split view: Beta page' }), h.chrome.getByRole('region', { name: 'Split view: Alpha page' })]
   await expect(beta).toHaveAttribute('data-active', 'true')
-  // Each page sits inside its card, under the card's bar.
+  // Each page fills its side, under its 36 px bar, with 6 px for the divider between them.
   const fits = await main((g) => {
     const [left, right] = g.scbTabs.snapshot().splitIds.map((id: number) => g.scbTabs.tabs.get(id).view.getBounds())
     const rect = g.scbTabs.page
-    return left.x === rect.x + 7 && left.y === rect.y + 6 + 32 && right.x > left.x + left.width && right.x + right.width === rect.x + rect.width - 7
+    return left.x === rect.x && left.y === rect.y + 36 && right.x === left.x + left.width + 6 && right.x + right.width === rect.x + rect.width
   })
   expect(fits).toBe(true)
   const leftId = (await snapshot()).splitIds[0]

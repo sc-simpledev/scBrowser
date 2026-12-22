@@ -20,7 +20,7 @@ const icons: Record<SuggestionKind, LucideIcon> = {
 const HIGHLIGHTED: SuggestionKind[] = ['tab', 'bookmark', 'history', 'search-suggestion']
 
 /** Draws `text` with the first place `query` appears in it in the stronger colour and weight. */
-function Matched({ text, query, className, strong = 'font-semibold text-text' }: { text: string; query: string; className: string; strong?: string }) {
+function Matched({ text, query, className, strong = 'font-semibold text-ink' }: { text: string; query: string; className: string; strong?: string }) {
   const at = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1
   if (at === -1) return <span className={className}>{text}</span>
   return (
@@ -51,7 +51,7 @@ interface SuggestionListProps {
 
 export function SuggestionList({ suggestions, selectedIndex, query = '', onPick }: SuggestionListProps) {
   return (
-    <ul role="listbox" aria-label="Suggestions" className="sc-glass-strong sc-tooltip rounded-lg shadow-3" style={{ padding: POPUP_PADDING }}>
+    <ul role="listbox" aria-label="Suggestions" className="sc-popup sc-tooltip" style={{ padding: POPUP_PADDING }}>
       {suggestions.map((suggestion, index) => {
         const Icon = icons[suggestion.kind]
         const selected = index === selectedIndex
@@ -68,24 +68,23 @@ export function SuggestionList({ suggestions, selectedIndex, query = '', onPick 
             }}
             style={{ height: SUGGESTION_ROW_HEIGHT }}
             className={cx(
-              'flex items-center gap-3 rounded-lg px-2.5 transition-colors',
-              selected ? 'bg-accent-soft' : 'hover:bg-surface-hover'
+              'flex items-center gap-3 rounded-sm px-3',
+              selected ? 'bg-accent-soft text-on-accent-soft' : 'hover:bg-soft'
             )}
           >
             {suggestion.icon ? (
-              <img src={suggestion.icon} alt="" draggable={false} className="size-[15px] shrink-0 rounded-sm object-contain" />
+              <img src={suggestion.icon} alt="" draggable={false} className="size-4 shrink-0 object-contain" />
             ) : (
               <Icon
                 aria-hidden
-                size={15}
-                strokeWidth={1.75}
-                className={cx('shrink-0', selected ? 'text-accent' : 'text-text-faint')}
+                size={16}
+                className={cx('shrink-0', !selected && 'text-ink-2')}
               />
             )}
             {/* Matched rows draw their own text a shade quieter, so the typed part stands out. */}
-            <Matched text={suggestion.title} query={highlight} className={cx('min-w-0 shrink truncate', highlight ? 'text-text-muted' : 'text-text')} />
-            {suggestion.detail && <Matched text={suggestion.detail} query={highlight} className="min-w-0 flex-1 truncate text-xs text-text-faint" strong="font-medium text-text-muted" />}
-            {side && <span className="ml-auto shrink-0 pl-2 text-2xs font-medium text-text-muted">{side}</span>}
+            <Matched text={suggestion.title} query={highlight} className={cx('min-w-0 shrink truncate', highlight ? 'text-ink-nav' : 'text-ink')} />
+            {suggestion.detail && <Matched text={suggestion.detail} query={highlight} className="min-w-0 flex-1 truncate text-xs text-ink-2" strong="font-medium text-ink-nav" />}
+            {side && <span className="ml-auto shrink-0 pl-2 text-xs text-ink-nav">{side}</span>}
           </li>
         )
       })}

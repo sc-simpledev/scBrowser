@@ -60,7 +60,7 @@ export function QuoteSelection({ log, onQuote }: { log: RefObject<HTMLElement | 
       style={{ top: picked.top, left: picked.left }}
       className="fixed z-50 flex h-7 items-center gap-1.5 rounded-md border border-border bg-surface px-2 text-xs text-text shadow-2 transition-colors hover:bg-surface-hover"
     >
-      <MessageSquareQuote aria-hidden size={12} strokeWidth={1.75} className="text-text-muted" />
+      <MessageSquareQuote aria-hidden size={14} className="text-text-muted" />
       Ask about this
     </button>
   )

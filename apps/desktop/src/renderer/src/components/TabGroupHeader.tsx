@@ -61,8 +61,8 @@ export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: Tab
           if (e.key === 'Escape') finish(false)
         }}
         className={cx(
-          'sc-no-drag shrink-0 rounded-sm border border-(--sc-accent) bg-surface px-1.5 text-xs text-text outline-none',
-          layout === 'vertical' ? 'mt-2 h-6 w-full' : 'mx-1 mb-1.5 h-6 w-28'
+          'sc-no-drag shrink-0 rounded-sm border border-outline bg-page px-2 text-xs text-ink',
+          layout === 'vertical' ? 'mt-1.5 h-7.5 w-full' : 'mx-1 h-7.5 w-32'
         )}
       />
     )
@@ -84,19 +84,19 @@ export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: Tab
         void window.scb.invoke('tabs:group-menu', name).then((picked) => picked === 'rename' && startRename())
       }}
       className={cx(
-        'sc-no-drag flex shrink-0 items-center gap-1 rounded-sm text-2xs font-medium text-text-faint transition-colors hover:bg-surface-hover hover:text-text-muted',
-        layout === 'vertical' ? 'mt-1.5 h-7 w-full px-1.5' : cx('mx-1 mb-1.5 h-6 shrink-0 bg-surface-hover px-2 text-text-muted hover:bg-surface-active', collapsed ? 'max-w-52' : 'max-w-36')
+        'sc-no-drag flex shrink-0 items-center gap-1.5 rounded-sm text-xs text-ink-2 transition-colors hover:bg-hover',
+        layout === 'vertical' ? 'mt-1.5 h-7.5 w-full px-2' : cx('mx-1 h-7.5 shrink-0 bg-hover px-2.5 text-ink-nav hover:bg-press', collapsed ? 'max-w-52' : 'max-w-36')
       )}
     >
-      <ChevronRight aria-hidden size={11} strokeWidth={2} className={cx('shrink-0 transition-transform duration-(--sc-duration-fast)', !collapsed && 'rotate-90')} />
-      {colour && <span aria-hidden data-group-colour={colour} className="size-1.5 shrink-0 rounded-full" style={{ background: `var(--sc-group-${colour})` }} />}
+      <ChevronRight aria-hidden size={14} className={cx('shrink-0 transition-transform duration-(--sc-duration-fast)', !collapsed && 'rotate-90')} />
+      {colour && <span aria-hidden data-group-colour={colour} className="size-2.5 shrink-0 rounded-xs" style={{ background: `var(--sc-group-${colour})` }} />}
       <span className="min-w-0 truncate">{name}</span>
       {collapsed && (
         <span aria-hidden data-testid="folded-icons" className="ml-1 flex shrink-0 items-center gap-1 opacity-80">
           {tabs.slice(0, FOLDED_ICONS).map((tab) => (
             <Favicon key={tab.id} url={tab.faviconUrl} pageUrl={tab.url} isLoading={false} small />
           ))}
-          {count > FOLDED_ICONS && <span className="text-text-faint">…</span>}
+          {count > FOLDED_ICONS && <span>…</span>}
         </span>
       )}
     </button>

@@ -207,7 +207,7 @@ function ScheduleCard({ schedule, running, onEdit, update, onStarted }: { schedu
             {detail.join(' · ')}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-text-muted">
-            <CalendarClock aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+            <CalendarClock aria-hidden size={14} className="shrink-0 text-text-faint" />
             <span className="truncate">{schedule.paused ? 'Paused' : `Next ${whenLabel(schedule.nextRunAt).replace(/^(Today|Tomorrow|Yesterday)/, (c) => c.toLowerCase())}`}</span>
           </div>
         </div>
@@ -217,10 +217,10 @@ function ScheduleCard({ schedule, running, onEdit, update, onStarted }: { schedu
         <ul aria-label="Stories followed" className="flex flex-wrap gap-1.5">
           {schedule.follows!.map((story) => (
             <li key={story} className="flex h-6 max-w-full items-center gap-1 rounded-md bg-surface-hover pr-0.5 pl-2 text-xs">
-              <BellPlus aria-hidden size={11} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+              <BellPlus aria-hidden size={14} className="shrink-0 text-text-faint" />
               <span className="truncate">{story}</span>
               <button type="button" aria-label={`Stop following ${story}`} className="grid size-5 shrink-0 place-items-center rounded-sm text-text-faint hover:bg-surface-active hover:text-text" onClick={() => void update(api().invoke('briefs:unfollow', schedule.id, story))}>
-                <X aria-hidden size={10} strokeWidth={2} />
+                <X aria-hidden size={12} />
               </button>
             </li>
           ))}
@@ -237,12 +237,12 @@ function ScheduleCard({ schedule, running, onEdit, update, onStarted }: { schedu
             setTimeout(onStarted, 150)
           }}
         >
-          {running ? <Spinner inverse label="Writing" /> : <Play aria-hidden size={12} strokeWidth={2} />}
+          {running ? <Spinner inverse label="Writing" /> : <Play aria-hidden size={14} />}
           {running ? 'Writing…' : 'Run now'}
         </Button>
         <span className="flex-1" />
         <IconButton size="sm" label={`Change ${schedule.title}`} onClick={onEdit}>
-          <Pencil size={12} strokeWidth={1.75} />
+          <Pencil size={14} />
         </IconButton>
         {removing ? (
           <Button variant="ghost" size="sm" className="shrink-0 text-danger" onClick={() => void update(api().invoke('briefs:remove', schedule.id))}>
@@ -250,7 +250,7 @@ function ScheduleCard({ schedule, running, onEdit, update, onStarted }: { schedu
           </Button>
         ) : (
           <IconButton size="sm" label={`Remove ${schedule.title}`} onClick={() => setRemoving(true)}>
-            <X size={12} strokeWidth={2} />
+            <X size={14} />
           </IconButton>
         )}
       </div>
@@ -289,7 +289,7 @@ function IssueCard({ issue, onOpen }: { issue: BriefIssue; onOpen: () => void })
         <span className={cx('text-xs text-text-faint', folded && 'shrink-0')}>{folded ? clock(issue.createdAt) : meta.join(' · ')}</span>
         {!folded && <span className="mt-1.5 line-clamp-2 text-text-muted">{briefPreview(issue.text)}</span>}
       </span>
-      <ChevronRight aria-hidden size={15} strokeWidth={2} className={cx('shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5', !folded && 'mt-1')} />
+      <ChevronRight aria-hidden size={18} className={cx('shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5', !folded && 'mt-1')} />
     </button>
   )
 }
@@ -307,7 +307,7 @@ function Edition({ issues, onOpen }: { issues: BriefIssue[]; onOpen: (id: string
       bodyClassName="flex flex-col gap-3"
       actions={
         <Button size="sm" aria-pressed={speech.speaking} onClick={() => speech.toggle(queue.map((issue, index) => `${index === 0 ? '' : 'Next. '}${issue.title}. ${speechText(issue.text)}`).join(' '))}>
-          {speech.speaking ? <Square aria-hidden size={11} strokeWidth={2} /> : <Headphones aria-hidden size={13} strokeWidth={1.75} />}
+          {speech.speaking ? <Square aria-hidden size={14} /> : <Headphones aria-hidden size={16} />}
           {speech.speaking ? 'Stop' : unseen.length > 0 && unseen.length < issues.length ? `Listen to the ${unseen.length} new` : 'Listen to all'}
         </Button>
       }
@@ -487,7 +487,7 @@ export function BriefsPage() {
           actions={
             !form && (
               <Button variant="primary" className="h-9 shrink-0" onClick={() => setForm({ id: null, input: blankInput() })}>
-                <Plus aria-hidden size={14} strokeWidth={2} />
+                <Plus aria-hidden size={16} />
                 New brief
               </Button>
             )
@@ -498,7 +498,7 @@ export function BriefsPage() {
         </p>
         {state.hosted === null && (
           <Notice
-            icon={<Bot size={13} strokeWidth={1.75} />}
+            icon={<Bot size={16} />}
             action={
               <a href="sc://ai/" className="text-link hover:text-link-hover">
                 Choose one in AI settings

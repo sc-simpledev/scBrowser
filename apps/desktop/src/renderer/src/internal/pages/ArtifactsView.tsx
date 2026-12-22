@@ -70,13 +70,13 @@ function CardActions({ artifact }: { artifact: ArtifactSummary }) {
         </span>
       )}
       <IconButton size="sm" label={kind === 'report' ? 'Copy as Markdown' : 'Copy'} onClick={() => void copy()}>
-        {said === 'Copied' ? <Check size={12} strokeWidth={2} /> : <Copy size={12} strokeWidth={1.75} />}
+        {said === 'Copied' ? <Check size={14} /> : <Copy size={14} />}
       </IconButton>
       <IconButton size="sm" label={kind === 'report' ? 'Save as a Word document' : 'Save'} onClick={() => void save()}>
-        <Download size={12} strokeWidth={1.75} />
+        <Download size={14} />
       </IconButton>
       <IconButton size="sm" label="Save as PDF" onClick={() => void savePdf()}>
-        <FileText size={12} strokeWidth={1.75} />
+        <FileText size={14} />
       </IconButton>
     </span>
   )
@@ -105,7 +105,7 @@ export function ArtifactsView({ projects }: { projects: ProjectSummary[] }) {
         {artifacts && artifacts.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative min-w-60 flex-1">
-              <Search aria-hidden size={15} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
+              <Search aria-hidden size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
               <Input type="search" aria-label="Search artifacts" placeholder="Search artifacts" className="h-9 w-full pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
             </label>
             <Segmented<Kind> label="Kind" size="sm" fill={false} value={kind} onChange={setKind} options={KINDS.filter(({ value }) => value === 'all' || counts(value) > 0).map(({ value, label }) => [value, `${label} ${counts(value)}`])} />
@@ -113,7 +113,7 @@ export function ArtifactsView({ projects }: { projects: ProjectSummary[] }) {
         )}
         {artifacts === null ? null : artifacts.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-12 text-center">
-            <Shapes aria-hidden size={18} strokeWidth={1.5} className="text-text-faint" />
+            <Shapes aria-hidden size={20} className="text-text-faint" />
             <p className="font-medium">Nothing made yet</p>
             <p className="max-w-96 text-xs text-text-muted">Ask the assistant for a report, a web page or a document, and it shows here once the chat is saved.</p>
           </div>
@@ -134,7 +134,7 @@ export function ArtifactsView({ projects }: { projects: ProjectSummary[] }) {
                     </span>
                     <span className="flex flex-col gap-1 px-3.5 py-3">
                       <span className="flex items-center gap-2">
-                        <Icon aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+                        <Icon aria-hidden size={16} className="shrink-0 text-text-muted" />
                         <span className="min-w-0 truncate text-sm font-medium">{artifact.title}</span>
                       </span>
                       <span className="truncate text-2xs text-text-faint">

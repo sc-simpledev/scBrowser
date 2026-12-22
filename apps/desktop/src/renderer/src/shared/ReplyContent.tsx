@@ -53,7 +53,7 @@ function CodeBlock({ text, children }: { text: string; children: ReactNode }) {
           setTimeout(() => setCopied(false), 1500)
         }}
       >
-        {copied ? <Check size={12} strokeWidth={2} /> : <Copy size={12} strokeWidth={1.75} />}
+        {copied ? <Check size={14} /> : <Copy size={14} />}
       </IconButton>
     </div>
   )
@@ -393,7 +393,7 @@ export function Thinking({ label = 'Thinking' }: { label?: string }) {
 export function RetryReply({ onRetry }: { onRetry: () => void }) {
   return (
     <IconButton size="sm" label="Try again" side="bottom" onClick={onRetry}>
-      <RotateCcw size={12} strokeWidth={1.75} />
+      <RotateCcw size={14} />
     </IconButton>
   )
 }
@@ -417,7 +417,7 @@ export function SaveNoteReply({ onSave }: { onSave: () => Promise<string | null>
         )
       }
     >
-      {saved ? <Check size={12} strokeWidth={2} /> : <NotebookPen size={12} strokeWidth={1.75} />}
+      {saved ? <Check size={14} /> : <NotebookPen size={14} />}
     </IconButton>
   )
 }
@@ -427,7 +427,7 @@ export function RememberOffer({ text, onAnswer }: { text: string; onAnswer: (kee
   return (
     <div role="group" aria-label="Remember this?" className="flex flex-col gap-1.5 rounded-md border border-border bg-surface px-2.5 py-2 text-xs select-none">
       <span className="flex min-w-0 items-start gap-2">
-        <Brain aria-hidden size={13} strokeWidth={1.75} className="mt-px shrink-0 text-accent" />
+        <Brain aria-hidden size={16} className="mt-px shrink-0 text-accent" />
         <span className="min-w-0 flex-1">
           <span className="text-text-muted">Remember for next time? </span>
           {text}
@@ -438,7 +438,7 @@ export function RememberOffer({ text, onAnswer }: { text: string; onAnswer: (kee
           No thanks
         </Button>
         <Button size="sm" onClick={() => onAnswer(true)}>
-          <BookmarkPlus aria-hidden size={12} strokeWidth={1.75} />
+          <BookmarkPlus aria-hidden size={14} />
           Remember
         </Button>
       </span>
@@ -468,7 +468,7 @@ export function SpeakReply({ id, text }: { id: string; text: string }) {
       aria-pressed={speech.speaking}
       onClick={() => speech.toggle(spokenReply(text))}
     >
-      {speech.speaking ? <Square size={10} strokeWidth={2} className="fill-current" /> : <Volume2 size={12} strokeWidth={1.75} />}
+      {speech.speaking ? <Square size={12} className="fill-current" /> : <Volume2 size={14} />}
     </IconButton>
   )
 }
@@ -487,7 +487,7 @@ export function CopyReply({ text, label = 'Copy reply' }: { text: string; label?
         })
       }
     >
-      {copied ? <Check size={12} strokeWidth={2} /> : <Copy size={12} strokeWidth={1.75} />}
+      {copied ? <Check size={14} /> : <Copy size={14} />}
     </IconButton>
   )
 }
@@ -505,13 +505,13 @@ function ReportCard({ report, active, onOpen }: { report: Report; active: boolea
       )}
     >
       <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-text-muted">
-        <FileText aria-hidden size={16} strokeWidth={1.75} />
+        <FileText aria-hidden size={18} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{report.title}</span>
         <span className="block truncate text-xs text-text-muted">{report.kind ? `${report.kind} · ${report.summary || 'Report'}` : report.summary || 'Report'}</span>
       </span>
-      <ChevronRight aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5" />
+      <ChevronRight aria-hidden size={16} className="shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5" />
     </button>
   )
 }
@@ -537,13 +537,13 @@ function FileCard({ change, active, writing, lines, onOpen }: { change: FileChan
       )}
     >
       <span className={cx('flex size-9 shrink-0 items-center justify-center rounded-md', failed ? 'bg-surface-hover text-danger' : 'border border-border bg-surface text-text-muted')}>
-        {failed ? <TriangleAlert aria-hidden size={16} strokeWidth={1.75} /> : <FileCode2 aria-hidden size={16} strokeWidth={1.75} />}
+        {failed ? <TriangleAlert aria-hidden size={18} /> : <FileCode2 aria-hidden size={18} />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium font-mono text-xs">{change.name}</span>
         <span className={cx('block truncate text-xs', failed ? 'text-danger' : 'text-text-muted')}>{writing ? <Thinking label={detail ?? ''} /> : detail}</span>
       </span>
-      {!writing && !failed && onOpen && <ChevronRight aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5" />}
+      {!writing && !failed && onOpen && <ChevronRight aria-hidden size={16} className="shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5" />}
     </button>
   )
 }
@@ -589,7 +589,7 @@ function ChatQuestion({ questions, onAnswer }: { questions: CoderQuestion[]; onA
     )
   return (
     <div className="flex min-w-0 items-start gap-2 text-xs text-text-muted">
-      <MessageCircleQuestion aria-hidden size={13} strokeWidth={1.75} className="mt-0.5 shrink-0 text-text-faint" />
+      <MessageCircleQuestion aria-hidden size={16} className="mt-0.5 shrink-0 text-text-faint" />
       <span className="min-w-0">{questions.map((question) => question.question).join(' · ')}</span>
     </div>
   )
@@ -640,7 +640,7 @@ const ReplyText = memo(function ReplyText({ text, onOpenLink, onOpenReport, open
         <details className="rounded-lg border border-border text-text-muted">
           <summary className="flex cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-surface-hover text-danger">
-              <TriangleAlert aria-hidden size={16} strokeWidth={1.75} />
+              <TriangleAlert aria-hidden size={18} />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block font-medium text-text">This report couldn’t be read</span>
@@ -654,7 +654,7 @@ const ReplyText = memo(function ReplyText({ text, onOpenLink, onOpenReport, open
                   onRetry()
                 }}
               >
-                <RotateCcw aria-hidden size={14} strokeWidth={1.75} />
+                <RotateCcw aria-hidden size={16} />
                 Ask again
               </Button>
             )}

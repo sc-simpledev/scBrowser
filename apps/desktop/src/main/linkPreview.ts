@@ -40,8 +40,6 @@ export class LinkPreview {
     const view = new WebContentsView({ webPreferences: { session, sandbox: true, contextIsolation: true, nodeIntegration: false } })
     const contents = view.webContents
     this.view = view
-    // The card's corners, less its border, as the page fills its lower part.
-    view.setBorderRadius(9)
     view.setBackgroundColor('#ffffff')
     this.host.window.contentView.addChildView(view)
     this.host.prepare(contents)

@@ -15,14 +15,22 @@
   }
 
   body {
-    color: var(--sc-text);
+    color: var(--sc-ink);
     font-family: var(--sc-font-sans);
     font-size: var(--sc-text-sm);
-    font-weight: var(--sc-weight-regular);
+    line-height: var(--sc-leading-normal);
     -webkit-font-smoothing: antialiased;
     user-select: none;
     cursor: default;
   }
+}
+
+/* Only the popups are drawn: the page shows through everywhere else. */
+#root {
+  background: none;
+  font-size: inherit;
+  --sc-focus-width: 2px;
+  --sc-focus-offset: 1px;
 }
 
 .sc-tooltip {

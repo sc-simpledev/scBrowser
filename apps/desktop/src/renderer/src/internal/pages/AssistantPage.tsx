@@ -768,7 +768,7 @@ export function AssistantPage() {
   const unfold = !listOpen && (
     <>
       <IconButton size="sm" label={view === 'code' ? 'Show sessions' : 'Show chats'} side="right" onClick={() => setListOpen(true)}>
-        <PanelLeft size={15} strokeWidth={1.75} />
+        <PanelLeft size={18} />
       </IconButton>
       <ViewSwitch view={view} onChange={setView} />
     </>
@@ -868,11 +868,11 @@ export function AssistantPage() {
               // The folder stays with the chat, for every message, until it's taken off.
               <div className="flex">
                 <Chip on size="sm" aria-pressed={undefined} title={`${folder.path}\nThe assistant can read the files here and, as the mode under the box says, change them. Press to open the folder.`} onClick={() => void api().invoke('cowork:open-folder', folder.id)} className="max-w-full">
-                  <FolderOpen aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+                  <FolderOpen aria-hidden size={14} className="shrink-0" />
                   <span className="truncate">{folder.name}</span>
                 </Chip>
                 <IconButton size="sm" label={`Stop working in ${folder.name}`} className="ml-0.5 size-6!" onClick={() => setFolder(null)}>
-                  <X size={11} strokeWidth={2} />
+                  <X size={14} />
                 </IconButton>
               </div>
             )}
@@ -956,14 +956,14 @@ export function AssistantPage() {
             width="w-72"
             trigger={(props) => (
               <IconButton {...props} label="Add to the message" className="size-7">
-                <Plus size={15} strokeWidth={1.75} />
+                <Plus size={18} />
               </IconButton>
             )}
           >
             {(close) => (
               <>
                 <MenuItem
-                  icon={<LayoutTemplate size={14} strokeWidth={1.75} />}
+                  icon={<LayoutTemplate size={16} />}
                   label="Report"
                   hint="A layout to fill in: a brief, a SWOT, study notes…"
                   onClick={() => {
@@ -973,7 +973,7 @@ export function AssistantPage() {
                   }}
                 />
                 <MenuItem
-                  icon={<Layers size={14} strokeWidth={1.75} />}
+                  icon={<Layers size={16} />}
                   label="Tabs"
                   hint="Open tabs to ask about, or research together"
                   onClick={() => {
@@ -983,7 +983,7 @@ export function AssistantPage() {
                   }}
                 />
                 <MenuItem
-                  icon={<ImagePlus size={14} strokeWidth={1.75} />}
+                  icon={<ImagePlus size={16} />}
                   label="Photos"
                   hint={
                     status?.vision === false
@@ -999,7 +999,7 @@ export function AssistantPage() {
                   }}
                 />
                 <MenuItem
-                  icon={<FileText size={14} strokeWidth={1.75} />}
+                  icon={<FileText size={16} />}
                   label="Documents"
                   hint="PDF, Word, Excel, PowerPoint or text. Or drop them in the box"
                   disabled={documents.length >= MAX_ATTACHED_DOCUMENTS}
@@ -1009,7 +1009,7 @@ export function AssistantPage() {
                   }}
                 />
                 <MenuItem
-                  icon={<FolderOpen size={14} strokeWidth={1.75} />}
+                  icon={<FolderOpen size={16} />}
                   label={folder ? 'Another folder' : 'Folder'}
                   hint="A folder of yours to read, sort and make files in"
                   onClick={() => {
@@ -1024,7 +1024,7 @@ export function AssistantPage() {
                     // Each recent folder can be taken off the list with the X beside it (1.1.6).
                     <div key={one.path} className="group/recent relative">
                       <MenuItem
-                        icon={<FolderClosed size={14} strokeWidth={1.75} />}
+                        icon={<FolderClosed size={16} />}
                         label={one.name}
                         hint={one.path}
                         trailing={<span aria-hidden className="block w-5" />}
@@ -1042,16 +1042,16 @@ export function AssistantPage() {
                           setRecentFolders((current) => current.filter((other) => other.path !== one.path))
                         }}
                       >
-                        <X size={11} strokeWidth={2} />
+                        <X size={14} />
                       </IconButton>
                     </div>
                   ))}
                 <MenuSeparator />
                 <MenuItem
-                  icon={<Globe size={14} strokeWidth={1.75} />}
+                  icon={<Globe size={16} />}
                   label="Web search"
                   hint="Searches the web for each message and cites what it found"
-                  trailing={webSearch ? <Check aria-label="On" size={14} strokeWidth={2} className="shrink-0 text-text" /> : undefined}
+                  trailing={webSearch ? <Check aria-label="On" size={16} className="shrink-0 text-text" /> : undefined}
                   onClick={() => {
                     close()
                     setWebSearch(!webSearch)
@@ -1091,9 +1091,9 @@ export function AssistantPage() {
           {/* What's switched on shows in the foot, a press from off, as Claude's Research does. */}
           {webSearch && (
             <Chip on size="sm" title="Searches the web for each message. Press to turn it off." onClick={() => setWebSearch(false)} className="ml-1">
-              <Globe aria-hidden size={12} strokeWidth={1.75} />
+              <Globe aria-hidden size={14} />
               Web search
-              <X aria-hidden size={11} strokeWidth={2} className="text-text-faint" />
+              <X aria-hidden size={14} className="text-text-faint" />
             </Chip>
           )}
           <span className="min-w-0 flex-1" />
@@ -1101,7 +1101,7 @@ export function AssistantPage() {
           {/* Words on the buttons, as scSpace's own Send is, rather than an arrow. */}
           {streamId ? (
             <Button size="sm" title="Stop (Esc)" onClick={() => void api().invoke('ai:cancel', streamId)} className="ml-1">
-              <Square aria-hidden size={9} strokeWidth={2} className="fill-current" />
+              <Square aria-hidden size={11} className="fill-current" />
               Stop
             </Button>
           ) : (
@@ -1144,7 +1144,7 @@ export function AssistantPage() {
           {!section && temporary && !empty ? (
             // Said plainly at the top for as long as it lasts, as the Claude and ChatGPT apps do.
             <span className="flex h-7 items-center gap-1.5 px-2 text-xs text-text-muted" title="Not saved, and memory isn’t used. It’s gone when you start a new chat or close this tab.">
-              <MessageCircleDashed aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
+              <MessageCircleDashed aria-hidden size={16} className="shrink-0" />
               Temporary chat
             </span>
           ) : !section && openChat && !empty ? (
@@ -1152,7 +1152,7 @@ export function AssistantPage() {
           ) : /* The project this chat is in, a step back to its page. */ (
             !section && chatProject && projectName && (
             <button type="button" onClick={() => showSection('projects', chatProject)} title="Open the project" className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-              <FolderClosed aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
+              <FolderClosed aria-hidden size={16} className="shrink-0" />
               <span className="max-w-48 truncate">{projectName}</span>
             </button>
             )
@@ -1190,7 +1190,7 @@ export function AssistantPage() {
                     }}
                     className={temporary ? 'bg-surface-active!' : undefined}
                   >
-                    <MessageCircleDashed aria-hidden size={14} strokeWidth={1.75} />
+                    <MessageCircleDashed aria-hidden size={16} />
                     {temporary ? 'Keep it' : 'Temporary'}
                   </Button>
                 )}
@@ -1250,7 +1250,7 @@ export function AssistantPage() {
                         <CopyReply text={shownMessage(turn.content)} label="Copy message" />
                         {!streamId && (
                           <IconButton size="sm" label="Edit this message" onClick={() => editFrom(index)}>
-                            <Pencil size={12} strokeWidth={1.75} />
+                            <Pencil size={14} />
                           </IconButton>
                         )}
                       </div>
@@ -1351,13 +1351,13 @@ export function AssistantPage() {
                                     setView('code')
                                   }}
                                 >
-                                  <SquareTerminal size={12} strokeWidth={1.75} />
+                                  <SquareTerminal size={14} />
                                 </IconButton>
                               )}
                               {/* A new chat that starts with the conversation up to here, to try another way without losing this one. */}
                               {!streamId && !temporary && (
                                 <IconButton size="sm" label="Branch into a new chat" onClick={() => void branchFrom(index)}>
-                                  <GitBranch size={12} strokeWidth={1.75} />
+                                  <GitBranch size={14} />
                                 </IconButton>
                               )}
                             </div>

@@ -76,10 +76,10 @@ export function RepoPicker({ label, working, onPick, onClose, onConnect, compact
   return (
     <section aria-label={label} className={cx('flex flex-col overflow-hidden rounded-lg border border-border bg-surface', !compact && 'max-w-130')}>
       <div className="flex items-center gap-2 border-b border-border px-2.5 py-1.5">
-        <Search aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+        <Search aria-hidden size={16} className="shrink-0 text-text-faint" />
         <input autoFocus value={query} aria-label="Find a repository" placeholder="Find a repository" onChange={(event) => setQuery(event.target.value)} className="h-7 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-text-faint" />
         <IconButton size="sm" label="Close" onClick={onClose}>
-          <X size={13} strokeWidth={1.75} />
+          <X size={16} />
         </IconButton>
       </div>
       {needsGithub ? (
@@ -105,7 +105,7 @@ export function RepoPicker({ label, working, onPick, onClose, onConnect, compact
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex min-w-0 items-center gap-1.5 text-sm">
                     <span className="truncate">{repo.fullName}</span>
-                    {repo.private && <Lock aria-label="Private" size={11} strokeWidth={1.75} className="shrink-0 text-text-faint" />}
+                    {repo.private && <Lock aria-label="Private" size={14} className="shrink-0 text-text-faint" />}
                   </span>
                   {repo.description && <span className="truncate text-2xs text-text-faint">{repo.description}</span>}
                 </span>
@@ -214,7 +214,7 @@ export function SetupCard({ folder, onStart, onShown, aside }: { folder: string;
           )}
         </div>
         <IconButton size="sm" label="Not now" onClick={close}>
-          <X size={13} strokeWidth={1.75} />
+          <X size={16} />
         </IconButton>
       </div>
       {setup.rules.length > 0 && (
@@ -284,10 +284,10 @@ export function IssuePicker({ session, onPick, onClose, onConnect }: { session: 
   return (
     <section aria-label="Open issues" className="flex max-w-130 flex-col overflow-hidden rounded-lg border border-border bg-surface">
       <div className="flex items-center gap-2 border-b border-border px-3">
-        <Search aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+        <Search aria-hidden size={16} className="shrink-0 text-text-faint" />
         <input autoFocus value={query} aria-label="Find an issue" placeholder="Find an issue" onChange={(event) => setQuery(event.target.value)} className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-text-faint" />
         <IconButton size="sm" label="Close" onClick={onClose}>
-          <X size={13} strokeWidth={1.75} />
+          <X size={16} />
         </IconButton>
       </div>
       {error ? (
@@ -311,7 +311,7 @@ export function IssuePicker({ session, onPick, onClose, onConnect }: { session: 
           {shown.map((issue) => (
             <li key={issue.number}>
               <button type="button" onClick={() => onPick(issue)} className="flex w-full min-w-0 items-start gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-surface-hover">
-                <CircleDot aria-hidden size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-success" />
+                <CircleDot aria-hidden size={16} className="mt-0.5 shrink-0 text-success" />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-sm leading-[1.35]">{issue.title}</span>
                   <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-text-faint">

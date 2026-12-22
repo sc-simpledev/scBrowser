@@ -44,7 +44,7 @@ function ChatList() {
   if (chats.length === 0)
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 text-center">
-        <History aria-hidden size={18} strokeWidth={1.5} className="text-text-faint" />
+        <History aria-hidden size={20} className="text-text-faint" />
         <p className="text-text-muted">No saved chats yet.</p>
         <p className="text-xs text-text-faint">Chats you have here are kept on this device, to pick up again.</p>
       </div>
@@ -58,12 +58,12 @@ function ChatList() {
         {chats.map((chat) => (
           <li key={chat.id} className="group flex h-9 items-center gap-1 rounded-md pr-1 hover:bg-surface-hover">
             <button type="button" onClick={() => openChat(chat.id)} className="flex h-full min-w-0 flex-1 items-center gap-2.5 px-1.5 text-left">
-              <MessageSquare aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+              <MessageSquare aria-hidden size={16} className="shrink-0 text-text-faint" />
               <span className="min-w-0 flex-1 truncate">{chat.title}</span>
               <span className="shrink-0 text-2xs text-text-faint group-hover:hidden">{when(chat.updatedAt)}</span>
             </button>
             <IconButton size="sm" label="Delete chat" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => deleteChat(chat.id)}>
-              <Trash2 size={12} strokeWidth={1.75} />
+              <Trash2 size={14} />
             </IconButton>
           </li>
         ))}
@@ -216,7 +216,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
       </p>
       {turn.pageTitle && (
         <div className="flex items-center gap-1 text-xs text-text-faint">
-          <FileText aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+          <FileText aria-hidden size={14} className="shrink-0" />
           <span className="truncate">
             {contextLabel(turn)}
             {turn.pageTitle}
@@ -395,7 +395,7 @@ export function AssistantPanel() {
   const saved = turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs, model }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}), ...(model ? { model } : {}) }))
 
   return (
-    <aside ref={panelRef} aria-label="Assistant" className="relative flex shrink-0 flex-col mr-(--sc-page-inset) mb-(--sc-page-inset) rounded-(--sc-page-radius) border border-border bg-surface" style={{ width }}>
+    <aside ref={panelRef} aria-label="Assistant" className="relative ml-(--sc-panel-gap) flex shrink-0 flex-col bg-page" style={{ width }}>
       <ResizeHandle
         label="Assistant width"
         edge="left"
@@ -414,7 +414,7 @@ export function AssistantPanel() {
             {temporary ? (
               // Said plainly for as long as it lasts, as on the assistant page.
               <span className="flex min-w-0 items-center gap-1 self-center text-xs text-text-muted" title="Temporary chat: not saved, and memory isn’t used. It’s gone when you start a new chat or close scTerra.">
-                <MessageCircleDashed aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+                <MessageCircleDashed aria-hidden size={14} className="shrink-0" />
                 <span className="truncate">Temporary</span>
               </span>
             ) : status.model && (
@@ -438,27 +438,27 @@ export function AssistantPanel() {
                   }}
                   className={temporary ? 'bg-surface-active! text-text!' : undefined}
                 >
-                  <MessageCircleDashed size={14} strokeWidth={1.75} />
+                  <MessageCircleDashed size={16} />
                 </IconButton>
               )}
               <IconButton size="sm" label="New chat" disabled={turns.length === 0} onClick={reset}>
-                <SquarePen size={14} strokeWidth={1.75} />
+                <SquarePen size={16} />
               </IconButton>
               <IconButton size="sm" label="Saved chats" aria-pressed={!!chats} onClick={toggleChats}>
-                <History size={14} strokeWidth={1.75} />
+                <History size={16} />
               </IconButton>
               <IconButton size="sm" label="Save chat as Markdown" disabled={saved.length === 0 || !!streamId} onClick={() => void window.scb.invoke('chats:export', saved)}>
-                <Download size={14} strokeWidth={1.75} />
+                <Download size={16} />
               </IconButton>
             </>
           )}
           {/* The whole assistant page has room for reports, projects and the chat list. */}
           <IconButton size="sm" label="Open in a tab" onClick={() => void window.scb.invoke('tabs:create', chatId && saved.length > 0 && !temporary ? `sc://assistant/?chat=${encodeURIComponent(chatId)}` : 'sc://assistant/')}>
-            <Maximize2 size={13} strokeWidth={1.75} />
+            <Maximize2 size={16} />
           </IconButton>
           <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
           <IconButton size="sm" label="Close assistant" shortcut="Ctrl Shift A" onClick={close}>
-            <X size={14} strokeWidth={1.75} />
+            <X size={16} />
           </IconButton>
         </header>
 
@@ -519,7 +519,7 @@ export function AssistantPanel() {
                                 }}
                                 className="flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
                               >
-                                <Icon aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+                                <Icon aria-hidden size={16} className="shrink-0 text-text-faint" />
                                 {label}
                               </button>
                             )
@@ -532,7 +532,7 @@ export function AssistantPanel() {
                         <PanelLabel>Recent chats</PanelLabel>
                         {recent.map((chat) => (
                           <button key={chat.id} type="button" onClick={() => useAssistant.getState().openChat(chat.id)} className="group flex h-8 items-center gap-2.5 rounded-md px-1.5 text-left text-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-                            <MessageSquare aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+                            <MessageSquare aria-hidden size={16} className="shrink-0 text-text-faint" />
                             <span className="min-w-0 flex-1 truncate">{chat.title}</span>
                             <span className="shrink-0 text-2xs text-text-faint">{when(chat.updatedAt)}</span>
                           </button>
@@ -569,7 +569,7 @@ export function AssistantPanel() {
               {movedOn && tab && (
                 // The next message reads the page in front now, not the one the chat was about: said, with a way to start afresh.
                 <div className="flex items-center gap-1.5 px-1 text-xs text-text-muted">
-                  <FileText aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+                  <FileText aria-hidden size={14} className="shrink-0 text-text-faint" />
                   <span className="min-w-0 flex-1 truncate" title={tab.title}>
                     Now on {tab.title}
                   </span>
@@ -583,10 +583,10 @@ export function AssistantPanel() {
                 if (!mentioned) return null
                 return (
                   <div key={id} className="flex items-center gap-1.5 rounded-md bg-surface-hover px-2 py-1 text-xs text-text-muted">
-                    <AtSign aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+                    <AtSign aria-hidden size={14} className="shrink-0" />
                     <span className="min-w-0 flex-1 truncate">{mentioned.title || mentioned.url}</span>
                     <IconButton size="sm" label={`Remove ${mentioned.title}`} onClick={() => unmention(id)}>
-                      <X size={12} strokeWidth={2} />
+                      <X size={14} />
                     </IconButton>
                   </div>
                 )
@@ -608,16 +608,16 @@ export function AssistantPanel() {
                   <img src={image} alt="" draggable={false} className="size-9 shrink-0 rounded-sm object-cover" />
                   <span className="min-w-0 flex-1 truncate">Picture to ask about</span>
                   <IconButton size="sm" label="Remove picture" onClick={clearImage}>
-                    <X size={12} strokeWidth={2} />
+                    <X size={14} />
                   </IconButton>
                 </div>
               )}
               {selection && (
                 <div className="flex items-center gap-1.5 rounded-md bg-surface-hover px-2 py-1 text-xs text-text-muted">
-                  <Quote aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+                  <Quote aria-hidden size={14} className="shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{selection}</span>
                   <IconButton size="sm" label="Remove selection" onClick={clearSelection}>
-                    <X size={12} strokeWidth={2} />
+                    <X size={14} />
                   </IconButton>
                 </div>
               )}
@@ -680,13 +680,13 @@ export function AssistantPanel() {
                 <div className="@container flex items-center gap-1 p-1.5 text-xs">
                   {canRead && !siteOff && (
                     <Chip size="sm" on={sharing} title={sharing ? `Page text is sent to ${status.providerName}. Press to leave it out.` : 'Page text is not sent. Press to send it with your message.'} onClick={() => setIncludePage(!includePage)} className="min-w-0 shrink!" aria-label={`${splitOn ? 'Both pages' : tab?.title || 'This page'}: page text ${sharing ? 'goes with your message' : 'stays here'}`}>
-                      {splitOn ? <Columns2 aria-hidden size={12} strokeWidth={1.75} className="shrink-0" /> : <FileText aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />}
+                      {splitOn ? <Columns2 aria-hidden size={14} className="shrink-0" /> : <FileText aria-hidden size={14} className="shrink-0" />}
                       <span className="truncate">{splitOn ? 'Both pages' : 'This page'}</span>
                     </Chip>
                   )}
                   {canRead && !siteOff && /^https?:/.test(pageUrl) && (
                     <Chip size="sm" on={agentMode} title="Lets the assistant act on this page. You approve every step." onClick={() => setAgentMode(!agentMode)}>
-                      <Hand aria-hidden size={12} strokeWidth={1.75} />
+                      <Hand aria-hidden size={14} />
                       {/* "Act" alone at the usual width, so This page isn't cut short beside the Send button. */}
                       <span>
                         Act<span className="@max-[380px]:sr-only"> on page</span>
@@ -695,7 +695,7 @@ export function AssistantPanel() {
                   )}
                   {!agentMode && (
                     <Chip size="sm" on={webSearch} title={webSearch ? 'Searches DuckDuckGo for each message and sends the top results to the model' : 'Search the web for each message'} onClick={() => setWebSearch(!webSearch)}>
-                      <Globe aria-hidden size={12} strokeWidth={1.75} />
+                      <Globe aria-hidden size={14} />
                       <span className="@max-[350px]:sr-only">Web</span>
                     </Chip>
                   )}
@@ -720,12 +720,12 @@ export function AssistantPanel() {
                           void window.scb.invoke('ai:style-menu', rect.left, rect.top)
                         }}
                       >
-                        <PenLine size={13} strokeWidth={1.75} />
+                        <PenLine size={16} />
                       </IconButton>
                     )}
                     {streamId ? (
                       <Button size="sm" title="Stop (Esc)" onClick={stop} className="ml-0.5">
-                        <Square aria-hidden size={9} strokeWidth={2} className="fill-current" />
+                        <Square aria-hidden size={11} className="fill-current" />
                         Stop
                       </Button>
                     ) : (

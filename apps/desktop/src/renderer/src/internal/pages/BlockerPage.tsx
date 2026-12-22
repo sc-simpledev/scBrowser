@@ -26,7 +26,7 @@ function ListEditor({ label, placeholder, items, clean, onChange }: { label: str
         <div key={item} className="flex items-center justify-between gap-2">
           <span className="min-w-0 truncate">{item}</span>
           <IconButton size="sm" label={`Remove ${item}`} onClick={() => onChange(items.filter((other) => other !== item))}>
-            <X size={12} strokeWidth={2} />
+            <X size={14} />
           </IconButton>
         </div>
       ))}
@@ -59,7 +59,7 @@ function RuleRow({ rule, onChange, onRemove }: { rule: BlockRule; onChange: (rul
           <option value="schedule">At set times</option>
         </Select>
         <IconButton size="sm" label={`Remove ${rule.domain}`} onClick={onRemove}>
-          <X size={12} strokeWidth={2} />
+          <X size={14} />
         </IconButton>
       </div>
       {rule.when === 'schedule' && (

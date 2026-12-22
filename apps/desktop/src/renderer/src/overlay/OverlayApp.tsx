@@ -8,7 +8,7 @@ import {
   POPUP_GAP,
   shortcutLabel,
   TOAST_POPUP,
-  TOOLTIP_GAP,
+  isTooltipCard,
   tooltipBox,
   TAB_PREVIEW,
   type TooltipState,
@@ -85,12 +85,12 @@ export function OverlayApp() {
       {toast && (
         <div
           role="status"
-          className={cx('sc-glass-strong absolute flex items-center gap-2 rounded-lg pl-3 shadow-3', toast.action ? 'pr-1.5' : 'sc-tooltip pr-3')}
+          className={cx('absolute flex items-center gap-2 rounded-md bg-ink pl-4 text-page', toast.action ? 'pr-1.5' : 'sc-tooltip pr-4')}
           style={{ left: toast.x - origin.x, top: toast.y - origin.y, width: TOAST_POPUP.width, height: TOAST_POPUP.height }}
         >
           <span className="min-w-0 flex-1 truncate">{toast.text}</span>
           {toast.action && (
-            <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:toast-action')} className="h-7 shrink-0 rounded-md px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-hover">
+            <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:toast-action')} className="h-9 shrink-0 rounded-sm px-3 text-sm font-semibold transition-colors hover:bg-page/15">
               {toast.action}
             </button>
           )}
@@ -101,13 +101,13 @@ export function OverlayApp() {
       {permission && <PermissionPopup key={permission.prompt.requestId} popup={permission} origin={origin} />}
       {passwordSuggest && <PasswordSuggest suggest={passwordSuggest} x={passwordSuggest.x - origin.x} y={passwordSuggest.y - origin.y} />}
       {passwordPrompt && <PasswordPrompt prompt={passwordPrompt} x={passwordPrompt.x - origin.x} y={passwordPrompt.y - origin.y} />}
-      {/* A border and shadow only: the popup's page is a view in the middle, which a menu open over
-          it is drawn above, so a fill here would hide it. */}
+      {/* A frame round the popup's page and nothing in the middle: a menu open over it is drawn above
+          that page, so a fill here would hide it. */}
       {extensionFrame && (
         <div
           aria-hidden
-          className="absolute rounded-lg border border-border shadow-3"
-          style={{ left: extensionFrame.x - 1 - origin.x, top: extensionFrame.y - 1 - origin.y, width: extensionFrame.width + 2, height: extensionFrame.height + 2 }}
+          className="absolute rounded-popup border-6 border-page shadow-3"
+          style={{ left: extensionFrame.x - 6 - origin.x, top: extensionFrame.y - 6 - origin.y, width: extensionFrame.width + 12, height: extensionFrame.height + 12 }}
         />
       )}
       {downloads && <DownloadsPanel popup={downloads} x={downloads.x - origin.x} y={downloads.y - origin.y} />}
@@ -117,13 +117,13 @@ export function OverlayApp() {
       {cleanup && <CleanupPopup cleanup={cleanup} x={cleanup.x - origin.x} y={cleanup.y - origin.y} />}
       {siteControls && <SiteControls state={siteControls} x={siteControls.x - origin.x} y={siteControls.y - origin.y} />}
       {workspaceEditor && <WorkspaceEditor key={workspaceEditor.id ?? 'new'} editor={workspaceEditor} x={workspaceEditor.x - origin.x} y={workspaceEditor.y - origin.y} />}
-      {menu ? null : tooltip && (tooltip.detail || tooltip.wrap || tooltip.placement === 'right') ? (
+      {menu ? null : tooltip && isTooltipCard(tooltip) ? (
         <TooltipCard key={`${tooltip.label}:${tooltip.anchor.x}:${tooltip.anchor.y}`} tooltip={tooltip} origin={origin} />
       ) : tooltip && (
         <PlacedTooltip
           key={`${tooltip.label}:${tooltip.anchor.x}`}
           centerX={tooltip.anchor.x + tooltip.anchor.width / 2 - origin.x}
-          top={tooltip.anchor.y + tooltip.anchor.height + TOOLTIP_GAP - origin.y}
+          top={tooltipBox(tooltip).y - origin.y}
           label={tooltip.label}
           shortcut={tooltip.shortcut}
         />
@@ -147,7 +147,7 @@ function PermissionPopup({ popup, origin }: { popup: PermissionPopupState; origi
     <div
       role="alertdialog"
       aria-label="Site permission"
-      className="sc-glass-strong sc-tooltip absolute flex flex-col justify-between gap-3 rounded-lg p-3 shadow-3"
+      className="sc-popup sc-tooltip absolute flex flex-col justify-between gap-3 p-4"
       style={{
         left: x + PERMISSION_POPUP.inset - origin.x,
         top: y + PERMISSION_POPUP.inset - origin.y,
@@ -156,12 +156,12 @@ function PermissionPopup({ popup, origin }: { popup: PermissionPopupState; origi
       }}
     >
       <p>
-        <span className="block truncate font-medium">{new URL(prompt.origin).host}</span>
-        <span className="text-text-muted">wants to {wants}</span>
+        <span className="block truncate font-semibold">{new URL(prompt.origin).host}</span>
+        <span className="text-ink-2">wants to {wants}</span>
       </p>
       <div className="flex justify-end gap-2">
-        <Button onClick={() => answer(false)}>Block</Button>
-        <Button variant="primary" disabled={!armed} onClick={() => answer(true)}>
+        <Button size="sm" onClick={() => answer(false)}>Block</Button>
+        <Button size="sm" variant="primary" disabled={!armed} onClick={() => answer(true)}>
           Allow
         </Button>
       </div>
@@ -189,19 +189,19 @@ function TooltipCard({ tooltip, origin }: { tooltip: TooltipState; origin: { x: 
   return (
     <div
       role="tooltip"
-      className="sc-tooltip absolute flex flex-col justify-center rounded-md border border-border bg-surface px-3 py-1.5 text-xs leading-4 text-text shadow-2"
+      className="sc-popup sc-tooltip absolute flex flex-col justify-center px-3.5 py-1.5 text-xs leading-5"
       style={{ left: box.x - origin.x, top: box.y - origin.y, width: box.width, height: box.height }}
     >
       {tooltip.image && (
         <img
           alt=""
           src={tooltip.image}
-          className="mb-2 shrink-0 rounded-sm border border-border object-cover object-top"
+          className="mb-2.5 shrink-0 rounded-sm bg-soft object-cover object-top"
           style={{ width: TAB_PREVIEW.width, height: TAB_PREVIEW.height }}
         />
       )}
-      <span className={cx(tooltip.wrap ? '[overflow-wrap:anywhere]' : 'line-clamp-2 font-medium')}>{tooltip.wrap ? breakAtSlashes(tooltip.label) : tooltip.label}</span>
-      {tooltip.detail && <span className="mt-1 truncate text-text-muted">{tooltip.detail}</span>}
+      <span className={cx(tooltip.wrap ? '[overflow-wrap:anywhere]' : 'line-clamp-2 font-semibold')}>{tooltip.wrap ? breakAtSlashes(tooltip.label) : tooltip.label}</span>
+      {tooltip.detail && <span className="mt-1 truncate text-ink-2">{tooltip.detail}</span>}
     </div>
   )
 }

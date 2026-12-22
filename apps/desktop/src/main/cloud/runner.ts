@@ -237,6 +237,7 @@ async function main(): Promise<number> {
         return
       case 'todo':
       case 'note':
+      case 'outcome':
       case 'done':
       case 'changes':
       case 'compacted':

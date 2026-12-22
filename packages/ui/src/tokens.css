@@ -1,51 +1,34 @@
 /*
- * scTerra design tokens — the single source of truth for colour, type, space, radius,
- * motion and elevation. Components reference these (directly or through theme.css);
- * they never hard-code colours or pixel values.
+ * scTerra's layer on scStudios UI.
  *
- * This follows the scSpace look: plain greys, thin borders instead of shadows, near-black
- * primary buttons, and one teal accent for focus, the active tab and progress.
+ * The look itself (colours, type, corners, controls) is scstudios-ui/scstudios.css, shared by every
+ * scStudios product: change it there and scTerra follows. This file is the only other place a colour,
+ * size or corner may be written, and it holds just what the shared file has no value for: the browser's
+ * own frame, things that float over websites, the accents people can pick, tab group colours and motion.
+ *
+ * The shared file goes in the components layer, so a utility class on an element still wins over it.
  */
+@import '../../../scstudios-ui/scstudios.css' layer(components);
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 
 :root {
-  color-scheme: light dark;
+  /* The hue and strength the accents below are worked out from. Teal's own values come from scstudios.css. */
   --sc-hue: 200;
-  --sc-chroma: 0.105;
+  --sc-chroma: 0.079;
 
-  /* Colour — light */
-  --sc-bg: #f9f9f9;
-  /* The browser's own frame round the page (toolbar, sidebars), a step deeper than --sc-bg so the page reads as a card on it. */
-  --sc-frame: #f1f1f1;
-  --sc-surface: #ffffff;
-  --sc-surface-hover: #f3f3f3;
-  --sc-surface-active: #ededed;
-  /* Hover and press on things that can sit on any surface (the frame, a card, a popup): a see-through shade, so they show on all of them. */
-  --sc-hover: oklch(0 0 0 / 0.05);
-  --sc-press: oklch(0 0 0 / 0.08);
-  --sc-field: #ffffff;
-  --sc-border: #e4e4e4;
-  --sc-border-strong: #cfcfcf;
-  --sc-text: #111111;
-  --sc-text-muted: #555555;
-  /* #737373 keeps small hints at WCAG AA (4.5:1) on white and on the page background. */
-  --sc-text-faint: #737373;
-  --sc-accent: oklch(0.65 var(--sc-chroma) var(--sc-hue));
-  --sc-accent-hover: oklch(0.58 var(--sc-chroma) var(--sc-hue));
-  /* Words in the accent (links, chips, badges): darker than the accent, so small text stays at AA (4.5:1), as theme.html's --link. */
-  --sc-link: oklch(0.49 var(--sc-chroma) var(--sc-hue));
-  --sc-link-hover: oklch(0.42 var(--sc-chroma) var(--sc-hue));
-  /* Selected text: the accent with white on it, as theme.html, a little deeper so the white reads. */
-  --sc-selection: oklch(0.55 var(--sc-chroma) var(--sc-hue));
-  --sc-on-selection: oklch(0.99 0 0);
-  /* Selected and switched-on things: a neutral grey, as in scSpace, with the accent kept for text, focus and progress. */
-  --sc-accent-soft: #ededed;
-  --sc-on-accent: oklch(0.99 0 0);
-  --sc-focus-ring: oklch(0.65 var(--sc-chroma) var(--sc-hue) / 0.55);
-  --sc-danger: #c8473b;
-  --sc-success: oklch(0.56 0.12 155);
-  /* Tab group colours: muted, mid-light, so one value reads on light and dark sidebars alike. */
+  /* Colour: the browser's frame (toolbar and tabs) round the page, a step deeper than the pages' own sidebar. */
+  --sc-frame: var(--sc-soft);
+  /* A quiet tile on the frame: pinned tabs and bookmark tiles. */
+  --sc-tile: var(--sc-panel);
+  /* Hover and press as a see-through shade of the accent, so they show on the frame, a panel and a page alike. */
+  --sc-hover: color-mix(in srgb, var(--sc-accent) 10%, transparent);
+  --sc-press: color-mix(in srgb, var(--sc-accent) 17%, transparent);
+  --sc-danger-soft: color-mix(in srgb, var(--sc-danger) 10%, var(--sc-page));
+  --sc-on-danger: var(--sc-page);
+  --sc-success: oklch(0.5 0.11 155);
+  --sc-scrollbar: color-mix(in srgb, var(--sc-outline) 55%, transparent);
+  /* Tab group colours: muted, mid-light, so one value reads on light and dark frames alike. */
   --sc-group-blue: oklch(0.64 0.1 255);
   --sc-group-green: oklch(0.64 0.09 150);
   --sc-group-yellow: oklch(0.72 0.1 85);
@@ -55,53 +38,60 @@
   /* Text placed directly on a picture or colour the person chose. */
   --sc-on-image: oklch(0.98 0 0);
   --sc-on-image-dark: oklch(0.2 0 0);
+  /* Dims the page behind something opened over it, like a link preview. */
+  --sc-scrim: color-mix(in oklab, black 34%, transparent);
 
-  /* Typography */
-  --sc-font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Names the components used before scStudios UI, now pointing at its values. */
+  --sc-bg: var(--sc-sidebar);
+  --sc-surface: var(--sc-page);
+  --sc-surface-hover: var(--sc-soft);
+  --sc-surface-active: var(--sc-accent-soft);
+  --sc-field: var(--sc-raised);
+  --sc-border: var(--sc-soft);
+  --sc-border-strong: var(--sc-outline);
+  --sc-text: var(--sc-ink);
+  --sc-text-muted: var(--sc-ink-2);
+  --sc-text-faint: var(--sc-ink-2);
+  --sc-link: var(--sc-accent-ink);
+  --sc-link-hover: var(--sc-on-accent-soft);
+  --sc-focus-ring: var(--sc-accent-ink);
+  --sc-selection: var(--sc-accent);
+  --sc-on-selection: var(--sc-on-accent);
+
+  /* Typography. Familjen Grotesk has western European letters only; Geist fills in the rest (ł, č, ş, Cyrillic). */
+  --sc-font-sans: 'Familjen Grotesk', 'Geist Variable', system-ui, 'Segoe UI', sans-serif;
+  --font-sc: var(--sc-font-sans);
   --sc-font-mono: 'Geist Mono Variable', ui-monospace, monospace;
-  --sc-text-2xs: 11px;
-  --sc-text-xs: 12px;
-  --sc-text-sm: 13px;
-  --sc-text-md: 15px;
+  /* Nothing is smaller than 14px. */
+  --sc-text-2xs: 14px;
+  --sc-text-xs: 14px;
+  --sc-text-sm: 15px;
+  --sc-text-base: 16px;
+  --sc-text-md: 17px;
   --sc-text-lg: 20px;
-  --sc-text-xl: 28px;
-  /* Page headings, as theme.html's last ("quieter") pass draws them. */
-  --sc-text-display: 26px;
+  --sc-text-xl: 23px;
+  --sc-text-display: 38px;
   --sc-leading-tight: 1.2;
-  --sc-leading-normal: 1.45;
+  --sc-leading-normal: 1.4;
   --sc-weight-regular: 400;
   --sc-weight-medium: 500;
   --sc-weight-semibold: 600;
 
-  /* Space — 4px grid */
+  /* Space: 4px grid. */
   --sc-space: 4px;
 
-  /* Radius — small controls / fields & tabs / page & popovers */
-  --sc-radius-sm: 4px;
-  --sc-radius-md: 6px;
-  --sc-radius-lg: 10px;
+  /* Corners: square at the top left, round at the other three. Tiny is for marks and key caps, popup for what floats. */
+  --sc-round-tiny: 4px;
+  --sc-round-popup: 14px;
+  --sc-radius-tiny: 0 var(--sc-round-tiny) var(--sc-round-tiny) var(--sc-round-tiny);
+  --sc-radius-popup: 0 var(--sc-round-popup) var(--sc-round-popup) var(--sc-round-popup);
+  /* A bar on top of a web page, whose own corners are square. */
+  --sc-radius-bar: 0 var(--sc-round-popup) 0 0;
 
-  /* Elevation — three levels, never more */
-  --sc-shadow-1: 0 0 0 1px var(--sc-border);
-  --sc-shadow-2: 0 0 0 1px var(--sc-border), 0 2px 8px oklch(0 0 0 / 0.06);
-  --sc-shadow-3: 0 0 0 1px var(--sc-glass-edge), 0 2px 6px oklch(0 0 0 / 0.05), 0 12px 32px oklch(0 0 0 / 0.11);
-
-  /* Popups and panels: solid surfaces with a hairline edge, as in scSpace. (Once see-through; the names stayed.) */
-  --sc-glass: var(--sc-surface);
-  --sc-glass-strong: var(--sc-surface);
-  --sc-glass-edge: var(--sc-border);
-  /*
-   * The one glass left: the sidebar's cards (the open tab, pinned tiles, bookmark tiles). Faintly
-   * see-through with a lit top edge, so a tinted sidebar shows through them; on the plain grey they
-   * read as soft white cards. No blur, as there's nothing behind them to blur.
-   */
-  --sc-frost: oklch(1 0 0 / 0.72);
-  --sc-frost-soft: oklch(1 0 0 / 0.42);
-  --sc-frost-edge: oklch(0 0 0 / 0.07);
-  --sc-frost-light: oklch(1 0 0 / 0.9);
-  --sc-wash: none;
-  /* Dims the page behind something opened over it, like a link preview. */
-  --sc-scrim: color-mix(in oklab, black 34%, transparent);
+  /* Only things that float over a page have a shadow: a website under them can be any colour. */
+  --sc-shadow-1: 0 0 #0000;
+  --sc-shadow-2: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 9%, transparent), 0 2px 8px rgb(20 32 31 / 0.1);
+  --sc-shadow-3: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 9%, transparent), 0 4px 14px rgb(20 32 31 / 0.16);
 
   /* Motion */
   --sc-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -110,29 +100,100 @@
   --sc-duration-base: 160ms;
   --sc-duration-slow: 200ms;
 
-  /* Chrome layout */
-  --sc-tabstrip-height: 40px;
-  --sc-toolbar-height: 44px;
-  /* The page sits on the frame as a card: this far from the window's edges, with the radius popovers use. */
-  --sc-page-inset: 6px;
-  --sc-page-radius: var(--sc-radius-lg);
+  /* The browser's frame. The page meets the toolbar and tabs edge to edge; panels beside it keep this gap. */
+  --sc-tabstrip-height: 44px;
+  --sc-toolbar-height: 48px;
+  --sc-panel-gap: 6px;
 }
 
-/* A faint wash of the accent, for people who turn it on in Settings. */
-:root[data-tint] {
-  --sc-wash: radial-gradient(70% 55% at 12% -8%, color-mix(in oklab, var(--sc-accent) 13%, transparent), transparent 70%),
-    radial-gradient(60% 50% at 96% 108%, color-mix(in oklab, var(--sc-accent) 8%, transparent), transparent 70%);
+:root[data-theme='dark'] {
+  --sc-frame: var(--sc-panel);
+  --sc-tile: var(--sc-soft);
+  --sc-hover: color-mix(in srgb, var(--sc-accent) 12%, transparent);
+  --sc-press: color-mix(in srgb, var(--sc-accent) 20%, transparent);
+  --sc-danger-soft: color-mix(in srgb, var(--sc-danger) 16%, var(--sc-page));
+  --sc-success: oklch(0.8 0.12 155);
+  --sc-shadow-2: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 10%, transparent), 0 2px 8px rgb(0 0 0 / 0.35);
+  --sc-shadow-3: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 10%, transparent), 0 4px 14px rgb(0 0 0 / 0.5);
 }
 
 /*
- * Performance Mode draws less: no fades or blur, and solid popups. Spinners keep turning, as a
- * still one looks stuck and they cost next to nothing. The first-run intro never sets this.
+ * The accents people can pick, and the two flags that move the accent by themselves. Each shade keeps
+ * the lightness scStudios gives teal's, so contrast holds, and takes the accent's hue instead.
+ */
+:root[data-accent='ember'] {
+  --sc-hue: 42;
+  --sc-chroma: 0.11;
+}
+
+:root[data-accent='ocean'] {
+  --sc-hue: 250;
+  --sc-chroma: 0.12;
+}
+
+:root[data-accent='forest'] {
+  --sc-hue: 152;
+  --sc-chroma: 0.09;
+}
+
+:root[data-accent='iris'] {
+  --sc-hue: 288;
+  --sc-chroma: 0.13;
+}
+
+:root[data-accent='rose'] {
+  --sc-hue: 6;
+  --sc-chroma: 0.13;
+}
+
+:root:is([data-accent='ember'], [data-accent='ocean'], [data-accent='forest'], [data-accent='iris'], [data-accent='rose'], [data-flag-day-cycle], [data-flag-disco-accent]) {
+  --sc-sidebar: oklch(0.978 0.003 var(--sc-hue));
+  --sc-panel: oklch(0.969 0.009 var(--sc-hue));
+  --sc-soft: oklch(0.93 0.016 var(--sc-hue));
+  --sc-soft-hover: oklch(0.89 0.024 var(--sc-hue));
+  --sc-ink: oklch(0.232 0.014 var(--sc-hue));
+  --sc-ink-2: oklch(0.485 0.016 var(--sc-hue));
+  --sc-ink-nav: oklch(0.386 0.017 var(--sc-hue));
+  --sc-accent: oklch(0.505 var(--sc-chroma) var(--sc-hue));
+  --sc-accent-hover: oklch(0.44 var(--sc-chroma) var(--sc-hue));
+  --sc-accent-ink: oklch(0.455 var(--sc-chroma) var(--sc-hue));
+  --sc-accent-soft: oklch(0.912 0.034 var(--sc-hue));
+  --sc-on-accent-soft: oklch(0.35 calc(var(--sc-chroma) * 0.7) var(--sc-hue));
+  --sc-track: oklch(0.905 0.028 var(--sc-hue));
+  --sc-outline: oklch(0.58 0.02 var(--sc-hue));
+}
+
+:root[data-theme='dark']:is([data-accent='ember'], [data-accent='ocean'], [data-accent='forest'], [data-accent='iris'], [data-accent='rose'], [data-flag-day-cycle], [data-flag-disco-accent]) {
+  --sc-page: oklch(0.197 0.008 var(--sc-hue));
+  --sc-sidebar: oklch(0.226 0.01 var(--sc-hue));
+  --sc-panel: oklch(0.257 0.013 var(--sc-hue));
+  --sc-raised: oklch(0.338 0.018 var(--sc-hue));
+  --sc-soft: oklch(0.338 0.018 var(--sc-hue));
+  --sc-soft-hover: oklch(0.392 0.023 var(--sc-hue));
+  --sc-ink: oklch(0.965 0.007 var(--sc-hue));
+  --sc-ink-2: oklch(0.77 0.017 var(--sc-hue));
+  --sc-ink-nav: oklch(0.857 0.013 var(--sc-hue));
+  --sc-accent: oklch(0.775 calc(var(--sc-chroma) * 0.9) var(--sc-hue));
+  --sc-accent-hover: oklch(0.83 calc(var(--sc-chroma) * 0.75) var(--sc-hue));
+  --sc-on-accent: oklch(0.25 0.035 var(--sc-hue));
+  --sc-accent-ink: oklch(0.82 calc(var(--sc-chroma) * 0.8) var(--sc-hue));
+  --sc-accent-soft: oklch(0.366 0.05 var(--sc-hue));
+  --sc-on-accent-soft: oklch(0.925 0.034 var(--sc-hue));
+  --sc-track: oklch(0.368 0.027 var(--sc-hue));
+  --sc-outline: oklch(0.651 0.022 var(--sc-hue));
+}
+
+/* Accent tint, for people who turn it on in Settings: the frame takes on more of it. */
+:root[data-tint] {
+  --sc-frame: var(--sc-accent-soft);
+  --sc-tile: var(--sc-soft);
+}
+
+/*
+ * Performance Mode draws less: no fades or movement. Spinners keep turning, as a still one looks stuck
+ * and they cost next to nothing. The first-run intro never sets this.
  */
 :root[data-performance] {
-  --sc-glass: var(--sc-surface);
-  --sc-glass-strong: var(--sc-surface);
-  --sc-frost: var(--sc-surface);
-  --sc-frost-soft: var(--sc-surface);
   --sc-duration-fast: 0ms;
   --sc-duration-base: 0ms;
   --sc-duration-slow: 0ms;
@@ -150,128 +211,33 @@
   display: none;
 }
 
-/* The accent is one hue swapped across every shade above. */
-:root[data-accent='ember'] {
-  --sc-hue: 38;
-  --sc-chroma: 0.17;
-}
-
-:root[data-accent='ocean'] {
-  --sc-hue: 240;
-  --sc-chroma: 0.17;
-}
-
-:root[data-accent='forest'] {
-  --sc-hue: 155;
-  --sc-chroma: 0.17;
-}
-
-:root[data-accent='iris'] {
-  --sc-hue: 285;
-  --sc-chroma: 0.17;
-}
-
-:root[data-accent='rose'] {
-  --sc-hue: 0;
-  --sc-chroma: 0.17;
-}
-
-:root[data-theme='light'] {
-  color-scheme: light;
-}
-
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --sc-bg: #171717;
-  --sc-frame: #171717;
-  --sc-success: oklch(0.72 0.13 155);
-  --sc-surface: #121212;
-  --sc-surface-hover: #232323;
-  --sc-surface-active: #2a2a2a;
-  --sc-hover: oklch(1 0 0 / 0.07);
-  --sc-press: oklch(1 0 0 / 0.1);
-  --sc-field: #121212;
-  --sc-border: #2e2e2e;
-  --sc-border-strong: #404040;
-  --sc-text: #f2f2f2;
-  --sc-text-muted: #b5b5b5;
-  /* Stays at AA on surfaces, hover and selected rows included. */
-  --sc-text-faint: #959595;
-  --sc-accent: oklch(0.72 var(--sc-chroma) var(--sc-hue));
-  --sc-accent-hover: oklch(0.78 var(--sc-chroma) var(--sc-hue));
-  --sc-link: oklch(0.78 var(--sc-chroma) var(--sc-hue));
-  --sc-link-hover: oklch(0.85 var(--sc-chroma) var(--sc-hue));
-  --sc-accent-soft: #2a2a2a;
-  --sc-on-accent: #111111;
-  --sc-focus-ring: oklch(0.72 var(--sc-chroma) var(--sc-hue) / 0.6);
-  --sc-shadow-1: 0 0 0 1px var(--sc-border);
-  --sc-shadow-2: 0 0 0 1px var(--sc-border), 0 2px 8px oklch(0 0 0 / 0.3);
-  --sc-shadow-3: 0 0 0 1px var(--sc-glass-edge), 0 2px 6px oklch(0 0 0 / 0.3), 0 12px 32px oklch(0 0 0 / 0.45);
-  --sc-frost: oklch(1 0 0 / 0.07);
-  --sc-frost-soft: oklch(1 0 0 / 0.035);
-  --sc-frost-edge: oklch(1 0 0 / 0.07);
-  --sc-frost-light: oklch(1 0 0 / 0.06);
-}
-
-/* Pages scTerra doesn't tell (none of its own should be left out) follow the system. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --sc-bg: #171717;
-    --sc-frame: #171717;
-    --sc-success: oklch(0.72 0.13 155);
-    --sc-surface: #121212;
-    --sc-surface-hover: #232323;
-    --sc-surface-active: #2a2a2a;
-    --sc-hover: oklch(1 0 0 / 0.07);
-    --sc-press: oklch(1 0 0 / 0.1);
-    --sc-field: #121212;
-    --sc-border: #2e2e2e;
-    --sc-border-strong: #404040;
-    --sc-text: #f2f2f2;
-    --sc-text-muted: #b5b5b5;
-    /* Stays at AA on surfaces, hover and selected rows included. */
-    --sc-text-faint: #959595;
-    --sc-accent: oklch(0.72 var(--sc-chroma) var(--sc-hue));
-    --sc-accent-hover: oklch(0.78 var(--sc-chroma) var(--sc-hue));
-    --sc-link: oklch(0.78 var(--sc-chroma) var(--sc-hue));
-    --sc-link-hover: oklch(0.85 var(--sc-chroma) var(--sc-hue));
-    --sc-accent-soft: #2a2a2a;
-    --sc-on-accent: #111111;
-    --sc-focus-ring: oklch(0.72 var(--sc-chroma) var(--sc-hue) / 0.6);
-    --sc-shadow-1: 0 0 0 1px var(--sc-border);
-    --sc-shadow-2: 0 0 0 1px var(--sc-border), 0 2px 8px oklch(0 0 0 / 0.3);
-    --sc-shadow-3: 0 0 0 1px var(--sc-glass-edge), 0 2px 6px oklch(0 0 0 / 0.3), 0 12px 32px oklch(0 0 0 / 0.45);
-  --sc-frost: oklch(1 0 0 / 0.07);
-  --sc-frost-soft: oklch(1 0 0 / 0.035);
-  --sc-frost-edge: oklch(1 0 0 / 0.07);
-  --sc-frost-light: oklch(1 0 0 / 0.06);
-  }
-}
-
-/* Paper is white whatever the theme. */
+/* Paper is white whatever the theme: scstudios.css's light values again (tokens.test.ts keeps them the same). */
 @media print {
-  :root {
+  :root[data-theme='dark'] {
     color-scheme: light;
-    --sc-bg: #f9f9f9;
-    --sc-surface: #ffffff;
-    --sc-surface-hover: #f3f3f3;
-    --sc-border: #e4e4e4;
-    --sc-border-strong: #cfcfcf;
-    --sc-text: #111111;
-    --sc-text-muted: #555555;
-    --sc-text-faint: #8a8a8a;
-    --sc-accent: oklch(0.65 var(--sc-chroma) var(--sc-hue));
-    --sc-link: oklch(0.49 var(--sc-chroma) var(--sc-hue));
-    --sc-accent-soft: oklch(0.65 var(--sc-chroma) var(--sc-hue) / 0.12);
+    --sc-page: #ffffff !important;
+    --sc-sidebar: #f6f8f8 !important;
+    --sc-panel: #f0f7f6 !important;
+    --sc-raised: #ffffff !important;
+    --sc-soft: #dfebea !important;
+    --sc-ink: #14201f !important;
+    --sc-ink-2: #56625f !important;
+    --sc-ink-nav: #3a4745 !important;
+    --sc-accent: #1b7479 !important;
+    --sc-on-accent: #ffffff !important;
+    --sc-accent-ink: #12656a !important;
+    --sc-accent-soft: #d3e8e8 !important;
+    --sc-on-accent-soft: #0d4548 !important;
+    --sc-track: #d3e5e4 !important;
+    --sc-outline: #6f7f7c !important;
   }
 }
 
 @media (prefers-contrast: more) {
   :root {
-    --sc-border: var(--sc-border-strong);
-    --sc-text-muted: var(--sc-text);
-    --sc-text-faint: var(--sc-text-muted);
-    --sc-focus-ring: var(--sc-accent);
+    --sc-border: var(--sc-outline);
+    --sc-ink-2: var(--sc-ink-nav);
+    --sc-ink-nav: var(--sc-ink);
   }
 }
 
@@ -281,13 +247,4 @@
     --sc-duration-base: 0ms;
     --sc-duration-slow: 0ms;
   }
-}
-
-/* Our own arrow, as the native one looks out of place. The picture can't use tokens, so it's a grey that works on both themes. */
-.sc-select {
-  appearance: none;
-  padding-right: calc(var(--sc-space) * 7);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right calc(var(--sc-space) * 2) center;
 }

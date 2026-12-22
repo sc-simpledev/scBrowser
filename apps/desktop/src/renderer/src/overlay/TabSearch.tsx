@@ -5,7 +5,7 @@ import { matchPutAway, matchTabs, MIN_TAB_TEXT_QUERY, PALETTE_POPUP, type PutAwa
 import { Favicon } from '../components/Favicon'
 import { isComposing } from '../shared/composing'
 
-const ROW_HEIGHT = 44
+const ROW_HEIGHT = 52
 /** Pages are read after a short pause in typing, not on every key. */
 const TEXT_DELAY_MS = 220
 
@@ -79,10 +79,10 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
     <div
       role="dialog"
       aria-label="Search tabs"
-      className="sc-glass-strong sc-tooltip absolute flex flex-col overflow-hidden rounded-lg shadow-3"
+      className="sc-popup sc-tooltip absolute flex flex-col overflow-hidden"
       style={{ left: x, top: y, width: PALETTE_POPUP.width, height: PALETTE_POPUP.height }}
     >
-      <Search aria-hidden size={15} strokeWidth={1.75} className="pointer-events-none absolute top-3.5 left-3.5 text-text-faint" />
+      <Search aria-hidden size={18} className="pointer-events-none absolute top-4.25 left-4.5 text-ink-2" />
       <input
         ref={inputRef}
         role="combobox"
@@ -108,11 +108,11 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
             if (items.length > 0) setSelected((current + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length)
           }
         }}
-        className="h-11 shrink-0 border-b border-border bg-transparent pr-3 pl-10 text-md text-text outline-none placeholder:text-text-faint"
+        className="h-13 shrink-0 bg-transparent pr-4 pl-12 text-md text-ink outline-none"
       />
-      <ul ref={listRef} id={listId} role="listbox" aria-label="Tabs" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-1">
+      <ul ref={listRef} id={listId} role="listbox" aria-label="Tabs" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-1.5">
         {items.length === 0 && (
-          <li className="px-2.5 py-2 text-text-muted">{query.trim().length >= MIN_TAB_TEXT_QUERY ? 'No tab has those words.' : 'No matching tabs.'}</li>
+          <li className="px-3 py-2 text-ink-2">{query.trim().length >= MIN_TAB_TEXT_QUERY ? 'No tab has those words.' : 'No matching tabs.'}</li>
         )}
         {items.map((item, index) => {
           if (item.kind === 'away') {
@@ -121,7 +121,7 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
             return (
               <li key={away.key} role="presentation" className="contents">
                 {index === firstAway && (
-                  <div role="presentation" className="px-2.5 pt-2.5 pb-1 text-2xs font-medium text-text-faint">
+                  <div role="presentation" className="px-3 pt-3 pb-1 text-xs text-ink-2">
                     Closed and put away
                   </div>
                 )}
@@ -138,16 +138,16 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
                     setSelected(index)
                   }}
                   onClick={() => pick(item)}
-                  className={cx('flex items-center gap-2.5 rounded-md px-2.5 py-1', index === current && 'bg-accent-soft')}
+                  className={cx('flex items-center gap-3 rounded-sm px-3 py-1', index === current && 'bg-soft')}
                 >
-                  <span className="grid size-4 shrink-0 place-items-center text-text-faint">
-                    <Icon aria-hidden size={14} strokeWidth={1.75} />
+                  <span className="grid size-4.5 shrink-0 place-items-center text-ink-2">
+                    <Icon aria-hidden size={16} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-text-muted">{away.title}</span>
-                    <span className="block truncate text-xs text-text-faint">{away.url}</span>
+                    <span className="block truncate text-ink-nav">{away.title}</span>
+                    <span className="block truncate text-xs text-ink-2">{away.url}</span>
                   </span>
-                  <span className="shrink-0 text-2xs text-text-faint">{index === current ? 'Reopen' : AWAY_WORDS[away.kind]}</span>
+                  <span className="shrink-0 text-xs text-ink-2">{index === current ? 'Reopen' : AWAY_WORDS[away.kind]}</span>
                 </div>
               </li>
             )
@@ -156,8 +156,8 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
           return (
             <li key={`${item.kind}:${row.id}`} role="presentation" className="contents">
               {index === firstText && (
-                <div role="presentation" className="flex items-center gap-1.5 px-2.5 pt-2.5 pb-1 text-2xs font-medium text-text-faint">
-                  <TextSearch aria-hidden size={12} strokeWidth={1.75} />
+                <div role="presentation" className="flex items-center gap-2 px-3 pt-3 pb-1 text-xs text-ink-2">
+                  <TextSearch aria-hidden size={14} />
                   In pages
                 </div>
               )}
@@ -174,28 +174,28 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
                   setSelected(index)
                 }}
                 onClick={() => pick(item)}
-                className={cx('group flex items-center gap-2.5 rounded-md px-2.5 py-1', index === current && 'bg-accent-soft')}
+                className={cx('group flex items-center gap-3 rounded-sm px-3 py-1', index === current && 'bg-soft')}
               >
                 <Favicon url={row.faviconUrl} pageUrl={row.url} isLoading={row.isLoading} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{row.title}</span>
                   {item.kind === 'text' ? (
-                    <span className="block truncate text-xs text-text-muted">
+                    <span className="block truncate text-xs text-ink-2">
                       {item.match.before}
-                      <mark className="bg-transparent font-semibold text-text">{item.match.match}</mark>
+                      <mark className="bg-transparent font-semibold text-ink">{item.match.match}</mark>
                       {item.match.after}
                     </span>
                   ) : (
-                    <span className="block truncate text-xs text-text-muted">{row.url}</span>
+                    <span className="block truncate text-xs text-ink-2">{row.url}</span>
                   )}
                 </span>
-                {item.kind === 'text' && item.match.count > 1 && <span className="shrink-0 text-2xs text-text-faint tabular-nums">{item.match.count >= 99 ? '99+' : item.match.count} matches</span>}
-                {row.workspaceName && <span className="max-w-28 shrink-0 truncate text-2xs text-text-faint">{row.workspaceName}</span>}
-                {row.pinned && <Pin role="img" aria-label="Pinned" size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />}
+                {item.kind === 'text' && item.match.count > 1 && <span className="shrink-0 text-xs text-ink-2 tabular-nums">{item.match.count >= 99 ? '99+' : item.match.count} matches</span>}
+                {row.workspaceName && <span className="max-w-28 shrink-0 truncate text-xs text-ink-2">{row.workspaceName}</span>}
+                {row.pinned && <Pin role="img" aria-label="Pinned" size={16} className="shrink-0 text-ink-2" />}
                 {row.muted ? (
-                  <VolumeX role="img" aria-label="Muted" size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+                  <VolumeX role="img" aria-label="Muted" size={16} className="shrink-0 text-ink-2" />
                 ) : (
-                  row.audible && <Volume2 role="img" aria-label="Playing sound" size={13} strokeWidth={1.75} className="shrink-0 text-accent" />
+                  row.audible && <Volume2 role="img" aria-label="Playing sound" size={16} className="shrink-0 text-accent-ink" />
                 )}
                 {item.kind === 'tab' && (
                   <button
@@ -207,9 +207,9 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
                       e.stopPropagation()
                       void window.scbOverlay.invoke('overlay:tab-search-remove', row.id)
                     }}
-                    className={cx('grid size-6 shrink-0 place-items-center rounded-sm text-text-faint transition-[color,background-color,opacity] hover:bg-surface-active hover:text-text focus-visible:opacity-100', index === current ? 'opacity-100' : 'opacity-0 group-hover:opacity-100')}
+                    className={cx('grid size-7 shrink-0 place-items-center rounded-sm text-ink-2 transition-[background-color,opacity] hover:bg-hover focus-visible:opacity-100', index === current ? 'opacity-100' : 'opacity-0 group-hover:opacity-100')}
                   >
-                    <X aria-hidden size={13} strokeWidth={2} />
+                    <X aria-hidden size={16} />
                   </button>
                 )}
               </div>

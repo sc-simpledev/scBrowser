@@ -25,7 +25,7 @@ export function ChoiceMark({ on, multiple = false }: { on: boolean; multiple?: b
         on ? (multiple ? 'border-accent bg-accent text-on-accent' : 'border-accent') : 'border-border-strong bg-field'
       )}
     >
-      {on && (multiple ? <Check size={10} strokeWidth={3} /> : <span className="size-1.5 rounded-full bg-accent" />)}
+      {on && (multiple ? <Check size={12} /> : <span className="size-1.5 rounded-full bg-accent" />)}
     </span>
   )
 }

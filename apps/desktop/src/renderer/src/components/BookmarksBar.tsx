@@ -5,7 +5,7 @@ import { cx, IconButton } from '@scbrowser/ui'
 import { useApp } from '../state/app'
 import { useActiveTab } from '../state/tabs'
 
-const itemClass = 'flex h-6 max-w-44 shrink-0 items-center gap-1.5 rounded-sm px-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text'
+const itemClass = 'flex h-7.5 max-w-48 shrink-0 items-center gap-2 rounded-sm px-2 text-xs text-ink-nav transition-colors hover:bg-hover'
 
 /** Room kept at the end of the bar for the button that holds what doesn't fit. */
 const MORE_WIDTH = 32
@@ -84,7 +84,7 @@ export function BookmarksBar() {
     }
   })
 
-  const highlight = (item: BarItem) => same(target?.item ?? null, item) && !same(dragging, item) && (target!.into ? 'bg-accent-soft' : 'shadow-[inset_2px_0_0_var(--sc-accent)]')
+  const highlight = (item: BarItem) => same(target?.item ?? null, item) && !same(dragging, item) && (target!.into ? 'bg-accent-soft' : 'shadow-[inset_2px_0_0_var(--sc-accent)] rounded-none')
 
   const hiddenItems = items.slice(fits).map(({ kind, item }) => ({ kind, id: item.id }))
   const overflowed = (item: BarItem) => hiddenItems.some((hidden) => same(hidden, item))
@@ -105,9 +105,9 @@ export function BookmarksBar() {
         className={cx(itemClass, highlight(item), overflowed(item) && 'invisible')}
       >
         {bookmark.icon ? (
-          <img src={bookmark.icon} alt="" draggable={false} className="size-3.5 shrink-0 rounded-sm object-contain" />
+          <img src={bookmark.icon} alt="" draggable={false} className="size-4 shrink-0 object-contain" />
         ) : (
-          <Globe aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+          <Globe aria-hidden size={14} className="shrink-0 text-ink-2" />
         )}
         <span className="truncate">{bookmark.title || bookmark.url}</span>
       </button>
@@ -128,9 +128,9 @@ export function BookmarksBar() {
         }}
         className={cx(itemClass, highlight(item), overflowed(item) && 'invisible')}
       >
-        <Folder aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+        <Folder aria-hidden size={14} className="shrink-0 text-ink-2" />
         <span className="truncate">{group.name}</span>
-        <ChevronDown aria-hidden size={11} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+        <ChevronDown aria-hidden size={14} className="shrink-0 text-ink-2" />
       </button>
     )
   }
@@ -139,7 +139,7 @@ export function BookmarksBar() {
   if (items.length === 0) return null
 
   return (
-    <div role="toolbar" aria-label="Bookmarks" className="relative flex h-8 shrink-0 items-center px-1.5 pb-1">
+    <div role="toolbar" aria-label="Bookmarks" className="relative flex h-9 shrink-0 items-center px-1.5 pb-1.5">
       <div ref={rowRef} className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
         {items.map((entry) => (entry.kind === 'group' ? groupButton(entry.item) : bookmarkButton(entry.item)))}
       </div>
@@ -153,7 +153,7 @@ export function BookmarksBar() {
             void window.scb.invoke('bookmarks:overflow-menu', hiddenItems, left, bottom)
           }}
         >
-          <Ellipsis size={14} strokeWidth={1.75} />
+          <Ellipsis size={16} />
         </IconButton>
       )}
     </div>

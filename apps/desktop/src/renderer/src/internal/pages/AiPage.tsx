@@ -116,7 +116,7 @@ function MemoryEditor() {
             <li key={note.id} className="flex items-center gap-1">
               <Input aria-label="Note" className="min-w-0 flex-1 border-transparent bg-transparent" maxLength={MAX_MEMORY_CHARS} defaultValue={note.text} onBlur={(e) => e.target.value.trim() && e.target.value !== note.text && void api().invoke('memory:update', note.id, e.target.value).then(load)} />
               <IconButton size="sm" label="Remove note" onClick={() => void api().invoke('memory:remove', note.id).then(load)}>
-                <X size={13} strokeWidth={1.75} />
+                <X size={16} />
               </IconButton>
             </li>
           ))}
@@ -221,7 +221,7 @@ function AddProvider({ onSaved }: { onSaved: () => void }) {
       )}
       {isInsecureEndpoint(address) && (
         <p role="alert" className="flex items-center gap-1.5 text-xs text-danger">
-          <TriangleAlert aria-hidden size={12} strokeWidth={1.75} />
+          <TriangleAlert aria-hidden size={14} />
           This address isn't encrypted, so your key and pages can be read on the network.
         </p>
       )}
@@ -273,7 +273,7 @@ function ProviderRow({ provider, state, onChange }: { provider: AiState['provide
           label={`Remove ${provider.name}`}
           onClick={() => void api().invoke('ai:remove-provider', provider.id).then(onChange)}
         >
-          <X size={14} strokeWidth={1.75} />
+          <X size={16} />
         </IconButton>
       </div>
       {error ? (
@@ -359,7 +359,7 @@ function BonusRow({ icon, title, hint, done, doneLabel, action }: { icon: ReactN
       </div>
       {done ? (
         <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-link">
-          <Check aria-hidden size={13} strokeWidth={2} />
+          <Check aria-hidden size={16} />
           {doneLabel}
         </span>
       ) : (
@@ -406,7 +406,7 @@ function BonusCard() {
     >
       <ul aria-label="Ways to get more scTerra AI" className="flex flex-col divide-y divide-border">
         <BonusRow
-          icon={<Globe size={15} strokeWidth={1.75} />}
+          icon={<Globe size={18} />}
           title="Make scTerra your default browser"
           hint={
             asked && !bonus.isDefault && onWindows
@@ -432,7 +432,7 @@ function BonusCard() {
         />
         {showDiscord && (
           <BonusRow
-            icon={<MessagesSquare size={15} strokeWidth={1.75} />}
+            icon={<MessagesSquare size={18} />}
             title="Join the scSpace Discord"
             hint={bonus.isDefault ? `Twice that again: ${timesLabel(most)} the daily limits. The invitation works until ${inviteEnds}.` : `Twice the default browser’s, so ${timesLabel(most)}, once scTerra is your default. The invitation works until ${inviteEnds}.`}
             done={bonus.discord}
@@ -472,7 +472,7 @@ function SkillGallery({ skills, onAdd }: { skills: Skill[]; onAdd: (skill: (type
               <span className="block truncate">{skill.name}</span>
               <span className="block truncate text-xs text-text-faint">{skill.description}</span>
             </span>
-            <Plus aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint group-hover:text-text" />
+            <Plus aria-hidden size={16} className="shrink-0 text-text-faint group-hover:text-text" />
           </button>
         </li>
       ))}
@@ -502,11 +502,11 @@ function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: () => v
         !adding && (
           <>
             <Button size="sm" variant="ghost" aria-pressed={browsing} onClick={() => setBrowsing(!browsing)}>
-              <LayoutGrid aria-hidden size={14} strokeWidth={1.75} />
+              <LayoutGrid aria-hidden size={16} />
               Gallery
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
-              <Plus aria-hidden size={14} strokeWidth={1.75} />
+              <Plus aria-hidden size={16} />
               New skill
             </Button>
           </>
@@ -523,7 +523,7 @@ function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: () => v
                 <div className="truncate text-xs text-text-faint">{skill.prompt}</div>
               </div>
               <IconButton label={`Delete ${skill.name}`} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => save(skills.filter((s) => s.id !== skill.id))}>
-                <X size={14} strokeWidth={1.75} />
+                <X size={16} />
               </IconButton>
             </li>
           ))}
@@ -570,7 +570,7 @@ export function AiPage() {
   return (
     <>
       {!state.keysProtected && (
-        <Notice tone="problem" icon={<TriangleAlert size={13} strokeWidth={1.75} />}>
+        <Notice tone="problem" icon={<TriangleAlert size={16} />}>
           No system keyring was found, so saved keys are only lightly protected on this device.
         </Notice>
       )}
@@ -590,7 +590,7 @@ export function AiPage() {
       ) : (
         <details>
           <summary className="flex h-8 cursor-default list-none items-center gap-1.5 text-text-muted hover:text-text [&::-webkit-details-marker]:hidden">
-            <Plus aria-hidden size={14} strokeWidth={1.75} />
+            <Plus aria-hidden size={16} />
             Add another provider
           </summary>
           <div className="pt-2">

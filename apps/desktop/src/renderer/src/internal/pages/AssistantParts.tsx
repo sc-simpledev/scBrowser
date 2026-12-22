@@ -24,7 +24,7 @@ export function ViewSwitch({ view, onChange, fill }: { view: View; onChange: (vi
         view === id ? 'bg-surface text-text shadow-[0_0_0_1px_var(--sc-border),0_1px_2px_oklch(0_0_0/0.06)]' : 'text-text-muted hover:text-text'
       )}
     >
-      <Icon aria-hidden size={13} strokeWidth={1.75} />
+      <Icon aria-hidden size={16} />
       {label}
     </button>
   )
@@ -42,7 +42,7 @@ export function SidebarHead({ view, onView, onHide }: { view: View; onView: (vie
     <div className="flex h-12 shrink-0 items-center gap-1.5 px-2.5">
       <ViewSwitch view={view} onChange={onView} fill />
       <IconButton size="sm" label={view === 'code' ? 'Hide sessions' : 'Hide chats'} onClick={onHide}>
-        <PanelLeft size={15} strokeWidth={1.75} />
+        <PanelLeft size={18} />
       </IconButton>
     </div>
   )
@@ -56,7 +56,7 @@ export function NewRow({ label, onClick }: { label: string; onClick: () => void 
       onClick={onClick}
       className="flex h-8 w-full shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-left font-medium text-text shadow-1 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring active:bg-surface-active"
     >
-      <Plus aria-hidden size={14} strokeWidth={2} className="shrink-0 text-text-muted" />
+      <Plus aria-hidden size={16} className="shrink-0 text-text-muted" />
       {label}
     </button>
   )
@@ -80,10 +80,10 @@ export function PermissionPicker({ permission, onChange }: { permission: ChatPer
         width="w-80"
         trigger={(props) => (
           <button type="button" {...props} aria-label={`Permissions: ${chosen.label}`} title={chosen.hint} className={cx(footClass, full && 'font-medium text-danger! hover:bg-danger/10')}>
-            <Icon aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+            <Icon aria-hidden size={14} className="shrink-0" />
             {/* In a narrow box, as beside a report, the icons stand for the words. */}
             <span className="@max-[30rem]:hidden">{chosen.label}</span>
-            <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0 opacity-60" />
+            <ChevronDown aria-hidden size={14} className="shrink-0 opacity-60" />
           </button>
         )}
       >
@@ -139,7 +139,7 @@ export function FullAutoWarning({ onAgree, onCancel }: { onAgree: () => void; on
       <div role="alertdialog" aria-modal="true" aria-labelledby="full-auto-title" aria-describedby="full-auto-points" className="flex w-full max-w-120 flex-col gap-4 rounded-lg border-2 border-danger bg-surface p-6 shadow-2">
         <div className="flex items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-danger/12 text-danger">
-            <TriangleAlert aria-hidden size={22} strokeWidth={2} />
+            <TriangleAlert aria-hidden size={22} />
           </span>
           <h2 id="full-auto-title" className="text-lg font-semibold text-text">
             {FULL_AUTO_WARNING.title}
@@ -170,7 +170,7 @@ export function FullAutoWarning({ onAgree, onCancel }: { onAgree: () => void; on
 export function FullAutoStrip({ onOff }: { onOff: () => void }) {
   return (
     <div role="status" className="flex items-center gap-2 rounded-md border border-danger/40 bg-danger/8 px-3 py-1.5 text-xs text-danger">
-      <ShieldAlert aria-hidden size={13} strokeWidth={2} className="shrink-0" />
+      <ShieldAlert aria-hidden size={16} className="shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="font-semibold">Full auto is on.</span> It acts without asking, except about passwords, cards and admin.
       </span>
@@ -201,7 +201,7 @@ export function ThinkingPicker({ effort, onChange }: { effort: CoderEffort | nul
         <button type="button" {...props} aria-label={`Thinking: ${effortLabel(effort)}`} title="How hard the model thinks before it answers" className={footClass}>
           <EffortBars effort={effort} />
           <span className="@max-[30rem]:hidden">{effort ? effortLabel(effort) : 'Thinking'}</span>
-          <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+          <ChevronDown aria-hidden size={14} className="shrink-0 text-text-faint" />
         </button>
       )}
     >
@@ -259,7 +259,7 @@ export function RetryMenu({ current, onRetry }: { current: string | null; onRetr
   return (
     <span className="flex items-center">
       <IconButton size="sm" label="Try again" side="bottom" onClick={() => onRetry()}>
-        <RotateCcw size={12} strokeWidth={1.75} />
+        <RotateCcw size={14} />
       </IconButton>
       <Menu
         label="Try again with another model"
@@ -267,7 +267,7 @@ export function RetryMenu({ current, onRetry }: { current: string | null; onRetr
         onOpenChange={(open) => open && load()}
         trigger={(props) => (
           <button type="button" {...props} aria-label="Try again with another model" title="Try again with another model" className="-ml-1 flex h-6 w-3.5 items-center justify-center rounded-sm text-text-faint hover:bg-surface-hover hover:text-text aria-expanded:bg-surface-hover">
-            <ChevronDown aria-hidden size={11} strokeWidth={1.75} />
+            <ChevronDown aria-hidden size={14} />
           </button>
         )}
       >
@@ -327,7 +327,7 @@ export function ModelPicker({ model, onChanged }: { model: string | null | undef
       trigger={(props) => (
         <button type="button" {...props} title="The model chats use" className={footClass}>
           <span className="max-w-44 truncate @max-[30rem]:max-w-28">{model ?? 'Choose a model'}</span>
-          <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+          <ChevronDown aria-hidden size={14} className="shrink-0 text-text-faint" />
         </button>
       )}
     >
@@ -361,7 +361,7 @@ export function ModelPicker({ model, onChanged }: { model: string | null | undef
           })}
           <MenuSeparator />
           <MenuItem
-            icon={<Settings2 size={14} strokeWidth={1.75} />}
+            icon={<Settings2 size={16} />}
             label="AI settings"
             onClick={() => {
               close()
@@ -388,7 +388,7 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onExportP
       {project && (
         <>
           <button type="button" onClick={() => onOpenProject(project.id)} title="Open the project" className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-            <FolderClosed aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
+            <FolderClosed aria-hidden size={16} className="shrink-0" />
             <span className="max-w-40 truncate">{project.name}</span>
           </button>
           <span aria-hidden className="text-text-faint">/</span>
@@ -421,16 +421,16 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onExportP
           width="w-56"
           trigger={(props) => (
             <button type="button" {...props} className="flex h-7 min-w-0 items-center gap-1 rounded-md px-2 text-sm font-medium text-text transition-colors hover:bg-surface-hover">
-              {chat.pinned && <Star aria-label="Starred" size={12} strokeWidth={1.75} className="shrink-0 fill-current text-text-muted" />}
+              {chat.pinned && <Star aria-label="Starred" size={14} className="shrink-0 fill-current text-text-muted" />}
               <span className="max-w-[min(28rem,50vw)] truncate">{shown}</span>
-              <ChevronDown aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+              <ChevronDown aria-hidden size={16} className="shrink-0 text-text-muted" />
             </button>
           )}
         >
           {(close) => (
             <>
               <MenuItem
-                icon={chat.pinned ? <StarOff size={14} strokeWidth={1.75} /> : <Star size={14} strokeWidth={1.75} />}
+                icon={chat.pinned ? <StarOff size={16} /> : <Star size={16} />}
                 label={chat.pinned ? 'Unstar' : 'Star'}
                 onClick={() => {
                   close()
@@ -438,7 +438,7 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onExportP
                 }}
               />
               <MenuItem
-                icon={<Pencil size={14} strokeWidth={1.75} />}
+                icon={<Pencil size={16} />}
                 label="Rename"
                 onClick={() => {
                   close()
@@ -446,7 +446,7 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onExportP
                 }}
               />
               <MenuItem
-                icon={<Download size={14} strokeWidth={1.75} />}
+                icon={<Download size={16} />}
                 label="Save chat as Markdown"
                 disabled={busy}
                 onClick={() => {
@@ -455,7 +455,7 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onExportP
                 }}
               />
               <MenuItem
-                icon={<FileText size={14} strokeWidth={1.75} />}
+                icon={<FileText size={16} />}
                 label="Save chat as PDF"
                 disabled={busy}
                 onClick={() => {
@@ -493,7 +493,7 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onExportP
               <MenuSeparator />
               <MenuItem
                 danger
-                icon={<Trash2 size={14} strokeWidth={1.75} />}
+                icon={<Trash2 size={16} />}
                 label="Delete chat"
                 onClick={() => {
                   close()
@@ -529,7 +529,7 @@ export function ApprovalCard({ text, reason: given, onAnswer }: { text: string; 
   return (
     <div role="group" aria-label={text} className="flex flex-col gap-2.5 rounded-lg border border-border-strong bg-surface p-3.5">
       <div className="flex items-center gap-2 text-sm font-medium">
-        <Plug aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+        <Plug aria-hidden size={16} className="shrink-0 text-text-muted" />
         <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
       </div>
       {reason &&

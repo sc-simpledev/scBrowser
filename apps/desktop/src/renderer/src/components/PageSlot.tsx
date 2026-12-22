@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeftRight, Code2, Link2, Maximize2, X } from 'lucide-react'
-import { DEVTOOLS_BAR, isNewTabUrl, SPLIT_GAP, SPLIT_RATIO, splitPanes, splitRoom, type PageRect, type TabState } from '@scbrowser/shared'
+import { DEVTOOLS_BAR, isNewTabUrl, SPLIT_BAR, SPLIT_GAP, SPLIT_RATIO, splitPanes, splitRoom, type PageRect, type TabState } from '@scbrowser/shared'
 import { cx, IconButton } from '@scbrowser/ui'
 import { ResizeHandle } from '../shared/ResizeHandle'
 import { endTabDrag, useTabDrag } from '../state/tabDrag'
@@ -9,7 +9,7 @@ import { Favicon } from './Favicon'
 
 /**
  * While a tab is dragged, the page is a picture with two halves to drop it on. The half under the
- * pointer shows where the tab would go, drawn as the split card it would become.
+ * pointer shows where the tab would go.
  */
 function SplitDropZones({ picture, width, height }: { picture: string; width: number; height: number }) {
   const id = useTabDrag((s) => s.id)
@@ -42,15 +42,15 @@ function SplitDropZones({ picture, width, height }: { picture: string; width: nu
       <img src={picture} alt="" draggable={false} className="pointer-events-none size-full object-cover" style={{ objectPosition: "left top" }} />
       {target && (
         <>
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-bg/40" />
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-page/50" />
           <div
-            className="pointer-events-none absolute flex items-center justify-center rounded-(--sc-split-radius) border border-(--sc-accent) bg-accent-soft/80 shadow-[0_0_0_3px_var(--sc-accent-soft)] backdrop-blur-[2px]"
+            className="pointer-events-none absolute flex items-center justify-center bg-accent-soft/90"
             style={{ left: target.x, top: target.y, width: target.width, height: target.height }}
           >
-            <span className="flex max-w-[80%] items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-text shadow-2">
+            <span className="flex max-w-[80%] items-center gap-2.5 rounded-md bg-page px-4 py-2.5 text-sm font-medium">
               {tab && <Favicon url={tab.faviconUrl} pageUrl={tab.url} isLoading={false} />}
               <span className="truncate">{title}</span>
-              <span className="shrink-0 text-text-muted">{side === 'left' ? 'on the left' : 'on the right'}</span>
+              <span className="shrink-0 font-regular text-ink-2">{side === 'left' ? 'on the left' : 'on the right'}</span>
             </span>
           </div>
         </>
@@ -59,42 +59,38 @@ function SplitDropZones({ picture, width, height }: { picture: string; width: nu
   )
 }
 
-/** One side of split view: a card round the page, with the tab's name and what can be done with it. */
+/** One side of split view: a bar over the page, with the tab's name and what can be done with it. The side in use has the page's own colour, as an open tab does. */
 function SplitCard({ tab, rect, active, linked }: { tab: TabState; rect: PageRect; active: boolean; linked: boolean | null }) {
   const title = tab.title || (isNewTabUrl(tab.url) ? 'New tab' : tab.url)
   return (
     <section
       aria-label={`Split view: ${title}`}
       data-active={active || undefined}
-      className={cx(
-        'absolute flex flex-col rounded-(--sc-split-radius) border bg-surface transition-[border-color,box-shadow] duration-(--sc-duration-fast)',
-        active ? 'border-(--sc-accent) shadow-[0_0_0_3px_var(--sc-accent-soft)]' : 'border-border'
-      )}
+      className="absolute flex flex-col bg-page"
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
     >
-      <div className="flex h-(--sc-split-bar) shrink-0 items-center gap-2 pr-1 pl-2.5" onMouseDown={(e) => e.button === 0 && !active && void window.scb.invoke('tabs:activate', tab.id)}>
+      <div style={{ height: SPLIT_BAR }} className={cx('flex shrink-0 items-center gap-2.5 pr-1 pl-3', !active && 'bg-frame')} onMouseDown={(e) => e.button === 0 && !active && void window.scb.invoke('tabs:activate', tab.id)}>
         <Favicon url={tab.faviconUrl} pageUrl={tab.url} isLoading={tab.isLoading} />
-        <span className={cx('min-w-0 flex-1 truncate text-xs', active ? 'font-medium text-text' : 'text-text-muted')}>{title}</span>
+        <span className={cx('min-w-0 flex-1 truncate text-sm', active ? 'font-semibold' : 'text-ink-nav')}>{title}</span>
         {linked !== null && (
           <IconButton
             size="sm"
             label={linked ? 'Links open on the right. Click to stop' : 'Open links on the right'}
             aria-pressed={linked}
-            className={linked ? 'bg-accent-soft text-link' : undefined}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={() => void window.scb.invoke('tabs:split-link')}
           >
-            <Link2 size={13} strokeWidth={1.75} />
+            <Link2 size={16} />
           </IconButton>
         )}
         <IconButton size="sm" label="Swap sides" onMouseDown={(e) => e.stopPropagation()} onClick={() => void window.scb.invoke('tabs:split-swap')}>
-          <ArrowLeftRight size={13} strokeWidth={1.75} />
+          <ArrowLeftRight size={16} />
         </IconButton>
         <IconButton size="sm" label="Show only this tab" onMouseDown={(e) => e.stopPropagation()} onClick={() => void window.scb.invoke('tabs:split-keep', tab.id)}>
-          <Maximize2 size={12} strokeWidth={1.75} />
+          <Maximize2 size={14} />
         </IconButton>
         <IconButton size="sm" label="Close tab" onMouseDown={(e) => e.stopPropagation()} onClick={() => void window.scb.invoke('tabs:close', tab.id)}>
-          <X size={13} strokeWidth={1.75} />
+          <X size={16} />
         </IconButton>
       </div>
     </section>
@@ -151,24 +147,21 @@ export function PageSlot() {
   const dragPicture = useTabDrag((s) => s.picture)
 
   return (
-    // The page is a card on the browser's frame, as in Dia and Edge: inset from the window's edges, with a
-    // hairline drawn just outside the area the page's own view covers, so nothing of it is hidden.
-    <div className="sc-page-wrap flex min-h-0 min-w-0 flex-1 px-(--sc-page-inset) pb-(--sc-page-inset)">
-    <div ref={ref} data-testid="page-slot" className={cx('relative min-h-0 min-w-0 flex-1 rounded-(--sc-page-radius)', splitOn ? 'bg-transparent' : 'bg-surface')}>
-      {!splitOn && <div aria-hidden className="pointer-events-none absolute -inset-px rounded-(--sc-page-radius) border border-border" />}
+    // The page meets the toolbar and tabs edge to edge, square at its corners: Electron can round a page's
+    // view only at all four alike, which isn't scStudios' shape, and this gives websites the whole space.
+    <div ref={ref} data-testid="page-slot" className={cx('relative min-h-0 min-w-0 flex-1', !splitOn && shownDocked === 0 && 'bg-page')}>
       {dragPicture && !splitOn && <SplitDropZones picture={dragPicture} width={pagesWidth} height={slotHeight} />}
       {shownDocked > 0 && (
         <div className="absolute inset-y-0 right-0" style={{ width: shownDocked + SPLIT_GAP / 2 }}>
-          <div aria-hidden className="absolute inset-y-0 left-0 w-px -translate-x-1/2 bg-border-strong" />
           <div
             data-testid="devtools-bar"
-            className="absolute right-0 top-0 flex items-center gap-1.5 border-b border-border bg-bg pl-2.5 pr-1 text-xs text-text-muted"
+            className="absolute right-0 top-0 flex items-center gap-2.5 bg-frame pl-3 pr-1 text-sm text-ink-nav"
             style={{ width: shownDocked, height: DEVTOOLS_BAR }}
           >
-            <Code2 size={13} strokeWidth={1.75} aria-hidden />
+            <Code2 size={16} aria-hidden />
             <span className="flex-1 truncate">Developer tools</span>
             <IconButton size="sm" label="Close developer tools" onClick={() => void window.scb.invoke('tabs:devtools-close')}>
-              <X size={14} strokeWidth={1.75} />
+              <X size={16} />
             </IconButton>
           </div>
           <ResizeHandle
@@ -191,7 +184,7 @@ export function PageSlot() {
           {sides.map((tab, index) => tab && <SplitCard key={tab.id} tab={tab} rect={panes[index]!.card} active={tab.id === activeId} linked={index === 0 ? linked : null} />)}
           {/* The handle centres itself on this box's right edge, which is the middle of the gap. */}
           <div className="pointer-events-none absolute inset-y-0 left-0" style={{ width: panes[0].card.x + panes[0].card.width + SPLIT_GAP / 2 }}>
-            <div aria-hidden className="absolute top-1/2 right-0 h-8 w-1 translate-x-1/2 -translate-y-1/2 rounded-full bg-border-strong" />
+            <div aria-hidden className="absolute top-1/2 right-0 h-8 w-0.5 translate-x-1/2 -translate-y-1/2 bg-outline" />
             <ResizeHandle
               label="Split view divider"
               edge="right"
@@ -208,12 +201,11 @@ export function PageSlot() {
                 setDragWidth(null)
                 void window.scb.invoke('tabs:split-ratio', SPLIT_RATIO.standard)
               }}
-              className="pointer-events-auto rounded-full"
+              className="pointer-events-auto"
             />
           </div>
         </>
       )}
-    </div>
     </div>
   )
 }

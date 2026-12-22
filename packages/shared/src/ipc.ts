@@ -162,6 +162,8 @@ export interface ChromeCommands {
   'layout:resizing': (resizing: boolean) => void
   /** Whether the window's own buttons show: they go while the toolbar is hidden, as they'd sit over the page. */
   'window:controls': (shown: boolean) => void
+  /** The frame's own colours, as `#rrggbb`, for the strip the system draws the window buttons on. */
+  'window:frame': (background: string, foreground: string, dark: boolean) => void
   /** The sidebar's window buttons, while the toolbar (and the system's) are hidden. */
   'window:control': (action: 'minimize' | 'maximize' | 'close') => void
   'extensions:summary': () => ExtensionSummary
@@ -426,6 +428,7 @@ export const COMMAND_CHANNELS = [
   'passwords:menu',
   'layout:resizing',
   'window:controls',
+  'window:frame',
   'window:control',
   'extensions:summary',
   'extensions:menu',

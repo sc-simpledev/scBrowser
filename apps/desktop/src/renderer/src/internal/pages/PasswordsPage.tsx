@@ -130,7 +130,7 @@ function TotpField({ saved, onChange }: { saved: boolean; onChange: (totp: strin
     return (
       <div className="flex min-h-8 items-center justify-between gap-2 rounded-md border border-border px-2.5 text-xs text-text-muted">
         <span className="flex items-center gap-1.5">
-          <KeyRound aria-hidden size={12} strokeWidth={1.75} />
+          <KeyRound aria-hidden size={14} />
           {mode === 'saved' ? 'Two-step codes are set up' : 'Two-step codes will be removed when you save'}
         </span>
         <span className="flex gap-1">
@@ -264,7 +264,7 @@ function EntryForm({ initial, hasTotp = false, onDone }: { initial: PasswordEntr
       <div className="flex gap-1">
         <Input type={show ? 'text' : 'password'} aria-label="Password" placeholder="Password" autoComplete="off" spellCheck={false} className="min-w-0 flex-1 font-mono" value={entry.password} onChange={(e) => set({ password: e.target.value })} />
         <IconButton label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>
-          {show ? <EyeOff size={14} strokeWidth={1.75} /> : <Eye size={14} strokeWidth={1.75} />}
+          {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </IconButton>
         <IconButton
           label="Make a strong password"
@@ -273,7 +273,7 @@ function EntryForm({ initial, hasTotp = false, onDone }: { initial: PasswordEntr
             setGenerator(true)
           }}
         >
-          <RefreshCw size={14} strokeWidth={1.75} />
+          <RefreshCw size={16} />
         </IconButton>
       </div>
       {entry.password && <StrengthMeter password={entry.password} />}
@@ -346,7 +346,7 @@ function LoginRow({ login, reload }: { login: PasswordSummary; reload: () => voi
   }
   return (
     <li className={cx(ROW, 'flex-wrap gap-y-1 py-1')}>
-      <Globe aria-hidden size={14} strokeWidth={1.5} className="shrink-0 text-text-faint" />
+      <Globe aria-hidden size={16} className="shrink-0 text-text-faint" />
       {/* The site keeps some room when a narrow page fills up with buttons; the hidden password gives way first. */}
       <div className="min-w-28 flex-1">
         <div className="truncate">{siteName(login.origin)}</div>
@@ -372,11 +372,11 @@ function LoginRow({ login, reload }: { login: PasswordSummary; reload: () => voi
         label={shown === null ? 'Show password' : 'Hide password'}
         onClick={() => (shown === null ? void api().invoke('passwords:reveal', login.id).then(setShown) : setShown(null))}
       >
-        {shown === null ? <Eye size={12} strokeWidth={1.75} /> : <EyeOff size={12} strokeWidth={1.75} />}
+        {shown === null ? <Eye size={14} /> : <EyeOff size={14} />}
       </IconButton>
       {login.username && (
         <IconButton size="sm" label="Copy username" onClick={() => void navigator.clipboard.writeText(login.username)}>
-          <User size={12} strokeWidth={1.75} />
+          <User size={14} />
         </IconButton>
       )}
       <IconButton
@@ -389,7 +389,7 @@ function LoginRow({ login, reload }: { login: PasswordSummary; reload: () => voi
           })
         }
       >
-        <Copy size={12} strokeWidth={1.75} />
+        <Copy size={14} />
       </IconButton>
       <IconButton
         size="sm"
@@ -400,12 +400,12 @@ function LoginRow({ login, reload }: { login: PasswordSummary; reload: () => voi
           })
         }
       >
-        <Pencil size={12} strokeWidth={1.75} />
+        <Pencil size={14} />
       </IconButton>
       {/* A saved password can't be got back, so the first press asks. */}
       <Tooltip label="Delete login">
         <ConfirmButton size="sm" variant="ghost" confirmLabel="Delete?" onConfirm={() => void api().invoke('passwords:remove', login.id).then(reload)} className="h-6 min-w-6 justify-center px-0 data-asking:px-2">
-          <X aria-hidden size={12} strokeWidth={1.75} />
+          <X aria-hidden size={14} />
           <span className="sr-only">Delete login</span>
         </ConfirmButton>
       </Tooltip>
@@ -448,7 +448,7 @@ function LeakCheckCard({ count, onChecked }: { count: number; onChecked: () => v
     >
       {status?.checkedAt && !busy && (
         <p role="status" className="flex items-center gap-1.5 text-xs">
-          {status.leaked > 0 ? <ShieldAlert aria-hidden size={12} strokeWidth={1.75} className="text-danger" /> : <KeyRound aria-hidden size={12} strokeWidth={1.75} className="text-text-muted" />}
+          {status.leaked > 0 ? <ShieldAlert aria-hidden size={14} className="text-danger" /> : <KeyRound aria-hidden size={14} className="text-text-muted" />}
           <span className={status.leaked > 0 ? 'text-text' : 'text-text-muted'}>
             {status.leaked > 0
               ? `${status.leaked} ${status.leaked === 1 ? 'password has' : 'passwords have'} turned up in a breach. Change ${status.leaked === 1 ? 'it' : 'them'} on those sites.`
@@ -543,10 +543,10 @@ function Details() {
               <div className="truncate text-xs text-text-muted">{[identity.address1, identity.city, identity.email].filter(Boolean).join(', ')}</div>
             </div>
             <IconButton size="sm" label="Edit details" onClick={() => setEditing(identity)}>
-              <Pencil size={12} strokeWidth={1.75} />
+              <Pencil size={14} />
             </IconButton>
             <IconButton size="sm" label="Delete details" onClick={() => void api().invoke('autofill:remove', identity.id!).then(load)}>
-              <X size={12} strokeWidth={2} />
+              <X size={14} />
             </IconButton>
           </li>
         ))}
@@ -827,13 +827,13 @@ export function PasswordsPage() {
                 onClick={() => setHealth(value)}
                 className={`flex h-6 items-center gap-1 rounded-sm border px-2 ${health === value ? 'border-(--sc-accent) text-text' : 'border-border text-text-muted hover:bg-surface-hover'}`}
               >
-                {count !== null && count > 0 && <ShieldAlert aria-hidden size={11} strokeWidth={1.75} className="text-danger" />}
+                {count !== null && count > 0 && <ShieldAlert aria-hidden size={14} className="text-danger" />}
                 {label}
               </button>
             ))}
             {weakCount + reusedCount + leakedCount === 0 && (
               <span className="ml-1 flex items-center gap-1 text-text-muted">
-                <KeyRound aria-hidden size={11} strokeWidth={1.75} />
+                <KeyRound aria-hidden size={14} />
                 No weak or reused passwords.
               </span>
             )}

@@ -60,7 +60,7 @@ function BookmarkRow({ bookmark, groups, path, reload }: { bookmark: Bookmark; g
 
   return (
     <li className={ROW}>
-      {bookmark.icon ? <img src={bookmark.icon} alt="" className="size-4 shrink-0 rounded-sm object-contain" /> : <Globe aria-hidden size={15} strokeWidth={1.5} className="shrink-0 text-text-faint" />}
+      {bookmark.icon ? <img src={bookmark.icon} alt="" className="size-4 shrink-0 rounded-sm object-contain" /> : <Globe aria-hidden size={18} className="shrink-0 text-text-faint" />}
       <span className="flex min-w-0 flex-1 flex-col py-1.5 leading-tight">
         {/* The whole row opens it: the link stretches over it, under the buttons. */}
         <a href={bookmark.url} className="truncate text-sm after:absolute after:inset-0 after:content-['']">
@@ -83,7 +83,7 @@ function BookmarkRow({ bookmark, groups, path, reload }: { bookmark: Bookmark; g
             setEditing(true)
           }}
         >
-          <Pencil size={12} strokeWidth={1.75} />
+          <Pencil size={14} />
         </IconButton>
         {groups.length > 0 && (
           <Menu
@@ -92,7 +92,7 @@ function BookmarkRow({ bookmark, groups, path, reload }: { bookmark: Bookmark; g
             width="w-60"
             trigger={(props) => (
               <IconButton size="sm" label={`Folder for ${name}`} {...props}>
-                <FolderInput size={13} strokeWidth={1.75} />
+                <FolderInput size={16} />
               </IconButton>
             )}
           >
@@ -123,7 +123,7 @@ function BookmarkRow({ bookmark, groups, path, reload }: { bookmark: Bookmark; g
           </Menu>
         )}
         <IconButton size="sm" label="Delete bookmark" onClick={() => void api().invoke('bookmarks:remove', bookmark.id).then(reload)}>
-          <X size={13} strokeWidth={1.75} />
+          <X size={16} />
         </IconButton>
       </div>
     </li>
@@ -182,15 +182,15 @@ function FolderHeading({ group, groups, count, folded, onFold, onAddInside, relo
         />
       ) : (
         <button type="button" aria-expanded={!folded} onClick={onFold} onDoubleClick={() => setRenaming(true)} className="-ml-1 flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1 text-sm font-medium transition-colors hover:bg-surface-hover">
-          <ChevronRight aria-hidden size={13} strokeWidth={2} className={cx('shrink-0 text-text-faint transition-transform duration-(--sc-duration-fast)', !folded && 'rotate-90')} />
-          <Folder aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+          <ChevronRight aria-hidden size={16} className={cx('shrink-0 text-text-faint transition-transform duration-(--sc-duration-fast)', !folded && 'rotate-90')} />
+          <Folder aria-hidden size={16} className="shrink-0 text-text-muted" />
           <span className="truncate">{group.name}</span>
           <span className="shrink-0 text-xs font-regular text-text-faint tabular-nums">{count}</span>
         </button>
       )}
       <div className={cx('ml-auto flex shrink-0 items-center gap-0.5', ON_HOVER)}>
         <IconButton size="sm" label={`Add a folder inside ${group.name}`} onClick={onAddInside}>
-          <FolderPlus size={13} strokeWidth={1.75} />
+          <FolderPlus size={16} />
         </IconButton>
         <Menu
           label={`Folder ${group.name}`}
@@ -198,14 +198,14 @@ function FolderHeading({ group, groups, count, folded, onFold, onAddInside, relo
           width="w-60"
           trigger={(props) => (
             <IconButton size="sm" label={`More for folder ${group.name}`} {...props}>
-              <Ellipsis size={14} strokeWidth={1.75} />
+              <Ellipsis size={16} />
             </IconButton>
           )}
         >
           {(close) => (
             <>
               <MenuItem
-                icon={<Pencil size={13} strokeWidth={1.75} />}
+                icon={<Pencil size={16} />}
                 label="Rename"
                 onClick={() => {
                   close()
@@ -213,7 +213,7 @@ function FolderHeading({ group, groups, count, folded, onFold, onAddInside, relo
                 }}
               />
               <MenuItem
-                icon={<ArrowDownAZ size={13} strokeWidth={1.75} />}
+                icon={<ArrowDownAZ size={16} />}
                 label="Sort by name"
                 onClick={() => {
                   close()
@@ -221,7 +221,7 @@ function FolderHeading({ group, groups, count, folded, onFold, onAddInside, relo
                 }}
               />
               <MenuItem
-                icon={<CalendarArrowDown size={13} strokeWidth={1.75} />}
+                icon={<CalendarArrowDown size={16} />}
                 label="Sort by date added"
                 onClick={() => {
                   close()
@@ -252,7 +252,7 @@ function FolderHeading({ group, groups, count, folded, onFold, onAddInside, relo
               <MenuSeparator />
               <MenuItem
                 danger
-                icon={<Trash2 size={13} strokeWidth={1.75} />}
+                icon={<Trash2 size={16} />}
                 label="Delete folder"
                 hint="What's inside moves up a level"
                 onClick={() => {
@@ -281,7 +281,7 @@ function FolderSection({ group, groups, bookmarks, folded, onFold, reload }: { g
         <div className="flex flex-col gap-3">
           {adding && (
             <div className="flex items-center gap-2 pl-5">
-              <FolderPlus aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+              <FolderPlus aria-hidden size={16} className="shrink-0 text-text-faint" />
               <NameField
                 value=""
                 label={`New folder inside ${group.name}`}
@@ -369,7 +369,7 @@ export function BookmarksPage() {
         title="No bookmarks yet"
         action={
           <Button size="sm" onClick={importFile}>
-            <FileUp aria-hidden size={13} strokeWidth={1.75} />
+            <FileUp aria-hidden size={16} />
             Import a bookmarks file
           </Button>
         }
@@ -384,12 +384,12 @@ export function BookmarksPage() {
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <label className="relative min-w-0 flex-1">
-            <Search aria-hidden size={15} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
+            <Search aria-hidden size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
             <Input type="search" ref={searchBox} aria-label="Search bookmarks" placeholder="Search bookmarks" className="h-9 w-full pl-9" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQuery('')} />
           </label>
           <PageActions>
             <Button className="h-9 shrink-0" onClick={() => setCreating(true)}>
-              <FolderPlus aria-hidden size={14} strokeWidth={1.75} className="text-text-muted" />
+              <FolderPlus aria-hidden size={16} className="text-text-muted" />
               New folder
             </Button>
             <Menu
@@ -398,14 +398,14 @@ export function BookmarksPage() {
               width="w-72"
               trigger={(props) => (
                 <IconButton label="More bookmark actions" className="size-9 shrink-0 border border-border" {...props}>
-                  <Ellipsis size={15} strokeWidth={1.75} />
+                  <Ellipsis size={18} />
                 </IconButton>
               )}
             >
               {(close) => (
                 <>
                   <MenuItem
-                    icon={<FileUp size={14} strokeWidth={1.75} />}
+                    icon={<FileUp size={16} />}
                     label="Import a bookmarks file"
                     hint="The HTML file every browser saves"
                     onClick={() => {
@@ -414,7 +414,7 @@ export function BookmarksPage() {
                     }}
                   />
                   <MenuItem
-                    icon={<FileDown size={14} strokeWidth={1.75} />}
+                    icon={<FileDown size={16} />}
                     label="Export as a file"
                     onClick={() => {
                       close()
@@ -425,7 +425,7 @@ export function BookmarksPage() {
                     <>
                       <MenuSeparator />
                       <MenuItem
-                        icon={<Sparkles size={14} strokeWidth={1.75} />}
+                        icon={<Sparkles size={16} />}
                         label="Tidy up: find duplicates and dead links"
                         onClick={() => {
                           close()
@@ -496,7 +496,7 @@ export function BookmarksPage() {
             <section aria-label="Not in a folder" className="flex flex-col gap-1.5">
               {groups.length > 0 && (
                 <Heading>
-                  <BookmarkIcon aria-hidden size={14} strokeWidth={1.75} className="text-text-muted" />
+                  <BookmarkIcon aria-hidden size={16} className="text-text-muted" />
                   Not in a folder
                   <span className="text-xs font-regular text-text-faint tabular-nums">{loose.length}</span>
                 </Heading>
@@ -553,7 +553,7 @@ function TidyUp({ bookmarks, onClose, reload }: { bookmarks: Bookmark[]; onClose
       flush
       actions={
         <IconButton size="sm" label="Close tidy up" onClick={onClose}>
-          <X size={13} strokeWidth={1.75} />
+          <X size={16} />
         </IconButton>
       }
     >

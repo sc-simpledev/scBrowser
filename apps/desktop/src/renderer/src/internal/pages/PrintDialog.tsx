@@ -116,7 +116,7 @@ export function PrintDialog({ doc, onClose, onPrint, onSystem }: { doc: PDFDocum
             <h2 className="font-semibold">Print</h2>
             <span className="ml-auto pr-2 text-xs text-text-muted tabular-nums">{toPdf ? `${pages.length} ${pages.length === 1 ? 'page' : 'pages'}` : `${sheets} ${sheets === 1 ? 'sheet' : 'sheets'} of paper`}</span>
             <IconButton size="sm" label="Close" onClick={onClose}>
-              <X size={14} strokeWidth={1.75} />
+              <X size={16} />
             </IconButton>
           </header>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
@@ -172,7 +172,7 @@ export function PrintDialog({ doc, onClose, onPrint, onSystem }: { doc: PDFDocum
           <footer className="flex shrink-0 flex-col gap-2 border-t border-border p-4">
             <div className="flex gap-2">
               <Button type="submit" variant="primary" className="flex-1" disabled={busy || !ranges || pages.length === 0 || !printers}>
-                {toPdf ? <FileDown aria-hidden size={14} strokeWidth={1.75} /> : <Printer aria-hidden size={14} strokeWidth={1.75} />}
+                {toPdf ? <FileDown aria-hidden size={16} /> : <Printer aria-hidden size={16} />}
                 {busy ? (toPdf ? 'Saving…' : 'Printing…') : toPdf ? 'Save' : 'Print'}
               </Button>
               <Button variant="ghost" onClick={onClose}>

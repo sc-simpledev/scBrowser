@@ -1,6 +1,6 @@
-import { ArrowLeft, ArrowRight, House, ArrowUpCircle, Bot, Coffee, Timer, CircleUserRound, Columns2, Download, EllipsisVertical, EyeOff, Globe, Newspaper, RotateCw, Sparkles, X, KeyRound, LockKeyhole, Puzzle } from 'lucide-react'
+import { ArrowLeft, ArrowRight, House, ArrowUpCircle, Coffee, Timer, CircleUserRound, Columns2, Download, EllipsisVertical, EyeOff, RotateCw, Sparkles, X, LockKeyhole, Puzzle } from 'lucide-react'
 import { useEffect, useLayoutEffect, useState, type ReactNode, useRef, type CSSProperties } from 'react'
-import { cx, IconButton } from '@scbrowser/ui'
+import { cx, Icon, IconButton } from '@scbrowser/ui'
 import { stopwatch, containerPartition, fullToolbarOrder, type BriefSummary, type StudySummary, type ExtensionSummary, type ToolbarSlot, type UpdateState, type VpnSummary, type PasswordState } from '@scbrowser/shared'
 import { useApp } from '../state/app'
 import { useAssistant } from '../state/assistant'
@@ -15,7 +15,7 @@ function ProgressRing({ fraction }: { fraction: number | null }) {
   const around = 2 * Math.PI * r
   return (
     <svg aria-hidden viewBox="0 0 32 32" className={cx('pointer-events-none absolute inset-0 size-full -rotate-90', fraction === null && 'sc-ring-spin')}>
-      <circle cx="16" cy="16" r={r} fill="none" strokeWidth="2" className="stroke-surface-active" />
+      <circle cx="16" cy="16" r={r} fill="none" strokeWidth="2" className="stroke-track" />
       <circle cx="16" cy="16" r={r} fill="none" strokeWidth="2" strokeLinecap="round" className="stroke-accent transition-[stroke-dashoffset] duration-300" strokeDasharray={around} strokeDashoffset={around * (1 - (fraction ?? 0.28))} />
     </svg>
   )
@@ -56,7 +56,7 @@ function DownloadsButton() {
       className="relative"
       onClick={() => panel(false)}
     >
-      <Download key={starts} size={15} strokeWidth={1.75} className={cx(active > 0 && 'text-accent', starts > 0 && 'sc-download-drop')} />
+      <Download key={starts} size={18} className={cx(active > 0 && 'text-accent', starts > 0 && 'sc-download-drop')} />
       {active > 0 && <ProgressRing fraction={fraction} />}
       {bursts > 0 && (
         <span key={bursts} aria-hidden className="sc-sparkles">
@@ -77,8 +77,8 @@ function PrivateBadge() {
   }, [])
   if (!isPrivate) return null
   return (
-    <span className="sc-no-drag flex h-6 shrink-0 items-center gap-1.5 rounded-sm bg-accent-soft px-2 text-xs font-medium text-link">
-      <EyeOff aria-hidden size={13} strokeWidth={1.75} />
+    <span className="sc-no-drag flex h-7 shrink-0 items-center gap-1.5 rounded-sm bg-accent px-2.5 text-xs font-semibold text-on-accent">
+      <EyeOff aria-hidden size={16} />
       Private
     </span>
   )
@@ -106,11 +106,11 @@ function FocusChip() {
   return (
     <IconButton
       label={label}
-      className={cx('w-auto gap-1 px-2 text-xs font-medium tabular-nums', onBreak ? 'text-text-muted' : 'text-link')}
+      className={cx('w-auto gap-1.5 px-2.5 text-sm font-medium tabular-nums', !onBreak && 'text-accent-ink')}
       onClick={() => void window.scb.invoke('settings:set', { focusMode: false, focusUntil: 0, focusBreakUntil: 0, studyRound: 0 })}
     >
-      {onBreak ? <Coffee size={14} strokeWidth={1.75} /> : <Timer size={14} strokeWidth={1.75} />}
-      {studying && !onBreak && <span className="text-text-faint">{round}/{rounds}</span>}
+      {onBreak ? <Coffee size={16} /> : <Timer size={16} />}
+      {studying && !onBreak && <span className="opacity-70">{round}/{rounds}</span>}
       {minutes}m
     </IconButton>
   )
@@ -129,14 +129,13 @@ function VpnButton() {
     <IconButton
       label={`VPN: ${state}`}
       aria-pressed={vpn.enabled}
-      className={cx('relative', vpn.enabled && 'text-accent', vpn.error && 'text-danger')}
+      className={cx('relative', vpn.error && 'text-danger')}
       onClick={(e) => {
         const { left, bottom } = e.currentTarget.getBoundingClientRect()
         void window.scb.invoke('vpn:menu', left, bottom)
       }}
     >
-      <Globe size={15} strokeWidth={1.75} />
-      {vpn.enabled && <span aria-hidden className="absolute right-1.5 bottom-1.5 size-1.5 rounded-full bg-accent" />}
+      <Icon name="vpn" />
     </IconButton>
   )
 }
@@ -158,7 +157,7 @@ function PasswordsButton() {
         void window.scb.invoke('passwords:menu', left, bottom)
       }}
     >
-      {state.unlocked ? <KeyRound size={15} strokeWidth={1.75} /> : <LockKeyhole size={15} strokeWidth={1.75} />}
+      {state.unlocked ? <Icon name="passwords" /> : <LockKeyhole size={18} />}
     </IconButton>
   )
 }
@@ -252,7 +251,7 @@ function ExtensionsButtons({ container }: { container: string | null | undefined
             void window.scb.invoke('extensions:menu', left, bottom)
           }}
         >
-          <Puzzle size={15} strokeWidth={1.75} />
+          <Puzzle size={18} />
         </IconButton>
       </span>
     </div>
@@ -269,10 +268,9 @@ function SplitButton() {
       label={splitOn ? 'End split view' : 'Split view'}
       aria-pressed={splitOn}
       disabled={!splitOn && !canSplit}
-      className={splitOn ? 'text-accent' : undefined}
       onClick={() => void window.scb.invoke('tabs:split-toggle')}
     >
-      <Columns2 size={15} strokeWidth={1.75} />
+      <Columns2 size={18} />
     </IconButton>
   )
 }
@@ -286,25 +284,25 @@ function UpdateButton() {
     return window.scb.on('updates:changed', setUpdate)
   }, [])
   if (!update) return null
-  const chip = 'sc-no-drag flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors'
+  const chip = 'sc-no-drag flex h-8 shrink-0 items-center gap-1.5 rounded-md text-sm font-semibold transition-colors'
   const ready = update.phase === 'ready' && !(waitForQuit && update.installsOnQuit)
   if (ready || update.phase === 'manual') {
     return (
-      <button type="button" onClick={() => void window.scb.invoke('updates:install')} className={cx(chip, 'bg-accent-soft text-link hover:text-link-hover')}>
-        <ArrowUpCircle aria-hidden size={14} strokeWidth={1.75} />
+      <button type="button" onClick={() => void window.scb.invoke('updates:install')} className={cx(chip, 'bg-accent px-3 text-on-accent hover:bg-accent-hover')}>
+        <ArrowUpCircle aria-hidden size={16} />
         {update.phase === 'ready' ? 'Restart to update' : 'Update available'}
       </button>
     )
   }
   if (!update.whatsNew) return null
   return (
-    <span className={cx(chip, 'gap-0 bg-accent-soft p-0 text-link')}>
-      <button type="button" className="flex h-full items-center gap-1.5 rounded-l-md pr-1 pl-2 hover:text-link-hover" onClick={() => void window.scb.invoke('tabs:create', 'sc://settings/#about')}>
-        <Sparkles aria-hidden size={13} strokeWidth={1.75} />
+    <span className={cx(chip, 'gap-0 bg-accent-soft text-on-accent-soft')}>
+      <button type="button" className="flex h-full items-center gap-1.5 pr-1 pl-3" onClick={() => void window.scb.invoke('tabs:create', 'sc://settings/#about')}>
+        <Sparkles aria-hidden size={16} />
         What’s new in {update.whatsNew}
       </button>
-      <button type="button" aria-label="Dismiss what’s new" title="Dismiss" className="grid h-full w-6 place-items-center rounded-r-md hover:text-link-hover" onClick={() => void window.scb.invoke('updates:seen')}>
-        <X aria-hidden size={12} strokeWidth={2} />
+      <button type="button" aria-label="Dismiss what’s new" title="Dismiss" className="mr-1 grid size-6 place-items-center rounded-sm hover:bg-hover" onClick={() => void window.scb.invoke('updates:seen')}>
+        <X aria-hidden size={14} />
       </button>
     </span>
   )
@@ -321,13 +319,13 @@ function BriefChip() {
   if (!summary?.latest || summary.unseen === 0) return null
   const label = summary.unseen > 1 ? `${summary.unseen} new briefs` : 'New brief'
   return (
-    <span className="sc-no-drag flex h-7 shrink-0 items-center rounded-md bg-accent-soft text-xs font-medium text-link">
-      <button type="button" title={`${label}: ${summary.latest.title}`} className="flex h-full min-w-0 items-center gap-1.5 rounded-l-md pr-1 pl-2 hover:text-link-hover" onClick={() => void window.scb.invoke('briefs:open')}>
-        <Newspaper aria-hidden size={13} strokeWidth={1.75} />
+    <span className="sc-no-drag flex h-8 shrink-0 items-center rounded-md bg-accent-soft text-sm font-semibold text-on-accent-soft">
+      <button type="button" title={`${label}: ${summary.latest.title}`} className="flex h-full min-w-0 items-center gap-1.5 pr-1 pl-3" onClick={() => void window.scb.invoke('briefs:open')}>
+        <Icon name="briefs" size={16} />
         {compact ? summary.unseen : label}
       </button>
-      <button type="button" aria-label="Dismiss new briefs" title="Dismiss" className="grid h-full w-6 place-items-center rounded-r-md hover:text-link-hover" onClick={() => void window.scb.invoke('briefs:dismiss')}>
-        <X aria-hidden size={12} strokeWidth={2} />
+      <button type="button" aria-label="Dismiss new briefs" title="Dismiss" className="mr-1 grid size-6 place-items-center rounded-sm hover:bg-hover" onClick={() => void window.scb.invoke('briefs:dismiss')}>
+        <X aria-hidden size={14} />
       </button>
     </span>
   )
@@ -368,11 +366,10 @@ function StudyChip() {
   return (
     <IconButton
       label={label}
-      style={{ '--hue': running?.hue ?? 200 } as CSSProperties}
-      className={cx('sc-hued w-auto gap-1.5 px-2 text-xs font-medium tabular-nums', breakUntil ? 'text-text-muted' : 'bg-[var(--hued-soft)] text-[var(--hued)] hover:bg-[var(--hued-soft)]')}
+      className={cx('w-auto gap-2 px-2.5 text-sm font-medium tabular-nums', !breakUntil && 'bg-accent-soft text-on-accent-soft')}
       onClick={() => void window.scb.invoke('study:open')}
     >
-      {breakUntil ? <Coffee aria-hidden size={13} strokeWidth={1.75} /> : <span aria-hidden className={cx('size-1.5 rounded-full bg-[var(--hued)]', !running?.endsAt && 'animate-pulse')} />}
+      {breakUntil ? <Coffee aria-hidden size={16} /> : <span aria-hidden className={cx('size-2 rounded-xs bg-accent', !running?.endsAt && 'animate-pulse')} />}
       {running?.endsAt && running.rounds > 1 && <span className="opacity-70">{running.round}/{running.rounds}</span>}
       {shown}
     </IconButton>
@@ -415,7 +412,7 @@ function Slot({ slot, dragging, target, onDrag, onTarget, onDrop, children }: {
       className={cx('sc-no-drag relative flex items-center empty:hidden', wide && 'min-w-0 flex-1', dragging === slot && 'opacity-40')}
     >
       {target?.slot === slot && (
-        <span aria-hidden className={cx('absolute inset-y-1 w-0.5 rounded-full bg-accent', target.after ? '-right-0.5' : '-left-0.5')} />
+        <span aria-hidden className={cx('absolute inset-y-1 w-0.5 bg-accent', target.after ? '-right-0.5' : '-left-0.5')} />
       )}
       {children}
     </div>
@@ -443,26 +440,26 @@ export function Toolbar({ titleBar }: { titleBar: boolean }) {
   const items: Record<ToolbarSlot, ReactNode> = {
     back: (
       <IconButton label="Back" shortcut="Alt ←" disabled={!tab?.canGoBack} onClick={() => invoke('tabs:back')}>
-        <ArrowLeft size={16} strokeWidth={1.75} />
+        <ArrowLeft size={18} />
       </IconButton>
     ),
     forward: (
       <IconButton label="Forward" shortcut="Alt →" disabled={!tab?.canGoForward} onClick={() => invoke('tabs:forward')}>
-        <ArrowRight size={16} strokeWidth={1.75} />
+        <ArrowRight size={18} />
       </IconButton>
     ),
     reload: tab?.isLoading ? (
       <IconButton label="Stop" onClick={() => invoke('tabs:stop')}>
-        <X size={16} strokeWidth={1.75} />
+        <X size={18} />
       </IconButton>
     ) : (
       <IconButton label="Reload" shortcut="Ctrl R" disabled={!tab} onClick={() => invoke('tabs:reload')}>
-        <RotateCw size={15} strokeWidth={1.75} />
+        <RotateCw size={18} />
       </IconButton>
     ),
     home: (
       <IconButton label="Home" shortcut="Alt Home" onClick={() => void window.scb.invoke('tabs:home')}>
-        <House size={15} strokeWidth={1.75} />
+        <House size={18} />
       </IconButton>
     ),
     split: <SplitButton />,
@@ -517,7 +514,7 @@ export function Toolbar({ titleBar }: { titleBar: boolean }) {
             void window.scb.invoke('profiles:menu', left, bottom)
           }}
         >
-          <CircleUserRound size={16} strokeWidth={1.75} />
+          <CircleUserRound size={18} />
         </IconButton>
       )}
       {!hideAssistant && !compact && (
@@ -525,11 +522,11 @@ export function Toolbar({ titleBar }: { titleBar: boolean }) {
           label={codeWaiting ? 'Assistant · Terra Code is waiting for you' : 'Assistant'}
           shortcut="Ctrl Shift A"
           aria-pressed={assistantOpen}
-          className={cx('relative', assistantOpen && 'text-accent')}
+          className="relative"
           onClick={useAssistant.getState().toggle}
         >
-          <Bot size={16} strokeWidth={1.75} />
-          {codeWaiting && <span aria-hidden className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent ring-2 ring-bg" />}
+          <Icon name="assistant" />
+          {codeWaiting && <span aria-hidden className="absolute top-1 right-1 size-2.5 rounded-xs border-2 border-frame bg-accent" />}
         </IconButton>
       )}
       <IconButton
@@ -539,11 +536,11 @@ export function Toolbar({ titleBar }: { titleBar: boolean }) {
           void window.scb.invoke('menu:open', left, bottom, compact)
         }}
       >
-        <EllipsisVertical size={16} strokeWidth={1.75} />
+        <EllipsisVertical size={18} />
       </IconButton>
       {tab?.isLoading && (
-        <div aria-hidden className="absolute inset-x-3 bottom-0 h-0.5 overflow-hidden rounded-full">
-          <div className="h-full w-2/5 animate-[sc-progress_1.1s_var(--sc-ease-in-out)_infinite] rounded-full bg-accent" />
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden">
+          <div className="h-full w-2/5 animate-[sc-progress_1.1s_var(--sc-ease-in-out)_infinite] bg-accent" />
         </div>
       )}
     </div>

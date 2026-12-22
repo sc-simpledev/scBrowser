@@ -17,7 +17,7 @@ export function AppsNotice({ onTurnOff }: { onTurnOff: () => void }) {
   return (
     <section aria-label="The assistant can use apps" className="flex w-full max-w-120 flex-col gap-2.5 rounded-lg border border-border bg-surface p-3.5 text-xs">
       <div className="flex items-center gap-2 text-sm font-medium text-text">
-        <AppWindow aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+        <AppWindow aria-hidden size={16} className="shrink-0 text-text-muted" />
         The assistant can use apps on this computer
       </div>
       <p className="leading-[1.6] text-text-muted">

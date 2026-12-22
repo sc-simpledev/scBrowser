@@ -143,7 +143,7 @@ export function ChatStart({
           ))}
         </div>
         <button type="button" onClick={onReport} className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-text transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring">
-          <LayoutTemplate aria-hidden size={13} strokeWidth={1.75} className="text-text-muted" />
+          <LayoutTemplate aria-hidden size={16} className="text-text-muted" />
           Make a report
         </button>
       </div>
@@ -164,7 +164,7 @@ export function ChatStart({
                     }}
                   >
                     <span className="min-w-0 flex-1 truncate text-sm">{idea.label}</span>
-                    <ArrowUpRight aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+                    <ArrowUpRight aria-hidden size={16} className="shrink-0 text-text-faint opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
                   </button>
                 </li>
               ))
@@ -195,7 +195,7 @@ export function ChatStart({
           {!chosen && tabs.length > 1 && (
             <li>
               <button type="button" className={cx(rowClass, 'text-text-muted hover:text-text')} onClick={onResearch}>
-                <Layers aria-hidden size={14} strokeWidth={1.75} className="mx-0.5 shrink-0" />
+                <Layers aria-hidden size={16} className="mx-0.5 shrink-0" />
                 <span className="min-w-0 flex-1 truncate text-sm">Research several tabs together</span>
               </button>
             </li>

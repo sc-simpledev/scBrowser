@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { TooltipHost } from '@scbrowser/ui'
-import { EMPTY_OVERLAY, type OmniboxPopupState, type OverlayState, type TooltipState } from '@scbrowser/shared'
+import { EMPTY_OVERLAY, TOOLTIP_GAP, TOOLTIP_REGION, type OmniboxPopupState, type OverlayState, type TooltipState } from '@scbrowser/shared'
 
 interface OverlayStore extends OverlayState {
   setOmnibox: (omnibox: OmniboxPopupState | null) => void
@@ -14,7 +14,11 @@ export const useOverlay = create<OverlayStore>((set) => ({
 }))
 
 export const overlayTooltipHost: TooltipHost = {
-  show: (anchor, label, shortcut) => useOverlay.getState().setTooltip({ anchor, label, shortcut }),
+  show: (anchor, label, shortcut) => {
+    // Buttons along the window's foot have no room below them.
+    const below = anchor.y + anchor.height + TOOLTIP_GAP + TOOLTIP_REGION.height <= window.innerHeight
+    useOverlay.getState().setTooltip({ anchor, label, shortcut, ...(below ? {} : { placement: 'above' as const }) })
+  },
   hide: () => useOverlay.getState().setTooltip(null)
 }
 

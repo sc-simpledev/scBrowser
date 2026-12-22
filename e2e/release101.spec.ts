@@ -57,7 +57,7 @@ test('Dark in Settings turns scTerra’s own pages and toolbar dark, and back, a
   const page = await h.page('sc://history')
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark')
   // The theme is set as the page starts, before its stylesheet has loaded, so wait for the colour itself.
-  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(18, 18, 18)')
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(16, 23, 22)')
   expect(await h.chrome.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark')
   await setSetting(h, { theme: 'light' })
   await expect.poll(chromeTheme).toBe('light')

@@ -21,10 +21,10 @@ export function PresetGallery({ onPick, onClose, wide = false, custom = [], onDe
   return (
     <div ref={root} role="dialog" aria-label="Report presets" className="flex max-h-[min(440px,60vh)] flex-col overflow-hidden rounded-lg bg-surface shadow-2">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border pr-1.5 pl-3">
-        <FileText aria-hidden size={14} strokeWidth={1.75} className="text-text-muted" />
+        <FileText aria-hidden size={16} className="text-text-muted" />
         <span className="min-w-0 flex-1 font-medium">Make a report</span>
         <IconButton size="sm" label="Close presets" onClick={onClose}>
-          <X size={13} strokeWidth={2} />
+          <X size={16} />
         </IconButton>
       </div>
       <div className="sc-scroll-quiet flex min-h-0 flex-col gap-2 overflow-y-auto p-2">
@@ -61,14 +61,14 @@ function PresetButton({ preset, onPick, onDelete }: { preset: ReportPreset; onPi
         className="flex min-w-0 flex-1 flex-col items-start gap-1.5 rounded-md border border-border p-2.5 text-left transition-colors hover:border-border-strong hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus-ring"
       >
         <span className="flex size-7 items-center justify-center rounded-md border border-border bg-surface text-text-muted">
-          <Icon aria-hidden size={14} strokeWidth={1.75} />
+          <Icon aria-hidden size={16} />
         </span>
         <span className="w-full truncate pr-5 text-xs font-medium">{preset.name}</span>
         <span className="line-clamp-2 text-2xs leading-[1.35] text-text-faint">{preset.description}</span>
       </button>
       {onDelete && (
         <IconButton size="sm" label={`Delete the ${preset.name} template`} className="absolute top-1.5 right-1.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100" onClick={() => onDelete(preset.id)}>
-          <Trash2 size={12} strokeWidth={1.75} />
+          <Trash2 size={14} />
         </IconButton>
       )}
     </div>
@@ -80,10 +80,10 @@ export function PresetChip({ preset, onRemove }: { preset: ReportPreset; onRemov
   const Icon = presetIcon(preset)
   return (
     <div className="flex items-center gap-1.5 rounded-md bg-accent-soft px-2 py-1 text-xs text-link">
-      <Icon aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+      <Icon aria-hidden size={14} className="shrink-0" />
       <span className="min-w-0 flex-1 truncate font-medium">{preset.name} report</span>
       <IconButton size="sm" label={`Don't make a ${preset.name} report`} onClick={onRemove}>
-        <X size={12} strokeWidth={2} />
+        <X size={14} />
       </IconButton>
     </div>
   )

@@ -43,7 +43,7 @@ export function CopyButton({ text, label = 'Copy', className }: { text: string; 
         })
       }}
     >
-      {copied ? <Check size={12} strokeWidth={2} /> : <Copy size={12} strokeWidth={1.75} />}
+      {copied ? <Check size={14} /> : <Copy size={14} />}
     </IconButton>
   )
 }
@@ -60,7 +60,7 @@ export function AgentCard({ run, children }: { run: CoderAgentRun; children?: Re
     <section aria-label={`${run.name} agent`} className="overflow-hidden rounded-lg border border-border bg-surface">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full min-w-0 items-start gap-2.5 px-2.5 py-2 text-left transition-colors hover:bg-surface-hover">
         <span className={cx('mt-px grid size-5 shrink-0 place-items-center rounded-md', running ? 'border border-border bg-surface text-text-muted' : 'bg-surface-hover text-text-muted')}>
-          <Icon aria-hidden size={12} strokeWidth={1.75} />
+          <Icon aria-hidden size={14} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-2 text-xs">
@@ -68,7 +68,7 @@ export function AgentCard({ run, children }: { run: CoderAgentRun; children?: Re
             <span className="min-w-0 flex-1 truncate text-text-muted">{run.task}</span>
           </span>
           <span className="flex min-w-0 items-center gap-1.5 text-2xs text-text-faint">
-            {running ? <Spinner className="size-2.5 border-[1.5px]" /> : run.state === 'done' ? <Check aria-hidden size={11} strokeWidth={2} className="text-success" /> : <CircleAlert aria-hidden size={11} strokeWidth={1.75} className="text-danger" />}
+            {running ? <Spinner className="size-2.5 border-[1.5px]" /> : run.state === 'done' ? <Check aria-hidden size={14} className="text-success" /> : <CircleAlert aria-hidden size={14} className="text-danger" />}
             <span className="shrink-0">{RUN_WORDS[run.state]}</span>
             <span aria-hidden>·</span>
             <span className="shrink-0 tabular-nums">
@@ -82,7 +82,7 @@ export function AgentCard({ run, children }: { run: CoderAgentRun; children?: Re
             )}
           </span>
         </span>
-        <ChevronRight aria-hidden size={12} strokeWidth={1.75} className={cx('mt-1 shrink-0 text-text-faint transition', open && 'rotate-90')} />
+        <ChevronRight aria-hidden size={14} className={cx('mt-1 shrink-0 text-text-faint transition', open && 'rotate-90')} />
       </button>
       {open && (
         <div className="flex flex-col gap-2 border-t border-border px-2.5 py-2">
@@ -105,11 +105,11 @@ export function StepMark({ item, working }: { item: CoderTodo; working: boolean 
   if (item.done)
     return (
       <span aria-hidden className="grid size-3.5 shrink-0 place-items-center rounded-full bg-accent text-on-accent">
-        <Check size={9} strokeWidth={3} />
+        <Check size={11} />
       </span>
     )
   if (item.active) return working ? <Spinner label="Under way" className="size-3.5" /> : <span aria-hidden className="block size-3.5 shrink-0 rounded-full border-2 border-accent" />
-  return <Circle aria-hidden size={14} strokeWidth={1.5} className="shrink-0 text-border-strong" />
+  return <Circle aria-hidden size={16} className="shrink-0 text-border-strong" />
 }
 
 /** A checklist the person can change: tick steps, rename them, remove them, and add their own. */
@@ -186,10 +186,10 @@ export function ChecklistItems({ items, working, className, onChange, onParallel
                     setEditing(i)
                   }}
                 >
-                  <Pencil size={11} strokeWidth={1.75} />
+                  <Pencil size={14} />
                 </IconButton>
                 <IconButton size="sm" label={`Remove step: ${item.text}`} onClick={() => change(items.filter((_, index) => index !== i))}>
-                  <X size={12} strokeWidth={1.75} />
+                  <X size={14} />
                 </IconButton>
               </span>
             )}
@@ -200,7 +200,7 @@ export function ChecklistItems({ items, working, className, onChange, onParallel
         items.length < CODER_MAX_TODO &&
         (adding ? (
           <div className="flex min-w-0 items-center gap-2 text-xs">
-            <Plus aria-hidden size={14} strokeWidth={1.5} className="shrink-0 text-text-faint" />
+            <Plus aria-hidden size={16} className="shrink-0 text-text-faint" />
             <input
               autoFocus
               value={added}
@@ -225,12 +225,12 @@ export function ChecklistItems({ items, working, className, onChange, onParallel
         ) : (
           <div className="flex items-center gap-1">
             <button type="button" onClick={() => setAdding(true)} className="-mx-1 flex h-6 w-fit items-center gap-2 rounded-md px-1 text-xs text-text-faint transition-colors hover:bg-surface-hover hover:text-text">
-              <Plus aria-hidden size={14} strokeWidth={1.5} />
+              <Plus aria-hidden size={16} />
               Add a step
             </button>
             {onParallel && !working && items.filter((item) => !item.done).length >= 2 && (
               <button type="button" onClick={onParallel} title="Hands the steps that don’t depend on each other to helpers working at the same time" className="ml-auto flex h-6 items-center gap-1.5 rounded-md px-1 text-xs text-text-faint transition-colors hover:bg-surface-hover hover:text-text">
-                <Split aria-hidden size={13} strokeWidth={1.5} />
+                <Split aria-hidden size={16} />
                 Work on these side by side
               </button>
             )}
@@ -249,7 +249,7 @@ export function Checklist({ items, working, bare = false, onChange, onParallel }
   return (
     <section aria-label="Checklist" className={cx('flex flex-col', !bare && 'rounded-lg border border-border bg-surface')}>
       <button type="button" aria-expanded={open} onClick={() => setChosen(!open)} className="flex h-8 min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-xs transition-colors hover:bg-surface-hover">
-        <ListChecks aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+        <ListChecks aria-hidden size={16} className="shrink-0 text-text-muted" />
         <span className="shrink-0 font-medium">Checklist</span>
         <span className="min-w-0 flex-1 truncate text-text-muted">{open ? '' : (current?.text ?? 'All steps done')}</span>
         <span className="shrink-0 text-text-faint tabular-nums">
@@ -258,7 +258,7 @@ export function Checklist({ items, working, bare = false, onChange, onParallel }
         <span aria-hidden className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-surface-active">
           <span className="block h-full rounded-full bg-accent transition-[width]" style={{ width: `${(done / Math.max(1, items.length)) * 100}%` }} />
         </span>
-        <ChevronRight aria-hidden size={12} strokeWidth={1.75} className={cx('shrink-0 text-text-faint transition-transform', open && '-rotate-90')} />
+        <ChevronRight aria-hidden size={14} className={cx('shrink-0 text-text-faint transition-transform', open && '-rotate-90')} />
       </button>
       {open && <ChecklistItems items={items} working={working} onChange={onChange} onParallel={onParallel} className="sc-scroll-quiet max-h-[28vh] overflow-y-auto px-2.5 pt-0.5 pb-2.5" />}
     </section>

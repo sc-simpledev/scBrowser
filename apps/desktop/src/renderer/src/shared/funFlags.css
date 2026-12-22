@@ -144,7 +144,7 @@ html[data-flag-rainbow-loading] .sc-tab-spinner {
 }
 
 html[data-flag-neon-address-bar] .sc-address:focus-within {
-  border-radius: var(--sc-radius-md, 6px);
+  border-radius: var(--sc-radius-control);
   box-shadow:
     0 0 0 1px var(--sc-accent),
     0 0 14px color-mix(in oklab, var(--sc-accent) 55%, transparent);

@@ -111,7 +111,7 @@ function HuePicker({ value, onChange }: { value: number; onChange: (hue: number)
           onClick={() => onChange(hue)}
           className={cx('sc-hued grid size-6 place-items-center rounded-full bg-[var(--hued)] text-on-accent transition-transform hover:scale-110', value === hue && 'ring-2 ring-[var(--hued)] ring-offset-2 ring-offset-surface')}
         >
-          {value === hue && <Check aria-hidden size={12} strokeWidth={2.5} />}
+          {value === hue && <Check aria-hidden size={14} />}
         </button>
       ))}
     </div>
@@ -201,7 +201,7 @@ function TimerPanel({ state, now, todayTotal, onToggle, update }: { state: Study
         <span className="flex min-w-0 items-center gap-1.5 truncate text-xs font-medium text-text-muted">
           {onBreak ? (
             <>
-              <Coffee aria-hidden size={13} strokeWidth={1.75} />
+              <Coffee aria-hidden size={16} />
               On a break
             </>
           ) : running && subject ? (
@@ -249,7 +249,7 @@ function TimerPanel({ state, now, todayTotal, onToggle, update }: { state: Study
         </div>
       )}
       <Button variant="primary" size="lg" className="min-w-40" onClick={onToggle} disabled={state.subjects.length === 0}>
-        {busy ? <Square aria-hidden size={13} strokeWidth={2.25} /> : <Play aria-hidden size={15} strokeWidth={2} />}
+        {busy ? <Square aria-hidden size={16} /> : <Play aria-hidden size={18} />}
         {busy ? 'Stop' : subject ? `Start ${subject.name}` : 'Start'}
       </Button>
       {running && !running.endsAt && <div className="-mt-2 text-xs text-text-faint tabular-nums">This session {stopwatch(now - running.startedAt)} · since {clock(running.startedAt)}</div>}
@@ -282,7 +282,7 @@ function SubjectRow({ subject, today, share, running, update }: { subject: Study
         onClick={() => void update(running ? api().invoke('study:stop') : api().invoke('study:start', subject.id))}
         className={cx('grid size-8 shrink-0 place-items-center rounded-full transition-colors', running ? 'bg-[var(--hued)] text-on-accent' : 'bg-[var(--hued-soft)] text-[var(--hued)] hover:bg-[var(--hued)] hover:text-on-accent')}
       >
-        {running ? <Pause aria-hidden size={13} strokeWidth={2.25} /> : <Play aria-hidden size={13} strokeWidth={2.25} className="translate-x-px" />}
+        {running ? <Pause aria-hidden size={16} /> : <Play aria-hidden size={16} className="translate-x-px" />}
       </button>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-2">
@@ -295,7 +295,7 @@ function SubjectRow({ subject, today, share, running, update }: { subject: Study
       </div>
       <div className="flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
         <IconButton size="sm" label={`Change ${subject.name}`} onClick={() => setEditing(true)}>
-          <Pencil size={12} strokeWidth={1.75} />
+          <Pencil size={14} />
         </IconButton>
         {removing ? (
           <Button variant="ghost" size="sm" className="text-danger" onClick={() => void update(api().invoke('study:subject-remove', subject.id))}>
@@ -303,7 +303,7 @@ function SubjectRow({ subject, today, share, running, update }: { subject: Study
           </Button>
         ) : (
           <IconButton size="sm" label={`Remove ${subject.name}`} onClick={() => setRemoving(true)}>
-            <X size={12} strokeWidth={2} />
+            <X size={14} />
           </IconButton>
         )}
       </div>
@@ -321,7 +321,7 @@ function Activities({ state, bySubjectToday, update }: { state: StudyState; bySu
         <h2 className="text-md font-semibold tracking-[-0.01em]">Activities</h2>
         {!adding && (
           <Button variant="ghost" size="sm" onClick={() => setAdding(true)}>
-            <Plus aria-hidden size={13} strokeWidth={2} />
+            <Plus aria-hidden size={16} />
             Add activity
           </Button>
         )}
@@ -468,13 +468,13 @@ function Today({ sessions, subjects, running, now, update }: { sessions: StudySe
                   </span>
                   {tried > 0 && (
                     <span title={`${tried} blocked ${tried === 1 ? 'site' : 'sites'} tried`} className="flex items-center gap-1 text-2xs text-text-faint">
-                      <ShieldBan aria-hidden size={11} strokeWidth={1.75} />
+                      <ShieldBan aria-hidden size={14} />
                       {tried}
                     </span>
                   )}
                   <span className="w-14 text-right text-sm font-medium tabular-nums">{stopwatch(session.end - session.start)}</span>
                   <IconButton size="sm" label="Delete this session" className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" onClick={() => void update(api().invoke('study:session-remove', session.id))}>
-                    <Trash2 size={12} strokeWidth={1.75} />
+                    <Trash2 size={14} />
                   </IconButton>
                 </li>
               )
@@ -618,7 +618,7 @@ function Recap() {
   return (
     <section aria-label="Weekly recap" className="flex flex-1 flex-wrap items-center gap-3 rounded-lg bg-surface px-5 py-4 shadow-1">
       <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface text-text-muted">
-        <Newspaper size={15} strokeWidth={1.75} />
+        <Newspaper size={18} />
       </span>
       <div className="flex min-w-60 flex-1 flex-col">
         <span className="font-medium">Weekly recap</span>
@@ -659,14 +659,14 @@ function Settings({ state, update }: { state: StudyState; update: Update }) {
   return (
     <section aria-label="Timer settings" className="rounded-lg bg-surface shadow-1">
       <button type="button" aria-expanded={open} className="flex w-full items-center gap-3 rounded-lg px-5 py-3.5 text-left" onClick={() => setOpen(!open)}>
-        <Settings2 aria-hidden size={15} strokeWidth={1.75} className="text-text-muted" />
+        <Settings2 aria-hidden size={18} className="text-text-muted" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-medium">Timer settings</span>
           <span className="truncate text-xs text-text-faint">
             Goal {goalLabel(state.prefs.goalMinutes)} · pauses after {state.prefs.idleMinutes === 0 ? 'never' : `${state.prefs.idleMinutes} min away`} · Focus Mode {state.prefs.focusMode ? 'on' : 'off'} while timing
           </span>
         </span>
-        <ChevronDown aria-hidden size={15} strokeWidth={2} className={cx('text-text-faint transition-transform', open && 'rotate-180')} />
+        <ChevronDown aria-hidden size={18} className={cx('text-text-faint transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
         <div className="flex flex-col border-t border-border">
@@ -727,7 +727,7 @@ function Settings({ state, update }: { state: StudyState; update: Update }) {
                 ))}
               </Select>
               <IconButton size="sm" label="Play the sound" disabled={state.prefs.sound === 'none' || state.prefs.volume === 0} onClick={() => playChime(state.prefs.sound, state.prefs.volume)}>
-                <Volume2 size={14} strokeWidth={1.75} />
+                <Volume2 size={16} />
               </IconButton>
             </span>
           </div>
@@ -891,10 +891,10 @@ export function FocusPage() {
       </div>
 
       <div className="grid grid-cols-4 gap-3 max-[860px]:grid-cols-2">
-        <Stat label="Streak" value={`${state.streak} ${state.streak === 1 ? 'day' : 'days'}`} icon={<Flame size={16} strokeWidth={1.75} className={state.streak > 0 ? 'text-accent' : undefined} />} />
-        <Stat label="Last 7 days" value={studyDuration(stats.weekTotal)} icon={<TrendingUp size={16} strokeWidth={1.75} />} />
-        <Stat label="Daily average" value={studyDuration(stats.average)} icon={<Timer size={16} strokeWidth={1.75} />} />
-        <Stat label="Best day" value={studyDuration(stats.best)} icon={<Target size={16} strokeWidth={1.75} />} hint={goal > 0 ? `Goal ${goalLabel(goal)}` : undefined} />
+        <Stat label="Streak" value={`${state.streak} ${state.streak === 1 ? 'day' : 'days'}`} icon={<Flame size={18} className={state.streak > 0 ? 'text-accent' : undefined} />} />
+        <Stat label="Last 7 days" value={studyDuration(stats.weekTotal)} icon={<TrendingUp size={18} />} />
+        <Stat label="Daily average" value={studyDuration(stats.average)} icon={<Timer size={18} />} />
+        <Stat label="Best day" value={studyDuration(stats.best)} icon={<Target size={18} />} hint={goal > 0 ? `Goal ${goalLabel(goal)}` : undefined} />
       </div>
 
       <div className="flex gap-3 max-[860px]:flex-col">

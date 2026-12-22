@@ -142,7 +142,7 @@ export function StartupPages({ settings, update }: { settings: Settings; update:
                 {page.replace(/^https?:\/\//, '')}
               </span>
               <button type="button" aria-label={`Remove ${page}`} className="grid size-6 shrink-0 place-items-center rounded-sm text-text-muted hover:bg-surface-hover hover:text-text" onClick={() => update({ startupPages: pages.filter((other) => other !== page) })}>
-                <X size={14} strokeWidth={1.75} />
+                <X size={16} />
               </button>
             </li>
           ))}
@@ -157,7 +157,7 @@ export function StartupPages({ settings, update }: { settings: Settings; update:
       >
         <Input aria-label="Page to open at start" placeholder="example.com" className="min-w-0 flex-1 basis-48" value={draft} onChange={(e) => setDraft(e.target.value)} />
         <Button type="submit" disabled={!draft.trim() || pages.length >= MAX_STARTUP_PAGES}>
-          <Plus size={14} strokeWidth={1.75} /> Add
+          <Plus size={16} /> Add
         </Button>
         <Button type="button" variant="ghost" onClick={() => void api().invoke('startup:open-tabs').then((addresses) => addresses.length > 0 && update({ startupPages: [...new Set([...pages, ...addresses])].slice(0, MAX_STARTUP_PAGES) }))}>
           Use open tabs
@@ -250,7 +250,7 @@ function KeyCap({ combo, onRemove }: { combo: string; onRemove?: () => void }) {
       <kbd className="font-sans">{label}</kbd>
       {onRemove && (
         <button type="button" aria-label={`Remove ${label}`} className="grid size-5 place-items-center rounded-sm text-text-faint hover:bg-surface-hover hover:text-text" onClick={onRemove}>
-          <X size={12} strokeWidth={2} />
+          <X size={14} />
         </button>
       )}
     </span>
@@ -320,7 +320,7 @@ function ShortcutRow({ id, label, settings, update, recording, setRecording }: {
             'Press keys…'
           ) : (
             <>
-              <Plus size={12} strokeWidth={2} /> Add
+              <Plus size={14} /> Add
             </>
           )}
         </button>

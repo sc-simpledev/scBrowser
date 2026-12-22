@@ -90,7 +90,7 @@ function ChangeBox({ name, busy, onRevise }: { name: string; busy: boolean; onRe
         className="h-8 min-w-0 flex-1 bg-transparent px-2 text-sm text-text outline-none select-text placeholder:text-text-faint"
       />
       <IconButton size="sm" label="Ask for this change" type="submit" disabled={busy || !change.trim()} className={change.trim() && !busy ? 'bg-text! text-surface! hover:opacity-85' : ''}>
-        <ArrowUp size={14} strokeWidth={2} />
+        <ArrowUp size={16} />
       </IconButton>
     </form>
   )
@@ -113,7 +113,7 @@ function Segmented({ value, onChange }: { value: 'code' | 'preview'; onChange: (
           onClick={() => onChange(id)}
           className={cx('flex h-full items-center gap-1.5 rounded-sm px-2 text-xs transition-colors', value === id ? 'bg-surface-active text-text' : 'text-text-muted hover:text-text')}
         >
-          <Icon aria-hidden size={13} strokeWidth={1.75} />
+          <Icon aria-hidden size={16} />
           {label}
         </button>
       ))}
@@ -156,7 +156,7 @@ export function CodePane({ files, file, onSelect, onRevise, busy, preview, save,
     <section aria-label="File" className="relative flex min-w-0 shrink flex-col border-l border-border bg-bg" style={{ width, flexBasis: width }}>
       <ResizeHandle label="File width" edge="left" width={width} min={MIN_WIDTH} max={Math.max(MIN_WIDTH, innerWidth - 320)} onWidth={onWidth} onCommit={onWidthCommit} onDragging={onDragging} />
       <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-surface pr-2 pl-4">
-        <FileCode2 aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+        <FileCode2 aria-hidden size={18} className="shrink-0 text-text-muted" />
         {names.length > 1 ? (
           <Select aria-label="File" className="h-8 w-auto max-w-48 min-w-0 font-mono text-xs" value={file.name} onChange={(e) => onSelect(files.get(e.target.value)!.at(-1)!)}>
             {names.map((name) => (
@@ -172,7 +172,7 @@ export function CodePane({ files, file, onSelect, onRevise, busy, preview, save,
         {canPreview && <Segmented value={shown} onChange={setView} />}
         {shown === 'preview' && previewKind(file.name) !== 'markdown' && (
           <IconButton label="Run again" onClick={() => setReload((n) => n + 1)}>
-            <RotateCw size={14} strokeWidth={1.75} />
+            <RotateCw size={16} />
           </IconButton>
         )}
         <IconButton
@@ -184,7 +184,7 @@ export function CodePane({ files, file, onSelect, onRevise, busy, preview, save,
             })
           }
         >
-          {copied ? <Check size={15} strokeWidth={1.75} /> : <Copy size={15} strokeWidth={1.75} />}
+          {copied ? <Check size={18} /> : <Copy size={18} />}
         </IconButton>
         <IconButton
           label="Download"
@@ -195,7 +195,7 @@ export function CodePane({ files, file, onSelect, onRevise, busy, preview, save,
               .catch(() => setNote("Couldn't save"))
           }}
         >
-          <Download size={15} strokeWidth={1.75} />
+          <Download size={18} />
         </IconButton>
         {keep && previewKind(file.name) === 'html' && (
           <IconButton
@@ -207,25 +207,25 @@ export function CodePane({ files, file, onSelect, onRevise, busy, preview, save,
                 .catch((error: Error) => setNote(error.message.replace(/^.*Error: /, '')))
             }}
           >
-            <AppWindow size={15} strokeWidth={1.75} />
+            <AppWindow size={18} />
           </IconButton>
         )}
         {note && <span role="status" className="max-w-56 truncate text-xs text-text-muted" title={note}>{note}</span>}
         <IconButton label="Close file" onClick={onClose}>
-          <X size={15} strokeWidth={1.75} />
+          <X size={18} />
         </IconButton>
       </header>
       {versions.length > 1 && index !== -1 && (
         <nav aria-label="Versions" className="flex h-8 shrink-0 items-center justify-center gap-1 border-b border-border bg-surface text-xs text-text-muted tabular-nums">
           <IconButton size="sm" label="Earlier version" disabled={index === 0} onClick={() => onSelect(versions[index - 1]!)}>
-            <ChevronLeft size={13} strokeWidth={1.75} />
+            <ChevronLeft size={16} />
           </IconButton>
           <span role="status">
             Version {index + 1} of {versions.length}
             <span className="text-text-faint"> · {versions[index]!.how}</span>
           </span>
           <IconButton size="sm" label="Later version" disabled={index === versions.length - 1} onClick={() => onSelect(versions[index + 1]!)}>
-            <ChevronRight size={13} strokeWidth={1.75} />
+            <ChevronRight size={16} />
           </IconButton>
         </nav>
       )}

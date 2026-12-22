@@ -97,6 +97,54 @@ test('popups the browser draws', async () => {
   await h.chrome.screenshot({ path: join(OUT, 'chrome-toptabs-light.png') })
 })
 
+test('popups that need a site or a download, from sample state', async () => {
+  h = await launch()
+  await h.overlay()
+  const area = { x: 0, y: 0, width: 1400, height: 1120 }
+  const rows = [
+    { id: 1, kind: 'item', label: 'Open link in new tab', enabled: true },
+    { id: 2, kind: 'item', label: 'Copy link', enabled: true, accelerator: 'Ctrl+C' },
+    { id: 3, kind: 'separator', label: '', enabled: true },
+    { id: 4, kind: 'checkbox', label: 'Mute site', enabled: true, checked: true },
+    { id: 5, kind: 'item', label: 'Send to phone', enabled: false },
+    { id: 6, kind: 'item', label: 'Balanced', hint: 'The right one for most questions', enabled: true },
+    { id: 7, kind: 'submenu', label: 'This site', enabled: true, rows: [] }
+  ]
+  const download = (id: string, filename: string, state: string, receivedBytes: number) => ({ id, filename, state, receivedBytes, url: 'https://example.com/' + filename, path: '/tmp/' + filename, totalBytes: 4_000_000, startedAt: 1, speed: 900_000 })
+  const state = {
+    omnibox: null,
+    tooltip: { anchor: { x: 20, y: 900, width: 200, height: 36 }, label: 'Getting started with the API, a guide', detail: 'docs.example.com · 84 MB memory', placement: 'right' },
+    permission: { prompt: { requestId: 1, origin: 'https://maps.example.com', permissions: ['location'] }, x: 12, y: 12 },
+    passwordPrompt: { host: 'mail.example.com', username: 'sam@example.com', update: false, needs: null, x: 430, y: 20 },
+    auth: { requestId: 2, host: 'files.example.com', realm: 'Members only', insecure: true, x: 850, y: 20 },
+    appLink: { url: 'mailto:sam@example.com', scheme: 'mailto', appName: 'your mail app', host: 'news.example.com', x: 20, y: 190 },
+    passwordSuggest: { host: 'example.com', logins: [{ id: 'a', username: 'sam@example.com' }, { id: 'b', username: 'sam' }], locked: false, generate: true, x: 440, y: 180, width: 340 },
+    downloads: { items: [download('a', 'holiday-plan.pdf', 'progressing', 1_600_000), download('b', 'budget.xlsx', 'completed', 4_000_000), download('c', 'photos.zip', 'interrupted', 900_000)], x: 20, y: 400 },
+    extensionsPopup: { rows: [{ id: 'a', name: 'Dark reader', icon: null, pinned: true, hasAction: true }, { id: 'b', name: 'Grammar helper', icon: null, pinned: false, hasAction: true }], height: 186, x: 850, y: 380 },
+    cleanup: { rows: [{ id: 1, title: 'Morning news', url: 'https://news.example.com', reason: 'Open twice' }, { id: 2, title: 'Running shoes, size 10', url: 'https://shop.example.com', reason: 'A week unused' }], x: 440, y: 420 },
+    extensionFrame: { x: 1100, y: 600, width: 220, height: 160 },
+    linkPreview: { backdrop: { x: 440, y: 800, width: 900, height: 300 }, card: { x: 480, y: 830, width: 820, height: 240 }, title: 'How bridges are built', url: 'https://video.example.com', loading: false },
+    menu: { x: 40, y: 740, rows, area, key: 9 },
+    palette: null, tabSearch: null, accent: 'teal', performance: false, toast: null, bookmarkEditor: null, workspaceEditor: null, siteControls: null
+  }
+  for (const theme of ['light', 'dark'] as const) {
+    await setSetting(h, { theme })
+    await h.app.evaluate(({ BrowserWindow }, [bounds, payload]) => {
+      const window = BrowserWindow.getAllWindows()[0]!
+      const view = window.contentView.children.find((child) => (child as any).webContents?.getURL().includes('overlay.html')) as any
+      window.setSize(1400, 1130)
+      view.setBounds(bounds)
+      view.setVisible(true)
+      // The popups' own closing (they lose the keys at once here) would have the browser clear them, so its updates stop.
+      const contents = view.webContents
+      contents.samples ??= contents.send.bind(contents)
+      contents.send = (channel: string, ...args: unknown[]) => channel !== 'overlay:state' && contents.samples(channel, ...args)
+      contents.samples('overlay:state', payload)
+    }, [area, { state, origin: { x: 0, y: 0 } }] as any)
+    await shotOverlay(`sample-popups-${theme}`)
+  }
+})
+
 test('native menus, as text', async () => {
   test.setTimeout(120_000)
   h = await launch()

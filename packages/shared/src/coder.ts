@@ -136,6 +136,16 @@ export type CoderApprovalKind = 'change' | 'command' | 'tool'
 /** What a Terra Code terminal printed, or that it ended. */
 export type TerminalEvent = { id: string; type: 'data'; data: string } | { id: string; type: 'exit'; code: number | null }
 
+/** What one run did to a file, by the time it ended. `from` is where a moved one was. */
+export interface CoderOutcomeFile {
+  path: string
+  change: 'created' | 'changed' | 'moved' | 'deleted'
+  from?: string
+}
+
+/** Files named in a run's outcome; the rest are only counted. */
+export const MAX_OUTCOME_FILES = 200
+
 export type CoderEvent =
   /** What the model said this step, before any tool it uses. */
   | { sessionId: string; type: 'text'; text: string }
@@ -174,6 +184,11 @@ export type CoderEvent =
   | { sessionId: string; type: 'compacted'; before: number; after: number }
   /** A short note for the conversation, such as a hook's output or a skipped step. */
   | { sessionId: string; type: 'note'; text: string }
+  /**
+   * Sent just before `done` or `error`: how the run ended and what it left changed, so none ends in
+   * silence. `untracked` when commands ran in a folder too big to compare, so files may be missing here.
+   */
+  | { sessionId: string; type: 'outcome'; state: 'finished' | 'stopped' | 'failed'; files: CoderOutcomeFile[]; total: number; untracked?: boolean }
   | { sessionId: string; type: 'done'; reason: 'finished' | 'stopped' | 'step-limit' }
   | { sessionId: string; type: 'error'; message: string; network?: boolean }
 

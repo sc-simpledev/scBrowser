@@ -412,7 +412,7 @@ export class ExtensionManager {
     const { width: windowWidth } = window.getContentBounds()
     const right = anchor ? anchor.x + anchor.width : windowWidth - 8
     const height = Math.min(EXTENSIONS_POPUP.maxHeight, EXTENSIONS_POPUP.chrome + Math.max(1, rows.length) * EXTENSIONS_POPUP.rowHeight)
-    return { rows, height, x: Math.max(8, right - EXTENSIONS_POPUP.width), y: (anchor ? anchor.y + anchor.height : 44) + 4 }
+    return { rows, height, x: Math.max(8, right - EXTENSIONS_POPUP.width), y: (anchor ? anchor.y + anchor.height : 48) + 6 }
   }
 
   windowClosed(window: BaseWindow): void {

@@ -143,7 +143,7 @@ function UnderButton({ props, label, title, children }: { props: MenuTriggerProp
   return (
     <button type="button" {...props} aria-label={label} title={title} className={underClass}>
       {children}
-      <ChevronDown aria-hidden size={12} strokeWidth={1.75} className="shrink-0 text-text-faint" />
+      <ChevronDown aria-hidden size={14} className="shrink-0 text-text-faint" />
     </button>
   )
 }
@@ -392,7 +392,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
     <div className="flex flex-col gap-1">
       <div className={cx('@container relative flex flex-col rounded-lg border bg-field shadow-[0_1px_3px_oklch(0_0_0/0.05)] transition-[border-color,box-shadow] focus-within:shadow-[0_2px_10px_oklch(0_0_0/0.07)]', special === 'shell' ? 'border-text-muted' : special === 'memory' ? 'border-accent' : 'border-border focus-within:border-border-strong')}>
         {rows.length > 0 && (
-          <ul role="listbox" aria-label={slash !== null ? 'Commands' : 'Files and tabs'} className="sc-glass-strong absolute inset-x-0 bottom-full z-20 mb-1.5 max-h-72 overflow-y-auto rounded-lg p-1 text-text shadow-3">
+          <ul role="listbox" aria-label={slash !== null ? 'Commands' : 'Files and tabs'} className="sc-popup absolute inset-x-0 bottom-full z-20 mb-1.5 max-h-72 overflow-y-auto p-1">
             {rows.map((row, index) => (
               <li
                 key={row.key}
@@ -405,7 +405,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
                 onMouseEnter={() => setSelected(index)}
                 className={cx('flex h-8 cursor-default items-center gap-2.5 rounded-md px-2 text-xs', index === highlighted && 'bg-surface-hover')}
               >
-                {row.icon && <row.icon aria-hidden size={13} strokeWidth={1.75} className="shrink-0 text-text-faint" />}
+                {row.icon && <row.icon aria-hidden size={16} className="shrink-0 text-text-faint" />}
                 <span title={row.label} className={cx('max-w-[55%] shrink-0 truncate', row.icon ? 'text-text' : 'font-mono text-2xs text-text')}>
                   {row.label}
                   {row.args && <span className="text-text-faint"> {row.args}</span>}
@@ -421,7 +421,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
               <div key={index} className="group relative size-12 shrink-0 overflow-hidden rounded-md border border-border">
                 <img src={url} alt={`Picture ${index + 1}`} className="size-full object-cover" />
                 <button type="button" aria-label={`Remove picture ${index + 1}`} onClick={() => setImages((current) => current.filter((_, i) => i !== index))} className="absolute top-0.5 right-0.5 grid size-4 place-items-center rounded-sm bg-surface/90 text-text opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100">
-                  <X size={10} strokeWidth={2.25} />
+                  <X size={12} />
                 </button>
               </div>
             ))}
@@ -431,34 +431,34 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
           <ul aria-label="Attached" className="flex flex-wrap gap-1 px-3 pt-3">
             {pins.map((path) => (
               <li key={`pin:${path}`} className="flex h-6 max-w-60 min-w-0 items-center gap-1 rounded-md border border-border-strong bg-surface-active pr-0.5 pl-1.5 text-2xs text-text-muted">
-                <Pin aria-hidden size={11} strokeWidth={1.75} className="shrink-0" />
+                <Pin aria-hidden size={14} className="shrink-0" />
                 <span title={`${path}\nPinned: sent with every message`} className="min-w-0 truncate font-mono text-text">
                   {path.split('/').at(-1)}
                 </span>
                 <button type="button" aria-label={`Unpin ${path}`} onClick={() => onPins?.(pins.filter((one) => one !== path))} className="grid size-4 shrink-0 place-items-center rounded-sm text-text-faint hover:bg-surface-hover hover:text-text">
-                  <X size={10} strokeWidth={2} />
+                  <X size={12} />
                 </button>
               </li>
             ))}
             {texts.map((file) => (
               <li key={`text:${file.name}`} className="flex h-6 max-w-60 min-w-0 items-center gap-1 rounded-md border border-border bg-surface pr-0.5 pl-1.5 text-2xs text-text-muted">
-                <FileText aria-hidden size={11} strokeWidth={1.75} className="shrink-0" />
+                <FileText aria-hidden size={14} className="shrink-0" />
                 <span title={`${file.name}\nSent in full with the message`} className="min-w-0 truncate font-mono text-text">
                   {file.name}
                 </span>
                 <button type="button" aria-label={`Remove ${file.name}`} onClick={() => setTexts((current) => current.filter((one) => one.name !== file.name))} className="grid size-4 shrink-0 place-items-center rounded-sm text-text-faint hover:bg-surface-hover hover:text-text">
-                  <X size={10} strokeWidth={2} />
+                  <X size={12} />
                 </button>
               </li>
             ))}
             {attached.map((entry) => (
               <li key={entry.token} className="flex h-6 max-w-60 min-w-0 items-center gap-1 rounded-md border border-border bg-surface pr-0.5 pl-1.5 text-2xs text-text-muted">
-                {entry.mention.kind === 'tab' ? <Globe aria-hidden size={11} strokeWidth={1.75} className="shrink-0" /> : <FileText aria-hidden size={11} strokeWidth={1.75} className="shrink-0" />}
+                {entry.mention.kind === 'tab' ? <Globe aria-hidden size={14} className="shrink-0" /> : <FileText aria-hidden size={14} className="shrink-0" />}
                 <span title={entry.token.slice(1)} className="min-w-0 truncate font-mono text-text">
                   {entry.mention.kind === 'file' ? entry.mention.path.split('/').at(-1) : entry.token.slice(5)}
                 </span>
                 <button type="button" aria-label={`Remove ${entry.token.slice(1)}`} onClick={() => detach(entry.token)} className="grid size-4 shrink-0 place-items-center rounded-sm text-text-faint hover:bg-surface-hover hover:text-text">
-                  <X size={10} strokeWidth={2} />
+                  <X size={12} />
                 </button>
               </li>
             ))}
@@ -488,7 +488,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
         {warning && <p className="px-3.5 pt-2.5 text-2xs text-danger">{warning}</p>}
         {special && (
           <p role="status" className={cx('flex items-center gap-1.5 px-3.5 pt-2.5 text-2xs', special === 'shell' ? 'text-text-muted' : 'text-link')}>
-            {special === 'shell' ? <SquareTerminal aria-hidden size={11} strokeWidth={1.75} /> : <BookmarkPlus aria-hidden size={11} strokeWidth={1.75} />}
+            {special === 'shell' ? <SquareTerminal aria-hidden size={14} /> : <BookmarkPlus aria-hidden size={14} />}
             {special === 'shell' ? 'Command: runs in your project folder now, and Terra Code sees what it printed' : 'Memory: Enter adds this line to TERRA.md, read at the start of every session'}
           </p>
         )}
@@ -598,19 +598,19 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
             width="w-72"
             trigger={(props) => (
               <IconButton {...props} label="Add to the message" disabled={!enabled} className="size-7">
-                <Plus size={15} strokeWidth={1.75} />
+                <Plus size={18} />
               </IconButton>
             )}
           >
             {(close) => (
               <>
-                <MenuItem icon={<ImagePlus size={14} strokeWidth={1.75} />} label="Attach a picture" hint="Or paste or drop one in the box" disabled={images.length >= CODER_MAX_IMAGES} onClick={() => (close(), picker.current?.click())} />
-                <MenuItem icon={<AtSign size={14} strokeWidth={1.75} />} label="A file or tab" hint="Type @ and part of its name" onClick={() => (close(), begin('@'))} />
+                <MenuItem icon={<ImagePlus size={16} />} label="Attach a picture" hint="Or paste or drop one in the box" disabled={images.length >= CODER_MAX_IMAGES} onClick={() => (close(), picker.current?.click())} />
+                <MenuItem icon={<AtSign size={16} />} label="A file or tab" hint="Type @ and part of its name" onClick={() => (close(), begin('@'))} />
                 <MenuSeparator />
-                <MenuItem icon={<SquareTerminal size={14} strokeWidth={1.75} />} label="Run a command yourself" hint="Start with !, and Terra Code sees what it printed" onClick={() => (close(), begin('!'))} />
-                <MenuItem icon={<BookmarkPlus size={14} strokeWidth={1.75} />} label="Add to TERRA.md" hint="Start with # and a space" onClick={() => (close(), begin('# '))} />
+                <MenuItem icon={<SquareTerminal size={16} />} label="Run a command yourself" hint="Start with !, and Terra Code sees what it printed" onClick={() => (close(), begin('!'))} />
+                <MenuItem icon={<BookmarkPlus size={16} />} label="Add to TERRA.md" hint="Start with # and a space" onClick={() => (close(), begin('# '))} />
                 <MenuSeparator />
-                <MenuItem icon={<Keyboard size={14} strokeWidth={1.75} />} label="Keyboard shortcuts" hint="Or ? in an empty box" onClick={() => (close(), setKeysOpen(true), box.current?.focus())} />
+                <MenuItem icon={<Keyboard size={16} />} label="Keyboard shortcuts" hint="Or ? in an empty box" onClick={() => (close(), setKeysOpen(true), box.current?.focus())} />
               </>
             )}
           </Menu>
@@ -620,7 +620,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
             width="w-80"
             trigger={(props) => (
               <UnderButton props={props} label={`Changes: ${modeInfo.label}`} title={`${modeInfo.hint} Shift+Tab switches.`}>
-                <Shield aria-hidden size={12} strokeWidth={1.75} className="shrink-0" />
+                <Shield aria-hidden size={14} className="shrink-0" />
                 {modeInfo.label}
               </UnderButton>
             )}
@@ -683,16 +683,16 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
           {context && context.used / Math.max(1, context.limit) >= 0.1 && <ContextRing context={context} />}
           {working && draft.trim() && (
             <IconButton label="Send to Terra Code" className="size-8 bg-text! text-surface! hover:opacity-85" onClick={send}>
-              <ArrowUp size={15} strokeWidth={2} />
+              <ArrowUp size={18} />
             </IconButton>
           )}
           {working ? (
             <IconButton label="Stop" shortcut="Esc" onClick={onStop} className="size-8 bg-surface-active! text-text!">
-              <Square size={11} strokeWidth={2} className="fill-current" />
+              <Square size={14} className="fill-current" />
             </IconButton>
           ) : (
             <IconButton label="Send" disabled={!canSend} className={cx('size-8', canSend ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={send}>
-              <ArrowUp size={15} strokeWidth={2} />
+              <ArrowUp size={18} />
             </IconButton>
           )}
         </div>

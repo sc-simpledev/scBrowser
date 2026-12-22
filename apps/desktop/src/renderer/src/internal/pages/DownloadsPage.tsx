@@ -43,7 +43,7 @@ function RenameForm({ download, onDone }: { download: DownloadInfo; onDone: () =
               .finally(() => setBusy(false))
           }}
         >
-          <Sparkles size={14} strokeWidth={1.75} />
+          <Sparkles size={16} />
         </IconButton>
         <Button type="submit" variant="primary" disabled={!name.trim()}>
           Rename
@@ -117,7 +117,7 @@ export function DownloadsPage() {
               ) : (
                 <>
                   <span aria-hidden className={cx('grid size-9 shrink-0 place-items-center rounded-md border border-border', running(d) ? 'bg-surface text-accent' : 'bg-bg text-text-muted')}>
-                    {running(d) ? <ArrowDownToLine size={16} strokeWidth={1.75} /> : <File size={16} strokeWidth={1.75} />}
+                    {running(d) ? <ArrowDownToLine size={18} /> : <File size={18} />}
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className={cx('truncate', failed ? 'text-text-muted line-through decoration-text-faint' : 'font-medium')}>{d.filename}</span>
@@ -130,31 +130,31 @@ export function DownloadsPage() {
                   </div>
                   {running(d) && (
                     <IconButton label={d.openWhenDone ? 'Opens when it’s done' : 'Open when it’s done'} aria-pressed={!!d.openWhenDone} className={d.openWhenDone ? 'bg-surface-active text-accent' : undefined} onClick={() => act(d.id, 'open-when-done')}>
-                      <SquareArrowOutUpRight size={14} strokeWidth={1.75} />
+                      <SquareArrowOutUpRight size={16} />
                     </IconButton>
                   )}
                   {d.state === 'progressing' && (
                     <IconButton label="Pause" onClick={() => act(d.id, 'pause')}>
-                      <Pause size={14} strokeWidth={2} />
+                      <Pause size={16} />
                     </IconButton>
                   )}
                   {d.state === 'paused' && (
                     <IconButton label="Resume" onClick={() => act(d.id, 'resume')}>
-                      <Play size={14} strokeWidth={2} />
+                      <Play size={16} />
                     </IconButton>
                   )}
                   {running(d) && (
                     <IconButton label="Cancel" onClick={() => act(d.id, 'cancel')}>
-                      <X size={15} strokeWidth={2} />
+                      <X size={18} />
                     </IconButton>
                   )}
                   {d.state === 'completed' && (
                     <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                       <IconButton label="Rename" onClick={() => setRenaming(d.id)}>
-                        <Pencil size={14} strokeWidth={1.75} />
+                        <Pencil size={16} />
                       </IconButton>
                       <IconButton label="Show in folder" onClick={() => act(d.id, 'show')}>
-                        <FolderOpen size={14} strokeWidth={1.75} />
+                        <FolderOpen size={16} />
                       </IconButton>
                     </span>
                   )}
@@ -165,13 +165,13 @@ export function DownloadsPage() {
                   )}
                   {canRetryDownload(d) && (
                     <Button size="sm" onClick={() => act(d.id, 'retry')}>
-                      <RotateCw aria-hidden size={12} strokeWidth={2} />
+                      <RotateCw aria-hidden size={14} />
                       Try again
                     </Button>
                   )}
                   {!running(d) && (
                     <IconButton label="Remove from list" className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100" onClick={() => act(d.id, 'remove')}>
-                      <X size={14} strokeWidth={1.75} />
+                      <X size={16} />
                     </IconButton>
                   )}
                 </>
