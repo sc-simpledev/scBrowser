@@ -720,11 +720,15 @@ export function AssistantPage() {
     if (upTo < 2) return setNotice('There’s too little in this chat to sum up yet.')
     setTurns(turnsRef.current.filter(isKept))
     setNotice('Summing up the chat so far…')
+    const summed = chatId.current
     void api()
       .invoke('ai:compact', kept.slice(0, upTo).map(({ role, content }) => ({ role, content })))
       .then(
         (text) => {
-          summary.current = { text, upTo }
+          // One that comes back after another chat was started, or this one was cut short, belongs to nothing.
+          const still = chatId.current === summed ? keptSummary(turnsRef.current, { text, upTo }) : null
+          if (!still) return setNotice(null)
+          summary.current = still
           setNotice(`Summed up the first ${upTo} messages to make room. The model now reads the summary in their place.`)
         },
         (error: Error) => setNotice(`Couldn’t sum up the chat: ${error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`)
@@ -969,7 +973,7 @@ export function AssistantPage() {
               setPicking(true)
             }
             // ↑ in an empty box brings back the last message, to change and send again.
-            if (e.key === 'ArrowUp' && !draft && !streamId) {
+            if (e.key === 'ArrowUp' && !draft && !photos.length && !documents.length && !streamId) {
               const last = thread.findLastIndex((turn) => turn.role === 'user')
               if (last !== -1) {
                 e.preventDefault()

@@ -246,6 +246,58 @@ test('the assistant notices a model set up in another tab, and a long chat opens
   site.server.close()
 })
 
+test('a chat’s summary never goes with another chat, and ↑ leaves a waiting picture alone', async () => {
+  await go(h, 'sc://ai')
+  await addModel()
+  await go(h, 'sc://assistant')
+  const page = await h.page('sc://assistant')
+  const box = page.getByRole('textbox', { name: 'Message the assistant' })
+  for (const word of ['One', 'Two', 'Three']) {
+    mock!.queue.push(`${word} answered.`)
+    await box.fill(`${word}?`)
+    await box.press('Enter')
+    await expect(page.getByText(`${word} answered.`)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
+  }
+  await page.locator('input[type="file"][aria-label="Photos to send"]').setInputFiles([
+    { name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }
+  ])
+  const photos = page.getByRole('list', { name: 'Photos to send' })
+  await expect(photos.getByRole('listitem')).toHaveCount(1)
+  await box.press('ArrowUp')
+  await expect(photos.getByRole('listitem')).toHaveCount(1)
+  await expect(page.getByText('Three answered.')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove photo 1' }).click()
+
+  // The summary is still being written when a chat is started in a project.
+  let write = () => {}
+  mock!.hold = new Promise((resolve) => (write = resolve))
+  const before = mock!.requests.length
+  await box.fill('/compact')
+  await box.press('Enter')
+  await expect.poll(() => mock!.requests.length).toBe(before + 1)
+  mock!.hold = null
+  await page.getByRole('button', { name: 'Projects' }).click()
+  await page.getByRole('button', { name: 'New project' }).click()
+  await page.getByRole('form', { name: 'New project' }).getByRole('textbox', { name: 'Project name' }).fill('Kitchen')
+  await page.getByRole('button', { name: 'Create project' }).click()
+  mock!.queue.push('Bench answered.')
+  const start = page.getByRole('textbox', { name: 'Start a chat in Kitchen' })
+  await start.fill('How long is the bench?')
+  await start.press('Enter')
+  await expect(page.getByText('Bench answered.')).toBeVisible()
+  mock!.queue.push('They counted to three.')
+  write()
+  await expect(page.getByText('Summing up the chat so far…')).toHaveCount(0)
+  mock!.queue.push('Sink answered.')
+  await box.fill('And the sink?')
+  await box.press('Enter')
+  await expect(page.getByText('Sink answered.')).toBeVisible()
+  const sent = JSON.stringify(mock!.requests.at(-1)!.body.messages)
+  expect(sent).not.toContain('They counted to three.')
+  expect(sent).toContain('How long is the bench?')
+})
+
 test('stopping Terra Code closes what it was asking, and Esc in Chat leaves its work alone', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'scb-terra-'))
   writeFileSync(join(folder, 'a.txt'), 'hello\n')

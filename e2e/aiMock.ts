@@ -34,6 +34,8 @@ export interface AiMock {
   finish: string[]
   /** Stop after the first chunk and hold the connection open. */
   hang: boolean
+  /** While it's set, a request is answered once it's done; one already waiting keeps the one it came with. */
+  hold: Promise<void> | null
   /** Recordings sent to /v1/audio/transcriptions, by size, answered with `transcript`. */
   audio: number[]
   transcript: string
@@ -46,12 +48,12 @@ const anthropicEvent = (type: string, data: object) => `event: ${type}\ndata: ${
 
 /** Speaks both the OpenAI and Anthropic streaming formats. */
 export async function startAiMock(): Promise<AiMock> {
-  const mock: AiMock = { url: '', requests: [], strayHits: [], reply: ['Hello ', 'there'], queue: [], thinking: [], toolQueue: [], toolNames: [], toolText: 'Here is your report.', model: 'mock-model', capabilities: null, rejectTools: false, finish: [], status: 200, hang: false, audio: [], transcript: 'hello from the microphone', server: null! }
+  const mock: AiMock = { url: '', requests: [], strayHits: [], reply: ['Hello ', 'there'], queue: [], thinking: [], toolQueue: [], toolNames: [], hold: null, toolText: 'Here is your report.', model: 'mock-model', capabilities: null, rejectTools: false, finish: [], status: 200, hang: false, audio: [], transcript: 'hello from the microphone', server: null! }
 
   mock.server = createServer((req, res) => {
     const chunks: Buffer[] = []
     req.on('data', (c: Buffer) => chunks.push(c))
-    req.on('end', () => {
+    req.on('end', async () => {
       const url = req.url ?? ''
       const path = url.split('?')[0] ?? ''
       if (path.endsWith('/models')) {
@@ -72,6 +74,7 @@ export async function startAiMock(): Promise<AiMock> {
       }
       const body = JSON.parse(Buffer.concat(chunks).toString()) as RecordedRequest['body']
       mock.requests.push({ url, headers: req.headers, body })
+      if (mock.hold) await mock.hold
       if (mock.rejectTools && body.tools?.length) {
         res.writeHead(400, { 'content-type': 'application/json' }).end('{"error":{"message":"this model does not support tools"}}')
         return
