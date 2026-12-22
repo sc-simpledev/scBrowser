@@ -100,7 +100,11 @@ export function Menu({
     const box = panel.current?.getBoundingClientRect()
     const anchor = ref.current?.getBoundingClientRect()
     if (!box || !anchor) return
-    const spare = { above: anchor.top - 12, below: window.innerHeight - anchor.bottom - 12 }
+    // The page's own edge, or that of whatever scrolls around it, which would cut the menu off.
+    let edge = ref.current!.parentElement
+    while (edge && !/auto|scroll|hidden/.test(getComputedStyle(edge).overflowY)) edge = edge.parentElement
+    const around = edge?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight }
+    const spare = { above: anchor.top - Math.max(0, around.top) - 12, below: Math.min(window.innerHeight, around.bottom) - anchor.bottom - 12 }
     if (box.height <= spare[placement]) return
     const other = placement === 'above' ? 'below' : 'above'
     const roomier = box.height <= spare[other] || spare[other] > spare[placement] ? other : placement

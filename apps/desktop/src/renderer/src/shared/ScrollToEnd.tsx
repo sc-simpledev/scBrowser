@@ -1,7 +1,7 @@
 import { ArrowDown } from 'lucide-react'
 import { useEffect, useState, type RefObject } from 'react'
 
-/** A round button over the end of the conversation, shown once the newest message is out of sight. */
+/** A button over the end of the conversation, shown once the newest message is out of sight. */
 export function ScrollToEnd({ log, watch }: { log: RefObject<HTMLElement | null>; /** Anything that changes the conversation's height: the turns themselves, so a reply that grows out of sight shows it too. */ watch: unknown }) {
   const [away, setAway] = useState(false)
   useEffect(() => {
@@ -18,7 +18,7 @@ export function ScrollToEnd({ log, watch }: { log: RefObject<HTMLElement | null>
       type="button"
       aria-label="Go to the newest message"
       onClick={() => log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' })}
-      className="bg-panel absolute bottom-3 left-1/2 z-10 grid size-8 -translate-x-1/2 place-items-center rounded-full border border-border text-text-muted shadow-2 transition-colors hover:text-text"
+      className="sc-popup absolute bottom-3 left-1/2 z-10 grid size-10 -translate-x-1/2 place-items-center rounded-md text-accent-ink"
     >
       <ArrowDown size={18} />
     </button>

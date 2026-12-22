@@ -555,7 +555,7 @@ export function Omnibox() {
             <AppWindow size={16} />
             <span aria-hidden className="absolute -right-1 -bottom-1 size-2.5 rounded-xs border-2 border-page bg-danger" />
           </span>
-          {tab.blockedPopups!.length > 1 && <span className="text-2xs font-medium">{tab.blockedPopups!.length}</span>}
+          {tab.blockedPopups!.length > 1 && <span className="text-xs font-medium">{tab.blockedPopups!.length}</span>}
         </IconButton>
       )}
       {tab && /^https?:/.test(tab.url) && protection !== 'off' && !hidden.includes('protection') && !compact && (
@@ -566,7 +566,7 @@ export function Omnibox() {
           onClick={() => void window.scb.invoke('privacy:toggle-site', new URL(tab.url).host)}
         >
           {protectionOff ? <ShieldOff size={16} /> : <ShieldCheck size={16} />}
-          {!protectionOff && tab.blockedCount > 0 && <span className="text-2xs font-medium">{tab.blockedCount}</span>}
+          {!protectionOff && tab.blockedCount > 0 && <span className="text-xs font-medium">{tab.blockedCount}</span>}
         </IconButton>
       )}
       {/* A site asked to send notifications without being clicked: held here, rather than a popup over the page. */}

@@ -1,7 +1,8 @@
-import { ArrowRight, ExternalLink, FilePen, FilePlus2, FileX2, FolderOpen, FolderPlus, Undo2, type LucideIcon } from 'lucide-react'
+import { ArrowRight, ExternalLink, FilePen, FilePlus2, FileX2, FolderPlus, Undo2, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Button, IconButton } from '@scbrowser/ui'
 import { COWORK_CHANGE_WORDS, MAX_COWORK_FILES_SHOWN, undoableAlone, type CoworkChangeKind, type CoworkOutputs } from '@scbrowser/shared'
+import { CHAT_CARD } from './chatLook'
 
 const KIND_ICONS: Record<CoworkChangeKind, LucideIcon> = {
   created: FilePlus2,
@@ -22,7 +23,7 @@ export interface OutputsActions {
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 /**
- * What a reply did in the folder handed to the chat, as Claude's Cowork lists its outputs: each
+ * What a reply did in the folder handed to the chat: each
  * file with what happened to it, Open and Show in folder, and Undo for the whole reply, which
  * puts back what it can and names any file changed since, so the person's own work is kept.
  */
@@ -59,19 +60,18 @@ export function OutputsCard({ outputs, working, actions, onUndone }: { outputs: 
     if (error) setSaid(error)
   }
   return (
-    <section aria-label={`Changes in ${outputs.folder.name}`} className="flex w-full max-w-120 flex-col overflow-hidden rounded-lg border border-border text-xs">
-      <header className="flex h-9 items-center gap-2 pr-1.5 pl-3 text-text-muted">
-        <FolderOpen aria-hidden size={16} className="shrink-0" />
-        <span className="min-w-0 flex-1 truncate" title={outputs.folder.path}>
-          <span className="font-medium text-text">{outputs.folder.name}</span>
-          <span> · {files ? plural(files, 'file') : plural(outputs.files.length, 'folder')}</span>
-        </span>
+    <section aria-label={`Changes in ${outputs.folder.name}`} className={CHAT_CARD}>
+      <header className="flex min-h-9 items-center gap-3">
+        <h3 className="min-w-0 truncate" title={outputs.folder.path}>
+          {outputs.folder.name}
+        </h3>
+        <span className="flex-1 text-sm whitespace-nowrap text-ink-2">{files ? plural(files, 'file') : plural(outputs.files.length, 'folder')}</span>
         {outputs.undone ? (
-          <span className="pr-1.5">Undone</span>
+          <span className="text-sm text-ink-2">Undone</span>
         ) : (
           !working &&
           !confirming && (
-            <Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
+            <Button size="sm" onClick={() => setConfirming(true)}>
               <Undo2 aria-hidden size={14} />
               Undo
             </Button>
@@ -79,32 +79,34 @@ export function OutputsCard({ outputs, working, actions, onUndone }: { outputs: 
         )}
       </header>
       {confirming && !outputs.undone && (
-        <div role="group" aria-label="Undo these changes" className="flex flex-wrap items-center gap-1.5 border-t border-border bg-surface px-3 py-2">
-          <span className="mr-auto text-text-muted">Put the folder back as it was before this reply?</span>
-          <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
-            Cancel
-          </Button>
+        <div role="group" aria-label="Undo these changes" className="flex flex-wrap items-center gap-2">
+          <span className="w-full">Put the folder back as it was before this reply?</span>
           <Button size="sm" variant="primary" disabled={busy} onClick={() => void undo()}>
             Undo changes
           </Button>
+          <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+            Cancel
+          </Button>
         </div>
       )}
-      <ul className="flex flex-col border-t border-border py-1">
+      <ul className="-mx-2 flex flex-col">
         {shown.map((file) => {
           const Icon = KIND_ICONS[file.kind]
           const gone = file.kind === 'deleted' || outputs.undone || file.undone
           return (
-            <li key={`${file.kind}:${file.path}`} className="group/file flex min-h-7 items-center gap-2 pr-1 pl-3">
-              <Icon aria-hidden size={16} className="shrink-0 text-text-muted" />
+            <li key={`${file.kind}:${file.path}`} className="group/file flex min-h-9 items-center gap-2.5 rounded-md px-2 hover:bg-raised focus-within:bg-raised">
+              <Icon aria-hidden size={16} className="shrink-0 text-ink-nav" />
               <span className="flex min-w-0 flex-1 items-baseline gap-2">
                 {gone ? (
-                  <span className="truncate text-text-muted" title={file.path}>{file.path}</span>
+                  <span className="truncate text-ink-2" title={file.path}>
+                    {file.path}
+                  </span>
                 ) : (
-                  <button type="button" title={`Open ${file.path}`} onClick={() => void open(file.path)} className="truncate text-left text-text hover:underline focus-visible:underline focus-visible:outline-none">
+                  <button type="button" title={`Open ${file.path}`} onClick={() => void open(file.path)} className="truncate rounded-xs text-left hover:underline">
                     {file.path}
                   </button>
                 )}
-                <span className="shrink-0 text-text-faint">{file.undone ? 'put back' : file.kind === 'moved' && file.from ? `from ${file.from}` : COWORK_CHANGE_WORDS[file.kind]}</span>
+                <span className="shrink-0 text-sm text-ink-2">{file.undone ? 'put back' : file.kind === 'moved' && file.from ? `from ${file.from}` : COWORK_CHANGE_WORDS[file.kind]}</span>
               </span>
               {/* One file put back on its own, leaving the rest of the reply's changes. */}
               {oneByOne && undoableAlone(file) && (
@@ -120,10 +122,10 @@ export function OutputsCard({ outputs, working, actions, onUndone }: { outputs: 
             </li>
           )
         })}
-        {more > 0 && <li className="px-3 py-1 text-text-faint">and {more} more</li>}
+        {more > 0 && <li className="px-2 py-1 text-sm text-ink-2">and {more} more</li>}
       </ul>
       {said && (
-        <p role="status" className="border-t border-border px-3 py-2 text-text-muted">
+        <p role="status" className="text-sm text-ink-2">
           {said}
         </p>
       )}

@@ -1,8 +1,10 @@
-import { AppWindow, Check, Copy, Download, FileCode2, FileText, LayoutTemplate, Search, Shapes } from 'lucide-react'
+import { AppWindow, Check, Copy, Download, FileCode2, FileText, LayoutTemplate } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cx, IconButton, Input, Segmented } from '@scbrowser/ui'
 import { calendarDaysBetween, type ArtifactSummary, type ProjectSummary } from '@scbrowser/shared'
 import { api } from '../api'
+import { EmptyState, NoMatches } from '../EmptyState'
+import { PageHeader } from '../PageHeader'
 import { fileMarkdown, markdownBody } from '../../shared/printPdf'
 
 type Kind = 'all' | ArtifactSummary['kind']
@@ -63,9 +65,9 @@ function CardActions({ artifact }: { artifact: ArtifactSummary }) {
     setSaid(saved === null ? 'Couldn’t save the PDF' : saved ? 'Saved' : null)
   }
   return (
-    <span className="absolute top-2 right-2 flex items-center gap-0.5 rounded-md border border-border bg-surface p-0.5 opacity-0 shadow-2 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 [@media(hover:none)]:opacity-100">
+    <span className="sc-popup absolute top-2 right-2 flex items-center gap-0.5 rounded-md p-0.5 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 [@media(hover:none)]:opacity-100">
       {said && (
-        <span role="status" className="px-1.5 text-2xs text-text-muted">
+        <span role="status" className="px-1.5 text-xs text-ink-2">
           {said}
         </span>
       )}
@@ -83,7 +85,7 @@ function CardActions({ artifact }: { artifact: ArtifactSummary }) {
 }
 
 /**
- * Everything the assistant has made, from every saved chat, as Claude's Artifacts page has it:
+ * Everything the assistant has made, from every saved chat:
  * reports, files and pages kept as apps, newest first, each opening where it was made.
  */
 export function ArtifactsView({ projects }: { projects: ProjectSummary[] }) {
@@ -97,47 +99,36 @@ export function ArtifactsView({ projects }: { projects: ProjectSummary[] }) {
 
   return (
     <div className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-232 flex-col gap-6 px-8 pt-6 pb-16">
-        <header className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-[-0.03em]">Artifacts</h1>
-          <p className="text-sm text-text-muted">Reports, files and apps the assistant made in your chats, kept to find again.</p>
-        </header>
+      <div className="mx-auto flex w-full max-w-240 flex-col gap-6 px-8 pt-4 pb-16">
+        <PageHeader title="Artifacts" />
         {artifacts && artifacts.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="relative min-w-60 flex-1">
-              <Search aria-hidden size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
-              <Input type="search" aria-label="Search artifacts" placeholder="Search artifacts" className="h-9 w-full pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
-            </label>
-            <Segmented<Kind> label="Kind" size="sm" fill={false} value={kind} onChange={setKind} options={KINDS.filter(({ value }) => value === 'all' || counts(value) > 0).map(({ value, label }) => [value, `${label} ${counts(value)}`])} />
+          <div className="flex flex-wrap items-center gap-3">
+            <Input type="search" aria-label="Search artifacts" placeholder="Search artifacts" className="w-auto! min-w-60 flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <Segmented<Kind> label="Kind" fill={false} value={kind} onChange={setKind} options={KINDS.filter(({ value }) => value === 'all' || counts(value) > 0).map(({ value, label }) => [value, `${label} ${counts(value)}`])} />
           </div>
         )}
         {artifacts === null ? null : artifacts.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-12 text-center">
-            <Shapes aria-hidden size={20} className="text-text-faint" />
-            <p className="font-medium">Nothing made yet</p>
-            <p className="max-w-96 text-xs text-text-muted">Ask the assistant for a report, a web page or a document, and it shows here once the chat is saved.</p>
-          </div>
+          <EmptyState>Ask the assistant for a report, a web page or a document, and it shows here once the chat is saved.</EmptyState>
         ) : shown.length === 0 ? (
-          <p className="px-1 text-sm text-text-muted">Nothing matches that.</p>
+          <NoMatches />
         ) : (
-          <ul aria-label="Artifacts" className="grid grid-cols-3 gap-3 max-[1100px]:grid-cols-2 max-[700px]:grid-cols-1">
+          <ul aria-label="Artifacts" className="grid grid-cols-3 gap-4 max-[1100px]:grid-cols-2 max-[700px]:grid-cols-1">
             {shown.map((artifact) => {
               const Icon = ICONS[artifact.kind]
               const project = projects.find((one) => one.id === artifact.project)
               return (
                 <li key={artifact.id} className="group/card relative">
-                  <button type="button" onClick={() => open(artifact)} className="group flex h-full w-full flex-col overflow-hidden rounded-lg border border-border bg-surface text-left transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-focus-ring">
-                    {/* A page-like preview: the first words, faded at the foot. */}
-                    <span aria-hidden className="relative h-24 overflow-hidden border-b border-border bg-bg px-3.5 pt-3 text-2xs leading-[1.6] text-text-faint">
-                      <span className={cx('line-clamp-5', artifact.kind === 'file' && 'font-mono')}>{artifact.preview || ' '}</span>
-                      <span className="absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-bg to-transparent" />
+                  <button type="button" onClick={() => open(artifact)} className="flex h-full w-full flex-col gap-3 rounded-lg bg-panel p-4 text-left transition-colors hover:bg-soft">
+                    {/* A page-like preview: its first words on a sheet. */}
+                    <span aria-hidden className="block h-28 w-full overflow-hidden rounded-md bg-page px-3.5 pt-3 text-xs leading-[1.6] text-ink-2">
+                      <span className={cx('line-clamp-4', artifact.kind === 'file' && 'font-mono')}>{artifact.preview || ' '}</span>
                     </span>
-                    <span className="flex flex-col gap-1 px-3.5 py-3">
+                    <span className="flex w-full min-w-0 flex-col">
                       <span className="flex items-center gap-2">
-                        <Icon aria-hidden size={16} className="shrink-0 text-text-muted" />
-                        <span className="min-w-0 truncate text-sm font-medium">{artifact.title}</span>
+                        <Icon aria-hidden size={16} className="shrink-0 text-accent-ink" />
+                        <span className="min-w-0 truncate font-semibold">{artifact.title}</span>
                       </span>
-                      <span className="truncate text-2xs text-text-faint">
+                      <span className="truncate text-sm text-ink-2">
                         {KIND_NAMES[artifact.kind]} · {when(artifact.updatedAt)}
                         {artifact.chatTitle && ` · ${artifact.chatTitle}`}
                         {project && ` · ${project.name}`}

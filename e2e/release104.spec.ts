@@ -137,7 +137,6 @@ test('a chat found by what was said opens on that message, with the words marked
   })
   await go(h, 'sc://assistant')
   const page = await h.page('sc://assistant')
-  await page.getByRole('navigation', { name: 'Assistant' }).getByRole('button', { name: 'Search chats' }).click()
   await page.getByRole('searchbox', { name: 'Search chats' }).fill('fern')
   const result = page.getByRole('navigation', { name: 'Saved chats' }).getByRole('link', { name: 'Plant care' })
   await expect(result).toHaveAttribute('href', /find=fern/)

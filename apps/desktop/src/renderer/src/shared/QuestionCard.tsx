@@ -2,6 +2,7 @@ import { Check, MessageCircleQuestion } from 'lucide-react'
 import { useState } from 'react'
 import { Button, cx } from '@scbrowser/ui'
 import type { CoderQuestion, CoderQuestionAnswer } from '@scbrowser/shared'
+import { CHAT_CARD } from './chatLook'
 import { Choice, ChoiceList, ChoiceMark } from './ChoiceList'
 import { isComposing } from './composing'
 
@@ -19,18 +20,18 @@ export interface QuestionCardProps {
 /** A short line of what was answered, once it has been. */
 function Answered({ questions, answers }: { questions: CoderQuestion[]; answers: CoderQuestionAnswer[] | null }) {
   return (
-    <section aria-label="Your answers" className="flex flex-col gap-1 rounded-lg border border-border px-2.5 py-2 text-xs">
+    <section aria-label="Your answers" className="flex flex-col gap-1.5">
       {answers === null ? (
-        <p className="flex items-center gap-2 text-text-muted">
-          <MessageCircleQuestion aria-hidden size={16} className="shrink-0 text-text-faint" />
+        <p className="flex items-center gap-2 text-ink-2">
+          <MessageCircleQuestion aria-hidden size={16} className="shrink-0" />
           <span className="min-w-0 truncate">Skipped: {questions.map((question) => question.question).join(' · ')}</span>
         </p>
       ) : (
         questions.map((question, index) => (
           <p key={index} className="flex min-w-0 items-baseline gap-2">
-            <Check aria-hidden size={14} className="shrink-0 translate-y-0.5 text-success" />
+            <Check aria-hidden size={14} className="shrink-0 translate-y-0.5 text-accent" />
             <span className="min-w-0 flex-1">
-              <span className="text-text-muted">{question.question}</span> <span className="font-medium">{(answers[index] ?? []).join(', ') || 'Skipped'}</span>
+              <span className="text-ink-2">{question.question}</span> <span className="font-medium">{(answers[index] ?? []).join(', ') || 'Skipped'}</span>
             </span>
           </p>
         ))
@@ -68,9 +69,8 @@ export function QuestionCard({ questions, answers, onAnswer, asker = 'A question
   const kind = question.multiSelect ? 'checkbox' : 'radio'
 
   return (
-    <section role="group" aria-label={asker} className="flex flex-col gap-2.5 rounded-lg border border-border-strong bg-surface p-2.5">
-      <div className="flex min-w-0 items-center gap-2 px-0.5 text-xs text-text-muted">
-        <MessageCircleQuestion aria-hidden size={16} className="shrink-0 text-text-muted" />
+    <section role="group" aria-label={asker} className={CHAT_CARD}>
+      <div className="flex min-w-0 items-center gap-2 text-sm text-ink-2">
         <span className="min-w-0 flex-1 truncate">{asker}</span>
         {many && (
           <span className="shrink-0 tabular-nums">
@@ -87,15 +87,15 @@ export function QuestionCard({ questions, answers, onAnswer, asker = 'A question
               role="tab"
               aria-selected={index === tab}
               onClick={() => setTab(index)}
-              className={cx('flex h-6 items-center gap-1.5 rounded-md border px-2 text-2xs transition-colors', index === tab ? 'border-border-strong bg-surface-hover font-medium text-text' : 'border-border text-text-muted hover:text-text')}
+              className={cx('flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-sm transition-colors', index === tab ? 'bg-accent-soft font-semibold text-on-accent-soft' : 'text-ink-nav hover:bg-hover')}
             >
-              {has(index) && <Check aria-hidden size={12} className="text-success" />}
+              {has(index) && <Check aria-hidden size={12} className="text-accent" />}
               {one.header}
             </button>
           ))}
         </div>
       )}
-      <p className="px-0.5 text-sm font-medium text-text">{question.question}</p>
+      <p className="font-semibold">{question.question}</p>
       <ChoiceList label={question.question} multiple={kind === 'checkbox'}>
         {question.options.map((option) => (
           <Choice key={option.label} multiple={kind === 'checkbox'} checked={picked[tab]?.includes(option.label) ?? false} label={option.label} note={option.description} onSelect={() => choose(option.label)} />
@@ -119,21 +119,21 @@ export function QuestionCard({ questions, answers, onAnswer, asker = 'A question
                 next()
               }
             }}
-            className="h-7 min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-faint"
+            className="h-7 min-w-0 flex-1 bg-transparent text-ink outline-none"
           />
         </div>
       </ChoiceList>
-      <div className="flex items-center justify-end gap-1.5">
-        <Button variant="ghost" onClick={() => onAnswer(null)}>
-          {skipLabel}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="primary" onClick={next} disabled={!has(tab)}>
+          {last ? 'Answer' : 'Next'}
         </Button>
         {many && !last && (
-          <Button variant="ghost" onClick={submit} disabled={!questions.some((_, index) => has(index))}>
+          <Button onClick={submit} disabled={!questions.some((_, index) => has(index))}>
             Answer now
           </Button>
         )}
-        <Button variant="primary" onClick={next} disabled={!has(tab)}>
-          {last ? 'Answer' : 'Next'}
+        <Button variant="ghost" onClick={() => onAnswer(null)}>
+          {skipLabel}
         </Button>
       </div>
     </section>

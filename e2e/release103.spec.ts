@@ -472,7 +472,6 @@ test('the chat sidebar searches what was said, and a starred chat sits on top', 
   const page = await h.page('sc://assistant')
   const chats = page.getByRole('navigation', { name: 'Saved chats' })
   await expect(chats.getByRole('link')).toHaveCount(2)
-  await page.getByRole('navigation', { name: 'Assistant' }).getByRole('button', { name: 'Search chats' }).click()
   await page.getByRole('searchbox', { name: 'Search chats' }).fill('fern')
   await expect(chats.getByRole('link')).toHaveText(['Plant care'])
   await page.getByRole('searchbox', { name: 'Search chats' }).press('Escape')

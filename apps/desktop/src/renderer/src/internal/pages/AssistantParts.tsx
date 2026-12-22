@@ -1,37 +1,24 @@
-import { ChevronDown, Download, FileText, FolderClosed, MessageSquare, PanelLeft, Pencil, Plug, Plus, Settings2, RotateCcw, Shield, ShieldAlert, SquareTerminal, Star, StarOff, Trash2, TriangleAlert } from 'lucide-react'
+import { ChevronDown, Download, FileText, FolderClosed, PanelLeft, Pencil, RotateCcw, Settings2, Shield, ShieldAlert, Star, StarOff, Trash2, TriangleAlert } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
-import { Button, cx, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
+import { Button, cx, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator, Notice } from '@scbrowser/ui'
 import { CHAT_PERMISSIONS, CODER_EFFORTS, FULL_AUTO_WARNING, type AiState, type ChatPermission, type ChatSummary, type CoderEffort, type ModelRef, type ProjectSummary } from '@scbrowser/shared'
 import { EffortBars, effortLabel } from '../code/Composer'
-import { Thinking } from '../../shared/ReplyContent'
 import { api } from '../api'
-import { isComposing } from '../../shared/composing'
+import { RenameBox } from '../SideColumn'
+import { BOX_BUTTON, CHAT_CARD, CODE_BLOCK } from '../../shared/chatLook'
 
 export type View = 'chat' | 'code'
 
-/** Chat or Code, as the Claude app switches between them: one control, at the top of the sidebar. */
+/** Chat or Code: one control, at the top of the sidebar. */
 export function ViewSwitch({ view, onChange, fill }: { view: View; onChange: (view: View) => void; /** Shares the sidebar's width evenly. */ fill?: boolean }) {
-  const option = (id: View, label: string, Icon: typeof MessageSquare) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={view === id}
-      onClick={() => onChange(id)}
-      className={cx(
-        'flex h-7 items-center justify-center gap-1.5 rounded-sm px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring',
-        fill && 'flex-1',
-        view === id ? 'bg-surface text-text shadow-[0_0_0_1px_var(--sc-border),0_1px_2px_oklch(0_0_0/0.06)]' : 'text-text-muted hover:text-text'
-      )}
-    >
-      <Icon aria-hidden size={16} />
-      {label}
-    </button>
-  )
   return (
-    <div role="tablist" aria-label="Assistant mode" className={cx('flex items-center gap-0.5 rounded-md bg-surface-active p-0.5', fill ? 'min-w-0 flex-1' : 'shrink-0')}>
-      {option('chat', 'Chat', MessageSquare)}
-      {option('code', 'Code', SquareTerminal)}
+    <div role="tablist" aria-label="Assistant mode" className={cx('sc-seg sc-seg--sm', fill ? 'flex min-w-0 flex-1' : 'shrink-0')}>
+      {(['chat', 'code'] as const).map((id) => (
+        <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => onChange(id)}>
+          {id === 'chat' ? 'Chat' : 'Code'}
+        </button>
+      ))}
     </div>
   )
 }
@@ -39,33 +26,16 @@ export function ViewSwitch({ view, onChange, fill }: { view: View; onChange: (vi
 /** The top of either sidebar: the mode, and the button that folds the sidebar away. */
 export function SidebarHead({ view, onView, onHide }: { view: View; onView: (view: View) => void; onHide: () => void }) {
   return (
-    <div className="flex h-12 shrink-0 items-center gap-1.5 px-2.5">
+    <div className="flex shrink-0 items-center gap-1.5 px-3 pt-3 pb-3">
       <ViewSwitch view={view} onChange={onView} fill />
-      <IconButton size="sm" label={view === 'code' ? 'Hide sessions' : 'Hide chats'} onClick={onHide}>
+      <IconButton label={view === 'code' ? 'Hide sessions' : 'Hide chats'} onClick={onHide}>
         <PanelLeft size={18} />
       </IconButton>
     </div>
   )
 }
 
-/** The first thing in a sidebar: a bordered button, as scSpace's "New chat" is, so it reads as the one action. */
-export function NewRow({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex h-8 w-full shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-left font-medium text-text shadow-1 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring active:bg-surface-active"
-    >
-      <Plus aria-hidden size={16} className="shrink-0 text-text-muted" />
-      {label}
-    </button>
-  )
-}
-
-/** A quiet word-and-chevron button in the box's foot, as Claude's desktop app has for its model and mode. */
-export const footClass = 'flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs whitespace-nowrap text-text-muted transition-colors hover:bg-surface-hover hover:text-text aria-expanded:bg-surface-hover aria-expanded:text-text'
-
-/** What the assistant may do in the browser without asking first, as Claude's mode picker is: one press, a few choices. */
+/** What the assistant may do in the browser without asking first, one press, a few choices. */
 export function PermissionPicker({ permission, onChange }: { permission: ChatPermission; onChange: (next: ChatPermission) => void }) {
   const chosen = CHAT_PERMISSIONS.find((option) => option.id === permission) ?? CHAT_PERMISSIONS.find((option) => option.id === 'ask')!
   // Full auto is only ever turned on through its warning (1.1.7).
@@ -79,11 +49,11 @@ export function PermissionPicker({ permission, onChange }: { permission: ChatPer
         placement="above"
         width="w-80"
         trigger={(props) => (
-          <button type="button" {...props} aria-label={`Permissions: ${chosen.label}`} title={chosen.hint} className={cx(footClass, full && 'font-medium text-danger! hover:bg-danger/10')}>
+          <button type="button" {...props} aria-label={`Permissions: ${chosen.label}`} title={chosen.hint} className={cx(BOX_BUTTON, full && 'font-semibold text-danger!')}>
             <Icon aria-hidden size={14} className="shrink-0" />
             {/* In a narrow box, as beside a report, the icons stand for the words. */}
             <span className="@max-[30rem]:hidden">{chosen.label}</span>
-            <ChevronDown aria-hidden size={14} className="shrink-0 opacity-60" />
+            <ChevronDown aria-hidden size={14} className="shrink-0" />
           </button>
         )}
       >
@@ -126,7 +96,7 @@ export function PermissionPicker({ permission, onChange }: { permission: ChatPer
 export function FullAutoWarning({ onAgree, onCancel }: { onAgree: () => void; onCancel: () => void }) {
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[oklch(0_0_0/0.45)] p-6"
+      className="sc-app fixed inset-0 z-50 flex items-center justify-center bg-(--sc-scrim) p-6"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onCancel()
       }}
@@ -136,27 +106,23 @@ export function FullAutoWarning({ onAgree, onCancel }: { onAgree: () => void; on
         onCancel()
       }}
     >
-      <div role="alertdialog" aria-modal="true" aria-labelledby="full-auto-title" aria-describedby="full-auto-points" className="flex w-full max-w-120 flex-col gap-4 rounded-lg border-2 border-danger bg-surface p-6 shadow-2">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-danger/12 text-danger">
-            <TriangleAlert aria-hidden size={22} />
-          </span>
-          <h2 id="full-auto-title" className="text-lg font-semibold text-text">
-            {FULL_AUTO_WARNING.title}
-          </h2>
-        </div>
-        <ul id="full-auto-points" className="flex list-disc flex-col gap-2 pl-5 text-sm text-text marker:text-danger">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="full-auto-title" aria-describedby="full-auto-points" className="sc-popup flex w-full max-w-130 flex-col gap-4 rounded-lg p-6">
+        <h2 id="full-auto-title" className="flex items-center gap-3">
+          <TriangleAlert aria-hidden size={24} className="shrink-0 text-danger" />
+          {FULL_AUTO_WARNING.title}
+        </h2>
+        <ul id="full-auto-points" className="flex list-disc flex-col gap-2 pl-5 marker:text-danger">
           {FULL_AUTO_WARNING.points.map((point) => (
             <li key={point}>{point}</li>
           ))}
         </ul>
-        <p className="text-sm text-text-muted">{FULL_AUTO_WARNING.still}</p>
-        <p className="rounded-md bg-danger/10 px-3 py-2 text-sm font-medium text-danger">{FULL_AUTO_WARNING.advice}</p>
-        <div className="flex flex-wrap justify-end gap-2">
+        <p className="text-ink-2">{FULL_AUTO_WARNING.still}</p>
+        <Notice tone="problem">{FULL_AUTO_WARNING.advice}</Notice>
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
           <Button autoFocus onClick={onCancel}>
             Cancel
           </Button>
-          <Button variant="primary" className="bg-danger! text-[oklch(0.99_0_0)]!" onClick={onAgree}>
+          <Button variant="danger-fill" onClick={onAgree}>
             {FULL_AUTO_WARNING.agree}
           </Button>
         </div>
@@ -169,12 +135,11 @@ export function FullAutoWarning({ onAgree, onCancel }: { onAgree: () => void; on
 /** Above the box while Full auto is on, so it's never on unseen (1.1.7). */
 export function FullAutoStrip({ onOff }: { onOff: () => void }) {
   return (
-    <div role="status" className="flex items-center gap-2 rounded-md border border-danger/40 bg-danger/8 px-3 py-1.5 text-xs text-danger">
-      <ShieldAlert aria-hidden size={16} className="shrink-0" />
-      <span className="min-w-0 flex-1">
+    <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-danger-soft px-4 py-2 text-sm text-danger">
+      <span className="min-w-0 flex-[1_1_16rem]">
         <span className="font-semibold">Full auto is on.</span> It acts without asking, except about passwords, cards and admin.
       </span>
-      <button type="button" onClick={onOff} title="From the next message. Stop ends a reply that's running." className="shrink-0 rounded-sm px-1.5 py-0.5 font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring">
+      <button type="button" onClick={onOff} title="From the next message. Stop ends a reply that's running." className="shrink-0 rounded-xs font-semibold underline underline-offset-2">
         Back to Auto
       </button>
     </div>
@@ -198,10 +163,10 @@ export function ThinkingPicker({ effort, onChange }: { effort: CoderEffort | nul
       placement="above"
       width="w-80"
       trigger={(props) => (
-        <button type="button" {...props} aria-label={`Thinking: ${effortLabel(effort)}`} title="How hard the model thinks before it answers" className={footClass}>
+        <button type="button" {...props} aria-label={`Thinking: ${effortLabel(effort)}`} title="How hard the model thinks before it answers" className={BOX_BUTTON}>
           <EffortBars effort={effort} />
           <span className="@max-[30rem]:hidden">{effort ? effortLabel(effort) : 'Thinking'}</span>
-          <ChevronDown aria-hidden size={14} className="shrink-0 text-text-faint" />
+          <ChevronDown aria-hidden size={14} className="shrink-0" />
         </button>
       )}
     >
@@ -221,7 +186,7 @@ export function ThinkingPicker({ effort, onChange }: { effort: CoderEffort | nul
               }}
             />
           ))}
-          <p className="px-2 pt-1 pb-1.5 text-2xs leading-[1.6] text-text-faint">Higher is slower and uses more of your limit. Models without levels answer as usual.</p>
+          <p className="px-2.5 pt-1 pb-1.5 text-xs text-ink-2">Higher is slower and uses more of your limit. Models without levels answer as usual.</p>
         </>
       )}
     </Menu>
@@ -243,7 +208,7 @@ const modelsOf = (id: string, typed: string[]) => {
 }
 
 /**
- * Try again, as Claude's retry is: one press asks again on the same model; its menu asks again on
+ * Try again: one press asks again on the same model; its menu asks again on
  * another model set up here, for this reply only, leaving the chat's model as it was (1.1.7).
  */
 export function RetryMenu({ current, onRetry }: { current: string | null; onRetry: (model?: ModelRef) => void }) {
@@ -266,7 +231,7 @@ export function RetryMenu({ current, onRetry }: { current: string | null; onRetr
         width="w-64"
         onOpenChange={(open) => open && load()}
         trigger={(props) => (
-          <button type="button" {...props} aria-label="Try again with another model" title="Try again with another model" className="-ml-1 flex h-6 w-3.5 items-center justify-center rounded-sm text-text-faint hover:bg-surface-hover hover:text-text aria-expanded:bg-surface-hover">
+          <button type="button" {...props} aria-label="Try again with another model" title="Try again with another model" className="-ml-1 grid h-8 w-4 place-items-center rounded-xs text-ink-nav hover:bg-hover aria-expanded:bg-hover">
             <ChevronDown aria-hidden size={14} />
           </button>
         )}
@@ -274,14 +239,14 @@ export function RetryMenu({ current, onRetry }: { current: string | null; onRetr
         {(close) => (
           <>
             <MenuLabel>Try again with</MenuLabel>
-            {state === null && <p className="px-2 pb-1 text-xs text-text-faint">Loading models…</p>}
+            {state === null && <p className="px-2.5 pb-1 text-xs text-ink-2">Loading models…</p>}
             {state?.providers.map((provider) => {
               const models = lists[provider.id]
               return (
                 <Fragment key={provider.id}>
                   {state.providers.length > 1 && <MenuLabel>{provider.name}</MenuLabel>}
                   {models === undefined ? (
-                    <p className="px-2 pb-1 text-xs text-text-faint">Loading…</p>
+                    <p className="px-2.5 pb-1 text-xs text-ink-2">Loading…</p>
                   ) : (
                     models.slice(0, 30).map((name) => (
                       <MenuItem
@@ -305,7 +270,7 @@ export function RetryMenu({ current, onRetry }: { current: string | null; onRetr
   )
 }
 
-/** The model chats use, picked from the box as in the Claude app. AI setup still has the rest. */
+/** The model chats use, picked from the box. AI setup has the rest. */
 export function ModelPicker({ model, onChanged }: { model: string | null | undefined; onChanged: () => void }) {
   const [state, setState] = useState<AiState | null>(null)
   const [lists, setLists] = useState<Record<string, string[]>>({})
@@ -321,13 +286,14 @@ export function ModelPicker({ model, onChanged }: { model: string | null | undef
     <Menu
       label="Model for chats"
       align="end"
+      className="min-w-0"
       placement="above"
       width="w-64"
       onOpenChange={(open) => open && load()}
       trigger={(props) => (
-        <button type="button" {...props} title="The model chats use" className={footClass}>
-          <span className="max-w-44 truncate @max-[30rem]:max-w-28">{model ?? 'Choose a model'}</span>
-          <ChevronDown aria-hidden size={14} className="shrink-0 text-text-faint" />
+        <button type="button" {...props} title="The model chats use" className={BOX_BUTTON}>
+          <span className="min-w-0 truncate">{model ?? 'Choose a model'}</span>
+          <ChevronDown aria-hidden size={14} className="shrink-0" />
         </button>
       )}
     >
@@ -340,9 +306,9 @@ export function ModelPicker({ model, onChanged }: { model: string | null | undef
               <Fragment key={provider.id}>
                 <MenuLabel>{provider.name}</MenuLabel>
                 {models === undefined ? (
-                  <p className="px-2 pb-1 text-xs text-text-faint">Loading…</p>
+                  <p className="px-2.5 pb-1 text-xs text-ink-2">Loading…</p>
                 ) : models.length === 0 ? (
-                  <p className="px-2 pb-1 text-xs text-text-faint">No models listed</p>
+                  <p className="px-2.5 pb-1 text-xs text-ink-2">No models listed</p>
                 ) : (
                   models.map((name) => (
                     <MenuItem
@@ -375,7 +341,7 @@ export function ModelPicker({ model, onChanged }: { model: string | null | undef
 }
 
 /**
- * The open chat's name at the top, with what can be done to it, as in the Claude app: star it,
+ * The open chat's name at the top, with what can be done to it: star it,
  * rename it, move it into a project, save it, or delete it.
  */
 export function ChatTitle({ chat, projects, busy, onChanged, onExport, onExportPdf, onDelete, onOpenProject }: { chat: ChatSummary; projects: ProjectSummary[]; busy: boolean; onChanged: () => void; onExport: () => void; onExportPdf: () => void; onDelete: () => void; onOpenProject: (id: string) => void }) {
@@ -387,43 +353,32 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onExportP
     <div className="flex min-w-0 items-center gap-1">
       {project && (
         <>
-          <button type="button" onClick={() => onOpenProject(project.id)} title="Open the project" className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
+          <button type="button" onClick={() => onOpenProject(project.id)} title="Open the project" className="flex h-9 min-w-0 items-center gap-2 rounded-md px-2.5 text-ink-2 transition-colors hover:bg-hover">
             <FolderClosed aria-hidden size={16} className="shrink-0" />
             <span className="max-w-40 truncate">{project.name}</span>
           </button>
-          <span aria-hidden className="text-text-faint">/</span>
+          <span aria-hidden className="text-ink-2">/</span>
         </>
       )}
       {renaming ? (
-        <input
-          aria-label="Chat name"
-          autoFocus
-          defaultValue={shown}
-          maxLength={80}
-          onFocus={(e) => e.currentTarget.select()}
-          onBlur={(e) => {
+        <RenameBox
+          label="Chat name"
+          value={shown}
+          className="w-80"
+          onDone={(name) => {
             setRenaming(false)
-            const next = e.currentTarget.value.trim()
-            if (next !== shown) flag({ name: next || null })
+            if (name !== undefined) flag({ name })
           }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !isComposing(e)) e.currentTarget.blur()
-            if (e.key === 'Escape') {
-              e.currentTarget.value = shown
-              e.currentTarget.blur()
-            }
-          }}
-          className="h-7 w-72 min-w-0 rounded-md border border-border-strong bg-field px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
         />
       ) : (
         <Menu
           label={`Options for ${shown}`}
           width="w-56"
           trigger={(props) => (
-            <button type="button" {...props} className="flex h-7 min-w-0 items-center gap-1 rounded-md px-2 text-sm font-medium text-text transition-colors hover:bg-surface-hover">
-              {chat.pinned && <Star aria-label="Starred" size={14} className="shrink-0 fill-current text-text-muted" />}
+            <button type="button" {...props} className="flex h-9 min-w-0 items-center gap-1.5 rounded-md px-2.5 font-semibold transition-colors hover:bg-hover aria-expanded:bg-hover">
+              {chat.pinned && <Star aria-label="Starred" size={14} className="shrink-0 fill-current text-accent" />}
               <span className="max-w-[min(28rem,50vw)] truncate">{shown}</span>
-              <ChevronDown aria-hidden size={16} className="shrink-0 text-text-muted" />
+              <ChevronDown aria-hidden size={16} className="shrink-0" />
             </button>
           )}
         >
@@ -527,34 +482,31 @@ export function ApprovalCard({ text, reason: given, onAnswer }: { text: string; 
   const typed = at === -1 ? null : given.slice(at + TYPES.length)
   const paragraphs = proseParagraphs(reason)
   return (
-    <div role="group" aria-label={text} className="flex flex-col gap-2.5 rounded-lg border border-border-strong bg-surface p-3.5">
-      <div className="flex items-center gap-2 text-sm font-medium">
-        <Plug aria-hidden size={16} className="shrink-0 text-text-muted" />
-        <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
-      </div>
+    <div role="group" aria-label={text} className={CHAT_CARD}>
+      <p className="font-semibold [overflow-wrap:anywhere]">{text}</p>
       {reason &&
         (paragraphs ? (
           paragraphs.map((paragraph, index) => (
-            <p key={index} className="max-w-[65ch] text-xs leading-[1.6] text-text-muted">
+            <p key={index} className="max-w-[65ch] text-ink-2">
               {paragraph}
             </p>
           ))
         ) : (
-          <code className="sc-scroll-quiet max-h-24 overflow-auto rounded-md bg-surface-hover px-2 py-1.5 font-mono text-2xs whitespace-pre-wrap [overflow-wrap:anywhere] text-text-muted">{reason}</code>
+          <code className={cx(CODE_BLOCK, 'max-h-24')}>{reason}</code>
         ))}
       {typed !== null && (
-        <div className="flex flex-col gap-1">
-          <span className="text-2xs text-text-faint">It would type</span>
-          <code aria-label="Text it would type" className="sc-scroll-quiet max-h-40 overflow-auto rounded-md bg-surface-hover px-2 py-1.5 font-mono text-2xs whitespace-pre-wrap [overflow-wrap:anywhere] text-text">{typed}</code>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm text-ink-2">It would type</span>
+          <code aria-label="Text it would type" className={cx(CODE_BLOCK, 'max-h-40')}>
+            {typed}
+          </code>
         </div>
       )}
-      <div className="flex justify-end gap-1.5">
-        <Button variant="ghost" onClick={() => onAnswer(false)}>
-          Decline
-        </Button>
+      <div className="flex flex-wrap gap-2 pt-1">
         <Button variant="primary" onClick={() => onAnswer(true)}>
           Allow
         </Button>
+        <Button onClick={() => onAnswer(false)}>Decline</Button>
       </div>
     </div>
   )
@@ -564,4 +516,4 @@ export function ApprovalCard({ text, reason: given, onAnswer }: { text: string; 
 export { ScrollToEnd } from '../../shared/ScrollToEnd'
 
 /** A quiet line under the box, once there's a conversation. */
-export const AiCaveat = ({ children }: { children?: ReactNode }) => <p className="px-1 text-center text-2xs text-text-faint">{children ?? 'AI can get things wrong. Check what matters.'}</p>
+export const AiCaveat = ({ children }: { children?: ReactNode }) => <p className="px-1 text-center text-xs text-ink-2">{children ?? 'AI can get things wrong. Check what matters.'}</p>

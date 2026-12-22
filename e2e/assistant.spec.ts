@@ -196,7 +196,7 @@ test('keeps chats across restarts without storing page text', async () => {
   await panel().getByRole('button', { name: 'Saved chats' }).click()
   await panel().getByRole('listitem').hover()
   await panel().getByRole('button', { name: 'Delete chat' }).click()
-  await expect(panel().getByText('No saved chats yet.')).toBeVisible()
+  await expect(panel().getByText('Chats you have here are kept on this device')).toBeVisible()
 })
 
 test('keyboard shortcut toggles the panel', async () => {

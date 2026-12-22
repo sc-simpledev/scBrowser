@@ -4,6 +4,7 @@ import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@sc
 import { chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount } from '@scbrowser/shared'
 import { markdownBody } from '../../shared/printPdf'
 import { CopyReply, latestReport, RememberOffer, ReplyContent, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
+import { ATTACHED, BOX, BOX_FOOT, BOX_GAP, BOX_TEXT, SAID, UNDER_MESSAGE } from '../../shared/chatLook'
 import { QuoteSelection } from '../../shared/QuoteSelection'
 import { CHAT_NOT_SAVED, CUT_OFF, SEND_FAILED, STOP_NOTES } from '../../shared/stopNotes'
 import { ReportPane, type QuizMemory, type SaveReport } from '../../shared/ReportPane'
@@ -20,7 +21,7 @@ import { CodeWorkspace } from '../code/CodeWorkspace'
 import { CodeSessions } from '../code/CodeSessions'
 import { SessionsBoard } from '../code/SessionsBoard'
 import { AiNetworkHelp } from '../../shared/AiNetworkHelp'
-import { ChatStart, greeting, today } from './ChatStart'
+import { ChatStart, greeting } from './ChatStart'
 import { AiCaveat, ApprovalCard, ChatTitle, FullAutoStrip, ModelPicker, PermissionPicker, RetryMenu, ScrollToEnd, SidebarHead, ThinkingPicker, ToolSteps, ViewSwitch, type View } from './AssistantParts'
 import { PhotoStrip, readPhoto, SentPhotos } from '../../shared/ChatPhotos'
 import { DocumentStrip, SentDocuments } from '../../shared/ChatDocuments'
@@ -112,6 +113,8 @@ const coworkActions: OutputsActions = {
 
 /** Below this, a report and the chat list don't both leave room for the conversation. */
 const ROOM_FOR_ALL = 1180
+/** Below this, what a chat made covers it (`PANE` in chatLook.ts), so a saved chat opens without it. */
+const ROOM_BESIDE = 832
 /** Narrower than this, the chat list starts folded, so the conversation keeps the room. */
 const ROOM_FOR_LIST = 820
 /** There's more room here than beside a page, so a report starts out wider. */
@@ -611,6 +614,7 @@ export function AssistantPage() {
             if (wanted && params.get('kind') === 'file' && newest.get(wanted)) return showFile(newest.get(wanted)!.at(-1)!)
             const named = wanted && params.get('kind') === 'report' ? chat.turns.flatMap((turn) => (turn.role === 'assistant' ? repliesReports(turn.content) : [])).filter((found) => found.title === wanted).at(-1) : undefined
             if (named) return showReport(named)
+            if (innerWidth < ROOM_BESIDE) return
             const lastFile = [...newest.values()].map((versions) => versions.at(-1)!).sort((a, b) => a.turn - b.turn).at(-1)
             const lastReport = latestReport(chat.turns)
             if (lastFile && !lastReport) showFile(lastFile)
@@ -767,7 +771,7 @@ export function AssistantPage() {
   /** With the sidebar folded away, its button and the mode switch sit at the top of the page instead. */
   const unfold = !listOpen && (
     <>
-      <IconButton size="sm" label={view === 'code' ? 'Show sessions' : 'Show chats'} side="right" onClick={() => setListOpen(true)}>
+      <IconButton label={view === 'code' ? 'Show sessions' : 'Show chats'} side="right" onClick={() => setListOpen(true)}>
         <PanelLeft size={18} />
       </IconButton>
       <ViewSwitch view={view} onChange={setView} />
@@ -790,20 +794,18 @@ export function AssistantPage() {
     return (
       <div className="flex h-full">
         {listOpen && sidebar}
-        <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4 px-8 pb-16 text-center">
-          <div className="flex max-w-90 flex-col gap-1.5">
-            <h1 className="text-lg font-semibold tracking-[-0.02em]">Set up AI to start chatting</h1>
-            <p className="text-sm text-text-muted">Use your own key, a model running on this computer, or scTerra AI where it’s offered. It takes a minute.</p>
+        <div className="grid min-w-0 flex-1 place-items-center px-8 pb-[16vh]">
+          <div className="flex w-full max-w-130 flex-col items-start gap-4">
+            <h1>Set up AI to start chatting</h1>
+            <p className="pb-2">Use your own key, a model running on this computer, or scTerra AI where it’s offered.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={() => void api().invoke('browser:open', 'sc://ai/')}>
+                Set up AI
+              </Button>
+              {/* Folded away in a narrow window, saved chats are still a press away. */}
+              {!listOpen && chats.length > 0 && <Button onClick={() => setListOpen(true)}>Saved chats</Button>}
+            </div>
           </div>
-          <Button variant="primary" onClick={() => void api().invoke('browser:open', 'sc://ai/')}>
-            Set up AI
-          </Button>
-          {/* Folded away in a narrow window, saved chats are still a press away. */}
-          {!listOpen && chats.length > 0 && (
-            <Button variant="ghost" onClick={() => setListOpen(true)}>
-              Saved chats
-            </Button>
-          )}
         </div>
       </div>
     )
@@ -814,16 +816,16 @@ export function AssistantPage() {
   const room = status?.model ? contextWindowFor(status.model) : null
   const messageSize =
     outgoing >= BIG_MESSAGE_TOKENS ? (
-      <p role="status" className={cx('px-1 pt-1.5 text-2xs tabular-nums', room && outgoing > room * 0.8 ? 'text-danger' : 'text-text-faint')}>
+      <p role="status" className={cx('px-1 text-xs tabular-nums', room && outgoing > room * 0.8 ? 'text-danger' : 'text-ink-2')}>
         About {shortCount(outgoing)} tokens
         {room && outgoing > room * 0.8 ? `: more than ${status?.model ?? 'this model'} can comfortably take (about ${shortCount(room)}). Take some out, or pick a model with more room.` : ''}
       </p>
     ) : null
   const composer = (
-    <div className="relative mx-auto flex w-full max-w-180 shrink-0 flex-col gap-2 px-8 pb-6" hidden={!status?.ready}>
+    <div className="relative mx-auto flex w-full max-w-196 shrink-0 flex-col gap-2 px-8 pb-5 @max-[30rem]/chat:px-4" hidden={!status?.ready}>
       {gallery && (
         // Over the conversation rather than taking its room, once there is one.
-        <div className={empty ? '' : 'absolute inset-x-8 bottom-full z-20 pb-2'}>
+        <div className={empty ? '' : 'absolute inset-x-8 bottom-full z-20 pb-2 @max-[30rem]/chat:inset-x-4'}>
         <PresetGallery
           wide
           custom={customPresets}
@@ -847,12 +849,12 @@ export function AssistantPage() {
           }}
         />
       )}
-      {notice && <p role="status" className="px-1 pb-1 text-xs text-text-muted">{notice}</p>}
+      {notice && <p role="status" className="px-1 text-sm text-ink-2">{notice}</p>}
       {permission === 'full' && <FullAutoStrip onOff={() => setPermission('auto')} />}
-      <div className="@container flex flex-col rounded-lg border border-border bg-surface shadow-1 transition-[border-color] focus-within:border-border-strong">
+      <div className={BOX}>
         {/* What goes with the message sits in the box, above the words. */}
         {(preset || researchTabs.length > 0 || photos.length > 0 || documents.length > 0 || folder) && (
-          <div className="flex flex-col gap-1.5 px-2.5 pt-2.5">
+          <div className="flex flex-col gap-1.5 px-3 pt-3">
             <PhotoStrip photos={photos} onRemove={(at) => setPhotos(photos.filter((_, index) => index !== at))} />
             <DocumentStrip
               documents={documents}
@@ -866,12 +868,17 @@ export function AssistantPage() {
             />
             {folder && (
               // The folder stays with the chat, for every message, until it's taken off.
-              <div className="flex">
-                <Chip on size="sm" aria-pressed={undefined} title={`${folder.path}\nThe assistant can read the files here and, as the mode under the box says, change them. Press to open the folder.`} onClick={() => void api().invoke('cowork:open-folder', folder.id)} className="max-w-full">
-                  <FolderOpen aria-hidden size={14} className="shrink-0" />
+              <div className={cx(ATTACHED, 'h-9 w-fit max-w-full pr-1 pl-2.5')}>
+                <button
+                  type="button"
+                  title={`${folder.path}\nThe assistant can read the files here and, as the mode under the box says, change them. Press to open the folder.`}
+                  onClick={() => void api().invoke('cowork:open-folder', folder.id)}
+                  className="flex min-w-0 items-center gap-2 font-medium"
+                >
+                  <FolderOpen aria-hidden size={16} className="shrink-0" />
                   <span className="truncate">{folder.name}</span>
-                </Chip>
-                <IconButton size="sm" label={`Stop working in ${folder.name}`} className="ml-0.5 size-6!" onClick={() => setFolder(null)}>
+                </button>
+                <IconButton size="sm" label={`Stop working in ${folder.name}`} onClick={() => setFolder(null)}>
                   <X size={14} />
                 </IconButton>
               </div>
@@ -946,16 +953,16 @@ export function AssistantPage() {
               }
             }
           }}
-          className="max-h-60 min-h-16 w-full resize-none bg-transparent px-4 pt-3.5 text-sm leading-[1.6] text-text outline-none [field-sizing:content] placeholder:text-text-faint"
+          className={cx(BOX_TEXT, 'max-h-60 min-h-17 leading-[1.5]')}
         />
         {/* A + for what can go with the message, then what it may do; the model and Send at the end. */}
-        <div className="flex items-center gap-0.5 px-2.5 pb-2.5">
+        <div className={BOX_FOOT}>
           <Menu
             label="Add to the message"
             placement="above"
             width="w-72"
             trigger={(props) => (
-              <IconButton {...props} label="Add to the message" className="size-7">
+              <IconButton {...props} label="Add to the message">
                 <Plus size={18} />
               </IconButton>
             )}
@@ -1051,7 +1058,7 @@ export function AssistantPage() {
                   icon={<Globe size={16} />}
                   label="Web search"
                   hint="Searches the web for each message and cites what it found"
-                  trailing={webSearch ? <Check aria-label="On" size={16} className="shrink-0 text-text" /> : undefined}
+                  trailing={webSearch ? <Check aria-label="On" size={16} className="shrink-0 text-accent" /> : undefined}
                   onClick={() => {
                     close()
                     setWebSearch(!webSearch)
@@ -1088,24 +1095,24 @@ export function AssistantPage() {
           />
           <PermissionPicker permission={permission} onChange={setPermission} />
           <ThinkingPicker effort={effort} onChange={setEffort} />
-          {/* What's switched on shows in the foot, a press from off, as Claude's Research does. */}
+          {/* What's switched on shows in the foot, a press from off. */}
           {webSearch && (
-            <Chip on size="sm" title="Searches the web for each message. Press to turn it off." onClick={() => setWebSearch(false)} className="ml-1">
+            <Chip on title="Searches the web for each message. Press to turn it off." onClick={() => setWebSearch(false)} className="ml-1">
               <Globe aria-hidden size={14} />
               Web search
-              <X aria-hidden size={14} className="text-text-faint" />
+              <X aria-hidden size={14} />
             </Chip>
           )}
-          <span className="min-w-0 flex-1" />
+          <span className={BOX_GAP} />
           <ModelPicker model={status?.model} onChanged={refreshStatus} />
-          {/* Words on the buttons, as scSpace's own Send is, rather than an arrow. */}
+          {/* Words on the buttons, rather than an arrow. */}
           {streamId ? (
-            <Button size="sm" title="Stop (Esc)" onClick={() => void api().invoke('ai:cancel', streamId)} className="ml-1">
+            <Button size="sm" title="Stop (Esc)" onClick={() => void api().invoke('ai:cancel', streamId)} className="ml-auto shrink-0">
               <Square aria-hidden size={11} className="fill-current" />
               Stop
             </Button>
           ) : (
-            <Button size="sm" variant="primary" title="Send (Enter)" disabled={!draft.trim() && photos.length === 0 && documents.length === 0} onClick={submit} className="ml-1 px-3.5">
+            <Button size="sm" variant="primary" title="Send (Enter)" disabled={!draft.trim() && photos.length === 0 && documents.length === 0} onClick={submit} className="ml-auto shrink-0">
               Send
             </Button>
           )}
@@ -1117,7 +1124,7 @@ export function AssistantPage() {
   )
 
   return (
-    <div className="flex h-full">
+    <div className="@container/assistant relative flex h-full">
       {listOpen && (view === 'code' ? <CodeSessions chats={chats} current={codeId} onDelete={deleteChat} onChanged={refreshChats} onBoard={() => setBoard(true)} head={<SidebarHead view={view} onView={setView} onHide={() => setListOpen(false)} />} /> : sidebar)}
       {codeOpened && (
         <div className={cx('relative min-w-72 flex-1 flex-col', view === 'code' ? 'flex' : 'hidden')}>
@@ -1137,13 +1144,13 @@ export function AssistantPage() {
         </div>
       )}
       {view === 'chat' && <>
-      <div className="relative flex min-w-72 flex-1 flex-col">
+      <div className="@container/chat relative flex min-w-72 flex-1 flex-col">
         {/* A bar of its own, so the conversation scrolls under nothing. */}
-        <div className="flex h-12 shrink-0 items-center gap-2 px-3">
+        <div className="flex h-14 shrink-0 items-center gap-2 px-4">
           {unfold}
           {!section && temporary && !empty ? (
-            // Said plainly at the top for as long as it lasts, as the Claude and ChatGPT apps do.
-            <span className="flex h-7 items-center gap-1.5 px-2 text-xs text-text-muted" title="Not saved, and memory isn’t used. It’s gone when you start a new chat or close this tab.">
+            // Said plainly at the top for as long as it lasts.
+            <span className="flex h-9 items-center gap-2 px-2.5 text-ink-2" title="Not saved, and memory isn’t used. It’s gone when you start a new chat or close this tab.">
               <MessageCircleDashed aria-hidden size={16} className="shrink-0" />
               Temporary chat
             </span>
@@ -1151,7 +1158,7 @@ export function AssistantPage() {
             <ChatTitle chat={openChat} projects={projects} busy={!!streamId} onChanged={refreshChats} onExport={exportChat} onExportPdf={exportChatPdf} onDelete={() => deleteChat(openChat.id)} onOpenProject={(id) => showSection('projects', id)} />
           ) : /* The project this chat is in, a step back to its page. */ (
             !section && chatProject && projectName && (
-            <button type="button" onClick={() => showSection('projects', chatProject)} title="Open the project" className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
+            <button type="button" onClick={() => showSection('projects', chatProject)} title="Open the project" className="flex h-9 min-w-0 items-center gap-2 rounded-md px-2.5 text-ink-2 transition-colors hover:bg-hover">
               <FolderClosed aria-hidden size={16} className="shrink-0" />
               <span className="max-w-48 truncate">{projectName}</span>
             </button>
@@ -1167,37 +1174,30 @@ export function AssistantPage() {
           <div className="sc-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto">
             {/* Up from the middle, so what's under the box has room without pushing it off screen. */}
             <div className="my-auto flex flex-col pt-2 pb-[10vh]">
-              {/* A page header, as every scSpace page has: when, what, a line on it, and its action at the end. */}
-              <header className="mx-auto flex w-full max-w-180 items-end gap-4 px-8 pb-5">
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs text-text-muted">{temporary ? 'Not saved · memory off' : today()}</p>
-                  <h1 className="mt-0.5 text-[26px] leading-tight font-semibold tracking-[-0.02em] text-text">{temporary ? 'Temporary chat' : greeting()}</h1>
-                  <p className="mt-1 text-sm text-text-muted">
-                    {temporary
-                      ? 'Not saved to your chats, and memory isn’t used or added to. It’s gone when you start a new chat or close this tab.'
-                      : 'Ask about your tabs, write or plan something, or have it work a page for you.'}
-                  </p>
+              <header className="mx-auto flex w-full max-w-196 flex-col gap-2 px-8 pb-6">
+                <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                  <h1>{temporary ? 'Temporary chat' : greeting()}</h1>
+                  {/* Before the first message only: a chat can't turn temporary once it's been kept. */}
+                  {!chatProject && (
+                    <Button
+                      aria-label={temporary ? 'Keep this chat after all' : 'Temporary chat: not saved, memory off'}
+                      title={temporary ? undefined : 'Not saved, and memory isn’t used'}
+                      aria-pressed={temporary}
+                      onClick={() => {
+                        setTemporary(!temporary)
+                        focusBox()
+                      }}
+                    >
+                      <MessageCircleDashed aria-hidden size={18} />
+                      {temporary ? 'Keep it' : 'Temporary'}
+                    </Button>
+                  )}
                 </div>
-                {/* Before the first message only: a chat can't turn temporary once it's been kept. */}
-                {!chatProject && (
-                  <Button
-                    aria-label={temporary ? 'Keep this chat after all' : 'Temporary chat: not saved, memory off'}
-                    title={temporary ? undefined : 'Not saved, and memory isn’t used'}
-                    aria-pressed={temporary}
-                    onClick={() => {
-                      setTemporary(!temporary)
-                      focusBox()
-                    }}
-                    className={temporary ? 'bg-surface-active!' : undefined}
-                  >
-                    <MessageCircleDashed aria-hidden size={16} />
-                    {temporary ? 'Keep it' : 'Temporary'}
-                  </Button>
-                )}
+                {temporary && <p className="max-w-[68ch] text-ink-2">Not saved to your chats, and memory isn’t used or added to. It’s gone when you start a new chat or close this tab.</p>}
               </header>
               {composer}
               {status?.ready && !gallery && !picking && (
-                <div className="mx-auto flex w-full max-w-180 flex-col px-8">
+                <div className="mx-auto flex w-full max-w-196 flex-col px-8 pt-1">
                   <ChatStart
                     loadTabs={loadTabs}
                     picked={research}
@@ -1236,17 +1236,17 @@ export function AssistantPage() {
         ) : (
           <>
             <div className="relative flex min-h-0 flex-1 flex-col">
-            <div ref={logRef} role="log" aria-label="Conversation" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto">
-              <div className="mx-auto flex max-w-180 flex-col gap-8 px-8 pt-4 pb-10">
+            <div ref={logRef} role="log" aria-label="Conversation" className="sc-scroll-quiet relative min-h-0 flex-1 overflow-y-auto">
+              <div className="mx-auto flex max-w-196 flex-col gap-8 px-8 pt-4 pb-10 @max-[30rem]/chat:px-4">
                 {thread.map((turn, index) => {
                   const newest = index === thread.length - 1
                   const streaming = streamId !== null && newest
                   return turn.role === 'user' ? (
-                    <div key={index} data-turn={index} className="group/ask ml-16 flex flex-col items-end gap-1 self-end">
+                    <div key={index} data-turn={index} className="group/ask -mb-5 ml-16 flex flex-col items-end gap-1 self-end @max-[30rem]/chat:ml-6">
                       <SentDocuments content={turn.content} />
                       <SentPhotos photos={turn.images} count={turn.pictures} />
-                      <SentText text={shownMessage(turn.content)} className="rounded-lg border border-border bg-surface-hover px-3.5 py-2 leading-[1.6]" />
-                      <div className="flex h-6 opacity-0 transition-opacity group-focus-within/ask:opacity-100 group-hover/ask:opacity-100 [@media(hover:none)]:opacity-100">
+                      <SentText text={shownMessage(turn.content)} className={SAID} />
+                      <div className={cx(UNDER_MESSAGE, 'opacity-0 group-focus-within/ask:opacity-100 group-hover/ask:opacity-100')}>
                         <CopyReply text={shownMessage(turn.content)} label="Copy message" />
                         {!streamId && (
                           <IconButton size="sm" label="Edit this message" onClick={() => editFrom(index)}>
@@ -1256,12 +1256,14 @@ export function AssistantPage() {
                       </div>
                     </div>
                   ) : (
-                    <div key={index} data-turn={index} data-reply className="group/reply flex flex-col gap-1.5">
-                      {/* Who's speaking, with the model quieter beside it, as a scSpace card names itself. */}
-                      <p className="flex min-w-0 items-baseline gap-2 text-xs">
-                        <span className="font-semibold text-text">scAI</span>
-                        {turn.model && <span className="min-w-0 truncate text-text-faint" title="The model that wrote this reply">{turn.model}</span>}
-                      </p>
+                    <div key={index} data-turn={index} data-reply className="group/reply flex flex-col gap-2">
+                      <h2 className="sr-only">scAI</h2>
+                      {/* The box names the model, so a reply only does when another one wrote it. */}
+                      {turn.model && turn.model !== status?.model && (
+                        <p className="truncate text-sm text-ink-2" title="The model that wrote this reply">
+                          {turn.model}
+                        </p>
+                      )}
                       {turn.notice === 'apps' && <AppsNotice onTurnOff={() => void api().invoke('browser:open', APPS_SETTING_ADDRESS)} />}
                       {turn.thinking?.trim() && <ReasoningBlock text={turn.thinking} live={streaming && !turn.content} />}
                       {turn.plan && <PlanCard steps={turn.plan} working={streaming} tokens={turn.tokens} />}
@@ -1296,7 +1298,7 @@ export function AssistantPage() {
                       )}
                       {newest && approval && <ApprovalCard text={approval.text} reason={approval.reason} onAnswer={answerApproval} />}
                       {/* While it waits on the person's answer, nothing says it's thinking. */}
-                      {!turn.content && !turn.error && (streaming ? !(newest && approval) && <Thinking /> : <p className="text-text-faint">{turn.note ?? 'No reply came back.'}</p>)}
+                      {!turn.content && !turn.error && (streaming ? !(newest && approval) && <Thinking /> : <p className="text-ink-2">{turn.note ?? 'No reply came back.'}</p>)}
                       {turn.error &&
                         (turn.network ? (
                           <AiNetworkHelp
@@ -1312,7 +1314,7 @@ export function AssistantPage() {
                           </p>
                         ))}
                       {turn.content && turn.note && (
-                        <p className="flex items-center gap-2 text-xs text-text-muted">
+                        <p className="flex items-center gap-3 text-ink-2">
                           {turn.note}
                           {turn.note === CUT_OFF && newest && !streaming && status?.ready && (
                             <Button size="sm" onClick={() => send(CONTINUE_PROMPT, [], [], turn.via)}>
@@ -1335,8 +1337,8 @@ export function AssistantPage() {
                                 }}
                               />
                             )}
-                            {offered.remember && remembered[index] === 'kept' && <p className="text-2xs text-text-faint">Remembered. Change it in AI setup, under Memory.</p>}
-                            <div className={cx('-ml-1 flex h-6 transition-opacity', newest ? 'opacity-100' : 'opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100 [@media(hover:none)]:opacity-100')}>
+                            {offered.remember && remembered[index] === 'kept' && <p className="text-sm text-ink-2">Remembered. Change it in AI setup, under Memory.</p>}
+                            <div className={cx(UNDER_MESSAGE, '-ml-1.5', !newest && 'opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100')}>
                               <CopyReply text={offered.text} />
                               <SaveNoteReply onSave={() => api().invoke('notes:save', noteMarkdown(offered.text, { question, page: null, date: new Date() }), question ?? turn.pageTitle ?? 'Answer')} />
                               <SpeakReply id={`page:${chatId.current ?? 'new'}:${index}`} text={offered.text} />

@@ -123,8 +123,8 @@
 
 /* What scstudios.css's controls need that it doesn't say itself. */
 @layer components {
-  /* scTerra's pickers are radio groups, so the chosen one says aria-checked rather than aria-pressed. */
-  .sc-seg > button[aria-checked='true'] {
+  /* scTerra's pickers are radio groups or tabs, so the chosen one says aria-checked or aria-selected rather than aria-pressed. */
+  .sc-seg > button:is([aria-checked='true'], [aria-selected='true']) {
     background: var(--sc-accent);
     color: var(--sc-on-accent);
     font-weight: 600;

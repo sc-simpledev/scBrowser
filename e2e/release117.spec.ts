@@ -105,4 +105,11 @@ test('Try again with another model lists the models, marks the reply’s own, an
   await page.getByRole('menuitem', { name: /mock-model/ }).click()
   await expect(page.getByText('Second answer.')).toBeVisible()
   expect(mock!.requests.at(-1)!.body.model).toBe('mock-model')
+
+  // The box names the model that answers next. A reply names its own only when another one wrote it.
+  await expect(page.getByTitle('The model that wrote this reply')).toHaveCount(0)
+  await h.chrome.evaluate(() => window.scb.invoke('chats:save', 'chat-older', [{ role: 'user', content: 'Hi' }, { role: 'assistant', content: 'An older answer.', model: 'older-model' }]))
+  await go(h, 'sc://assistant/?chat=chat-older')
+  await expect(page.getByText('An older answer.')).toBeVisible()
+  await expect(page.getByTitle('The model that wrote this reply')).toHaveText('older-model')
 })

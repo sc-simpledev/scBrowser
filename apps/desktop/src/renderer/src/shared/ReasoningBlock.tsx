@@ -1,6 +1,7 @@
 import { Brain, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cx } from '@scbrowser/ui'
+import { FOLD, FOLD_BODY } from './chatLook'
 
 /** The model's reasoning, folded to one line. Open while it's still arriving, so it can be followed. */
 export function ReasoningBlock({ text, live = false }: { text: string; live?: boolean }) {
@@ -14,14 +15,14 @@ export function ReasoningBlock({ text, live = false }: { text: string; live?: bo
   const gist = text.trim().split('\n').filter(Boolean).at(-1)?.replace(/^[#*\s-]+|\*+$/g, '') ?? ''
   return (
     <section aria-label={live ? 'Thinking' : 'Reasoning'} className="flex flex-col">
-      <button type="button" aria-expanded={open} onClick={() => setChosen(!open)} className="group flex h-7 max-w-full min-w-0 items-center gap-2 self-start rounded-md px-1.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-hover">
-        <ChevronRight aria-hidden size={14} className={cx('shrink-0 text-text-faint transition-transform', open && 'rotate-90')} />
-        <Brain aria-hidden size={16} className={cx('shrink-0', live ? 'text-accent' : 'text-text-faint')} />
-        <span className={cx('shrink-0', live ? 'sc-shimmer text-text' : 'text-text')}>{live ? 'Thinking' : 'Thought'}</span>
-        {!open && <span className="min-w-0 truncate text-text-faint">{gist}</span>}
+      <button type="button" aria-expanded={open} onClick={() => setChosen(!open)} className={FOLD}>
+        <Brain aria-hidden size={16} className={cx('shrink-0', live && 'text-accent')} />
+        <span className={cx('shrink-0', live && 'sc-shimmer')}>{live ? 'Thinking' : 'Thought'}</span>
+        {!open && <span className="min-w-0 truncate">{gist}</span>}
+        <ChevronRight aria-hidden size={16} className={cx('shrink-0 transition-transform duration-(--sc-duration-fast)', open && 'rotate-90')} />
       </button>
       {open && (
-        <div ref={body} className="sc-scroll-quiet ml-[13px] max-h-72 overflow-y-auto border-l border-border py-1 pr-2 pl-3 text-xs leading-[1.6] whitespace-pre-wrap text-text-muted select-text [overflow-wrap:anywhere]">
+        <div ref={body} className={cx(FOLD_BODY, 'block! pr-2 leading-[1.6] whitespace-pre-wrap select-text [overflow-wrap:anywhere]')}>
           {text}
         </div>
       )}

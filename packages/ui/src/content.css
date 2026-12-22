@@ -6,26 +6,23 @@
 
 /* How assistant replies and reports look, wherever they appear. */
 .sc-link {
-  color: var(--sc-link);
-  text-decoration: underline;
-  text-underline-offset: 2px;
   text-align: left;
 }
 
 /* A citation after a claim, or a time in a video, linking back to where it came from. */
 .sc-cite {
   display: inline-flex;
-  min-width: 16px;
-  height: 16px;
+  min-width: 20px;
+  height: 20px;
   margin: 0 1px;
-  padding: 0 4px;
+  padding: 0 5px;
   align-items: center;
   justify-content: center;
-  vertical-align: 2px;
-  border-radius: var(--sc-radius-small);
+  vertical-align: 1px;
+  border-radius: var(--sc-radius-tiny);
   background: var(--sc-accent-soft);
-  color: var(--sc-link);
-  font: var(--sc-weight-medium) var(--sc-text-2xs) / 1 var(--sc-font-sans);
+  color: var(--sc-on-accent-soft);
+  font: var(--sc-weight-medium) var(--sc-text-xs) / 1 var(--sc-font-sans);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: background-color var(--sc-duration-fast) var(--sc-ease-out);
@@ -34,19 +31,14 @@
   background: var(--sc-accent);
   color: var(--sc-on-accent);
 }
-.sc-cite:focus-visible {
-  outline: 2px solid var(--sc-focus-ring);
-  outline-offset: 1px;
-}
 .sc-cite-time {
   vertical-align: baseline;
-  height: 18px;
 }
 
 .sc-prose {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--sc-space) * 2.5);
+  gap: calc(var(--sc-space) * 3);
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -68,7 +60,7 @@
 }
 
 .sc-prose li::marker {
-  color: var(--sc-text-faint);
+  color: var(--sc-ink-2);
 }
 
 .sc-prose h1,
@@ -76,14 +68,19 @@
 .sc-prose h3 {
   margin-top: calc(var(--sc-space) * 2);
   font-weight: var(--sc-weight-semibold);
-  line-height: var(--sc-leading-tight);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
 }
 
 .sc-prose h1 {
-  font-size: var(--sc-text-lg);
+  font-size: var(--sc-text-xl);
 }
 
 .sc-prose h2 {
+  font-size: var(--sc-text-lg);
+}
+
+.sc-prose h3 {
   font-size: var(--sc-text-md);
 }
 
@@ -96,19 +93,18 @@
 }
 
 .sc-prose code {
-  padding: 0 var(--sc-space);
-  border-radius: var(--sc-radius-small);
-  background: var(--sc-surface-hover);
+  padding: 1px 5px;
+  border-radius: var(--sc-radius-tiny);
+  background: var(--sc-soft);
   font-family: var(--sc-font-mono);
   font-size: var(--sc-text-xs);
 }
 
 .sc-prose pre {
   overflow-x: auto;
-  padding: calc(var(--sc-space) * 3);
-  border: 1px solid var(--sc-border);
+  padding: calc(var(--sc-space) * 4);
   border-radius: var(--sc-radius-control);
-  background: var(--sc-bg);
+  background: var(--sc-panel);
 }
 
 .sc-prose pre code {
@@ -117,21 +113,19 @@
 }
 
 .sc-prose blockquote {
-  padding-left: calc(var(--sc-space) * 3);
-  border-left: 2px solid var(--sc-border-strong);
-  color: var(--sc-text-muted);
+  padding: calc(var(--sc-space) * 3) calc(var(--sc-space) * 4);
+  border-radius: var(--sc-radius-control);
+  background: var(--sc-panel);
 }
 
 .sc-prose hr {
   border: 0;
-  border-top: 1px solid var(--sc-border);
+  border-top: 1px solid var(--sc-soft);
 }
 
-/* A table sits in a rounded frame that scrolls sideways when it's wide, with rules between rows only. */
+/* A table scrolls sideways when it's wide. Every other row is filled, so no lines are needed. */
 .sc-prose .sc-table {
   overflow-x: auto;
-  border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-control);
 }
 
 .sc-prose table {
@@ -142,21 +136,23 @@
 
 .sc-prose th,
 .sc-prose td {
-  padding: calc(var(--sc-space) * 1.5) calc(var(--sc-space) * 3);
-  border-bottom: 1px solid var(--sc-border);
+  padding: calc(var(--sc-space) * 2) calc(var(--sc-space) * 3);
   text-align: left;
   vertical-align: top;
 }
 
-.sc-prose tr:last-child td {
-  border-bottom: 0;
+.sc-prose th {
+  color: var(--sc-ink-2);
+  font-size: var(--sc-text-sm);
+  font-weight: var(--sc-weight-medium);
 }
 
-.sc-prose th {
-  background: var(--sc-surface-hover);
-  color: var(--sc-text-muted);
-  font-size: var(--sc-text-xs);
-  font-weight: var(--sc-weight-medium);
+.sc-prose tbody tr:nth-child(odd) td {
+  background: var(--sc-panel);
+}
+
+.sc-prose tbody tr:nth-child(odd) td:last-child {
+  border-radius: 0 var(--sc-round-small) var(--sc-round-small) 0;
 }
 
 /* Code blocks carry a copy button that shows on hover. */
@@ -166,8 +162,8 @@
 
 .sc-prose .sc-pre-copy {
   position: absolute;
-  top: calc(var(--sc-space) * 1.5);
-  right: calc(var(--sc-space) * 1.5);
+  top: calc(var(--sc-space) * 2);
+  right: calc(var(--sc-space) * 2);
   opacity: 0;
   transition: opacity 120ms;
 }
@@ -179,13 +175,13 @@
 
 .sc-thinking {
   display: inline-flex;
-  gap: 3px;
+  gap: 4px;
 }
 
 .sc-thinking i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 0 2px 2px 2px;
   background: var(--sc-accent);
   animation: sc-thinking 1.2s var(--sc-ease-in-out) infinite;
 }
@@ -211,7 +207,7 @@
 
 /* A word that's still being worked on: a light sweeps across it. */
 .sc-shimmer {
-  background: linear-gradient(90deg, var(--sc-text-muted) 0%, var(--sc-text) 45%, var(--sc-text-muted) 90%);
+  background: linear-gradient(90deg, var(--sc-ink-2) 0%, var(--sc-ink) 45%, var(--sc-ink-2) 90%);
   background-size: 200% 100%;
   background-clip: text;
   -webkit-background-clip: text;
@@ -234,7 +230,7 @@
     animation: none;
   }
   .sc-shimmer {
-    color: var(--sc-text);
+    color: var(--sc-ink);
   }
 }
 
@@ -247,24 +243,22 @@
   display: flex;
   flex-direction: column;
   gap: var(--report-gap);
-  color: var(--sc-text);
+  color: var(--sc-ink);
   line-height: 1.6;
   overflow-wrap: anywhere;
   user-select: text;
 }
 
 .sc-report h1 {
-  font-size: var(--sc-text-xl);
+  font-size: calc(var(--sc-text-display) * 0.8);
   font-weight: var(--sc-weight-semibold);
   letter-spacing: -0.03em;
   line-height: var(--sc-leading-tight);
 }
 
 .sc-report h2 {
-  margin-top: calc(var(--sc-space) * 5);
-  padding-top: calc(var(--sc-space) * 5);
-  border-top: 1px solid var(--sc-border);
-  font-size: var(--sc-text-lg);
+  margin-top: calc(var(--sc-space) * 6);
+  font-size: var(--sc-text-xl);
   font-weight: var(--sc-weight-semibold);
   letter-spacing: -0.02em;
   line-height: var(--sc-leading-tight);
@@ -272,13 +266,13 @@
 
 .sc-report h3 {
   margin-top: calc(var(--sc-space) * 2);
-  font-size: var(--sc-text-md);
+  font-size: var(--sc-text-lg);
   font-weight: var(--sc-weight-semibold);
   line-height: var(--sc-leading-tight);
 }
 
 .sc-report .summary {
-  color: var(--sc-text-muted);
+  color: var(--sc-ink-2);
   font-size: var(--sc-text-md);
   line-height: var(--sc-leading-normal);
 }
@@ -300,21 +294,21 @@
 }
 
 .sc-report li::marker {
-  color: var(--sc-text-faint);
+  color: var(--sc-ink-2);
   font-variant-numeric: tabular-nums;
 }
 
 .sc-report blockquote {
-  padding-left: calc(var(--sc-space) * 4);
-  border-left: 2px solid var(--sc-border-strong);
-  color: var(--sc-text-muted);
+  padding: calc(var(--sc-space) * 4) calc(var(--sc-space) * 5);
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-panel);
 }
 
 .sc-report .callout {
-  padding: calc(var(--sc-space) * 3) calc(var(--sc-space) * 4);
-  border-left: 2px solid var(--sc-accent);
-  border-radius: var(--sc-radius-small);
+  padding: calc(var(--sc-space) * 4) calc(var(--sc-space) * 5);
+  border-radius: var(--sc-radius-panel);
   background: var(--sc-accent-soft);
+  color: var(--sc-on-accent-soft);
 }
 
 .sc-report .spacer {
@@ -323,13 +317,11 @@
 
 .sc-report hr {
   border: 0;
-  border-top: 1px solid var(--sc-border);
+  border-top: 1px solid var(--sc-soft);
 }
 
 .sc-report .table {
   overflow-x: auto;
-  border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-control);
 }
 
 .sc-report table {
@@ -341,20 +333,22 @@
 .sc-report th,
 .sc-report td {
   padding: calc(var(--sc-space) * 2) calc(var(--sc-space) * 3);
-  border-bottom: 1px solid var(--sc-border);
   text-align: left;
   vertical-align: top;
 }
 
 .sc-report th {
-  background: var(--sc-surface-hover);
-  color: var(--sc-text-muted);
-  font-size: var(--sc-text-xs);
+  color: var(--sc-ink-2);
+  font-size: var(--sc-text-sm);
   font-weight: var(--sc-weight-medium);
 }
 
-.sc-report tbody tr:last-child td {
-  border-bottom: 0;
+.sc-report tbody tr:nth-child(odd) td {
+  background: var(--sc-panel);
+}
+
+.sc-report tbody tr:nth-child(odd) td:last-child {
+  border-radius: 0 var(--sc-round-small) var(--sc-round-small) 0;
 }
 
 /* On paper, nothing should be split where it reads badly. */
@@ -405,23 +399,19 @@
 .sc-report[data-theme='brief'] h1 {
   padding-bottom: calc(var(--sc-space) * 2);
   border-bottom: 2px solid var(--sc-accent);
-  font-size: var(--sc-text-lg);
+  font-size: var(--sc-text-xl);
 }
 
 .sc-report[data-theme='brief'] h2 {
-  margin-top: calc(var(--sc-space) * 2);
-  padding-top: calc(var(--sc-space) * 3);
+  margin-top: calc(var(--sc-space) * 4);
   font-size: var(--sc-text-md);
 }
 
-/* The kind of report, set small above its title. */
+/* The kind of report, quiet above its title. */
 .sc-report .kind {
   margin-bottom: calc(var(--sc-space) * -2);
-  color: var(--sc-link);
-  font-size: var(--sc-text-xs);
-  font-weight: var(--sc-weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--sc-ink-2);
+  font-size: var(--sc-text-sm);
 }
 
 /* Key figures, as a row of tiles. */
@@ -432,13 +422,13 @@
 }
 
 .sc-report .stat {
-  padding: calc(var(--sc-space) * 3.5) calc(var(--sc-space) * 4);
-  border: 1px solid var(--sc-border);
+  padding: calc(var(--sc-space) * 4) calc(var(--sc-space) * 5);
   border-radius: var(--sc-radius-panel);
+  background: var(--sc-panel);
 }
 
 .sc-report .stat-value {
-  color: var(--sc-accent);
+  color: var(--sc-accent-ink);
   font-size: var(--sc-text-xl);
   font-weight: var(--sc-weight-semibold);
   font-variant-numeric: tabular-nums;
@@ -448,19 +438,19 @@
 
 .sc-report .stat-label {
   margin-top: var(--sc-space);
-  color: var(--sc-text-muted);
-  font-size: var(--sc-text-xs);
+  color: var(--sc-ink-2);
+  font-size: var(--sc-text-sm);
   line-height: var(--sc-leading-normal);
 }
 
-/* Dates in order, on a thin line with a dot for each. */
+/* Dates in order, on a line with a square for each. */
 .sc-report .timeline {
   display: flex;
   flex-direction: column;
   gap: calc(var(--sc-space) * 4);
-  margin-left: calc(var(--sc-space) * 1.5);
+  margin-left: 5px;
   padding: 0 0 0 calc(var(--sc-space) * 6);
-  border-left: 1px solid var(--sc-border-strong);
+  border-left: 2px solid var(--sc-track);
   list-style: none;
 }
 
@@ -472,14 +462,11 @@
   content: '';
   position: absolute;
   top: 0.45em;
-  left: calc(var(--sc-space) * -6 - 4.5px);
-  width: 8px;
-  height: 8px;
-  border: 2px solid var(--sc-surface);
-  border-radius: 50%;
+  left: calc(var(--sc-space) * -6 - 7px);
+  width: 12px;
+  height: 12px;
+  border-radius: var(--sc-radius-tiny);
   background: var(--sc-accent);
-  box-sizing: content-box;
-  transform: translateX(-2px);
 }
 
 .sc-report .timeline .when,
@@ -489,9 +476,8 @@
 }
 
 .sc-report .timeline .when {
-  color: var(--sc-link);
-  font-size: var(--sc-text-xs);
-  letter-spacing: 0.02em;
+  color: var(--sc-accent-ink);
+  font-size: var(--sc-text-sm);
 }
 
 /* Two columns, marked by colour as well as their labels. */
@@ -503,10 +489,9 @@
 
 .sc-report .pros,
 .sc-report .cons {
-  padding: calc(var(--sc-space) * 3.5) calc(var(--sc-space) * 4);
-  border: 1px solid var(--sc-border);
-  border-top: 2px solid var(--side);
-  border-radius: var(--sc-radius-control);
+  padding: calc(var(--sc-space) * 4) calc(var(--sc-space) * 5);
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-panel);
 }
 
 .sc-report .pros {
@@ -520,10 +505,7 @@
 .sc-report .side {
   margin-bottom: calc(var(--sc-space) * 2);
   color: var(--side);
-  font-size: var(--sc-text-xs);
   font-weight: var(--sc-weight-semibold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .sc-report .pros ul,
@@ -547,17 +529,16 @@
   display: flex;
   flex-direction: column;
   gap: var(--sc-space);
-  padding: calc(var(--sc-space) * 3.5) calc(var(--sc-space) * 4);
-  border: 1px solid var(--sc-border);
+  padding: calc(var(--sc-space) * 4) calc(var(--sc-space) * 5);
   border-radius: var(--sc-radius-panel);
-  background: var(--sc-surface);
+  background: var(--sc-panel);
 }
 
 .sc-report .card > :last-child {
-  color: var(--sc-text-muted);
+  color: var(--sc-ink-2);
 }
 
-/* Numbered instructions, the number in a ring. */
+/* Numbered instructions, the number in a tile. */
 .sc-report .steps {
   display: flex;
   flex-direction: column;
@@ -569,7 +550,7 @@
 
 .sc-report .steps li {
   position: relative;
-  min-height: 28px;
+  min-height: 32px;
   padding-left: calc(var(--sc-space) * 11);
   counter-increment: step;
 }
@@ -581,18 +562,18 @@
   left: 0;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--sc-accent);
-  border-radius: 50%;
-  color: var(--sc-link);
-  font-size: var(--sc-text-xs);
+  width: 30px;
+  height: 30px;
+  border-radius: var(--sc-radius-small);
+  background: var(--sc-accent-soft);
+  color: var(--sc-on-accent-soft);
+  font-size: var(--sc-text-sm);
   font-weight: var(--sc-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
 .sc-report .steps li > :last-child {
-  color: var(--sc-text-muted);
+  color: var(--sc-ink-2);
 }
 
 /* Practice questions: each answer stays hidden until asked for. */
@@ -607,9 +588,8 @@
 
 .sc-report .quiz > li {
   counter-increment: question;
-  border: 1px solid var(--sc-border);
   border-radius: var(--sc-radius-control);
-  background: var(--sc-surface);
+  background: var(--sc-panel);
 }
 
 .sc-report .quiz summary,
@@ -633,7 +613,7 @@
 .sc-report .quiz .question::before {
   content: 'Q' counter(question);
   flex-shrink: 0;
-  color: var(--sc-link);
+  color: var(--sc-accent-ink);
   font-size: var(--sc-text-xs);
   font-weight: var(--sc-weight-semibold);
   font-variant-numeric: tabular-nums;
@@ -642,14 +622,12 @@
 .sc-report .quiz details > p,
 .sc-report .quiz .answer {
   margin: 0 calc(var(--sc-space) * 3.5) calc(var(--sc-space) * 3);
-  padding-top: calc(var(--sc-space) * 2.5);
-  border-top: 1px dashed var(--sc-border);
-  color: var(--sc-text-muted);
+  color: var(--sc-ink-2);
 }
 
 .sc-report .quiz .reveal {
   margin-left: auto;
-  color: var(--sc-text-faint);
+  color: var(--sc-ink-2);
   font-size: var(--sc-text-xs);
   font-weight: var(--sc-weight-regular);
   white-space: nowrap;
@@ -658,12 +636,12 @@
 /* The pages a report drew on, added by the app. */
 .sc-report .sources ol {
   gap: var(--sc-space);
-  color: var(--sc-text-muted);
-  font-size: var(--sc-text-xs);
+  color: var(--sc-ink-2);
+  font-size: var(--sc-text-sm);
 }
 
 .sc-report .sources .source-url {
-  color: var(--sc-text-faint);
+  color: var(--sc-ink-2);
 }
 
 .sc-report .sources button {
@@ -672,7 +650,7 @@
 }
 
 .sc-report .sources button:hover {
-  color: var(--sc-text);
+  color: var(--sc-ink);
   text-decoration: underline;
 }
 
@@ -688,11 +666,11 @@
 
 .sc-report[data-editing] [contenteditable]:empty::before {
   content: 'Empty';
-  color: var(--sc-text-faint);
+  color: var(--sc-ink-2);
 }
 
 .sc-report[data-editing] [contenteditable]:hover {
-  outline-color: var(--sc-border-strong);
+  outline-color: var(--sc-outline);
 }
 
 .sc-report[data-editing] [contenteditable]:focus {
@@ -712,7 +690,7 @@
   }
 }
 
-/* Modern: bold and roomy, headings marked by a bar of the accent. */
+/* Modern: bold and roomy, headings marked by a square of the accent. */
 .sc-report[data-theme='modern'] h1 {
   font-size: calc(var(--sc-text-xl) * 1.15);
   font-weight: var(--sc-weight-semibold);
@@ -723,28 +701,20 @@
   display: flex;
   align-items: center;
   gap: calc(var(--sc-space) * 2.5);
-  padding-top: 0;
-  border-top: 0;
 }
 
 .sc-report[data-theme='modern'] h2::before {
   content: '';
   flex: none;
-  width: 4px;
-  height: 0.9em;
-  border-radius: var(--sc-radius-small);
+  width: 14px;
+  height: 14px;
+  border-radius: var(--sc-radius-tiny);
   background: var(--sc-accent);
 }
 
 .sc-report[data-theme='modern'] .stat,
 .sc-report[data-theme='modern'] .card {
-  border-color: transparent;
   background: var(--sc-accent-soft);
-}
-
-.sc-report[data-theme='modern'] .callout {
-  border-left: 0;
-  border-radius: var(--sc-radius-panel);
 }
 
 /* Magazine: a feature, with a big headline and a rule above each section. */
@@ -755,7 +725,7 @@
 
 .sc-report[data-theme='magazine'] h1 {
   padding-bottom: calc(var(--sc-space) * 4);
-  border-bottom: 1px solid var(--sc-text);
+  border-bottom: 1px solid var(--sc-ink);
   font-family: ui-serif, Georgia, 'Times New Roman', serif;
   font-size: calc(var(--sc-text-xl) * 1.5);
   font-weight: var(--sc-weight-semibold);
@@ -772,17 +742,14 @@
 
 .sc-report[data-theme='magazine'] h2 {
   padding-top: calc(var(--sc-space) * 3);
-  border-top: 3px solid var(--sc-text);
+  border-top: 3px solid var(--sc-ink);
   font-size: var(--sc-text-sm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .sc-report[data-theme='magazine'] blockquote {
-  padding: calc(var(--sc-space) * 2) 0;
-  border-left: 0;
-  border-block: 1px solid var(--sc-border);
-  color: var(--sc-text);
+  background: none;
   font-family: ui-serif, Georgia, 'Times New Roman', serif;
   font-size: var(--sc-text-lg);
   line-height: var(--sc-leading-tight);
@@ -790,7 +757,7 @@
 }
 
 .sc-report[data-theme='magazine'] .stat-value {
-  color: var(--sc-text);
+  color: var(--sc-ink);
   font-family: ui-serif, Georgia, 'Times New Roman', serif;
 }
 
@@ -815,22 +782,20 @@
 
 .sc-report[data-theme='academic'] .summary {
   padding-bottom: calc(var(--sc-space) * 4);
-  border-bottom: 1px solid var(--sc-border);
+  border-bottom: 1px solid var(--sc-soft);
   font-size: var(--sc-text-sm);
   font-style: italic;
 }
 
 .sc-report[data-theme='academic'] h2 {
-  padding-top: 0;
-  border-top: 0;
-  font-size: var(--sc-text-md);
+  font-size: var(--sc-text-lg);
   font-weight: var(--sc-weight-semibold);
   counter-increment: section;
 }
 
 .sc-report[data-theme='academic'] h2::before {
   content: counter(section) '. ';
-  color: var(--sc-text-faint);
+  color: var(--sc-ink-2);
 }
 
 .sc-report[data-theme='academic'] p {
@@ -839,15 +804,14 @@
 }
 
 .sc-report[data-theme='academic'] .callout {
-  border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-small);
-  background: transparent;
+  background: var(--sc-panel);
+  color: var(--sc-ink);
 }
 
 .sc-report[data-theme='academic'] .stat-value,
 .sc-report[data-theme='academic'] .timeline .when,
 .sc-report[data-theme='academic'] .kind {
-  color: var(--sc-text);
+  color: var(--sc-ink);
 }
 
 /* Comparing two drafts: what the newer one added, and what it dropped. */
@@ -855,11 +819,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--report-gap);
-  margin-left: calc(var(--sc-space) * -3);
-  padding: var(--sc-space) 0 var(--sc-space) calc(var(--sc-space) * 2.5);
-  border-left: 2px solid var(--mark);
-  border-radius: var(--sc-radius-small);
-  background: color-mix(in oklab, var(--mark) 8%, transparent);
+  margin-inline: calc(var(--sc-space) * -3);
+  padding: calc(var(--sc-space) * 2) calc(var(--sc-space) * 3);
+  border-radius: var(--sc-radius-control);
+  background: color-mix(in oklab, var(--mark) 12%, transparent);
 }
 
 .sc-report .change[data-change='added'] {
@@ -868,7 +831,7 @@
 
 .sc-report .change[data-change='removed'] {
   --mark: var(--sc-danger);
-  color: var(--sc-text-muted);
+  color: var(--sc-ink-2);
   text-decoration: line-through;
   text-decoration-color: color-mix(in oklab, var(--sc-danger) 60%, transparent);
 }
@@ -887,18 +850,12 @@
 .sc-report[data-theme='notebook'] h2 {
   align-self: flex-start;
   padding: 0 calc(var(--sc-space) * 1.5);
-  border-top: 0;
   background: linear-gradient(transparent 55%, var(--sc-accent-soft) 55%);
   font-size: var(--sc-text-md);
 }
 
-.sc-report[data-theme='notebook'] .card {
-  border-style: dashed;
-}
-
 .sc-report[data-theme='notebook'] .callout {
-  border-left: 0;
-  border-radius: var(--sc-radius-control);
+  color: var(--sc-ink);
   /* Ruled under each line of text: the lines start where the text does, not at the padding. */
   background:
     repeating-linear-gradient(transparent 0 calc(1.75em - 1px), color-mix(in oklab, var(--sc-accent) 22%, transparent) calc(1.75em - 1px) 1.75em) content-box,
@@ -918,7 +875,7 @@
 }
 
 .sc-code .tok-comment {
-  color: var(--sc-text-faint);
+  color: var(--sc-ink-2);
   font-style: italic;
 }
 
@@ -932,9 +889,9 @@
 
 .sc-code .tok-keyword,
 .sc-code .tok-tag {
-  color: var(--sc-accent);
+  color: var(--sc-accent-ink);
 }
 
 .sc-code .tok-attr {
-  color: var(--sc-text-muted);
+  color: var(--sc-ink-2);
 }

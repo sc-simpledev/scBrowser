@@ -1,8 +1,9 @@
 import { createContext, memo, useContext, useMemo, useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { BookmarkPlus, Brain, Check, ChevronRight, Copy, FileCode2, FileText, MessageCircleQuestion, NotebookPen, RotateCcw, Square, TriangleAlert, Volume2 } from 'lucide-react'
+import { Check, ChevronRight, Copy, FileCode2, FileText, MessageCircleQuestion, NotebookPen, RotateCcw, Square, TriangleAlert, Volume2 } from 'lucide-react'
 import { Button, cx, IconButton } from '@scbrowser/ui'
+import { CHAT_CARD, CODE_BLOCK, MADE, MADE_ICON } from './chatLook'
 import { QuestionCard } from './QuestionCard'
 import { speechText, splitRemember, conversationReports, formatTimestamp, isHttpUrl, languageOf, linkCitations, parseCitationHref, questionAnswerMessage, splitFiles, splitQuestion, splitReply, type CoderQuestion, type CoderQuestionAnswer, type BlockChange, type CitationSource, type CitationTarget, type FileChange, type Report, type ReportBlock } from '@scbrowser/shared'
 import { siteLabel } from './urls'
@@ -46,7 +47,7 @@ function CodeBlock({ text, children }: { text: string; children: ReactNode }) {
       <IconButton
         size="sm"
         label={copied ? 'Copied' : 'Copy code'}
-        className="sc-pre-copy bg-surface"
+        className="sc-pre-copy bg-raised"
         onClick={() => {
           void navigator.clipboard.writeText(text.replace(/\n$/, ''))
           setCopied(true)
@@ -378,7 +379,7 @@ export function ReportView({ report, sources, onOpenSource, onEdit, changes }: R
 /** Three dots that pulse while a reply is on its way. */
 export function Thinking({ label = 'Thinking' }: { label?: string }) {
   return (
-    <span role="status" className="flex h-5 items-center gap-2 text-text-faint">
+    <span role="status" className="flex items-center gap-2.5 text-ink-2">
       <span aria-hidden className="sc-thinking">
         <i />
         <i />
@@ -425,21 +426,17 @@ export function SaveNoteReply({ onSave }: { onSave: () => Promise<string | null>
 /** A reply's offer to remember one thing about the person: nothing is kept unless they say so. */
 export function RememberOffer({ text, onAnswer }: { text: string; onAnswer: (keep: boolean) => void }) {
   return (
-    <div role="group" aria-label="Remember this?" className="flex flex-col gap-1.5 rounded-md border border-border bg-surface px-2.5 py-2 text-xs select-none">
-      <span className="flex min-w-0 items-start gap-2">
-        <Brain aria-hidden size={16} className="mt-px shrink-0 text-accent" />
-        <span className="min-w-0 flex-1">
-          <span className="text-text-muted">Remember for next time? </span>
-          {text}
-        </span>
-      </span>
-      <span className="flex justify-end gap-1">
-        <Button variant="ghost" size="sm" onClick={() => onAnswer(false)}>
-          No thanks
-        </Button>
-        <Button size="sm" onClick={() => onAnswer(true)}>
-          <BookmarkPlus aria-hidden size={14} />
+    <div role="group" aria-label="Remember this?" className={cx(CHAT_CARD, 'select-none')}>
+      <p>
+        <span className="text-ink-2">Remember for next time? </span>
+        {text}
+      </p>
+      <span className="flex gap-2">
+        <Button variant="primary" size="sm" onClick={() => onAnswer(true)}>
           Remember
+        </Button>
+        <Button size="sm" onClick={() => onAnswer(false)}>
+          No thanks
         </Button>
       </span>
     </div>
@@ -499,19 +496,16 @@ function ReportCard({ report, active, onOpen }: { report: Report; active: boolea
       aria-label="Open report"
       aria-pressed={active}
       onClick={onOpen}
-      className={cx(
-        'group flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus-ring',
-        active ? 'border-border-strong bg-surface-hover' : 'border-border bg-surface hover:bg-surface-hover'
-      )}
+      className={MADE}
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-text-muted">
+      <span className={MADE_ICON}>
         <FileText aria-hidden size={18} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{report.title}</span>
-        <span className="block truncate text-xs text-text-muted">{report.kind ? `${report.kind} · ${report.summary || 'Report'}` : report.summary || 'Report'}</span>
+        <span className="block truncate font-semibold">{report.title}</span>
+        <span className="block truncate text-sm text-ink-2">{report.kind ? `${report.kind} · ${report.summary || 'Report'}` : report.summary || 'Report'}</span>
       </span>
-      <ChevronRight aria-hidden size={16} className="shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5" />
+      <ChevronRight aria-hidden size={18} className="shrink-0 text-ink-nav" />
     </button>
   )
 }
@@ -531,19 +525,14 @@ function FileCard({ change, active, writing, lines, onOpen }: { change: FileChan
       aria-pressed={active}
       disabled={!onOpen || writing || failed}
       onClick={onOpen}
-      className={cx(
-        'group flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus-ring disabled:cursor-default',
-        active ? 'border-border-strong bg-surface-hover' : 'border-border bg-surface enabled:hover:bg-surface-hover'
-      )}
+      className={MADE}
     >
-      <span className={cx('flex size-9 shrink-0 items-center justify-center rounded-md', failed ? 'bg-surface-hover text-danger' : 'border border-border bg-surface text-text-muted')}>
-        {failed ? <TriangleAlert aria-hidden size={18} /> : <FileCode2 aria-hidden size={18} />}
-      </span>
+      <span className={cx(MADE_ICON, failed && 'text-danger!')}>{failed ? <TriangleAlert aria-hidden size={18} /> : <FileCode2 aria-hidden size={18} />}</span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium font-mono text-xs">{change.name}</span>
-        <span className={cx('block truncate text-xs', failed ? 'text-danger' : 'text-text-muted')}>{writing ? <Thinking label={detail ?? ''} /> : detail}</span>
+        <span className="block truncate font-semibold">{change.name}</span>
+        <span className={cx('block truncate text-sm', failed ? 'text-danger' : 'text-ink-2')}>{writing ? <Thinking label={detail ?? ''} /> : detail}</span>
       </span>
-      {!writing && !failed && onOpen && <ChevronRight aria-hidden size={16} className="shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5" />}
+      {!writing && !failed && onOpen && <ChevronRight aria-hidden size={18} className="shrink-0 text-ink-nav" />}
     </button>
   )
 }
@@ -588,8 +577,8 @@ function ChatQuestion({ questions, onAnswer }: { questions: CoderQuestion[]; onA
       />
     )
   return (
-    <div className="flex min-w-0 items-start gap-2 text-xs text-text-muted">
-      <MessageCircleQuestion aria-hidden size={16} className="mt-0.5 shrink-0 text-text-faint" />
+    <div className="flex min-w-0 items-start gap-2 text-ink-2">
+      <MessageCircleQuestion aria-hidden size={16} className="mt-1 shrink-0" />
       <span className="min-w-0">{questions.map((question) => question.question).join(' · ')}</span>
     </div>
   )
@@ -632,34 +621,31 @@ const ReplyText = memo(function ReplyText({ text, onOpenLink, onOpenReport, open
     <div className="flex flex-col gap-3">
       {before && <ReplyMarkdown text={before} onOpenLink={onOpenLink} sources={sources} onOpenSource={onOpenSource} />}
       {writing && (
-        <div className="flex items-center gap-3 rounded-lg border border-border p-3">
+        <div className="flex min-h-16 items-center rounded-lg bg-panel px-4">
           <Thinking label={draft ? `Writing “${draft.title}”` : 'Writing a report'} />
         </div>
       )}
       {unread && (
-        <details className="rounded-lg border border-border text-text-muted">
-          <summary className="flex cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-surface-hover text-danger">
-              <TriangleAlert aria-hidden size={18} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-medium text-text">This report couldn’t be read</span>
-              <span className="block text-xs">It came back in a form the browser doesn’t understand. Ask for it again, or select this to see what was written.</span>
+        <details className="rounded-lg bg-panel">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+            <TriangleAlert aria-hidden size={18} className="shrink-0 text-danger" />
+            <span className="min-w-60 flex-1">
+              <span className="block font-semibold">This report couldn’t be read</span>
+              <span className="block text-sm text-ink-2">It came back in a form the browser doesn’t understand. Ask for it again, or select this to see what was written.</span>
             </span>
             {onRetry && !streaming && (
               <Button
-                className="shrink-0"
+                size="sm"
                 onClick={(event) => {
                   event.preventDefault()
                   onRetry()
                 }}
               >
-                <RotateCcw aria-hidden size={16} />
                 Ask again
               </Button>
             )}
           </summary>
-          <pre className="sc-scroll-quiet max-h-60 overflow-auto border-t border-border p-3 font-mono text-2xs whitespace-pre-wrap [overflow-wrap:anywhere]">{unread}</pre>
+          <pre className={cx(CODE_BLOCK, 'mx-4 mb-4 max-h-60')}>{unread}</pre>
         </details>
       )}
       {report && (onOpenReport ? <ReportCard report={report} active={!!openReport && JSON.stringify(openReport) === JSON.stringify(report)} onOpen={() => onOpenReport(report)} /> : <ReportView report={report} />)}
@@ -679,9 +665,9 @@ function SourceList({ sources, onOpenSource }: Required<Citations>) {
             type="button"
             title={source.url}
             onClick={() => onOpenSource(source, { quote: null, seconds: null })}
-            className="flex h-6 max-w-64 items-center gap-1.5 rounded-sm border border-border px-1.5 text-2xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+            className="flex h-8 max-w-64 items-center gap-2 rounded-sm bg-panel px-2.5 text-sm transition-colors hover:bg-soft"
           >
-            <span className="font-medium text-text tabular-nums">{source.n}</span>
+            <span className="font-semibold text-accent-ink tabular-nums">{source.n}</span>
             <span className="truncate">{source.title || siteLabel(source.url)}</span>
           </button>
         </li>

@@ -1,10 +1,9 @@
-import { Archive, ArchiveRestore, ChevronRight, Ellipsis, FolderClosed, Pencil, Search, Settings, Shapes, SquareTerminal, Star, StarOff, Trash2, X, type LucideIcon } from 'lucide-react'
+import { Archive, ArchiveRestore, Ellipsis, FolderClosed, Pencil, Shapes, SquareTerminal, Star, StarOff, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cx, IconButton, MenuItem, MenuLabel, MenuPanel, MenuSeparator, useDismiss } from '@scbrowser/ui'
 import { calendarDaysBetween, isCodeChat, type ChatSummary, type ProjectSummary } from '@scbrowser/shared'
 import { api } from '../api'
-import { NewRow } from './AssistantParts'
-import { isComposing } from '../../shared/composing'
+import { NewRow, RenameBox, SideColumn, SideItem, SideLabel, SideRow, SideSearch } from '../SideColumn'
 
 export type AssistantSection = 'projects' | 'artifacts'
 
@@ -12,32 +11,6 @@ const dayLabel = (time: number) => {
   // By the calendar: a chat from last night is yesterday's, even a few hours on.
   const days = calendarDaysBetween(time, Date.now())
   return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? 'This week' : days < 31 ? 'This month' : 'Older'
-}
-
-/** A chat's own name, typed in place of its title. Empty gives it its first message back. */
-function RenameField({ chat, onDone }: { chat: ChatSummary; onDone: (name: string | null | undefined) => void }) {
-  const shown = chat.name ?? chat.title
-  return (
-    <input
-      aria-label="Chat name"
-      autoFocus
-      defaultValue={shown}
-      maxLength={80}
-      onFocus={(e) => e.currentTarget.select()}
-      onBlur={(e) => {
-        const next = e.currentTarget.value.trim()
-        onDone(next === shown ? undefined : next || null)
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !isComposing(e)) e.currentTarget.blur()
-        if (e.key === 'Escape') {
-          e.currentTarget.value = shown
-          e.currentTarget.blur()
-        }
-      }}
-      className="h-7 min-w-0 flex-1 rounded-md border border-border-strong bg-field px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
-    />
-  )
 }
 
 /**
@@ -64,21 +37,6 @@ function RowMenu({ label, anchor, onClose, children }: { label: string; anchor: 
   )
 }
 
-function NavRow({ icon: Icon, label, active, onClick, trailing }: { icon: LucideIcon; label: string; active?: boolean; onClick: () => void; trailing?: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-current={active ? 'page' : undefined}
-      onClick={onClick}
-      className={cx('flex h-8 w-full shrink-0 items-center gap-2.5 rounded-md px-2 text-left transition-colors', active ? 'bg-surface-active font-medium text-link' : 'text-text-muted hover:bg-hover hover:text-text')}
-    >
-      <Icon aria-hidden size={18} className="shrink-0" />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {trailing}
-    </button>
-  )
-}
-
 function ChatRow({ chat, current, projects, find, onDelete, onChanged }: { chat: ChatSummary; current: boolean; projects: ProjectSummary[]; find?: string; onDelete: (id: string) => void; onChanged: () => void }) {
   const [renaming, setRenaming] = useState(false)
   const [menu, setMenu] = useState<HTMLElement | null>(null)
@@ -86,9 +44,10 @@ function ChatRow({ chat, current, projects, find, onDelete, onChanged }: { chat:
   const project = projects.find((one) => one.id === chat.project)
   if (renaming)
     return (
-      <li className="flex items-center rounded-md bg-surface-active px-1 py-0.5">
-        <RenameField
-          chat={chat}
+      <li>
+        <RenameBox
+          label="Chat name"
+          value={chat.name ?? chat.title}
           onDone={(name) => {
             setRenaming(false)
             if (name !== undefined) flag({ name })
@@ -97,23 +56,23 @@ function ChatRow({ chat, current, projects, find, onDelete, onChanged }: { chat:
       </li>
     )
   return (
-    <li className={cx('group relative flex items-center rounded-md transition-colors', current ? 'bg-surface-active' : 'hover:bg-surface-hover', menu && !current && 'bg-surface-hover')}>
-      <a
+    <>
+      <SideItem
         // Found by what was said, it opens on the message that matched (`find`).
         href={`sc://assistant/?chat=${encodeURIComponent(chat.id)}${find ? `&find=${encodeURIComponent(find)}` : ''}`}
-        aria-current={current ? 'page' : undefined}
         title={project ? `${chat.title} · ${project.name}` : isCodeChat(chat.id) ? `Terra Code: ${chat.title}` : chat.title}
-        className={cx('flex h-8 min-w-0 flex-1 items-center gap-2 px-2 group-hover:pr-8 group-focus-within:pr-8', menu && 'pr-8', current ? 'font-medium text-text' : 'text-text-muted group-hover:text-text')}
+        current={current}
+        open={!!menu}
+        before={isCodeChat(chat.id) && <SquareTerminal aria-label="Terra Code" size={16} className="shrink-0" />}
+        after={project && <FolderClosed aria-label={`In ${project.name}`} size={14} />}
+        buttons={
+          <IconButton size="sm" label="Chat options" aria-haspopup="menu" aria-expanded={!!menu} onClick={(e) => setMenu(menu ? null : e.currentTarget)}>
+            <Ellipsis size={16} />
+          </IconButton>
+        }
       >
-        {isCodeChat(chat.id) && <SquareTerminal aria-label="Terra Code" size={16} className="shrink-0 text-text-faint" />}
-        <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-        {project && <FolderClosed aria-label={`In ${project.name}`} size={14} className="shrink-0 text-text-faint group-hover:hidden" />}
-      </a>
-      <span className={cx('absolute right-1 flex items-center transition-opacity group-focus-within:opacity-100 group-hover:opacity-100', menu ? 'opacity-100' : 'opacity-0')}>
-        <IconButton size="sm" label="Chat options" aria-haspopup="menu" aria-expanded={!!menu} className="size-6!" onClick={(e) => setMenu(menu ? null : e.currentTarget)}>
-          <Ellipsis size={16} />
-        </IconButton>
-      </span>
+        {chat.title}
+      </SideItem>
       {menu && (
         <RowMenu label={`Options for ${chat.title}`} anchor={menu} onClose={() => setMenu(null)}>
           <MenuItem
@@ -180,21 +139,21 @@ function ChatRow({ chat, current, projects, find, onDelete, onChanged }: { chat:
           />
         </RowMenu>
       )}
-    </li>
+    </>
   )
 }
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={label} className="flex flex-col">
-      <div className="px-2 pt-4 pb-1 text-xs font-medium text-text-faint">{label}</div>
-      <ul className="flex flex-col gap-px">{children}</ul>
+      <SideLabel>{label}</SideLabel>
+      <ul className="flex flex-col">{children}</ul>
     </div>
   )
 }
 
 /**
- * The assistant's sidebar, laid out as Claude's is: new chat, search, Projects and Artifacts at the
+ * The assistant's sidebar, new chat, search, Projects and Artifacts at the
  * top; starred chats, then the rest by when; Settings at the foot.
  */
 export function ChatSidebar({
@@ -219,7 +178,6 @@ export function ChatSidebar({
   head?: ReactNode
   newHref?: string
 }) {
-  const [searching, setSearching] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
   const [query, setQuery] = useState('')
   const [inside, setInside] = useState<string[]>([])
@@ -243,57 +201,18 @@ export function ChatSidebar({
   const row = (chat: ChatSummary) => <ChatRow key={chat.id} chat={chat} current={chat.id === current} projects={projects} find={inside.includes(chat.id) && !isCodeChat(chat.id) ? query.trim() : undefined} onDelete={onDelete} onChanged={onChanged} />
 
   return (
-    <div className="flex w-64 shrink-0 flex-col border-r border-border bg-bg text-sm">
-      {head}
-      <nav aria-label="Assistant" className={cx('flex shrink-0 flex-col gap-px px-2.5', !head && 'pt-2.5')}>
+    <SideColumn head={head}>
+      <nav aria-label="Assistant" className={cx('flex shrink-0 flex-col px-3', !head && 'pt-3')}>
         <NewRow label="New chat" onClick={() => (location.href = newHref)} />
-        <span aria-hidden className="h-2" />
-        <NavRow
-          icon={Search}
-          label="Search chats"
-          active={searching}
-          onClick={() => {
-            setSearching(!searching)
-            setQuery('')
-          }}
-        />
-        <NavRow icon={FolderClosed} label="Projects" active={section === 'projects'} onClick={() => onSection('projects')} trailing={projects.length > 0 ? <span className="text-2xs text-text-faint tabular-nums">{projects.length}</span> : undefined} />
-        <NavRow icon={Shapes} label="Artifacts" active={section === 'artifacts'} onClick={() => onSection('artifacts')} />
+        <SideSearch label="Search chats" title="Titles and what was said" value={query} onChange={setQuery} />
+        <SideRow icon={FolderClosed} label="Projects" active={section === 'projects'} onClick={() => onSection('projects')} trailing={projects.length > 0 ? <span className="text-xs text-ink-2 tabular-nums">{projects.length}</span> : undefined} />
+        <SideRow icon={Shapes} label="Artifacts" active={section === 'artifacts'} onClick={() => onSection('artifacts')} />
       </nav>
-      {searching && (
-        <div className="relative mx-2.5 mt-2 shrink-0">
-          <Search aria-hidden size={16} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-text-faint" />
-          <input
-            autoFocus
-            type="search"
-            aria-label="Search chats"
-            placeholder="Titles and what was said"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                setSearching(false)
-                setQuery('')
-              }
-            }}
-            className="h-8 w-full rounded-md border border-border bg-field pr-7 pl-8 text-sm outline-none placeholder:text-text-faint focus:border-focus-ring"
-          />
-          {query && (
-            <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded-sm text-text-faint hover:text-text">
-              <X size={14} />
-            </button>
-          )}
-        </div>
-      )}
-      <nav aria-label="Saved chats" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
+      <nav aria-label="Saved chats" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto px-3 pb-3">
         {chats.length === 0 ? (
-          // Quiet, as Claude's empty list is: a heading and a line, no box.
-          <div className="flex flex-col">
-            <div className="px-2 pt-4 pb-1 text-xs font-medium text-text-faint">Recents</div>
-            <p className="px-2 text-xs leading-[1.6] text-text-faint">Your chats show here, kept on this device.</p>
-          </div>
+          <p className="px-3 pt-5 text-sm text-ink-2">Your chats show here, kept on this device.</p>
         ) : shown.length === 0 ? (
-          words.length > 0 && <p className="px-2 pt-4 text-xs text-text-faint">No chats match that.</p>
+          words.length > 0 && <p className="px-3 pt-5 text-sm text-ink-2">No chats match that.</p>
         ) : (
           <>
             {starred.length > 0 && <Group label="Starred">{starred.map(row)}</Group>}
@@ -306,23 +225,18 @@ export function ChatSidebar({
         )}
         {/* Archived chats stay out of the way, a press away. */}
         {archived.length > 0 && (
-          <div className="mt-3 border-t border-border pt-2">
-            <button type="button" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)} className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-xs font-medium text-text-faint transition-colors hover:bg-surface-hover hover:text-text-muted">
-              <ChevronRight aria-hidden size={14} className={cx('transition-transform duration-(--sc-duration-fast)', showArchived && 'rotate-90')} />
+          <div className="flex flex-col">
+            <SideLabel open={showArchived} onToggle={() => setShowArchived(!showArchived)} trailing={<span className="tabular-nums">{archived.length}</span>}>
               Archived
-              <span className="ml-auto font-regular tabular-nums">{archived.length}</span>
-            </button>
-            {showArchived && <ul aria-label="Archived chats" className="flex flex-col gap-px pt-1">{archived.map(row)}</ul>}
+            </SideLabel>
+            {showArchived && (
+              <ul aria-label="Archived chats" className="flex flex-col">
+                {archived.map(row)}
+              </ul>
+            )}
           </div>
         )}
       </nav>
-      {/* The model is picked under the message box, so the foot holds Settings alone. */}
-      <div className="flex shrink-0 items-center px-2.5 py-2">
-        <a href="sc://settings/" className="flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-          <Settings aria-hidden size={18} className="shrink-0" />
-          Settings
-        </a>
-      </div>
-    </div>
+    </SideColumn>
   )
 }

@@ -6,9 +6,9 @@ import { Thinking } from './ReplyContent'
 
 function Line({ line, index }: { line: SlideLine; index: number }) {
   return (
-    <li className={cx('flex gap-[0.6em]', line.level === 1 && 'ml-[1.4em]', line.bold && 'font-semibold', line.italic && 'italic', line.accent && 'text-accent')}>
+    <li className={cx('flex gap-[0.6em]', line.level === 1 && 'ml-[1.4em]', line.bold && 'font-semibold', line.italic && 'italic', line.accent && 'text-accent-ink')}>
       {(line.bullet || line.numbered) && (
-        <span aria-hidden className="w-[1.2em] shrink-0 text-right text-accent tabular-nums">
+        <span aria-hidden className="w-[1.2em] shrink-0 text-right text-accent-ink tabular-nums">
           {line.numbered ? `${index}.` : '•'}
         </span>
       )}
@@ -25,16 +25,16 @@ function SlideView({ slide }: { slide: Slide }) {
   if (slide.kind === 'title') {
     return (
       <div className="flex h-full flex-col justify-center gap-[0.8em] px-[4em]">
-        {slide.label && <p className="text-[0.8em] font-semibold tracking-[0.08em] text-accent uppercase">{slide.label}</p>}
+        {slide.label && <p className="text-[0.9em] text-ink-2">{slide.label}</p>}
         <h2 className="text-[2.6em] leading-tight font-semibold tracking-[-0.03em]">{slide.title}</h2>
-        {slide.subtitle && <p className="max-w-[32em] text-[1.15em] text-text-muted">{slide.subtitle}</p>}
+        {slide.subtitle && <p className="max-w-[32em] text-[1.15em] text-ink-2">{slide.subtitle}</p>}
       </div>
     )
   }
   let number = 0
   return (
     <div className="flex h-full flex-col gap-[1.2em] px-[3.2em] py-[2.4em]">
-      <h2 className="shrink-0 border-b-2 border-accent pb-[0.4em] text-[1.7em] leading-tight font-semibold tracking-[-0.02em]">{slide.title}</h2>
+      <h2 className="shrink-0 text-[1.9em] leading-tight font-semibold tracking-[-0.03em]">{slide.title}</h2>
       <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden">
         {slide.kind === 'text' && (
           <ul className={cx('flex flex-col gap-[0.55em]', slide.lines.length <= 4 ? 'text-[1.35em]' : 'text-[1em]')}>
@@ -50,7 +50,7 @@ function SlideView({ slide }: { slide: Slide }) {
             <thead>
               <tr>
                 {slide.headers.map((header, index) => (
-                  <th key={index} className="border-b-2 border-border-strong px-[0.7em] py-[0.5em] text-left font-semibold">
+                  <th key={index} className="px-[0.7em] py-[0.5em] text-left font-medium text-ink-2">
                     {header}
                   </th>
                 ))}
@@ -60,7 +60,7 @@ function SlideView({ slide }: { slide: Slide }) {
               {slide.rows.map((row, rowIndex) => (
                 <tr key={rowIndex}>
                   {row.map((cell, index) => (
-                    <td key={index} className="border-b border-border px-[0.7em] py-[0.5em] align-top">
+                    <td key={index} className="px-[0.7em] py-[0.5em] align-top [tr:nth-child(odd)>&]:bg-panel">
                       {cell}
                     </td>
                   ))}
@@ -72,9 +72,9 @@ function SlideView({ slide }: { slide: Slide }) {
         {slide.kind === 'stats' && (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(8em,1fr))] gap-[1.2em]">
             {slide.items.map((item, index) => (
-              <div key={index} className="flex flex-col gap-[0.3em] rounded-lg border border-border p-[1.1em]">
-                <span className="text-[2.4em] leading-none font-semibold tracking-[-0.03em] text-accent">{item.value}</span>
-                <span className="text-[0.95em] text-text-muted">{item.label}</span>
+              <div key={index} className="flex flex-col gap-[0.3em] rounded-lg bg-panel p-[1.1em]">
+                <span className="text-[2.4em] leading-none font-semibold tracking-[-0.03em] text-accent-ink">{item.value}</span>
+                <span className="text-[0.95em] text-ink-2">{item.label}</span>
               </div>
             ))}
           </div>
@@ -128,14 +128,14 @@ export function PresentMode({ report, loadNotes, onClose }: { report: Report; lo
   const slide = slides[index]!
   const note = Array.isArray(notes) ? notes[index] : null
   return (
-    <div ref={root} role="dialog" aria-label="Slides" data-theme={report.theme} className="fixed inset-0 z-50 flex flex-col bg-bg">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface pr-2 pl-4">
-        <div className="min-w-0 flex-1 truncate font-medium">{report.title}</div>
-        <span role="status" className="text-xs text-text-muted tabular-nums">
+    <div ref={root} role="dialog" aria-label="Slides" data-theme={report.theme} className="fixed inset-0 z-50 flex flex-col bg-soft">
+      <header className="flex h-14 shrink-0 items-center gap-1 pr-3 pl-5">
+        <div className="min-w-0 flex-1 truncate text-md font-semibold">{report.title}</div>
+        <span role="status" className="mr-3 text-sm text-ink-2 tabular-nums">
           Slide {index + 1} of {slides.length}
         </span>
         {loadNotes && (
-          <Button className="shrink-0 px-2.5 text-xs" aria-pressed={showNotes} title="What to say for each slide, written by your AI" onClick={toggleNotes}>
+          <Button size="sm" variant="ghost" className="mr-1 aria-pressed:bg-accent-soft" aria-pressed={showNotes} title="What to say for each slide, written by your AI" onClick={toggleNotes}>
             <NotebookPen aria-hidden size={16} />
             Speaker notes
           </Button>
@@ -153,7 +153,7 @@ export function PresentMode({ report, loadNotes, onClose }: { report: Report; lo
         </IconButton>
         {/* As big as fits at 16:9, with the type scaled to it. */}
         <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center self-stretch [container-type:size]">
-          <div aria-live="polite" className="h-[min(56.25cqw,100cqh)] w-[min(100cqw,177.78cqh)] overflow-hidden rounded-lg border border-border bg-surface text-[2.2cqmin] shadow-2 select-text">
+          <div aria-live="polite" className="h-[min(56.25cqw,100cqh)] w-[min(100cqw,177.78cqh)] overflow-hidden rounded-lg bg-page text-[2.2cqmin] select-text">
             <SlideView slide={slide} />
           </div>
         </div>
@@ -162,8 +162,8 @@ export function PresentMode({ report, loadNotes, onClose }: { report: Report; lo
         </IconButton>
       </div>
       {showNotes && (
-        <div role="region" aria-label="Speaker notes" className="sc-scroll-quiet max-h-40 shrink-0 overflow-y-auto border-t border-border bg-surface px-6 py-3 select-text">
-          {notes === 'loading' ? <Thinking label="Writing speaker notes" /> : notes === 'failed' ? <p className="text-text-muted">The notes couldn’t be written. Try again in a moment.</p> : <p className="mx-auto max-w-180 whitespace-pre-wrap">{note || 'No notes for this slide.'}</p>}
+        <div role="region" aria-label="Speaker notes" className="sc-scroll-quiet max-h-44 shrink-0 overflow-y-auto bg-page px-6 py-4 select-text">
+          {notes === 'loading' ? <Thinking label="Writing speaker notes" /> : notes === 'failed' ? <p className="text-ink-2">The notes couldn’t be written. Try again in a moment.</p> : <p className="mx-auto max-w-180 whitespace-pre-wrap">{note || 'No notes for this slide.'}</p>}
         </div>
       )}
     </div>

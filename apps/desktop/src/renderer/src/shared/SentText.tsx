@@ -29,7 +29,7 @@ export function SentText({ text, className }: { text: string; className?: string
         {text}
       </div>
       {long && (
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-mx-1 mt-1 self-start rounded-sm px-1 text-xs text-text-muted transition-colors hover:text-text">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="sc-link mt-1 self-start text-sm">
           {open ? 'Show less' : 'Show more'}
         </button>
       )}

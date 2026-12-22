@@ -656,7 +656,7 @@ export function reportHtml(report: Report, css: string): string {
 <title>${e(report.title)}</title>
 <style>
 ${css}
-body { margin: 0; padding: 40px 24px; background: var(--sc-surface); color: var(--sc-text); font-family: var(--sc-font-sans); font-size: var(--sc-text-sm); }
+body { margin: 0; padding: 40px 24px; background: var(--sc-page); color: var(--sc-ink); font-family: var(--sc-font-sans); font-size: var(--sc-text-base); }
 .sc-report { max-width: 720px; margin: 0 auto; }
 @media print { body { padding: 0; } .sc-report { max-width: none; } }
 </style>

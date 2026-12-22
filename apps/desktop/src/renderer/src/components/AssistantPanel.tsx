@@ -1,10 +1,11 @@
-import { AlignLeft, AtSign, Columns2, Download, FileText, Globe, Hand, History, Lightbulb, ListChecks, Maximize2, MessageCircleDashed, MessageSquare, PenLine, Quote, Square, SquarePen, Trash2, X } from 'lucide-react'
+import { AtSign, Columns2, Download, FileText, Globe, Hand, History, Maximize2, MessageCircleDashed, PenLine, Quote, Square, SquarePen, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, Chip, cx, IconButton } from '@scbrowser/ui'
 import { calendarDaysBetween, CODER_EFFORTS, CONTINUE_PROMPT, isCodeChat, REPLY_STYLES, contextWindowFor, type ChatSummary, isHttpUrl, noteMarkdown, reportVersions, shortCount, shownMessage, splitRemember, SUMMARISE_PROMPT, effectiveUrl, PDF_PAGE_URL, summarisePromptFor, VIDEO_SUMMARY_PROMPT } from '@scbrowser/shared'
 import { splitPartner, useAssistant, type Turn } from '../state/assistant'
 import { useActiveTab, useTabs } from '../state/tabs'
 import { CopyReply, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../shared/ReplyContent'
+import { ATTACHED, BOX, BOX_TEXT, CHAT_CARD, SAID, UNDER_MESSAGE } from '../shared/chatLook'
 import { QuoteSelection } from '../shared/QuoteSelection'
 import { CUT_OFF } from '../shared/stopNotes'
 import { ReportPane } from '../shared/ReportPane'
@@ -36,33 +37,23 @@ const when = (time: number) => {
 }
 
 /** A small heading over a part of the panel. */
-const PanelLabel = ({ children }: { children: ReactNode }) => <h3 className="px-1.5 pb-1 text-xs font-medium text-text-faint">{children}</h3>
+const PanelLabel = ({ children }: { children: ReactNode }) => <h3 className="px-2 pb-1 text-sm! leading-normal! font-regular! tracking-normal! text-ink-2">{children}</h3>
 
 function ChatList() {
   const chats = useAssistant((s) => s.chats) ?? []
   const { openChat, deleteChat } = useAssistant.getState()
-  if (chats.length === 0)
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 text-center">
-        <History aria-hidden size={20} className="text-text-faint" />
-        <p className="text-text-muted">No saved chats yet.</p>
-        <p className="text-xs text-text-faint">Chats you have here are kept on this device, to pick up again.</p>
-      </div>
-    )
+  if (chats.length === 0) return <p className="p-5 text-ink-2">Chats you have here are kept on this device, to pick up again.</p>
   return (
-    <div className="flex min-h-0 flex-1 flex-col pt-3">
-      <div className="px-3">
-        <PanelLabel>Saved chats</PanelLabel>
-      </div>
-      <ul aria-label="Saved chats" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
+    <div className="flex min-h-0 flex-1 flex-col px-3">
+      <PanelLabel>Saved chats</PanelLabel>
+      <ul aria-label="Saved chats" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto pb-3">
         {chats.map((chat) => (
-          <li key={chat.id} className="group flex h-9 items-center gap-1 rounded-md pr-1 hover:bg-surface-hover">
-            <button type="button" onClick={() => openChat(chat.id)} className="flex h-full min-w-0 flex-1 items-center gap-2.5 px-1.5 text-left">
-              <MessageSquare aria-hidden size={16} className="shrink-0 text-text-faint" />
+          <li key={chat.id} className={cx(CHAT_ROW, 'group pr-1!')}>
+            <button type="button" onClick={() => openChat(chat.id)} className="flex h-full min-w-0 flex-1 items-center gap-3 text-left">
               <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-              <span className="shrink-0 text-2xs text-text-faint group-hover:hidden">{when(chat.updatedAt)}</span>
+              <span className="shrink-0 pr-1 text-xs text-ink-2 group-focus-within:hidden group-hover:hidden">{when(chat.updatedAt)}</span>
             </button>
-            <IconButton size="sm" label="Delete chat" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => deleteChat(chat.id)}>
+            <IconButton size="sm" label="Delete chat" className="hidden! group-focus-within:inline-flex! group-hover:inline-flex! [@media(hover:none)]:inline-flex!" onClick={() => deleteChat(chat.id)}>
               <Trash2 size={14} />
             </IconButton>
           </li>
@@ -72,13 +63,14 @@ function ChatList() {
   )
 }
 
+/** A chat, or a way to start one, as a row. */
+const CHAT_ROW = 'flex min-h-10 w-full items-center gap-3 rounded-md px-2 text-left hover:bg-panel focus-within:bg-panel'
+
 const PAGE_STARTERS = [
   { label: 'Summarise this page', prompt: SUMMARISE_PROMPT },
   { label: 'Pull out the key points', prompt: 'List the key points of this page as short bullets.' },
   { label: 'Explain it simply', prompt: 'Explain this page simply, as if I know nothing about the topic.' }
 ]
-
-const STARTER_ICONS = [AlignLeft, ListChecks, Lightbulb]
 
 const MENTION = /(^|\s)@([^\s]*)$/
 
@@ -90,7 +82,7 @@ interface PickerItem {
 
 function ComposerPicker({ items, selected }: { items: PickerItem[]; selected: number }) {
   return (
-    <ul role="listbox" aria-label="Suggestions" className="flex max-h-48 flex-col overflow-y-auto rounded-md bg-surface p-1 shadow-2">
+    <ul role="listbox" aria-label="Suggestions" className="sc-popup flex max-h-52 flex-col overflow-y-auto p-1.5">
       {items.map((item, index) => (
         <li key={item.id} role="option" aria-selected={index === selected}>
           <button
@@ -99,7 +91,7 @@ function ComposerPicker({ items, selected }: { items: PickerItem[]; selected: nu
               e.preventDefault()
               item.run()
             }}
-            className={cx('h-8 w-full truncate rounded-sm px-2 text-left', index === selected ? 'bg-accent-soft' : 'hover:bg-surface-hover')}
+            className={cx('h-9 w-full truncate rounded-sm px-2.5 text-left', index === selected ? 'bg-accent-soft text-on-accent-soft' : 'hover:bg-soft')}
           >
             {item.label}
           </button>
@@ -153,7 +145,7 @@ export function AssistantReport() {
   )
 }
 
-/** This chat's tokens and cost on one quiet line, with how full the model's context is, as in Claude Code. The model's name is in the header. */
+/** This chat's tokens and cost on one quiet line, with how full the model's context is. */
 function StatusLine() {
   const usage = useAssistant((s) => s.usage)
   const model = useAssistant((s) => s.status.model)
@@ -164,15 +156,15 @@ function StatusLine() {
   const share = Math.min(1, usage.context / window)
   const used = usage.input + usage.output
   return (
-    <span className="flex min-w-0 items-center gap-1.5 truncate text-2xs text-text-faint tabular-nums" title={used ? `${usage.input.toLocaleString()} tokens in, ${usage.output.toLocaleString()} out in this chat${usage.context ? `. The last request carried about ${usage.context.toLocaleString()} of roughly ${window.toLocaleString()}` : ''}. /compact sums up older messages to make room.` : undefined}>
+    <span className="flex min-w-0 items-center gap-1.5 truncate tabular-nums" title={used ? `${usage.input.toLocaleString()} tokens in, ${usage.output.toLocaleString()} out in this chat${usage.context ? `. The last request carried about ${usage.context.toLocaleString()} of roughly ${window.toLocaleString()}` : ''}. /compact sums up older messages to make room.` : undefined}>
       {used > 0 && (
         <>
           <span className="shrink-0">{shortCount(used)} tokens</span>
           {usage.cost !== null && usage.cost >= 0.005 && <span className="shrink-0">· ${usage.cost.toFixed(2)}</span>}
           <span aria-hidden>·</span>
           <span role="meter" aria-label="Context used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} className="flex shrink-0 items-center gap-1">
-            <span aria-hidden className="relative h-1 w-6 overflow-hidden rounded-full bg-surface-hover">
-              <span className={cx('absolute inset-y-0 left-0 rounded-full', share > 0.8 ? 'bg-danger' : 'bg-text-faint')} style={{ width: `${Math.max(4, share * 100)}%` }} />
+            <span aria-hidden className="relative h-1.5 w-7 overflow-hidden rounded-xs bg-track">
+              <span className={cx('absolute inset-y-0 left-0', share > 0.8 ? 'bg-danger' : 'bg-accent')} style={{ width: `${Math.max(4, share * 100)}%` }} />
             </span>
             {Math.round(share * 100)}%
           </span>
@@ -185,6 +177,7 @@ function StatusLine() {
 
 function Message({ turn, streaming, newest, index, question }: { turn: Turn; streaming: boolean; newest: boolean; index: number; question: string | null }) {
   const ready = useAssistant((s) => s.status.ready)
+  const model = useAssistant((s) => s.status.model)
   const report = useAssistant((s) => s.report)
   const chatId = useAssistant((s) => s.chatId)
   const waiting = useAssistant((s) => newest && streaming && s.approval !== null)
@@ -198,25 +191,27 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
   const { showReport } = useAssistant.getState()
   if (turn.role === 'user') {
     return (
-      <div className="group/ask ml-8 flex flex-col items-end gap-1.5 self-end">
-        {turn.image && <img src={turn.image} alt="Picture you sent" draggable={false} className="max-h-40 max-w-full rounded-lg border border-border object-contain" />}
-        <SentText text={shownMessage(turn.content)} className="rounded-lg border border-border bg-surface-hover px-3 py-1.5" />
-        <div className="-mt-1 flex h-6 opacity-0 transition-opacity group-focus-within/ask:opacity-100 group-hover/ask:opacity-100">
+      <div className="group/ask -mb-5 ml-8 flex flex-col items-end gap-1.5 self-end">
+        {turn.image && <img src={turn.image} alt="Picture you sent" draggable={false} className="max-h-40 max-w-full rounded-lg object-contain" />}
+        <SentText text={shownMessage(turn.content)} className={cx(SAID, 'px-3.5! py-2!')} />
+        <div className={cx(UNDER_MESSAGE, '-mt-1 opacity-0 group-focus-within/ask:opacity-100 group-hover/ask:opacity-100')}>
           <CopyReply text={shownMessage(turn.content)} label="Copy message" />
         </div>
       </div>
     )
   }
   return (
-    <div data-reply className="group/reply flex flex-col gap-1.5 select-text">
-      {/* Who's speaking, with the model quieter beside it, as on the assistant page. */}
-      <p className="flex min-w-0 items-baseline gap-2 text-xs">
-        <span className="font-semibold text-text">scAI</span>
-        {turn.model && <span className="min-w-0 truncate text-text-faint" title="The model that wrote this reply">{turn.model}</span>}
-      </p>
+    <div data-reply className="group/reply flex flex-col gap-2 select-text">
+      <h2 className="sr-only">scAI</h2>
+      {/* The model is named under the box, so a reply only names it when another one wrote it. */}
+      {turn.model && turn.model !== model && (
+        <p className="truncate text-sm text-ink-2" title="The model that wrote this reply">
+          {turn.model}
+        </p>
+      )}
       {turn.pageTitle && (
-        <div className="flex items-center gap-1 text-xs text-text-faint">
-          <FileText aria-hidden size={14} className="shrink-0" />
+        <div className="flex items-center gap-2 text-sm text-ink-2">
+          <FileText aria-hidden size={16} className="shrink-0" />
           <span className="truncate">
             {contextLabel(turn)}
             {turn.pageTitle}
@@ -243,9 +238,9 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
       )}
       {streaming && !turn.content && !waiting && <Thinking />}
       {offered?.remember && !turn.remembered && <RememberOffer text={offered.remember} onAnswer={(keep) => useAssistant.getState().settleRemember(index, keep, offered.remember!)} />}
-      {offered?.remember && turn.remembered === 'kept' && <p className="text-2xs text-text-faint">Remembered. Change it in AI setup, under Memory.</p>}
+      {offered?.remember && turn.remembered === 'kept' && <p className="text-sm text-ink-2">Remembered. Change it in AI setup, under Memory.</p>}
       {!streaming && turn.content && (
-        <div className="-ml-1 flex h-6 opacity-0 transition-opacity group-focus-within/reply:opacity-100 group-hover/reply:opacity-100">
+        <div className={cx(UNDER_MESSAGE, '-ml-1.5 opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100')}>
           <CopyReply text={answer} />
           <SaveNoteReply onSave={saveNote} />
           <SpeakReply id={`panel:${chatId ?? 'new'}:${index}`} text={answer} />
@@ -253,7 +248,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
         </div>
       )}
       {turn.note && (
-        <p className="flex items-center gap-2 text-xs text-text-muted">
+        <p className="flex items-center gap-3 text-ink-2">
           {turn.note}
           {turn.note === CUT_OFF && turn.content && newest && !streaming && ready && (
             <Button size="sm" onClick={() => useAssistant.getState().sendPlain(CONTINUE_PROMPT)}>
@@ -408,19 +403,15 @@ export function AssistantPanel() {
       />
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {streamId && <div aria-hidden className="sc-generating absolute inset-x-0 top-0 h-0.5" />}
-        <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-3">
-          <div className="flex min-w-0 flex-1 items-baseline gap-2">
-            <span className="shrink-0 font-medium">Assistant</span>
-            {temporary ? (
+        <header className="flex h-12 shrink-0 items-center gap-0.5 pr-1.5 pl-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <h2 className="shrink-0 text-md! leading-normal! tracking-normal!">Assistant</h2>
+            {temporary && (
               // Said plainly for as long as it lasts, as on the assistant page.
-              <span className="flex min-w-0 items-center gap-1 self-center text-xs text-text-muted" title="Temporary chat: not saved, and memory isn’t used. It’s gone when you start a new chat or close scTerra.">
-                <MessageCircleDashed aria-hidden size={14} className="shrink-0" />
+              <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink-2" title="Temporary chat: not saved, and memory isn’t used. It’s gone when you start a new chat or close scTerra.">
+                <MessageCircleDashed aria-hidden size={16} className="shrink-0" />
                 <span className="truncate">Temporary</span>
               </span>
-            ) : status.model && (
-              <button type="button" title="The model it uses. Change it in AI setup." onClick={() => void window.scb.invoke('ai:open-settings')} className="min-w-0 truncate text-xs text-text-faint transition-colors hover:text-text-muted">
-                {status.model}
-              </button>
             )}
           </div>
           {/* Chat tools wait for a model to chat with; Open in a tab still leads to projects and saved chats. */}
@@ -436,7 +427,6 @@ export function AssistantPanel() {
                     setTemporary(!temporary)
                     inputRef.current?.focus()
                   }}
-                  className={temporary ? 'bg-surface-active! text-text!' : undefined}
                 >
                   <MessageCircleDashed size={16} />
                 </IconButton>
@@ -456,85 +446,71 @@ export function AssistantPanel() {
           <IconButton size="sm" label="Open in a tab" onClick={() => void window.scb.invoke('tabs:create', chatId && saved.length > 0 && !temporary ? `sc://assistant/?chat=${encodeURIComponent(chatId)}` : 'sc://assistant/')}>
             <Maximize2 size={16} />
           </IconButton>
-          <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
           <IconButton size="sm" label="Close assistant" shortcut="Ctrl Shift A" onClick={close}>
             <X size={16} />
           </IconButton>
         </header>
 
         {!status.ready ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-            <p className="text-text-muted">
-              {status.hostedAvailable
-                ? 'Use scTerra AI for free, with daily limits, or connect your own API key or local model.'
-                : 'Connect an AI provider with your own API key, or a local model.'}
-            </p>
-            {status.hostedAvailable && (
-              <>
+          <div className="flex flex-1 flex-col items-start justify-center gap-4 px-6 pb-[16vh]">
+            <p>{status.hostedAvailable ? 'Use scTerra AI for free, with daily limits, or connect your own API key or local model.' : 'Connect an AI provider with your own API key, or a local model.'}</p>
+            {status.hostedAvailable && <p className="text-sm text-ink-2">Your messages, and pages you share, go to our server and its AI provider.</p>}
+            <div className="flex flex-wrap gap-2">
+              {status.hostedAvailable && (
                 <Button variant="primary" onClick={() => void window.scb.invoke('ai:enable-hosted')}>
                   Use scTerra AI
                 </Button>
-                <p className="text-xs text-text-faint">Your messages, and pages you share, go to our server and its AI provider.</p>
-              </>
-            )}
-            <Button
-              variant={status.hostedAvailable ? 'secondary' : 'primary'}
-              onClick={() => void window.scb.invoke('ai:open-settings')}
-            >
-              {status.hostedAvailable ? 'Use my own key' : 'Set up AI'}
-            </Button>
+              )}
+              <Button variant={status.hostedAvailable ? 'secondary' : 'primary'} onClick={() => void window.scb.invoke('ai:open-settings')}>
+                {status.hostedAvailable ? 'Use my own key' : 'Set up AI'}
+              </Button>
+            </div>
           </div>
         ) : chats ? (
           <ChatList />
         ) : (
           <>
             <div className="relative flex min-h-0 flex-1 flex-col">
-              <div ref={logRef} role="log" aria-label="Conversation" className="sc-scroll-quiet flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3.5 py-3">
+              <div ref={logRef} role="log" aria-label="Conversation" className="sc-scroll-quiet relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-3">
                 {turns.length === 0 && (
-                  <div className="flex flex-1 flex-col justify-end gap-4 pb-1">
-                    <h2 className="text-md font-medium">{canRead && !siteOff ? 'What do you want to know about this page?' : 'What can I help with?'}</h2>
-                    {temporary && <p className="-mt-2 text-xs text-text-muted">Temporary chat: not saved to your chats, and memory isn’t used or added to.</p>}
+                  <div className="flex flex-1 flex-col justify-end gap-5 pb-1">
+                    <h2>{canRead && !siteOff ? 'What do you want to know about this page?' : 'What can I help with?'}</h2>
+                    {temporary && <p className="-mt-3 text-sm text-ink-2">Temporary chat: not saved to your chats, and memory isn’t used or added to.</p>}
                     {canRead && !siteOff && tab && (
-                      <section aria-label="This page" className="flex flex-col overflow-hidden rounded-lg border border-border">
+                      <section aria-label="This page" className="flex flex-col gap-2">
                         {/* The page the questions are about, so it's clear what gets read. */}
-                        <div className="flex items-center gap-2.5 border-b border-border bg-bg px-3 py-2.5">
-                          <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-surface-active text-2xs font-semibold text-text-muted uppercase">
+                        <div className="flex items-center gap-3">
+                          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-sm bg-accent-soft text-sm font-semibold text-on-accent-soft uppercase">
                             {(tab.title || host || '?').trim().charAt(0)}
                           </span>
-                          <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                            <span className="truncate text-sm">{tab.title || pageUrl}</span>
-                            <span className="truncate text-2xs text-text-faint">{host ?? 'This file'}</span>
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate font-medium">{tab.title || pageUrl}</span>
+                            <span className="truncate text-sm text-ink-2">{host ?? 'This file'}</span>
                           </span>
                         </div>
-                        <div className="flex flex-col p-1">
-                          {(tab && summarisePromptFor(tab.url) === VIDEO_SUMMARY_PROMPT ? [{ label: 'Summarise with key moments', prompt: VIDEO_SUMMARY_PROMPT }, ...PAGE_STARTERS.slice(1)] : PAGE_STARTERS).map(({ label, prompt }, index) => {
-                            const Icon = STARTER_ICONS[index] ?? AlignLeft
-                            return (
-                              <button
-                                key={label}
-                                type="button"
-                                onClick={() => {
-                                  setIncludePage(true)
-                                  send(prompt)
-                                }}
-                                className="flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-                              >
-                                <Icon aria-hidden size={16} className="shrink-0 text-text-faint" />
-                                {label}
-                              </button>
-                            )
-                          })}
+                        <div className="flex flex-col items-start gap-1.5">
+                          {(summarisePromptFor(tab.url) === VIDEO_SUMMARY_PROMPT ? [{ label: 'Summarise with key moments', prompt: VIDEO_SUMMARY_PROMPT }, ...PAGE_STARTERS.slice(1)] : PAGE_STARTERS).map(({ label, prompt }) => (
+                            <Button
+                              key={label}
+                              size="sm"
+                              onClick={() => {
+                                setIncludePage(true)
+                                send(prompt)
+                              }}
+                            >
+                              {label}
+                            </Button>
+                          ))}
                         </div>
                       </section>
                     )}
                     {recent.length > 0 && (
-                      <section aria-label="Recent chats" className="-mx-1.5 flex flex-col">
+                      <section aria-label="Recent chats" className="-mx-2 flex flex-col">
                         <PanelLabel>Recent chats</PanelLabel>
                         {recent.map((chat) => (
-                          <button key={chat.id} type="button" onClick={() => useAssistant.getState().openChat(chat.id)} className="group flex h-8 items-center gap-2.5 rounded-md px-1.5 text-left text-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-                            <MessageSquare aria-hidden size={16} className="shrink-0 text-text-faint" />
+                          <button key={chat.id} type="button" onClick={() => useAssistant.getState().openChat(chat.id)} className={CHAT_ROW}>
                             <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-                            <span className="shrink-0 text-2xs text-text-faint">{when(chat.updatedAt)}</span>
+                            <span className="shrink-0 text-xs text-ink-2">{when(chat.updatedAt)}</span>
                           </button>
                         ))}
                       </section>
@@ -544,10 +520,8 @@ export function AssistantPanel() {
                 {turns.map((turn, index) => (
                   <Fragment key={index}>
                     {summary && index === summary.upTo && (
-                      <div role="separator" className="flex items-center gap-2 text-2xs text-text-faint">
-                        <span className="h-px flex-1 bg-border" />
+                      <div role="separator" className="text-center text-sm text-ink-2">
                         Earlier messages summed up to make room
-                        <span className="h-px flex-1 bg-border" />
                       </div>
                     )}
                     <Message turn={turn} index={index} question={turn.role === 'assistant' ? (turns.slice(0, index).findLast((one) => one.role === 'user')?.content ?? null) : null} streaming={!!streamId && index === turns.length - 1} newest={index === turns.length - 1} />
@@ -564,16 +538,16 @@ export function AssistantPanel() {
               />
             </div>
 
-            <div className="flex shrink-0 flex-col gap-2 px-3 pt-1 pb-2">
+            <div className="flex shrink-0 flex-col gap-2 px-3 pt-1 pb-3">
               {pickerItems.length > 0 && <ComposerPicker items={pickerItems} selected={pickerSelected} />}
               {movedOn && tab && (
                 // The next message reads the page in front now, not the one the chat was about: said, with a way to start afresh.
-                <div className="flex items-center gap-1.5 px-1 text-xs text-text-muted">
-                  <FileText aria-hidden size={14} className="shrink-0 text-text-faint" />
+                <div className="flex items-center gap-2 px-1 text-sm text-ink-2">
+                  <FileText aria-hidden size={16} className="shrink-0" />
                   <span className="min-w-0 flex-1 truncate" title={tab.title}>
                     Now on {tab.title}
                   </span>
-                  <button type="button" onClick={reset} className="shrink-0 rounded-sm px-1 text-text-faint transition-colors hover:text-text">
+                  <button type="button" onClick={reset} className="sc-link shrink-0">
                     New chat about it
                   </button>
                 </div>
@@ -582,8 +556,8 @@ export function AssistantPanel() {
                 const mentioned = allTabs.find((t) => t.id === id)
                 if (!mentioned) return null
                 return (
-                  <div key={id} className="flex items-center gap-1.5 rounded-md bg-surface-hover px-2 py-1 text-xs text-text-muted">
-                    <AtSign aria-hidden size={14} className="shrink-0" />
+                  <div key={id} className={cx(ATTACHED, 'min-h-9 max-w-full! pr-1 pl-2.5')}>
+                    <AtSign aria-hidden size={16} className="shrink-0" />
                     <span className="min-w-0 flex-1 truncate">{mentioned.title || mentioned.url}</span>
                     <IconButton size="sm" label={`Remove ${mentioned.title}`} onClick={() => unmention(id)}>
                       <X size={14} />
@@ -592,20 +566,22 @@ export function AssistantPanel() {
                 )
               })}
               {approval && (
-                <div role="alertdialog" aria-label="Approve this step" className="flex flex-col gap-2 rounded-md bg-surface-hover p-2.5">
-                  <div className="font-medium [overflow-wrap:anywhere]">{approval.text}</div>
-                  {approval.reason && <div className="sc-scroll-quiet max-h-40 overflow-y-auto text-xs whitespace-pre-wrap [overflow-wrap:anywhere] text-text-muted">{approval.reason}</div>}
-                  <div className="flex justify-end gap-2">
-                    <Button onClick={() => answerApproval(false)}>Decline</Button>
-                    <Button variant="primary" onClick={() => answerApproval(true)}>
+                <div role="alertdialog" aria-label="Approve this step" className={cx(CHAT_CARD, 'p-4!')}>
+                  <div className="font-semibold [overflow-wrap:anywhere]">{approval.text}</div>
+                  {approval.reason && <div className="sc-scroll-quiet max-h-40 overflow-y-auto text-sm whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">{approval.reason}</div>}
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="primary" onClick={() => answerApproval(true)}>
                       Allow
+                    </Button>
+                    <Button size="sm" onClick={() => answerApproval(false)}>
+                      Decline
                     </Button>
                   </div>
                 </div>
               )}
               {image && (
-                <div className="flex items-center gap-2 rounded-md bg-surface-hover p-1 pr-1.5 text-xs text-text-muted">
-                  <img src={image} alt="" draggable={false} className="size-9 shrink-0 rounded-sm object-cover" />
+                <div className={cx(ATTACHED, 'max-w-full! p-1')}>
+                  <img src={image} alt="" draggable={false} className="size-10 shrink-0 rounded-xs object-cover" />
                   <span className="min-w-0 flex-1 truncate">Picture to ask about</span>
                   <IconButton size="sm" label="Remove picture" onClick={clearImage}>
                     <X size={14} />
@@ -613,8 +589,8 @@ export function AssistantPanel() {
                 </div>
               )}
               {selection && (
-                <div className="flex items-center gap-1.5 rounded-md bg-surface-hover px-2 py-1 text-xs text-text-muted">
-                  <Quote aria-hidden size={14} className="shrink-0" />
+                <div className={cx(ATTACHED, 'min-h-9 max-w-full! pr-1 pl-2.5')}>
+                  <Quote aria-hidden size={16} className="shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{selection}</span>
                   <IconButton size="sm" label="Remove selection" onClick={clearSelection}>
                     <X size={14} />
@@ -622,7 +598,7 @@ export function AssistantPanel() {
                 </div>
               )}
               <div
-                className="flex flex-col rounded-lg border border-border bg-surface shadow-1 transition-colors focus-within:border-border-strong"
+                className={BOX}
                 onDragOver={(e) => {
                   if ([...e.dataTransfer.items].some((item) => item.kind === 'file' && item.type.startsWith('image/'))) e.preventDefault()
                 }}
@@ -669,15 +645,15 @@ export function AssistantPanel() {
                         setDraft(text)
                       }
                     } else if (e.key === 'Escape' && streamId) {
-                      // As in Claude: Esc in the box stops the reply that's coming in.
+                      // Esc in the box stops the reply that's coming in.
                       e.preventDefault()
                       stop()
                     }
                   }}
-                  className="max-h-40 min-h-13 w-full resize-none bg-transparent px-2.5 pt-2 text-sm text-text outline-none select-text [field-sizing:content] placeholder:text-text-faint"
+                  className={cx(BOX_TEXT, 'max-h-40 min-h-15 px-3.5! pt-2.5! select-text')}
                 />
                 {/* At the panel's usual width the three chips and the buttons don't all fit: Web keeps only its globe and Act on page says Act, so This page isn't cut to "This …". */}
-                <div className="@container flex items-center gap-1 p-1.5 text-xs">
+                <div className="@container flex items-center gap-0.5 p-1.5">
                   {canRead && !siteOff && (
                     <Chip size="sm" on={sharing} title={sharing ? `Page text is sent to ${status.providerName}. Press to leave it out.` : 'Page text is not sent. Press to send it with your message.'} onClick={() => setIncludePage(!includePage)} className="min-w-0 shrink!" aria-label={`${splitOn ? 'Both pages' : tab?.title || 'This page'}: page text ${sharing ? 'goes with your message' : 'stays here'}`}>
                       {splitOn ? <Columns2 aria-hidden size={14} className="shrink-0" /> : <FileText aria-hidden size={14} className="shrink-0" />}
@@ -699,7 +675,7 @@ export function AssistantPanel() {
                       <span className="@max-[350px]:sr-only">Web</span>
                     </Chip>
                   )}
-                  <div className="ml-auto flex shrink-0 items-center gap-0.5 pl-1">
+                  <div className="ml-auto flex shrink-0 items-center gap-0.5 pl-0.5">
                     {voiceInput && !agentMode && (
                       <VoiceButton
                         onError={setVoiceError}
@@ -714,7 +690,7 @@ export function AssistantPanel() {
                       <IconButton
                         size="sm"
                         label={`Reply style: ${style?.name ?? 'Normal'}${effort ? `. Thinking: ${CODER_EFFORTS.find((level) => level.id === effort)?.label ?? effort}` : ''}`}
-                        className={replyStyle === 'normal' && !effort ? 'text-text-faint' : 'bg-surface-active text-text'}
+                        className={replyStyle === 'normal' && !effort ? undefined : 'bg-accent-soft! text-on-accent-soft!'}
                         onClick={(e) => {
                           const rect = e.currentTarget.getBoundingClientRect()
                           void window.scb.invoke('ai:style-menu', rect.left, rect.top)
@@ -737,24 +713,24 @@ export function AssistantPanel() {
                 </div>
               </div>
               {voiceError && (
-                <p role="alert" className="px-1 text-2xs text-danger">
+                <p role="alert" className="px-1 text-sm text-danger">
                   {voiceError}
                 </p>
               )}
-              {(host || statusLine) && (
-                <div className="flex min-w-0 items-center justify-between gap-2">
-                  {statusLine ? <StatusLine /> : <span />}
-                  {host && (
-                    <button
-                      type="button"
-                      onClick={() => void window.scb.invoke('ai:set-site', host, !siteOff)}
-                      className="shrink-0 rounded-sm px-1 text-2xs text-text-faint transition-colors hover:text-text"
-                    >
-                      {siteOff ? 'Allow AI on this site' : 'Off for this site'}
-                    </button>
-                  )}
-                </div>
-              )}
+              <div className="flex min-w-0 items-center gap-2 text-xs text-ink-2">
+                {status.model && (
+                  <button type="button" title="The model it uses. Change it in AI setup." onClick={() => void window.scb.invoke('ai:open-settings')} className="min-w-0 truncate rounded-xs px-1 hover:text-ink">
+                    {status.model}
+                  </button>
+                )}
+                {statusLine && <StatusLine />}
+                <span className="flex-1" />
+                {host && (
+                  <button type="button" onClick={() => void window.scb.invoke('ai:set-site', host, !siteOff)} className="shrink-0 rounded-xs px-1 hover:text-ink">
+                    {siteOff ? 'Allow AI on this site' : 'Off for this site'}
+                  </button>
+                )}
+              </div>
             </div>
           </>
         )}

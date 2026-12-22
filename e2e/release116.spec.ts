@@ -80,8 +80,9 @@ test('the side panel: ↑ brings the last message back, each chat keeps its own 
   await composer().press('Enter')
   const log = panel().getByRole('log', { name: 'Conversation' })
   await expect(log).toContainText('Tides come twice a day.')
-  // The reply says which model wrote it, quietly, beside its actions.
-  await expect(log.getByTitle('The model that wrote this reply')).toHaveText('mock-model')
+  // The model is named once, under the box: a reply only names it when another one wrote it (release117).
+  await expect(panel().getByTitle('The model it uses. Change it in AI setup.')).toHaveText('mock-model')
+  await expect(log.getByTitle('The model that wrote this reply')).toHaveCount(0)
   // So it can be read aloud.
   await expect(log.getByRole('button', { name: 'Read aloud' })).toHaveCount(1)
 
@@ -145,7 +146,7 @@ test('the assistant page: a long paste goes as a document and can come back, its
   await box.fill('When does the tide turn?')
   await box.press('Enter')
   await expect(page.getByText('The tide turns every six hours or so.')).toBeVisible()
-  await expect(page.getByTitle('The model that wrote this reply')).toHaveText('mock-model')
+  await expect(page.getByTitle('The model chats use')).toHaveText('mock-model')
 
   // Words picked out of the reply become a quote in the box, to ask about.
   expect(await selectInReply(page, 'every six hours')).toBe(true)

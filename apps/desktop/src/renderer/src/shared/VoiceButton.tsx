@@ -127,7 +127,7 @@ export function VoiceButton({ onText, onError }: { onText: (text: string) => voi
       label={label}
       aria-pressed={state === 'recording'}
       disabled={!voice.available || state === 'working'}
-      className={cx(state === 'recording' ? 'text-danger' : 'text-text-faint')}
+      className={state === 'recording' ? 'bg-danger-soft! text-danger!' : undefined}
       onClick={() => (state === 'recording' ? stop() : void start())}
     >
       {state === 'working' ? <Spinner label="Writing it out" /> : state === 'recording' ? <Square size={14} /> : <Mic size={16} />}

@@ -1,7 +1,7 @@
-import { ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@scbrowser/ui'
 import { STARTING_VPN_NOTE, type VpnSummary } from '@scbrowser/shared'
+import { CHAT_CARD } from './chatLook'
 
 export interface AiNetworkHelpProps {
   message: string
@@ -47,28 +47,25 @@ export function AiNetworkHelp({ message, loadHasVpn, useVpn, onRetry, onOpenVpn,
   }
 
   return (
-    <div role="alert" className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3 text-xs">
-      <div className="flex items-start gap-2.5">
-        <ShieldCheck aria-hidden size={16} className="mt-0.5 shrink-0 text-text-muted" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="font-medium text-text">{message}</div>
-          <div className="text-text-muted">{hasVpn === 'removed' ? 'Some networks block AI services. Check your connection, then try again.' : 'Some networks block AI services. Turn on a VPN to use AI?'}</div>
-          {hasVpn === false && <div className="text-2xs text-text-faint">You haven’t added a VPN, so scTerra will use its starting connection, called Default. {STARTING_VPN_NOTE}</div>}
-          {error && <div className="text-danger">{error}</div>}
-        </div>
+    <div role="alert" className={CHAT_CARD}>
+      <div className="flex flex-col gap-1.5">
+        <p className="font-semibold">{message}</p>
+        <p>{hasVpn === 'removed' ? 'Some networks block AI services. Check your connection, then try again.' : 'Some networks block AI services. Turn on a VPN to use AI?'}</p>
+        {hasVpn === false && <p className="text-sm text-ink-2">You haven’t added a VPN, so scTerra will use its starting connection, called Default. {STARTING_VPN_NOTE}</p>}
+        {error && <p className="text-danger">{error}</p>}
       </div>
-      <div className={compact ? 'flex flex-wrap gap-1.5' : 'flex flex-wrap justify-end gap-1.5'}>
+      <div className="flex flex-wrap gap-2 pt-1">
         {hasVpn !== 'removed' && (
-          <Button variant="ghost" onClick={onOpenVpn}>
-            VPN settings
+          <Button variant="primary" size={compact ? 'sm' : undefined} onClick={turnOn} disabled={state === 'connecting' || hasVpn === null}>
+            {state === 'connecting' ? 'Connecting…' : hasVpn === false ? 'Use starting VPN connection' : 'Turn on VPN and try again'}
           </Button>
         )}
-        <Button variant="ghost" onClick={onRetry} disabled={state === 'connecting'}>
+        <Button size={compact ? 'sm' : undefined} onClick={onRetry} disabled={state === 'connecting'}>
           Try again
         </Button>
         {hasVpn !== 'removed' && (
-          <Button variant="primary" onClick={turnOn} disabled={state === 'connecting' || hasVpn === null}>
-            {state === 'connecting' ? 'Connecting…' : hasVpn === false ? 'Use starting VPN connection' : 'Turn on VPN and try again'}
+          <Button variant="ghost" size={compact ? 'sm' : undefined} onClick={onOpenVpn}>
+            VPN settings
           </Button>
         )}
       </div>

@@ -1,8 +1,8 @@
-import { ArrowUp, BookmarkPlus, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, EllipsisVertical, FileText, GitCompareArrows, GraduationCap, Highlighter, List, Maximize2, MessageCircleQuestion, Pencil, Presentation, RotateCcw, X } from 'lucide-react'
+import { ArrowUp, BookmarkPlus, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, EllipsisVertical, GitCompareArrows, Highlighter, List, Maximize2, Pencil, Presentation, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import contentCss from '@scbrowser/ui/content.css?raw'
 import { standaloneTokens } from '@scbrowser/ui/standalone'
-import { Button, cx, IconButton, menuKeys, Select } from '@scbrowser/ui'
+import { Button, Chip, cx, IconButton, Input, Menu, MenuItem, MenuSeparator, Select } from '@scbrowser/ui'
 import {
   cardKey,
   changeCounts,
@@ -26,6 +26,7 @@ import {
   type ReportFormat,
   type ReportThemeId
 } from '@scbrowser/shared'
+import { ASK_LINE, ASK_LINE_TEXT, CHAT_CARD, PANE, PANE_HEAD, PANE_TITLE, PANE_TITLE_EXTRA, PANE_VERSIONS } from './chatLook'
 import { ReplyMarkdown, ReportView, Thinking, type OpenSource } from './ReplyContent'
 import { ResizeHandle } from './ResizeHandle'
 import { PresentMode } from './PresentMode'
@@ -53,17 +54,11 @@ function useDismiss(open: boolean, close: () => void) {
   return root
 }
 
-const menuItem = 'flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-50'
-const menuPanel = 'absolute top-full right-0 z-10 mt-1 flex flex-col rounded-md border border-border bg-surface p-1 shadow-2'
-
 function DownloadMenu({ report, save, speakerNotes }: { report: Report; save: SaveReport; speakerNotes: boolean }) {
-  const [open, setOpen] = useState(false)
   const [note, setNote] = useState<string | null>(null)
-  const root = useDismiss(open, () => setOpen(false))
   const hasQuiz = quizCardsOf(report).length > 0
 
   const run = (title: string, format: ReportFormat, content: string, waiting: string | null) => {
-    setOpen(false)
     setNote(waiting)
     void save(title, format, content)
       .then((saved) => setNote(saved ? 'Saved' : null))
@@ -73,103 +68,103 @@ function DownloadMenu({ report, save, speakerNotes }: { report: Report; save: Sa
     run(report.title, format, format === 'md' ? reportMarkdown(report) : STRUCTURED_FORMATS.includes(format) ? JSON.stringify(report) : reportHtml(report, REPORT_CSS), null)
 
   return (
-    <div ref={root} className="relative flex items-center gap-2">
-      {note && <span role="status" className="text-xs whitespace-nowrap text-text-muted">{note}</span>}
-      <Button aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
-        Download
-        <ChevronDown aria-hidden size={16} />
-      </Button>
-      {open && (
-        <div role="menu" onKeyDown={menuKeys} aria-label="Download as" className={cx(menuPanel, 'w-56')}>
-          {DOCUMENT_FORMATS.map((format) => (
-            <button key={format} type="button" role="menuitem" onClick={() => download(format)} className={menuItem}>
-              {REPORT_FORMATS[format].label}
-            </button>
-          ))}
-          {(speakerNotes || hasQuiz) && <div className="my-1 border-t border-border" />}
-          {speakerNotes && (
-            <button type="button" role="menuitem" title="Your AI writes what to say for each slide" onClick={() => run(report.title, 'pptx', JSON.stringify({ ...report, speakerNotes: true }), 'Writing speaker notes…')} className={menuItem}>
-              Slides with speaker notes
-            </button>
-          )}
-          {hasQuiz && (
-            <button type="button" role="menuitem" title="Questions with room to write, and the answers on the last page" onClick={() => run(`${report.title} worksheet`, 'pdf', quizWorksheetHtml(report, REPORT_CSS), null)} className={menuItem}>
-              Quiz worksheet (PDF)
-            </button>
-          )}
-          {hasQuiz && (
-            <button type="button" role="menuitem" title="Question and answer rows, to import into Anki, Quizlet or a spreadsheet" onClick={() => run(`${report.title} cards`, 'csv', quizCsv(report), null)} className={menuItem}>
-              {REPORT_FORMATS.csv.label}
-            </button>
-          )}
-        </div>
+    <>
+      {note && (
+        <span role="status" className="mr-1 text-sm whitespace-nowrap text-ink-2">
+          {note}
+        </span>
       )}
-    </div>
+      <Menu
+        label="Download as"
+        align="end"
+        width="w-64"
+        trigger={(props) => (
+          <Button size="sm" {...props}>
+            Download
+            <ChevronDown aria-hidden size={16} />
+          </Button>
+        )}
+      >
+        {(close) => {
+          const pick = (go: () => void) => () => {
+            close()
+            go()
+          }
+          return (
+            <>
+              {DOCUMENT_FORMATS.map((format) => (
+                <MenuItem key={format} label={REPORT_FORMATS[format].label} onClick={pick(() => download(format))} />
+              ))}
+              {(speakerNotes || hasQuiz) && <MenuSeparator />}
+              {speakerNotes && <MenuItem label="Slides with speaker notes" title="Your AI writes what to say for each slide" onClick={pick(() => run(report.title, 'pptx', JSON.stringify({ ...report, speakerNotes: true }), 'Writing speaker notes…'))} />}
+              {hasQuiz && <MenuItem label="Quiz worksheet (PDF)" title="Questions with room to write, and the answers on the last page" onClick={pick(() => run(`${report.title} worksheet`, 'pdf', quizWorksheetHtml(report, REPORT_CSS), null))} />}
+              {hasQuiz && <MenuItem label={REPORT_FORMATS.csv.label} title="Question and answer rows, to import into Anki, Quizlet or a spreadsheet" onClick={pick(() => run(`${report.title} cards`, 'csv', quizCsv(report), null))} />}
+            </>
+          )
+        }}
+      </Menu>
+    </>
   )
 }
 
 /** Less used actions, kept out of the header's way. */
 function MoreMenu({ items }: { items: { label: string; icon: ReactNode; onClick: () => void }[] }) {
-  const [open, setOpen] = useState(false)
-  const root = useDismiss(open, () => setOpen(false))
   if (items.length === 0) return null
   return (
-    <div ref={root} className="relative">
-      <IconButton label="More report actions" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
-        <EllipsisVertical size={18} />
-      </IconButton>
-      {open && (
-        <div role="menu" onKeyDown={menuKeys} aria-label="More report actions" className={cx(menuPanel, 'w-52')}>
-          {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              className={menuItem}
-              onClick={() => {
-                setOpen(false)
-                item.onClick()
-              }}
-            >
-              <span className="text-text-muted">{item.icon}</span>
-              {item.label}
-            </button>
-          ))}
-        </div>
+    <Menu
+      label="More report actions"
+      align="end"
+      width="w-60"
+      trigger={(props) => (
+        <IconButton label="More report actions" {...props}>
+          <EllipsisVertical size={18} />
+        </IconButton>
       )}
-    </div>
+    >
+      {(close) =>
+        items.map((item) => (
+          <MenuItem
+            key={item.label}
+            icon={item.icon}
+            label={item.label}
+            onClick={() => {
+              close()
+              item.onClick()
+            }}
+          />
+        ))
+      }
+    </Menu>
   )
 }
 
 /** The report's sections, to jump between in a long one. */
 function Outline({ headings, onJump }: { headings: { text: string; level: 2 | 3; index: number }[]; onJump: (index: number) => void }) {
-  const [open, setOpen] = useState(false)
-  const root = useDismiss(open, () => setOpen(false))
   return (
-    <div ref={root} className="relative -ml-2 shrink-0">
-      <IconButton label="Sections" side="bottom" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
-        <List size={18} />
-      </IconButton>
-      {open && (
-        <div role="menu" onKeyDown={menuKeys} aria-label="Sections" className="sc-scroll-quiet absolute top-full left-0 z-10 mt-1 flex max-h-96 w-64 flex-col overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-2">
-          {headings.map((heading) => (
-            <button
-              key={heading.index}
-              type="button"
-              role="menuitem"
-              title={heading.text}
-              className={cx('flex min-h-8 w-full shrink-0 items-center rounded-sm px-2 py-1 text-left hover:bg-surface-hover', heading.level === 3 && 'pl-5 text-xs text-text-muted')}
-              onClick={() => {
-                setOpen(false)
-                onJump(heading.index)
-              }}
-            >
-              <span className="line-clamp-2">{heading.text}</span>
-            </button>
-          ))}
-        </div>
+    <Menu
+      label="Sections"
+      width="w-72"
+      className="-ml-2 shrink-0"
+      trigger={(props) => (
+        <IconButton label="Sections" side="bottom" {...props}>
+          <List size={18} />
+        </IconButton>
       )}
-    </div>
+    >
+      {(close) =>
+        headings.map((heading) => (
+          <MenuItem
+            key={heading.index}
+            title={heading.text}
+            label={<span className={heading.level === 3 ? 'pl-4 text-ink-2' : undefined}>{heading.text}</span>}
+            onClick={() => {
+              close()
+              onJump(heading.index)
+            }}
+          />
+        ))
+      }
+    </Menu>
   )
 }
 
@@ -223,36 +218,26 @@ function QuizMode({ cards, memory, progress, onClose }: { cards: QuizCard[]; mem
     return counts
   }, {})
   return (
-    <div role="dialog" aria-label="Quiz" className="absolute inset-0 z-20 flex flex-col bg-bg">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface pr-2 pl-4">
-        <GraduationCap aria-hidden size={18} className="text-text-muted" />
-        <div className="flex-1 font-medium">Quiz</div>
-        <span className="text-xs text-text-muted tabular-nums">
+    <div role="dialog" aria-label="Quiz" className="absolute inset-0 z-20 flex flex-col bg-sidebar">
+      <header className={PANE_HEAD}>
+        <h2 className="flex-1 text-lg!">Quiz</h2>
+        <span className="mr-2 text-sm text-ink-2 tabular-nums">
           {done} of {cards.length}
         </span>
         <IconButton label="Close quiz" onClick={onClose}>
           <X size={18} />
         </IconButton>
       </header>
-      <div className="h-0.5 shrink-0 bg-border">
-        <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${(done / cards.length) * 100}%` }} />
+      <div className="mx-5 h-1.5 shrink-0 overflow-hidden rounded-xs bg-track">
+        <div className="h-full bg-accent transition-[width] duration-(--sc-duration-slow)" style={{ width: `${(done / cards.length) * 100}%` }} />
       </div>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 overflow-y-auto p-6">
         {card ? (
           <>
-            <div className="flex w-full max-w-140 flex-col gap-4 rounded-lg border border-border bg-surface px-7 py-8 shadow-1">
-              <div className="flex items-center gap-2 text-xs font-medium text-link">
-                Question
-                {progress[cardKey(card.question)] && isDue(progress[cardKey(card.question)], now) && <span className="rounded-sm bg-accent-soft px-1.5 py-0.5 tracking-normal normal-case">Due for review</span>}
-              </div>
-              <p className="text-md leading-[1.35] font-medium">{card.question}</p>
-              {shown && (
-                <>
-                  <div className="border-t border-dashed border-border" />
-                  <div className="text-xs font-medium text-text-faint">Answer</div>
-                  <p className="text-text-muted">{card.answer}</p>
-                </>
-              )}
+            <div className="flex w-full max-w-140 flex-col gap-4 rounded-lg bg-page p-8">
+              {progress[cardKey(card.question)] && isDue(progress[cardKey(card.question)], now) && <span className="text-sm text-ink-2">Due for review</span>}
+              <p className="text-lg leading-[1.35] font-semibold">{card.question}</p>
+              {shown && <p>{card.answer}</p>}
             </div>
             {shown ? (
               <div className="flex gap-2">
@@ -270,19 +255,16 @@ function QuizMode({ cards, memory, progress, onClose }: { cards: QuizCard[]; mem
                 Show answer
               </Button>
             )}
-            <p className="text-2xs text-text-faint">Space shows the answer. Ones you miss come back at the end{memory ? ', and sooner next time' : ''}.</p>
+            <p className="text-sm text-ink-2">Space shows the answer. Ones you miss come back at the end{memory ? ', and sooner next time' : ''}.</p>
           </>
         ) : (
           <div className="flex flex-col items-center gap-3 text-center">
-            <div className="grid size-12 place-items-center rounded-full border border-border bg-surface text-text-muted">
-              <Check aria-hidden size={22} />
-            </div>
-            <p className="text-md font-medium">All {cards.length} done</p>
-            <p className="text-text-muted">
+            <p className="text-lg font-semibold">All {cards.length} done</p>
+            <p>
               {missed === 0 ? 'You knew every one first time.' : `${right} right, with ${missed} ${missed === 1 ? 'retry' : 'retries'} along the way.`}
             </p>
             {Object.keys(comingBack).length > 0 && (
-              <p className="text-xs text-text-faint">
+              <p className="text-ink-2">
                 Coming back:{' '}
                 {Object.entries(comingBack)
                   .map(([when, count]) => `${count} ${when}`)
@@ -328,22 +310,21 @@ function HighlightPicker({ load, onPick, onClose }: { load: () => Promise<PageHi
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = (items ?? []).filter((item) => words.every((word) => `${item.text} ${item.title}`.toLowerCase().includes(word))).slice(0, 40)
   return (
-    <div ref={root} role="dialog" aria-label="Add a highlight" className="absolute top-full right-0 z-10 mt-1 flex max-h-96 w-80 flex-col overflow-hidden rounded-md border border-border bg-surface shadow-2">
-      <input
+    <div ref={root} role="dialog" aria-label="Add a highlight" className="sc-popup absolute top-full right-0 z-10 mt-1 flex max-h-96 w-88 flex-col gap-1 overflow-hidden p-2">
+      <Input
         autoFocus
         aria-label="Find a highlight"
         placeholder="Find a highlight"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
-        className="h-9 shrink-0 border-b border-border bg-transparent px-3 text-sm text-text outline-none placeholder:text-text-faint"
       />
-      <div className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-1">
-        {items === null && <p className="p-2 text-xs text-text-faint">Loading…</p>}
-        {items?.length === 0 && <p className="p-2 text-xs text-text-faint">No highlights yet. Select words on a page, right-click and pick Highlight.</p>}
+      <div className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto">
+        {items === null && <p className="p-2 text-ink-2">Loading…</p>}
+        {items?.length === 0 && <p className="p-2 text-ink-2">No highlights yet. Select words on a page, right-click and pick Highlight.</p>}
         {shown.map((item, index) => (
-          <button key={index} type="button" onClick={() => onPick(item)} className="flex w-full flex-col gap-0.5 rounded-sm px-2 py-1.5 text-left hover:bg-surface-hover">
-            <span className="line-clamp-2 text-xs">“{item.text}”</span>
-            <span className="truncate text-2xs text-text-faint">{item.title || item.url}</span>
+          <button key={index} type="button" onClick={() => onPick(item)} className="flex w-full flex-col gap-0.5 rounded-sm px-2 py-2 text-left hover:bg-soft">
+            <span className="line-clamp-2">“{item.text}”</span>
+            <span className="truncate text-sm text-ink-2">{item.title || item.url}</span>
           </button>
         ))}
       </div>
@@ -369,21 +350,21 @@ function ChangeBox({ busy, onRevise, onAsk }: { busy: boolean; onRevise?: (chang
       .catch((error: Error) => setAnswer({ question: value, text: null, error: error.message.replace(/^.*Error: /, '') }))
   }
   return (
-    <div className="flex shrink-0 flex-col border-t border-border bg-surface">
+    <div className="flex shrink-0 flex-col gap-3 px-4 pb-4">
       {answer && (
-        <div role="region" aria-label="Answer" className="sc-scroll-quiet flex max-h-64 flex-col gap-1.5 overflow-y-auto border-b border-border px-4 py-3">
+        <div role="region" aria-label="Answer" className={cx(CHAT_CARD, 'sc-scroll-quiet max-h-64 gap-1.5! overflow-y-auto')}>
           <div className="flex items-start gap-2">
-            <p className="min-w-0 flex-1 text-xs font-medium text-text-muted">{answer.question}</p>
+            <p className="min-w-0 flex-1 font-semibold">{answer.question}</p>
             <IconButton size="sm" label="Close answer" onClick={() => setAnswer(null)}>
               <X size={14} />
             </IconButton>
           </div>
           {answer.text !== null ? (
-            <div className="text-sm">
-              <ReplyMarkdown text={answer.text} onOpenLink={() => undefined} />
-            </div>
+            <ReplyMarkdown text={answer.text} onOpenLink={() => undefined} />
           ) : answer.error ? (
-            <p role="alert" className="text-xs text-danger">{answer.error}</p>
+            <p role="alert" className="text-danger">
+              {answer.error}
+            </p>
           ) : (
             <Thinking />
           )}
@@ -391,30 +372,17 @@ function ChangeBox({ busy, onRevise, onAsk }: { busy: boolean; onRevise?: (chang
       )}
       <form
         aria-label={mode === 'change' ? 'Ask for a change' : 'Ask about this report'}
-        className="flex items-center gap-1 p-2"
+        className={cx(ASK_LINE, onRevise && onAsk && 'pl-1!')}
         onSubmit={(e) => {
           e.preventDefault()
           submit()
         }}
       >
         {onRevise && onAsk && (
-          <div role="tablist" aria-label="What to do" className="flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-bg p-0.5">
-            {(
-              [
-                ['change', 'Change', Pencil],
-                ['ask', 'Ask', MessageCircleQuestion]
-              ] as const
-            ).map(([id, label, Icon]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={mode === id}
-                onClick={() => setMode(id)}
-                className={cx('flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs transition-colors', mode === id ? 'bg-surface text-text shadow-1' : 'text-text-muted hover:text-text')}
-              >
-                <Icon aria-hidden size={14} />
-                {label}
+          <div role="tablist" aria-label="What to do" className="sc-seg sc-seg--sm mr-2 shrink-0 p-0.5!">
+            {(['change', 'ask'] as const).map((id) => (
+              <button key={id} type="button" role="tab" aria-selected={mode === id} onClick={() => setMode(id)}>
+                {id === 'change' ? 'Change' : 'Ask'}
               </button>
             ))}
           </div>
@@ -424,10 +392,10 @@ function ChangeBox({ busy, onRevise, onAsk }: { busy: boolean; onRevise?: (chang
           placeholder={mode === 'change' ? 'Ask for a change, like “make it shorter”' : 'Ask about it, like “what does headway mean?”'}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="h-8 min-w-0 flex-1 bg-transparent px-2 text-sm text-text outline-none select-text placeholder:text-text-faint"
+          className={ASK_LINE_TEXT}
         />
-        <IconButton size="sm" label={mode === 'change' ? 'Ask for this change' : 'Ask this question'} type="submit" disabled={busy || asking || !text.trim()} className={text.trim() && !busy && !asking ? 'bg-text! text-surface! hover:opacity-85' : ''}>
-          <ArrowUp size={16} />
+        <IconButton label={mode === 'change' ? 'Ask for this change' : 'Ask this question'} type="submit" variant="primary" disabled={busy || asking || !text.trim()}>
+          <ArrowUp size={18} />
         </IconButton>
       </form>
     </div>
@@ -439,33 +407,32 @@ function TemplateNamer({ initial, onSave, onClose }: { initial: string; onSave: 
   const [name, setName] = useState(initial)
   const root = useDismiss(true, onClose)
   return (
-    <div ref={root} className="absolute top-full right-0 z-10 mt-1 w-72 rounded-md border border-border bg-surface p-3 shadow-2">
+    <div ref={root} className="sc-popup absolute top-full right-2 z-10 mt-1 w-88 p-5">
       <form
         aria-label="Save as a template"
-        className="flex flex-col gap-2"
+        className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault()
           if (name.trim()) onSave(name.trim())
         }}
       >
-        <label className="text-xs font-medium" htmlFor="template-name">
+        <label className="sc-label mb-0!" htmlFor="template-name">
           Template name
         </label>
-        <input
+        <Input
           id="template-name"
           autoFocus
           maxLength={60}
           value={name}
           onChange={(e) => setName(e.target.value.replace(/["\n]/g, ''))}
-          className="h-8 rounded-md border border-border bg-field px-2 text-sm outline-none focus:border-border-strong"
         />
-        <p className="text-2xs text-text-faint">Keeps the sections and kinds of block, not the words, so it works for any topic. It shows in Make a report.</p>
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+        <p className="text-sm text-ink-2">Keeps the sections and kinds of block, not the words, so it works for any topic. It shows in Make a report.</p>
+        <div className="flex gap-2">
           <Button variant="primary" type="submit" disabled={!name.trim()}>
             Save template
+          </Button>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
           </Button>
         </div>
       </form>
@@ -578,33 +545,32 @@ export function ReportPane(props: ReportPaneProps) {
     ...(onExpand ? [{ label: 'Open in a full page', icon: <Maximize2 size={16} />, onClick: onExpand }] : [])
   ]
   return (
-    <section aria-label="Report" className={cx('relative flex min-w-0 shrink flex-col bg-page', card ? 'ml-(--sc-panel-gap)' : 'border-l border-border')} style={{ width, flexBasis: width }}>
+    <section aria-label="Report" className={cx(PANE, card && 'ml-(--sc-panel-gap)')} style={{ width, flexBasis: width }}>
       <ResizeHandle label="Report width" edge="left" width={width} min={MIN_WIDTH} max={Math.max(MIN_WIDTH, innerWidth - 320)} onWidth={onWidth} onCommit={onWidthCommit} onDragging={onDragging} />
-      <header className="relative flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-surface pr-2 pl-4">
-        {headings.length > 1 && !comparing ? <Outline headings={headings} onJump={jump} /> : <FileText aria-hidden size={18} className="shrink-0 text-text-muted" />}
-        <div className="mr-2 min-w-0 flex-1 truncate font-medium" title={report.title}>
+      <header className={PANE_HEAD}>
+        {headings.length > 1 && !comparing && <Outline headings={headings} onJump={jump} />}
+        <div className={cx(PANE_TITLE, PANE_TITLE_EXTRA)} title={report.title}>
           {report.title}
         </div>
         {notice && (
-          <span role="status" className="pointer-events-none absolute top-full right-3 z-10 mt-2 rounded-md bg-text px-2.5 py-1.5 text-xs whitespace-nowrap text-surface shadow-2">
+          <span role="status" className="sc-popup pointer-events-none absolute top-full right-3 z-10 mt-2 rounded-md px-3.5 py-2 text-sm whitespace-nowrap">
             {notice}
           </span>
         )}
         {cards.length > 0 && (
-          <Button className="shrink-0 px-2.5 text-xs whitespace-nowrap" onClick={() => setQuiz(true)}>
-            <GraduationCap aria-hidden size={16} />
+          <Button size="sm" className="shrink-0" onClick={() => setQuiz(true)}>
             Quiz me
-            {due > 0 && <span className="rounded-sm bg-accent-soft px-1 text-2xs text-link tabular-nums">{due} due</span>}
+            {due > 0 && <span className="font-regular tabular-nums">{due} due</span>}
           </Button>
         )}
         {onEdit && (
-          <IconButton label={editing ? 'Done editing' : 'Edit text'} aria-pressed={editing} disabled={busy || comparing} onClick={() => setEditing(!editing)} className={editing ? 'bg-accent-soft! text-accent!' : ''}>
+          <IconButton label={editing ? 'Done editing' : 'Edit text'} aria-pressed={editing} disabled={busy || comparing} onClick={() => setEditing(!editing)}>
             {editing ? <Check size={18} /> : <Pencil size={18} />}
           </IconButton>
         )}
         <Select
           aria-label="Design"
-          className="h-8 w-auto text-xs"
+          className="h-9! w-auto text-sm"
           value={shown.theme}
           onChange={(e) => {
             setPicked(e.target.value as ReportThemeId)
@@ -634,7 +600,7 @@ export function ReportPane(props: ReportPaneProps) {
         )}
       </header>
       {versions.length > 1 && index !== -1 && (
-        <nav aria-label="Versions" className="flex h-8 shrink-0 items-center justify-center gap-1 border-b border-border bg-surface text-xs text-text-muted tabular-nums">
+        <nav aria-label="Versions" className={PANE_VERSIONS}>
           <IconButton size="sm" label="Earlier version" disabled={index === 0} onClick={() => onSelect(versions[index - 1]!)}>
             <ChevronLeft size={16} />
           </IconButton>
@@ -645,29 +611,27 @@ export function ReportPane(props: ReportPaneProps) {
             <ChevronRight size={16} />
           </IconButton>
           {earlier && (
-            <button
-              type="button"
-              aria-pressed={comparing}
+            <Chip
+              on={comparing}
               title={`Marks what changed since version ${index}`}
               onClick={() => {
                 setComparing(!comparing)
                 setEditing(false)
               }}
-              className={cx('ml-1 flex h-6 items-center gap-1 rounded-sm px-1.5 transition-colors hover:bg-surface-hover', comparing ? 'bg-accent-soft text-link' : 'hover:text-text')}
+              className="ml-1"
             >
               <GitCompareArrows aria-hidden size={14} />
               {counts ? (counts.added + counts.removed === 0 ? 'No changes' : `${counts.added} added, ${counts.removed} removed`) : 'What changed'}
-            </button>
+            </Chip>
           )}
         </nav>
       )}
       {editing && (
-        <div role="status" className="relative flex h-9 shrink-0 items-center gap-1.5 border-b border-border bg-accent-soft pr-2 pl-4 text-xs text-link">
-          <Pencil aria-hidden size={14} className="shrink-0" />
-          <span className="min-w-0 flex-1 truncate">Click any text to change it. Empty a line to remove it. Esc undoes the one you're in.</span>
+        <div role="status" className="relative mx-4 mb-3 flex min-h-11 shrink-0 items-center gap-2 rounded-md bg-accent-soft py-1 pr-1.5 pl-4 text-sm text-on-accent-soft">
+          <span className="min-w-0 flex-1">Click any text to change it. Empty a line to remove it. Esc undoes the one you're in.</span>
           {loadHighlights && onEdit && (
             <div className="relative shrink-0">
-              <Button size="sm" className="bg-surface!" aria-expanded={picking} onClick={() => setPicking(!picking)}>
+              <Button size="sm" aria-expanded={picking} onClick={() => setPicking(!picking)}>
                 <Highlighter aria-hidden size={14} />
                 Add a highlight
               </Button>
@@ -687,13 +651,13 @@ export function ReportPane(props: ReportPaneProps) {
           )}
         </div>
       )}
-      <div ref={body} className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-4">
+      <div ref={body} className="sc-scroll-quiet @container min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {busy && (
           <div className="mx-auto mb-3 max-w-180">
             <Thinking label="Working on it" />
           </div>
         )}
-        <div className="mx-auto max-w-180 rounded-lg bg-surface px-8 py-9 shadow-1">
+        <div className="mx-auto max-w-190 rounded-lg bg-page p-9 @max-[30rem]:p-6">
           {diff ? (
             <ReportView report={{ ...shown, blocks: diff.blocks }} changes={diff.changes} sources={sources} onOpenSource={onOpenSource} />
           ) : (

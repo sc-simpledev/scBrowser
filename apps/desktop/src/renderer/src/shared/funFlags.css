@@ -120,14 +120,14 @@ html[data-flag-starry-night] .sc-stars {
   z-index: -6;
   pointer-events: none;
   background-image:
-    radial-gradient(1px 1px at 10% 20%, var(--sc-text), transparent),
-    radial-gradient(1px 1px at 30% 70%, var(--sc-text), transparent),
-    radial-gradient(1.5px 1.5px at 55% 15%, var(--sc-text), transparent),
-    radial-gradient(1px 1px at 70% 55%, var(--sc-text), transparent),
-    radial-gradient(1.5px 1.5px at 85% 30%, var(--sc-text), transparent),
-    radial-gradient(1px 1px at 45% 85%, var(--sc-text), transparent),
-    radial-gradient(1px 1px at 90% 80%, var(--sc-text), transparent),
-    radial-gradient(1px 1px at 20% 50%, var(--sc-text), transparent);
+    radial-gradient(1px 1px at 10% 20%, var(--sc-ink), transparent),
+    radial-gradient(1px 1px at 30% 70%, var(--sc-ink), transparent),
+    radial-gradient(1.5px 1.5px at 55% 15%, var(--sc-ink), transparent),
+    radial-gradient(1px 1px at 70% 55%, var(--sc-ink), transparent),
+    radial-gradient(1.5px 1.5px at 85% 30%, var(--sc-ink), transparent),
+    radial-gradient(1px 1px at 45% 85%, var(--sc-ink), transparent),
+    radial-gradient(1px 1px at 90% 80%, var(--sc-ink), transparent),
+    radial-gradient(1px 1px at 20% 50%, var(--sc-ink), transparent);
   background-size: 420px 420px;
   opacity: 0.35;
   animation: sc-twinkle 4s var(--sc-ease-in-out) infinite alternate;
@@ -181,5 +181,4 @@ html[data-flag-typewriter] {
   border: 2px solid white;
   border-radius: 50%;
   background: transparent;
-  box-shadow: var(--sc-shadow-1);
 }

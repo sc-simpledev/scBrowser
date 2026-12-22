@@ -1,18 +1,15 @@
-import { ArrowUpRight, Layers, LayoutTemplate } from 'lucide-react'
+import { Layers } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { cx } from '@scbrowser/ui'
+import { Button, Chip, cx } from '@scbrowser/ui'
 import type { PickableTab } from '../../shared/TabPicker'
 import { siteLabel } from '../../shared/urls'
 import { COWORK_STARTERS } from '@scbrowser/shared'
+import { LIST, ON_HOVER, ROW, ROW_LINK, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
+import { SiteTile } from '../SiteTile'
 
-/** The day, as the page headers put it over their title: "Tuesday 15 December". */
-export const today = (date = new Date()) => date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
-
-/** By the clock on this computer. */
+/** By the clock on this computer, in the new tab page's words. */
 export function greeting(hour = new Date().getHours()): string {
-  if (hour >= 5 && hour < 12) return 'Good morning'
-  if (hour >= 12 && hour < 18) return 'Good afternoon'
-  return 'Good evening'
+  return hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
 }
 
 type Topic = 'do' | 'files' | 'write' | 'learn' | 'plan' | 'code'
@@ -86,12 +83,10 @@ const TOPICS: { id: Topic; label: string; ideas?: Idea[] }[] = [
   }
 ]
 
-const rowClass = 'group flex min-h-9 w-full items-center gap-3 px-3 text-left transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none'
-
 /**
- * What the chat shows under its box before a conversation starts: one card, as scSpace's are, with
- * the ways to start along its head and what the picked one offers below. Open tabs come first when
- * there are any; recent chats are the sidebar's, so they aren't listed twice.
+ * What the chat shows under its box before a conversation starts: the ways to start as a row of chips,
+ * and what the picked one offers as rows below. Open tabs come first when there are any; recent chats
+ * are the sidebar's, so they aren't listed twice.
  */
 export function ChatStart({
   loadTabs,
@@ -122,81 +117,73 @@ export function ChatStart({
   const [topic, setTopic] = useState<Topic | null>(null)
   useEffect(() => void loadTabs().then(setOpen), [loadTabs])
   const tabs = open.filter((tab) => /^https?:/i.test(tab.url) && !picked.includes(tab.id)).slice(-4).reverse()
-  // With no tabs to ask about, the first topic shows, so the card is never empty.
+  // With no tabs to ask about, the first topic shows, so there's always something to press.
   const shown = topic ?? (tabs.length > 0 ? null : 'do')
   const chosen = TOPICS.find((one) => one.id === shown)
   const title = chosen ? (chosen.id === 'files' ? (folder ? `Work with files in ${folder}` : 'Work with files: pick a folder first') : chosen.label) : 'Ask about a tab'
 
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-surface">
-      <div className="flex h-10 items-center gap-2 border-b border-border px-1.5">
-        <div role="group" aria-label="Ways to start" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div role="group" aria-label="Ways to start" className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
           {tabs.length > 0 && (
-            <button type="button" aria-pressed={shown === null} onClick={() => setTopic(null)} className={topicClass(shown === null)}>
+            <Chip on={shown === null} className="text-sm!" onClick={() => setTopic(null)}>
               Your tabs
-            </button>
+            </Chip>
           )}
           {TOPICS.map(({ id, label }) => (
-            <button key={id} type="button" aria-pressed={shown === id} onClick={() => setTopic(topic === id && tabs.length > 0 ? null : id)} className={topicClass(shown === id)}>
+            <Chip key={id} on={shown === id} className="text-sm!" onClick={() => setTopic(topic === id && tabs.length > 0 ? null : id)}>
               {label}
-            </button>
+            </Chip>
           ))}
         </div>
-        <button type="button" onClick={onReport} className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-text transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring">
-          <LayoutTemplate aria-hidden size={16} className="text-text-muted" />
+        <Button size="sm" onClick={onReport}>
           Make a report
-        </button>
+        </Button>
       </div>
-      <section aria-label={title} className="flex flex-col">
-        <ul className="flex flex-col divide-y divide-border">
+      <section aria-label={title}>
+        <ul className={cx(LIST, '-mx-2')}>
           {chosen?.ideas
             ? chosen.ideas.map((idea) => (
                 <li key={idea.label}>
                   <button
                     type="button"
-                    className={rowClass}
+                    className={cx(ROW, 'min-h-11! w-full text-left')}
                     onClick={() => {
-                      // Picked, the card goes back to the tabs.
+                      // Picked, it goes back to the tabs.
                       setTopic(null)
                       if (idea.code) onCode()
                       else if (idea.folder && onFolderStarter) onFolderStarter(idea.text ?? '')
                       else onStarter(idea.text ?? '')
                     }}
                   >
-                    <span className="min-w-0 flex-1 truncate text-sm">{idea.label}</span>
-                    <ArrowUpRight aria-hidden size={16} className="shrink-0 text-text-faint opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+                    <span className="min-w-0 flex-1 truncate">{idea.label}</span>
                   </button>
                 </li>
               ))
             : tabs.map((tab) => (
-                <li key={tab.id} className="relative">
-                  <button type="button" className={rowClass} title="Add it to your message" onClick={() => onAskTab(tab, false)}>
-                    <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-sm bg-surface-active text-2xs font-semibold text-text-muted uppercase">
-                      {(tab.title || siteLabel(tab.url)).trim().charAt(0)}
-                    </span>
-                    {/* One line a tab: the title, then where it's from, quieter. */}
-                    <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                      <span className="truncate text-sm">{tab.title || siteLabel(tab.url)}</span>
-                      <span className="shrink-0 truncate text-2xs text-text-faint max-[560px]:hidden">{siteLabel(tab.url)}</span>
-                    </span>
-                    {/* Room for the button over the row's end. */}
-                    <span aria-hidden className="w-18 shrink-0" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Summarise ${tab.title || siteLabel(tab.url)}`}
-                    onClick={() => onAskTab(tab, true)}
-                    className="absolute top-1/2 right-2 h-7 -translate-y-1/2 rounded-md px-2 text-xs text-text-muted opacity-0 transition-[opacity,background-color] hover:bg-hover hover:text-text focus-visible:opacity-100 [li:hover_&]:opacity-100 [@media(hover:none)]:opacity-100"
-                  >
-                    Summarise
-                  </button>
+                <li key={tab.id} className={ROW}>
+                  <SiteTile name={tab.title || siteLabel(tab.url)} />
+                  <span className={ROW_TEXT}>
+                    <button type="button" className={cx(ROW_TITLE, ROW_LINK, 'max-w-full text-left')} title="Add it to your message" onClick={() => onAskTab(tab, false)}>
+                      {tab.title || siteLabel(tab.url)}
+                    </button>
+                    <span className={ROW_META}>{siteLabel(tab.url)}</span>
+                  </span>
+                  <span className={ON_HOVER}>
+                    <Button size="sm" variant="ghost" aria-label={`Summarise ${tab.title || siteLabel(tab.url)}`} onClick={() => onAskTab(tab, true)}>
+                      Summarise
+                    </Button>
+                  </span>
                 </li>
               ))}
           {!chosen && tabs.length > 1 && (
             <li>
-              <button type="button" className={cx(rowClass, 'text-text-muted hover:text-text')} onClick={onResearch}>
-                <Layers aria-hidden size={16} className="mx-0.5 shrink-0" />
-                <span className="min-w-0 flex-1 truncate text-sm">Research several tabs together</span>
+              <button type="button" className={cx(ROW, 'min-h-11! w-full text-left')} onClick={onResearch}>
+                <span className="grid size-8 shrink-0 place-items-center">
+                  <Layers aria-hidden size={18} className="text-ink-nav" />
+                </span>
+                <span className="min-w-0 flex-1 truncate">Research several tabs together</span>
               </button>
             </li>
           )}
@@ -205,9 +192,3 @@ export function ChatStart({
     </div>
   )
 }
-
-const topicClass = (on: boolean) =>
-  cx(
-    'h-7 shrink-0 rounded-md px-2.5 text-xs whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring',
-    on ? 'bg-surface-active font-medium text-text' : 'text-text-muted hover:bg-hover hover:text-text'
-  )

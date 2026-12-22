@@ -28,7 +28,7 @@ export function QuoteSelection({ log, onQuote }: { log: RefObject<HTMLElement | 
       // Only within one reply, so a drag across the chat doesn't quote the person's own words.
       if (!reply || !area.contains(reply) || end?.closest('[data-reply]') !== reply) return setPicked(null)
       const box = range.getBoundingClientRect()
-      setPicked({ text, top: Math.max(8, box.top - 34), left: Math.min(window.innerWidth - 140, Math.max(8, box.left + box.width / 2 - 60)) })
+      setPicked({ text, top: Math.max(8, box.top - 42), left: Math.min(window.innerWidth - 164, Math.max(8, box.left + box.width / 2 - 76)) })
     }
     const settle = () => setTimeout(read, 0)
     const clear = () => {
@@ -58,9 +58,9 @@ export function QuoteSelection({ log, onQuote }: { log: RefObject<HTMLElement | 
         setPicked(null)
       }}
       style={{ top: picked.top, left: picked.left }}
-      className="fixed z-50 flex h-7 items-center gap-1.5 rounded-md border border-border bg-surface px-2 text-xs text-text shadow-2 transition-colors hover:bg-surface-hover"
+      className="sc-popup fixed z-50 flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium"
     >
-      <MessageSquareQuote aria-hidden size={14} className="text-text-muted" />
+      <MessageSquareQuote aria-hidden size={14} className="text-ink-nav" />
       Ask about this
     </button>
   )

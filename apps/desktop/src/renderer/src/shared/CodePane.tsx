@@ -1,7 +1,8 @@
-import { AppWindow, ArrowUp, Check, ChevronLeft, ChevronRight, Code2, Copy, Download, Eye, FileCode2, RotateCw, X } from 'lucide-react'
+import { AppWindow, ArrowUp, Check, ChevronLeft, ChevronRight, Copy, Download, RotateCw, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { cx, IconButton, Select } from '@scbrowser/ui'
 import { languageOf, previewKind, type FileVersion } from '@scbrowser/shared'
+import { ASK_LINE, ASK_LINE_TEXT, PANE, PANE_HEAD, PANE_TITLE, PANE_VERSIONS } from './chatLook'
 import { highlight } from './highlight'
 import { ReplyMarkdown, Thinking } from './ReplyContent'
 import { ResizeHandle } from './ResizeHandle'
@@ -17,10 +18,10 @@ function CodeView({ file }: { file: FileVersion }) {
   const lines = file.content.split('\n').length
   return (
     <div className="sc-code flex min-h-full font-mono text-xs leading-5">
-      <pre aria-hidden className="shrink-0 border-r border-border px-3 py-3 text-right text-text-faint select-none">
+      <pre aria-hidden className="shrink-0 py-4 pr-2 pl-4 text-right text-ink-2 select-none">
         {Array.from({ length: lines }, (_, index) => index + 1).join('\n')}
       </pre>
-      <pre aria-label={`Code of ${file.name}`} className="min-w-0 flex-1 overflow-x-auto px-4 py-3 select-text">
+      <pre aria-label={`Code of ${file.name}`} className="min-w-0 flex-1 overflow-x-auto px-4 py-4 select-text">
         <code>
           {tokens.map((token, index) =>
             token.kind === 'plain' ? token.text : (
@@ -63,7 +64,7 @@ function Preview({ file, preview, reload }: { file: FileVersion; preview: Previe
       </div>
     )
   }
-  if (failed) return <p className="p-6 text-text-muted">This file couldn’t be previewed.</p>
+  if (failed) return <p className="p-6 text-ink-2">This file couldn’t be previewed.</p>
   if (!url) return <div className="p-6"><Thinking label="Getting the preview ready" /></div>
   return <iframe key={`${url}:${reload}`} title={`Preview of ${file.name}`} src={url} sandbox="allow-scripts allow-modals" className="size-full border-0 bg-white" />
 }
@@ -74,7 +75,7 @@ function ChangeBox({ name, busy, onRevise }: { name: string; busy: boolean; onRe
   return (
     <form
       aria-label="Ask for a change"
-      className="flex shrink-0 items-center gap-1 border-t border-border bg-surface p-2"
+      className={cx(ASK_LINE, 'mx-4 mb-4 shrink-0')}
       onSubmit={(e) => {
         e.preventDefault()
         if (!change.trim() || busy) return
@@ -82,39 +83,20 @@ function ChangeBox({ name, busy, onRevise }: { name: string; busy: boolean; onRe
         setChange('')
       }}
     >
-      <input
-        aria-label="Change to make"
-        placeholder={`Ask for a change to ${name}`}
-        value={change}
-        onChange={(e) => setChange(e.target.value)}
-        className="h-8 min-w-0 flex-1 bg-transparent px-2 text-sm text-text outline-none select-text placeholder:text-text-faint"
-      />
-      <IconButton size="sm" label="Ask for this change" type="submit" disabled={busy || !change.trim()} className={change.trim() && !busy ? 'bg-text! text-surface! hover:opacity-85' : ''}>
-        <ArrowUp size={16} />
+      <input aria-label="Change to make" placeholder={`Ask for a change to ${name}`} value={change} onChange={(e) => setChange(e.target.value)} className={ASK_LINE_TEXT} />
+      <IconButton label="Ask for this change" type="submit" variant="primary" disabled={busy || !change.trim()}>
+        <ArrowUp size={18} />
       </IconButton>
     </form>
   )
 }
 
-function Segmented({ value, onChange }: { value: 'code' | 'preview'; onChange: (value: 'code' | 'preview') => void }) {
+function ShowSwitch({ value, onChange }: { value: 'code' | 'preview'; onChange: (value: 'code' | 'preview') => void }) {
   return (
-    <div role="tablist" aria-label="Show" className="flex h-8 items-center rounded-md border border-border p-0.5">
-      {(
-        [
-          ['preview', 'Preview', Eye],
-          ['code', 'Code', Code2]
-        ] as const
-      ).map(([id, label, Icon]) => (
-        <button
-          key={id}
-          type="button"
-          role="tab"
-          aria-selected={value === id}
-          onClick={() => onChange(id)}
-          className={cx('flex h-full items-center gap-1.5 rounded-sm px-2 text-xs transition-colors', value === id ? 'bg-surface-active text-text' : 'text-text-muted hover:text-text')}
-        >
-          <Icon aria-hidden size={16} />
-          {label}
+    <div role="tablist" aria-label="Show" className="sc-seg sc-seg--sm mr-1">
+      {(['preview', 'code'] as const).map((id) => (
+        <button key={id} type="button" role="tab" aria-selected={value === id} onClick={() => onChange(id)}>
+          {id === 'preview' ? 'Preview' : 'Code'}
         </button>
       ))}
     </div>
@@ -153,12 +135,11 @@ export function CodePane({ files, file, onSelect, onRevise, busy, preview, save,
   const names = [...files.keys()]
 
   return (
-    <section aria-label="File" className="relative flex min-w-0 shrink flex-col border-l border-border bg-bg" style={{ width, flexBasis: width }}>
+    <section aria-label="File" className={PANE} style={{ width, flexBasis: width }}>
       <ResizeHandle label="File width" edge="left" width={width} min={MIN_WIDTH} max={Math.max(MIN_WIDTH, innerWidth - 320)} onWidth={onWidth} onCommit={onWidthCommit} onDragging={onDragging} />
-      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-surface pr-2 pl-4">
-        <FileCode2 aria-hidden size={18} className="shrink-0 text-text-muted" />
+      <header className={PANE_HEAD}>
         {names.length > 1 ? (
-          <Select aria-label="File" className="h-8 w-auto max-w-48 min-w-0 font-mono text-xs" value={file.name} onChange={(e) => onSelect(files.get(e.target.value)!.at(-1)!)}>
+          <Select aria-label="File" className="max-w-56 min-w-0" value={file.name} onChange={(e) => onSelect(files.get(e.target.value)!.at(-1)!)}>
             {names.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -166,10 +147,10 @@ export function CodePane({ files, file, onSelect, onRevise, busy, preview, save,
             ))}
           </Select>
         ) : (
-          <div className="min-w-0 truncate font-mono text-xs font-medium">{file.name}</div>
+          <div className={PANE_TITLE}>{file.name}</div>
         )}
-        <div className="min-w-0 flex-1" />
-        {canPreview && <Segmented value={shown} onChange={setView} />}
+        {names.length > 1 && <span className="flex-1" />}
+        {canPreview && <ShowSwitch value={shown} onChange={setView} />}
         {shown === 'preview' && previewKind(file.name) !== 'markdown' && (
           <IconButton label="Run again" onClick={() => setReload((n) => n + 1)}>
             <RotateCw size={16} />
@@ -210,19 +191,23 @@ export function CodePane({ files, file, onSelect, onRevise, busy, preview, save,
             <AppWindow size={18} />
           </IconButton>
         )}
-        {note && <span role="status" className="max-w-56 truncate text-xs text-text-muted" title={note}>{note}</span>}
+        {note && (
+          <span role="status" className="max-w-56 truncate text-sm text-ink-2" title={note}>
+            {note}
+          </span>
+        )}
         <IconButton label="Close file" onClick={onClose}>
           <X size={18} />
         </IconButton>
       </header>
       {versions.length > 1 && index !== -1 && (
-        <nav aria-label="Versions" className="flex h-8 shrink-0 items-center justify-center gap-1 border-b border-border bg-surface text-xs text-text-muted tabular-nums">
+        <nav aria-label="Versions" className={PANE_VERSIONS}>
           <IconButton size="sm" label="Earlier version" disabled={index === 0} onClick={() => onSelect(versions[index - 1]!)}>
             <ChevronLeft size={16} />
           </IconButton>
           <span role="status">
             Version {index + 1} of {versions.length}
-            <span className="text-text-faint"> · {versions[index]!.how}</span>
+            <span> · {versions[index]!.how}</span>
           </span>
           <IconButton size="sm" label="Later version" disabled={index === versions.length - 1} onClick={() => onSelect(versions[index + 1]!)}>
             <ChevronRight size={16} />
@@ -230,11 +215,11 @@ export function CodePane({ files, file, onSelect, onRevise, busy, preview, save,
         </nav>
       )}
       {busy && (
-        <div className="shrink-0 border-b border-border bg-surface px-4 py-2">
+        <div className="shrink-0 px-5 pb-2">
           <Thinking label="Working on it" />
         </div>
       )}
-      <div className={cx('min-h-0 flex-1', shown === 'code' ? 'sc-scroll-quiet overflow-auto bg-surface' : 'overflow-hidden')}>
+      <div className={cx('mx-4 mb-4 min-h-0 flex-1 rounded-lg bg-page', shown === 'code' ? 'sc-scroll-quiet overflow-auto' : 'overflow-hidden')}>
         {shown === 'code' ? <CodeView file={file} /> : <Preview file={file} preview={preview} reload={reload} />}
       </div>
       {onRevise && <ChangeBox name={file.name} busy={busy} onRevise={onRevise} />}

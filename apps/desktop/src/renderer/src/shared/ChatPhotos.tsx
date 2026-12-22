@@ -56,13 +56,13 @@ export function PhotoStrip({ photos, onRemove }: { photos: string[]; onRemove: (
   return (
     <ul aria-label="Photos to send" className="flex flex-wrap gap-1.5">
       {photos.map((url, index) => (
-        <li key={index} className="group relative size-14 shrink-0 overflow-hidden rounded-md border border-border bg-surface">
+        <li key={index} className="group relative size-14 shrink-0 overflow-hidden rounded-sm bg-soft">
           <img src={url} alt={`Photo ${index + 1}`} className="size-full object-cover" />
           <button
             type="button"
             aria-label={`Remove photo ${index + 1}`}
             onClick={() => onRemove(index)}
-            className="absolute top-1 right-1 grid size-5 place-items-center rounded-sm bg-surface/90 text-text opacity-0 shadow-1 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+            className="absolute top-1 right-1 grid size-5 place-items-center rounded-xs bg-page text-ink opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
           >
             <X size={14} />
           </button>
@@ -78,7 +78,7 @@ export function SentPhotos({ photos, count }: { photos?: string[]; count?: numbe
     return (
       <ul aria-label="Photos sent" className="flex flex-wrap justify-end gap-1.5">
         {photos.map((url, index) => (
-          <li key={index} className="size-24 shrink-0 overflow-hidden rounded-md border border-border bg-surface">
+          <li key={index} className="size-24 shrink-0 overflow-hidden rounded-sm bg-soft">
             <img src={url} alt={`Photo ${index + 1}`} className="size-full object-cover" />
           </li>
         ))}
@@ -86,5 +86,5 @@ export function SentPhotos({ photos, count }: { photos?: string[]; count?: numbe
     )
   }
   if (!count) return null
-  return <p className="text-2xs text-text-faint">{count === 1 ? '1 photo' : `${count} photos`} (not kept with the chat)</p>
+  return <p className="text-xs text-ink-2">{count === 1 ? '1 photo' : `${count} photos`} (not kept with the chat)</p>
 }
