@@ -49,6 +49,25 @@ test('the strip behind the window buttons is the frame’s own colour, whatever 
   expect(await drawn()).toBe('#dfebea')
 })
 
+test('a tab’s title has the whole tab until the pointer is on it, and its close button still answers', async () => {
+  h = await launch()
+  for (const tabLayout of ['vertical', 'horizontal'] as const) {
+    await setSetting(h, { tabLayout })
+    await h.app.evaluate(() => (globalThis as any).scbTabs.create('sc://history', { activate: false }))
+    const tab = h.chrome.getByRole('tab', { name: 'History' })
+    await expect(tab).toHaveCount(1)
+    const title = tab.getByText('History', { exact: true })
+    const width = async () => (await title.boundingBox())!.width
+    await h.chrome.mouse.move(700, 400)
+    const wide = await width()
+    await tab.hover()
+    await expect(tab.getByRole('button', { name: 'Close tab' })).toBeInViewport()
+    await expect.poll(async () => wide - (await width())).toBeGreaterThan(20)
+    await tab.getByRole('button', { name: 'Close tab' }).click()
+    await expect(tab).toHaveCount(0)
+  }
+})
+
 test('a button at the window’s foot has its tooltip above it, and one at the top below', async () => {
   h = await launch()
   const tip = (await h.overlay()).locator('.sc-tooltip')

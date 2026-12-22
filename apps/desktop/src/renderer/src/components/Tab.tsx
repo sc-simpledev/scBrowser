@@ -258,34 +258,36 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
         />
       )}
       <AudioButton tab={tab} corner={iconOnly} />
-      {sleepButton && (
-        <button
-          type="button"
-          aria-label="Sleep tab"
-          title="Sleep tab, to free its memory"
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={() => void window.scb.invoke('tabs:sleep', tab.id)}
-          className={cx(
-            'flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-2 hover:bg-hover hover:text-ink @max-[96px]:hidden',
-            active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-          )}
-        >
-          <Moon size={14} />
-        </button>
-      )}
       {!iconOnly && (
-        <button
-          type="button"
-          aria-label="Close tab"
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={close}
+        // Laid over the title's end until the pointer or keyboard is here, so a title has the whole tab to be read in.
+        <span
           className={cx(
-            'flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-2 hover:bg-hover hover:text-ink @max-[64px]:hidden',
-            active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+            'flex shrink-0 items-center gap-0.5 @max-[64px]:hidden',
+            !active && 'absolute right-1.5 opacity-0 group-focus-within:static group-focus-within:opacity-100 group-hover:static group-hover:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:opacity-100'
           )}
         >
-          <X size={14} />
-        </button>
+          {sleepButton && (
+            <button
+              type="button"
+              aria-label="Sleep tab"
+              title="Sleep tab, to free its memory"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={() => void window.scb.invoke('tabs:sleep', tab.id)}
+              className="flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-2 hover:bg-hover hover:text-ink @max-[96px]:hidden"
+            >
+              <Moon size={14} />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Close tab"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={close}
+            className="flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-2 hover:bg-hover hover:text-ink"
+          >
+            <X size={14} />
+          </button>
+        </span>
       )}
     </div>
   )

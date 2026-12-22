@@ -1,4 +1,4 @@
-import { expect, test, type JSHandle } from '@playwright/test'
+import { expect, test, type JSHandle, type Locator } from '@playwright/test'
 import { activeTab, go, launch, omnibox, serveSite, titled, type Harness, type Site } from './app'
 
 let h: Harness
@@ -104,13 +104,25 @@ test('address bar: Ctrl+Enter completes a word to .com, and Paste and go opens t
   await expect(activeTab(h)).toContainText('Beta page')
 })
 
+/**
+ * Rests the pointer on something until its card shows. The system's own pointer is over the page, which
+ * hears of it once or twice after loading: any movement there closes a card, on a busy machine after it has shown.
+ */
+async function rest(target: Locator, card: Locator) {
+  await expect(async () => {
+    await target.dispatchEvent('pointerout')
+    await target.dispatchEvent('pointerover')
+    await expect(card).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 12_000 })
+}
+
 test('address bar: a cut-off address shows whole on hover', async () => {
   const long = site.url('/a/very/long/path/that/goes/on/and/on/and/does/not/fit/in/the/address/bar/at/all/because/it/keeps/going/well/past/the/end/of/the/box/so/the/bar/has/to/cut/it/short/page.html')
   await go(h, long)
   await expect(activeTab(h)).toContainText('Long page')
   await h.chrome.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  await h.chrome.locator('.sc-address').dispatchEvent('pointerover')
   const overlay = await h.overlay()
+  await rest(h.chrome.locator('.sc-address'), overlay.getByRole('tooltip'))
   await expect(overlay.getByRole('tooltip')).toHaveText(long)
 })
 
@@ -135,9 +147,8 @@ test('tabs: hover cards on side tabs', async () => {
   await expect.poll(async () => (await snapshot()).tabs.length).toBe(3)
 
   // A side tab shows its whole title, site and memory beside it.
-  await h.chrome.getByRole('tab', { name: 'Alpha page' }).dispatchEvent('pointerover')
-  const overlay = await h.overlay()
-  const card = overlay.getByRole('tooltip')
+  const card = (await h.overlay()).getByRole('tooltip')
+  await rest(h.chrome.getByRole('tab', { name: 'Alpha page' }), card)
   await expect(card).toContainText('Alpha page')
   await expect(card).toContainText(/127\.0\.0\.1:\d+ · \d+ MB memory/)
   await h.chrome.getByRole('tab', { name: 'Alpha page' }).dispatchEvent('pointerout')
