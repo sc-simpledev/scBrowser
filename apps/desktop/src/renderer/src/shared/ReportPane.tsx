@@ -1,5 +1,5 @@
 import { ArrowUp, BookmarkPlus, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, EllipsisVertical, GitCompareArrows, Highlighter, List, Maximize2, Pencil, Presentation, RotateCcw, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import contentCss from '@scbrowser/ui/content.css?raw'
 import { standaloneTokens } from '@scbrowser/ui/standalone'
 import { Button, Chip, cx, IconButton, Input, Menu, MenuItem, MenuSeparator, Select } from '@scbrowser/ui'
@@ -169,6 +169,33 @@ function Outline({ headings, onJump }: { headings: { text: string; level: 2 | 3;
 }
 
 const MIN_WIDTH = 360
+
+/** Beside the side panel in a small window there's no width left to read in, so the report lies over the panel instead: where, or null while it fits. */
+function useOverPanel(pane: RefObject<HTMLElement | null>, card: boolean): { right: number; width: number } | null {
+  const [over, setOver] = useState<{ right: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    const row = pane.current?.parentElement
+    const panel = row?.querySelector<HTMLElement>(':scope > aside[aria-label="Assistant"]')
+    if (!card || !row || !panel) return
+    const page = pane.current!.previousElementSibling
+    const measure = () => {
+      const taken = [...row.children].reduce((sum, one) => (one === pane.current || one === page ? sum : sum + one.getBoundingClientRect().width), 0)
+      const fits = row.clientWidth - taken >= MIN_WIDTH
+      const right = Math.round(row.getBoundingClientRect().right - panel.getBoundingClientRect().right)
+      // What it covers can't be reached until it's closed.
+      panel.inert = !fits
+      setOver((now) => (fits ? null : now?.right === right && now.width === panel.offsetWidth ? now : { right, width: panel.offsetWidth }))
+    }
+    const watch = new ResizeObserver(measure)
+    for (const one of [row, ...row.children]) if (one !== pane.current) watch.observe(one)
+    measure()
+    return () => {
+      watch.disconnect()
+      panel.inert = false
+    }
+  }, [pane, card])
+  return over
+}
 
 type QuizCard = { question: string; answer: string }
 
@@ -502,6 +529,8 @@ export function ReportPane(props: ReportPaneProps) {
   const shown = { ...report, theme: design ?? report.theme }
   const withSources = sources?.length ? { ...shown, sources: sources.map(({ n, title, url }) => ({ n, title, url })) } : shown
   const index = versions.findIndex((version) => JSON.stringify(version) === JSON.stringify(report))
+  const pane = useRef<HTMLElement>(null)
+  const over = useOverPanel(pane, !!card)
   const headings = report.blocks.flatMap((block, at) => (block.type === 'heading' ? [{ text: block.text, level: block.level, index: at }] : []))
   const jump = (blockIndex: number) => {
     // Headings are the article's only h2 and h3 besides Sources, in the order of their blocks.
@@ -545,8 +574,8 @@ export function ReportPane(props: ReportPaneProps) {
     ...(onExpand ? [{ label: 'Open in a full page', icon: <Maximize2 size={16} />, onClick: onExpand }] : [])
   ]
   return (
-    <section aria-label="Report" className={cx(PANE, card && 'ml-(--sc-panel-gap)')} style={{ width, flexBasis: width }}>
-      <ResizeHandle label="Report width" edge="left" width={width} min={MIN_WIDTH} max={Math.max(MIN_WIDTH, innerWidth - 320)} onWidth={onWidth} onCommit={onWidthCommit} onDragging={onDragging} />
+    <section ref={pane} aria-label="Report" className={cx(PANE, over ? 'absolute! inset-y-0 z-30' : card && 'ml-(--sc-panel-gap)')} style={over ?? { width, flexBasis: width }}>
+      {!over && <ResizeHandle label="Report width" edge="left" width={width} min={MIN_WIDTH} max={Math.max(MIN_WIDTH, innerWidth - 320)} onWidth={onWidth} onCommit={onWidthCommit} onDragging={onDragging} />}
       <header className={PANE_HEAD}>
         {headings.length > 1 && !comparing && <Outline headings={headings} onJump={jump} />}
         <div className={cx(PANE_TITLE, PANE_TITLE_EXTRA)} title={report.title}>

@@ -293,10 +293,11 @@ export function SettingsPage() {
     addEventListener('hashchange', show)
     return () => removeEventListener('hashchange', show)
   }, [loaded])
-  // Picking a page in the sidebar leaves the search.
+  // Picking a page in the sidebar leaves the search, and one opened by its address starts at the top.
   useEffect(() => {
     setQuery('')
     setChangedOnly(false)
+    if (!location.hash.includes('/')) document.querySelector('main')?.scrollTo(0, 0)
   }, [group])
   useEffect(() => announceSearching(filtering), [filtering])
   // A search result's name was clicked: leave the search, open its page, and show where it is.

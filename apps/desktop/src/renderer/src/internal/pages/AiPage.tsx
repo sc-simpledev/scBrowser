@@ -4,6 +4,7 @@ import { Button, cx, Icon, IconButton, Input, Notice, Select, Switch, Textarea }
 import { DEFAULT_BROWSER_BOOST, DISCORD_BOOST, DISCORD_INVITE_ENDS, timesLabel, type AiBonusState, HOSTED_PROVIDER_ID, MAX_MEMORY_CHARS, SKILL_GALLERY, type MemoryNote, isInsecureEndpoint, PROVIDER_PRESETS, type AiState, type ProviderProtocol, type Skill } from '@scbrowser/shared'
 import { api } from '../api'
 import { Card } from '../Card'
+import { ConfirmCross } from '../ConfirmButton'
 import { EmptyState } from '../EmptyState'
 import { Field, FIELD_PAIR } from '../Field'
 import { LIST, ROW, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
@@ -257,9 +258,7 @@ function ProviderRow({ provider, state, onChange }: { provider: AiState['provide
           <Button size="sm" onClick={() => void load()}>
             Test connection
           </Button>
-          <IconButton label={`Remove ${provider.name}`} onClick={() => void api().invoke('ai:remove-provider', provider.id).then(onChange)}>
-            <X size={16} />
-          </IconButton>
+          <ConfirmCross large label={`Remove ${provider.name}`} confirmLabel="Remove?" onConfirm={() => void api().invoke('ai:remove-provider', provider.id).then(onChange)} />
         </span>
       </div>
       <div className={FIELD_PAIR}>

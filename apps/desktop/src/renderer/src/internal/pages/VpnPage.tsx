@@ -4,6 +4,7 @@ import { Button, Chip, cx, Icon, IconButton, Input, Select, Switch, Textarea } f
 import {
   CONTAINERS, containerColour, STARTING_VPN_NOTE, type TunCheck, byPing, parseBypassList, type Settings, type VpnAddResult, type VpnConnection, type VpnGroup, type VpnMethod, type VpnPingProgress, type VpnPings, type VpnScope, type VpnState } from '@scbrowser/shared'
 import { Card } from '../Card'
+import { ConfirmButton } from '../ConfirmButton'
 import { api } from '../api'
 import { LIST, ROW, ROW_END, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
 import { RowButtons } from '../RowButtons'
@@ -120,9 +121,10 @@ function ConnectionList({ title, group, connections, state, pings, progress, sta
           </Button>
         )}
         {group && (
-          <Button size="sm" variant="ghost" onClick={() => void api().invoke('vpn:remove-group', group.id).then(reload)}>
+          // A subscription takes its connections with it; a group made by hand leaves them on the list.
+          <ConfirmButton size="sm" variant="ghost" confirmLabel={group.subscription ? 'Delete with its connections?' : 'Delete only the group?'} onConfirm={() => void api().invoke('vpn:remove-group', group.id).then(reload)}>
             Delete group
-          </Button>
+          </ConfirmButton>
         )}
       </div>
       {problem && (

@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowUp, BellPlus, ChevronLeft, ChevronRight, Download, FileDown, FileText, Globe, PanelRight, Square, StickyNote, Trash2, Volume2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import contentCss from '@scbrowser/ui/content.css?raw'
 import { Button, Chip, cx, IconButton, Input, Menu, MenuItem, Notice, Spinner } from '@scbrowser/ui'
 import { standaloneTokens } from '@scbrowser/ui/standalone'
@@ -322,6 +322,15 @@ export function BriefReader({
   onDelete: () => void
   onFollow: (story: string) => Promise<void>
 }) {
+  // It covers the window, so the sidebar under it can't be reached until it's closed.
+  useLayoutEffect(() => {
+    const sidebar = document.querySelector<HTMLElement>('nav[aria-label="Browser pages"]')
+    if (!sidebar) return
+    sidebar.inert = true
+    return () => {
+      sidebar.inert = false
+    }
+  }, [])
   const speech = useSpeak(issue.id)
   const sources = listedSources(issue.sources)
   const proseRef = useRef<HTMLDivElement>(null)

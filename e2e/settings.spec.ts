@@ -26,6 +26,18 @@ test('settings show one page at a time, picked from the sidebar or the address',
   await expect(page.getByRole('heading', { name: 'Your data', level: 1 })).toBeVisible()
 })
 
+test('a page opened by its address starts at the top, wherever the last one was scrolled to', async () => {
+  await go(h, 'sc://settings/#browsing')
+  const page = await h.page('sc://settings')
+  const main = page.getByRole('main')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('General')
+  await main.evaluate((el) => el.scrollTo(0, 500))
+  await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBeGreaterThan(300)
+  await go(h, 'sc://settings/#tabs')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tabs and bookmarks')
+  await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(0)
+})
+
 test('search finds settings on every page, by name, description or a related word', async () => {
   await go(h, 'sc://settings/#about')
   const page = await h.page('sc://settings')

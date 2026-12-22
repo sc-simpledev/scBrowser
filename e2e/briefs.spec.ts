@@ -112,6 +112,33 @@ test('a brief is set up, written from a web search, and shown on the toolbar, th
   expect(await main((g) => g.scbTabs.snapshot().tabs.some((tab: { url: string }) => tab.url.startsWith('sc://briefs')))).toBe(false)
 })
 
+test('New brief opens its form, not the newest unread brief, and an open brief leaves nothing behind it to tab to', async () => {
+  h = await launch()
+  await h.app.evaluate(() => {
+    const { kv } = (globalThis as unknown as { scbCore: { services: { kv: { set(key: string, value: unknown): void } } } }).scbCore.services
+    kv.set('briefs:issues', [{ id: 'one', scheduleId: 'gone', title: 'Tides', topic: 'Tides', length: 'short', createdAt: Date.now(), text: 'The tide turned.', sources: [], unseen: true }])
+  })
+  await go(h, 'sc://briefs/?new')
+  let page = await h.page('sc://briefs')
+  await expect(page.getByRole('textbox', { name: 'What should scAI research?' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'All briefs' })).toHaveCount(0)
+
+  // Without that, the unread one opens, as before.
+  await go(h, 'sc://history')
+  await h.page('sc://history')
+  await go(h, 'sc://briefs')
+  page = await h.page('sc://briefs')
+  await expect(page.getByRole('button', { name: 'All briefs' })).toBeVisible()
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => !!document.activeElement?.closest('nav[aria-label="Browser pages"]'))).toBe(false)
+  }
+  await page.getByRole('button', { name: 'All briefs' }).click()
+  await page.getByRole('navigation', { name: 'Browser pages' }).getByRole('link', { name: 'History' }).focus()
+  await expect(page.getByRole('navigation', { name: 'Browser pages' }).getByRole('link', { name: 'History' })).toBeFocused()
+})
+
 test('a brief can be changed, paused and removed', async () => {
   h = await launch()
   await go(h, 'sc://briefs')

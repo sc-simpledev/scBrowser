@@ -1,10 +1,10 @@
-import { Copy, Eye, EyeOff, Pencil, RefreshCw, User, X } from 'lucide-react'
+import { Copy, Eye, EyeOff, Pencil, RefreshCw, User } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Button, Checkbox, cx, IconButton, Input, Notice, Segmented, Switch, Tooltip } from '@scbrowser/ui'
+import { Button, Checkbox, cx, IconButton, Input, Notice, Segmented, Switch } from '@scbrowser/ui'
 import { EMPTY_IDENTITY, formatTotp, generatePassword, IDENTITY_FIELDS, identityName, MIN_MASTER_LENGTH, PASSWORD_LOCK_CHOICES, passwordStrength, STRENGTH_LABELS, type Identity, type LeakCheck, type PasswordEntry, type PasswordState, type PasswordSummary, type TotpCode } from '@scbrowser/shared'
 import { api } from '../api'
 import { Card } from '../Card'
-import { ConfirmButton } from '../ConfirmButton'
+import { ConfirmCross } from '../ConfirmButton'
 import { EmptyState, NoMatches } from '../EmptyState'
 import { Field, FIELD_PAIR } from '../Field'
 import { LIST, ROW, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
@@ -448,13 +448,7 @@ function LoginRow({ login, reload }: { login: PasswordSummary; reload: () => voi
         >
           <Pencil size={16} />
         </IconButton>
-        {/* A saved password can't be got back, so the first press asks. */}
-        <Tooltip label="Delete login">
-          <ConfirmButton size="sm" variant="ghost" confirmLabel="Delete?" onConfirm={() => void api().invoke('passwords:remove', login.id).then(reload)} className="h-7 min-w-7 rounded-sm px-0 data-asking:px-2">
-            <X aria-hidden size={16} className="text-ink-nav" />
-            <span className="sr-only">Delete login</span>
-          </ConfirmButton>
-        </Tooltip>
+        <ConfirmCross label="Delete login" onConfirm={() => void api().invoke('passwords:remove', login.id).then(reload)} />
       </RowButtons>
     </li>
   )
@@ -603,9 +597,7 @@ function Details() {
                 <IconButton size="sm" label="Edit details" onClick={() => setEditing(identity)}>
                   <Pencil size={16} />
                 </IconButton>
-                <IconButton size="sm" label="Delete details" onClick={() => void api().invoke('autofill:remove', identity.id!).then(load)}>
-                  <X size={16} />
-                </IconButton>
+                <ConfirmCross label="Delete details" onConfirm={() => void api().invoke('autofill:remove', identity.id!).then(load)} />
               </RowButtons>
             </li>
           ))}

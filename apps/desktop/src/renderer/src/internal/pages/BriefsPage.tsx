@@ -399,7 +399,8 @@ export function BriefsPage() {
       return
     }
     if (wanted) history.replaceState(null, '', location.pathname + location.search)
-    const fresh = state.issues.find((issue) => issue.unseen)
+    // Someone who came to write a new one gets the form, and the unread one stays unread.
+    const fresh = new URLSearchParams(location.search).has('new') ? undefined : state.issues.find((issue) => issue.unseen)
     if (fresh) read(fresh.id)
   }, [state, read])
 
