@@ -1,8 +1,10 @@
-import { Bot, Check, ChevronRight, Circle, CircleAlert, Compass, Copy, ListChecks, Pencil, Plus, Split, X } from 'lucide-react'
+import { ArrowRight, Bot, Check, ChevronRight, CircleAlert, Compass, Copy, FileMinus, FilePen, FilePlus, ListChecks, Pencil, Plus, Split, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { cx, IconButton, Spinner } from '@scbrowser/ui'
-import { CODER_MAX_TODO, CODER_MAX_TODO_CHARS, type CoderAgentRun, type CoderTodo } from '@scbrowser/shared'
+import { Button, cx, Icon, IconButton, Spinner } from '@scbrowser/ui'
+import { CODER_MAX_TODO, CODER_MAX_TODO_CHARS, type CoderAgentRun, type CoderChange, type CoderTodo } from '@scbrowser/shared'
 import { shortDuration } from './codeState'
+import { FOLDED, INLINE_INPUT, LINE_BUTTON, ON_PANEL, ROW_BUTTONS } from './codeLook'
+import { FOLD } from '../../shared/chatLook'
 import { isComposing } from '../../shared/composing'
 
 /** The shared spinner, also offered from here for the code pages. */
@@ -11,7 +13,7 @@ export { Spinner }
 export { ReasoningBlock } from '../../shared/ReasoningBlock'
 
 /** Shades for the parts of the model's memory: teal for what Terra Code adds, greys for the rest. */
-export const CONTEXT_SHADES = ['bg-accent', 'bg-accent/70', 'bg-accent/45', 'bg-text-muted', 'bg-text-faint', 'bg-border-strong', 'bg-text-muted/60', 'bg-text-faint/60']
+export const CONTEXT_SHADES = ['bg-accent', 'bg-accent/70', 'bg-accent/45', 'bg-ink-nav', 'bg-ink-2', 'bg-outline', 'bg-ink-2/60', 'bg-outline/60']
 
 /** Seconds since a moment, ticking while it's shown. */
 export function useElapsed(since: number | null, until: number | null = null): number {
@@ -48,28 +50,59 @@ export function CopyButton({ text, label = 'Copy', className }: { text: string; 
   )
 }
 
+/** The arrow at the end of a line that opens. */
+export const Chevron = ({ open }: { open: boolean }) => <ChevronRight aria-hidden size={16} className={cx('shrink-0 transition-transform duration-(--sc-duration-fast)', open && 'rotate-90')} />
+
+/** A path too long for its row loses its start, not the file's name. The `bdi` keeps a leading dot or slash in front. */
+export const Path = ({ path, title = path, className }: { path: string; title?: string; className?: string }) => (
+  <span dir="rtl" title={title} className={cx('min-w-0 flex-1 truncate text-left font-mono text-xs', className)}>
+    <bdi>{path}</bdi>
+  </span>
+)
+
+/** Lines a change added and took out, whichever there are. A file moved as it was has neither. */
+export const LineCounts = ({ added, removed }: { added: number; removed: number }) =>
+  added || removed ? (
+    <span className="shrink-0 text-xs tabular-nums">
+      {added > 0 && <span className="text-success">+{added}</span>}
+      {added > 0 && removed > 0 && ' '}
+      {removed > 0 && <span className="text-danger">−{removed}</span>}
+    </span>
+  ) : null
+
+const CHANGE_ICONS = { created: FilePlus, modified: FilePen, deleted: FileMinus, moved: ArrowRight }
+
+/** What happened to a file, as the icon at the start of its row. */
+export function ChangeIcon({ file }: { file: CoderChange }) {
+  const kind = file.from === undefined ? file.status : 'moved'
+  const Drawn = CHANGE_ICONS[kind]
+  return <Drawn aria-label={kind} size={16} className={cx('shrink-0', kind === 'created' ? 'text-success' : kind === 'deleted' ? 'text-danger' : 'text-ink-nav')} />
+}
+
+/** A changed file's path, with where it came from on hover if it was moved. */
+export const ChangePath = ({ file }: { file: CoderChange }) => <Path path={file.path} title={file.from === undefined ? file.path : `${file.from} → ${file.path}`} />
+
 const RUN_WORDS: Record<CoderAgentRun['state'], string> = { running: 'Working', done: 'Done', failed: 'Stopped' }
 
 /** A helper sent off with a task: what it's doing, and what it reported. Its own steps fold inside. */
 export function AgentCard({ run, children }: { run: CoderAgentRun; children?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const elapsed = useElapsed(run.startedAt, run.endedAt)
-  const Icon = run.name === 'explore' ? Compass : Bot
+  const Kind = run.name === 'explore' ? Compass : Bot
   const running = run.state === 'running'
   return (
-    <section aria-label={`${run.name} agent`} className="overflow-hidden rounded-lg border border-border bg-surface">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full min-w-0 items-start gap-2.5 px-2.5 py-2 text-left transition-colors hover:bg-surface-hover">
-        <span className={cx('mt-px grid size-5 shrink-0 place-items-center rounded-md', running ? 'border border-border bg-surface text-text-muted' : 'bg-surface-hover text-text-muted')}>
-          <Icon aria-hidden size={14} />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-2 text-xs">
-            <span className="shrink-0 font-medium">{run.name.charAt(0).toUpperCase() + run.name.slice(1)}</span>
-            <span className="min-w-0 flex-1 truncate text-text-muted">{run.task}</span>
+    <section aria-label={`${run.name} agent`} className="flex min-w-0 flex-col">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cx(FOLD, 'py-1.5 text-sm')}>
+        <span className="flex self-start pt-0.5">{running ? <Spinner className="m-px" /> : <Kind aria-hidden size={16} />}</span>
+        <span className="flex min-w-0 flex-col">
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className="shrink-0 font-medium text-ink">{run.name.charAt(0).toUpperCase() + run.name.slice(1)}</span>
+            <span className="min-w-0 truncate">{run.task}</span>
           </span>
-          <span className="flex min-w-0 items-center gap-1.5 text-2xs text-text-faint">
-            {running ? <Spinner className="size-2.5 border-[1.5px]" /> : run.state === 'done' ? <Check aria-hidden size={14} className="text-success" /> : <CircleAlert aria-hidden size={14} className="text-danger" />}
-            <span className="shrink-0">{RUN_WORDS[run.state]}</span>
+          <span className="flex min-w-0 items-center gap-1.5 text-xs">
+            {run.state === 'done' && <Icon name="tick" size={14} className="text-accent" />}
+            {run.state === 'failed' && <CircleAlert aria-hidden size={14} className="shrink-0 text-danger" />}
+            <span className={cx('shrink-0', run.state === 'failed' && 'text-danger')}>{RUN_WORDS[run.state]}</span>
             <span aria-hidden>·</span>
             <span className="shrink-0 tabular-nums">
               {run.steps} {run.steps === 1 ? 'step' : 'steps'}, {shortDuration(elapsed)}
@@ -82,16 +115,16 @@ export function AgentCard({ run, children }: { run: CoderAgentRun; children?: Re
             )}
           </span>
         </span>
-        <ChevronRight aria-hidden size={14} className={cx('mt-1 shrink-0 text-text-faint transition', open && 'rotate-90')} />
+        <Chevron open={open} />
       </button>
       {open && (
-        <div className="flex flex-col gap-2 border-t border-border px-2.5 py-2">
-          <p className="text-xs whitespace-pre-wrap text-text-muted select-text">{run.task}</p>
+        <div className={cx(FOLDED, 'gap-2 pt-1 pb-2 text-sm')}>
+          <p className="whitespace-pre-wrap text-ink-2 select-text [overflow-wrap:anywhere]">{run.task}</p>
           {children}
           {run.report && (
             <div className="flex flex-col gap-1">
-              <p className="text-2xs font-medium text-text-faint">Report</p>
-              <p className="sc-scroll-quiet max-h-60 overflow-y-auto text-xs whitespace-pre-wrap select-text [overflow-wrap:anywhere]">{run.report}</p>
+              <p className="text-ink-2">Report</p>
+              <p className="sc-scroll-quiet max-h-60 overflow-y-auto whitespace-pre-wrap select-text [overflow-wrap:anywhere]">{run.report}</p>
             </div>
           )}
         </div>
@@ -100,16 +133,21 @@ export function AgentCard({ run, children }: { run: CoderAgentRun; children?: Re
   )
 }
 
-/** One step's mark: a tick, the step under way, or an empty circle. */
+/** One step's mark: a tick, the step under way, or an empty box. */
 export function StepMark({ item, working }: { item: CoderTodo; working: boolean }) {
   if (item.done)
     return (
-      <span aria-hidden className="grid size-3.5 shrink-0 place-items-center rounded-full bg-accent text-on-accent">
-        <Check size={11} />
+      <span aria-hidden className="grid size-4.5 shrink-0 place-items-center rounded-xs bg-accent text-on-accent">
+        <Icon name="tick" size={12} />
       </span>
     )
-  if (item.active) return working ? <Spinner label="Under way" className="size-3.5" /> : <span aria-hidden className="block size-3.5 shrink-0 rounded-full border-2 border-accent" />
-  return <Circle aria-hidden size={16} className="shrink-0 text-border-strong" />
+  if (item.active && working)
+    return (
+      <span className="grid size-4.5 shrink-0 place-items-center">
+        <Spinner label="Under way" />
+      </span>
+    )
+  return <span aria-hidden className={cx('size-4.5 shrink-0 rounded-xs border-2', item.active ? 'border-accent' : 'border-outline')} />
 }
 
 /** A checklist the person can change: tick steps, rename them, remove them, and add their own. */
@@ -133,16 +171,16 @@ export function ChecklistItems({ items, working, className, onChange, onParallel
     setAdded('')
   }
   return (
-    <div className={cx('flex flex-col gap-1.5', className)}>
-      <ul className="flex flex-col gap-1.5">
+    <div className={cx('flex flex-col gap-1', className)}>
+      <ul className="flex flex-col">
         {items.map((item, i) => (
-          <li key={i} className={cx('group flex min-w-0 items-start gap-2 text-xs leading-[1.35]', item.done ? 'text-text-faint line-through decoration-text-faint/60' : item.active ? 'font-medium text-text' : 'text-text-muted')}>
+          <li key={i} className={cx('group flex min-h-8 min-w-0 items-start gap-2.5 text-sm', item.done ? 'text-ink-2' : item.active && 'font-medium')}>
             {editable ? (
-              <button type="button" aria-label={item.done ? `Mark not done: ${item.text}` : `Mark done: ${item.text}`} onClick={() => toggle(i)} className="mt-px flex rounded-full transition-opacity hover:opacity-70">
+              <button type="button" aria-label={item.done ? `Mark not done: ${item.text}` : `Mark done: ${item.text}`} onClick={() => toggle(i)} className="mt-0.5 -mr-1 -ml-1 flex shrink-0 rounded-sm p-1 transition-colors hover:bg-hover">
                 <StepMark item={item} working={working} />
               </button>
             ) : (
-              <span className="mt-px flex">
+              <span className="mt-1.5 flex shrink-0">
                 <StepMark item={item} working={working} />
               </span>
             )}
@@ -159,11 +197,11 @@ export function ChecklistItems({ items, working, className, onChange, onParallel
                   if (event.key === 'Enter' && !isComposing(event)) rename(i)
                   if (event.key === 'Escape') setEditing(null)
                 }}
-                className="-my-0.5 h-5 min-w-0 flex-1 rounded-sm border border-border-strong bg-surface px-1 text-xs text-text no-underline outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
+                className={cx(INLINE_INPUT, '-ml-2.5')}
               />
             ) : (
               <span
-                className="min-w-0 flex-1 [overflow-wrap:anywhere]"
+                className={cx('min-w-0 flex-1 py-1 [overflow-wrap:anywhere]', item.done && 'line-through')}
                 onDoubleClick={
                   editable
                     ? () => {
@@ -177,7 +215,7 @@ export function ChecklistItems({ items, working, className, onChange, onParallel
               </span>
             )}
             {editable && editing !== i && (
-              <span className="-my-1 flex shrink-0 items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+              <span className={ROW_BUTTONS}>
                 <IconButton
                   size="sm"
                   label={`Edit step: ${item.text}`}
@@ -199,40 +237,37 @@ export function ChecklistItems({ items, working, className, onChange, onParallel
       {editable &&
         items.length < CODER_MAX_TODO &&
         (adding ? (
-          <div className="flex min-w-0 items-center gap-2 text-xs">
-            <Plus aria-hidden size={16} className="shrink-0 text-text-faint" />
-            <input
-              autoFocus
-              value={added}
-              aria-label="New step"
-              placeholder="A step for Terra Code"
-              maxLength={CODER_MAX_TODO_CHARS}
-              onChange={(event) => setAdded(event.target.value)}
-              onBlur={() => {
-                add()
+          <input
+            autoFocus
+            value={added}
+            aria-label="New step"
+            placeholder="A step for Terra Code"
+            maxLength={CODER_MAX_TODO_CHARS}
+            onChange={(event) => setAdded(event.target.value)}
+            onBlur={() => {
+              add()
+              setAdding(false)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !isComposing(event)) add()
+              if (event.key === 'Escape') {
+                setAdded('')
                 setAdding(false)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !isComposing(event)) add()
-                if (event.key === 'Escape') {
-                  setAdded('')
-                  setAdding(false)
-                }
-              }}
-              className="h-5 min-w-0 flex-1 rounded-sm border border-border-strong bg-surface px-1 text-xs text-text outline-none placeholder:text-text-faint"
-            />
-          </div>
+              }
+            }}
+            className={INLINE_INPUT}
+          />
         ) : (
-          <div className="flex items-center gap-1">
-            <button type="button" onClick={() => setAdding(true)} className="-mx-1 flex h-6 w-fit items-center gap-2 rounded-md px-1 text-xs text-text-faint transition-colors hover:bg-surface-hover hover:text-text">
+          <div className="-mx-2.5 flex flex-wrap items-center">
+            <Button variant="ghost" size="sm" onClick={() => setAdding(true)}>
               <Plus aria-hidden size={16} />
               Add a step
-            </button>
+            </Button>
             {onParallel && !working && items.filter((item) => !item.done).length >= 2 && (
-              <button type="button" onClick={onParallel} title="Hands the steps that don’t depend on each other to helpers working at the same time" className="ml-auto flex h-6 items-center gap-1.5 rounded-md px-1 text-xs text-text-faint transition-colors hover:bg-surface-hover hover:text-text">
+              <Button variant="ghost" size="sm" onClick={onParallel} title="Hands the steps that don’t depend on each other to helpers working at the same time">
                 <Split aria-hidden size={16} />
                 Work on these side by side
-              </button>
+              </Button>
             )}
           </div>
         ))}
@@ -247,20 +282,20 @@ export function Checklist({ items, working, bare = false, onChange, onParallel }
   const current = items.find((item) => item.active) ?? items.find((item) => !item.done)
   const open = chosen ?? (working && done < items.length)
   return (
-    <section aria-label="Checklist" className={cx('flex flex-col', !bare && 'rounded-lg border border-border bg-surface')}>
-      <button type="button" aria-expanded={open} onClick={() => setChosen(!open)} className="flex h-8 min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-xs transition-colors hover:bg-surface-hover">
-        <ListChecks aria-hidden size={16} className="shrink-0 text-text-muted" />
+    <section aria-label="Checklist" className={cx('flex flex-col', !bare && 'rounded-lg bg-panel p-1.5')}>
+      <button type="button" aria-expanded={open} onClick={() => setChosen(!open)} className={cx(LINE_BUTTON, ON_PANEL)}>
+        <ListChecks aria-hidden size={16} className="shrink-0 text-ink-nav" />
         <span className="shrink-0 font-medium">Checklist</span>
-        <span className="min-w-0 flex-1 truncate text-text-muted">{open ? '' : (current?.text ?? 'All steps done')}</span>
-        <span className="shrink-0 text-text-faint tabular-nums">
+        <span className="min-w-0 flex-1 truncate text-ink-2">{open ? '' : (current?.text ?? 'All steps done')}</span>
+        <span className="shrink-0 text-ink-2 tabular-nums">
           {done} of {items.length}
         </span>
-        <span aria-hidden className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-surface-active">
-          <span className="block h-full rounded-full bg-accent transition-[width]" style={{ width: `${(done / Math.max(1, items.length)) * 100}%` }} />
+        <span aria-hidden className="h-1.5 w-12 shrink-0 overflow-hidden rounded-xs bg-track">
+          <span className="block h-full bg-accent transition-[width]" style={{ width: `${(done / Math.max(1, items.length)) * 100}%` }} />
         </span>
-        <ChevronRight aria-hidden size={14} className={cx('shrink-0 text-text-faint transition-transform', open && '-rotate-90')} />
+        <Chevron open={open} />
       </button>
-      {open && <ChecklistItems items={items} working={working} onChange={onChange} onParallel={onParallel} className="sc-scroll-quiet max-h-[28vh] overflow-y-auto px-2.5 pt-0.5 pb-2.5" />}
+      {open && <ChecklistItems items={items} working={working} onChange={onChange} onParallel={onParallel} className="sc-scroll-quiet relative max-h-[28vh] overflow-y-auto px-2.5 pt-1 pb-1.5" />}
     </section>
   )
 }

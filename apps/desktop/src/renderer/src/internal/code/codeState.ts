@@ -1,4 +1,5 @@
 import { CODER_MAX_STEPS, type CoderContextBreakdown, type CoderDoctorItem, type CoderAgentRun, type CoderAnswer, type CoderCloudRun, type CoderQuestion, type CoderQuestionAnswer, type CoderApprovalKind, type CoderChange, type CoderEvent, type CoderOutcomeFile, type CoderJob, type CoderTodo, type CoderToolName, type CoderRunMode } from '@scbrowser/shared'
+import { themeValues } from '@scbrowser/ui/standalone'
 
 export type Item =
   /** What the person sent. `turnId` names the turn it started, for rewinding to before it. */
@@ -251,16 +252,17 @@ export function sessionHtml(title: string, items: Item[], todo: CoderTodo[], sav
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <style>
-:root{color-scheme:light dark;--bg:#fff;--tx:#111;--mut:#6b6b6b;--bd:#e4e4e4;--act:#f3f3f3;--ok:#2a9da3;--bad:#c8473b}
-@media(prefers-color-scheme:dark){:root{--bg:#121212;--tx:#f2f2f2;--mut:#9a9a9a;--bd:#2e2e2e;--act:#232323}}
-body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.6 Geist,system-ui,-apple-system,'Segoe UI',sans-serif}
-main{max-width:760px;margin:0 auto;padding:40px 20px 64px;display:flex;flex-direction:column;gap:12px}
-h1{font-size:28px;letter-spacing:-.03em;line-height:1.15;margin:0}.meta{color:var(--mut);font-size:12px;margin-bottom:12px}
-h2{font-size:15px;margin:16px 0 0}
-.task{align-self:flex-end;max-width:85%;background:var(--act);border-radius:10px;padding:8px 14px;white-space:pre-wrap}
-.text{white-space:pre-wrap}.note{color:var(--mut);font-size:12px}
-.step{font-size:13px;color:var(--mut)}.step summary{cursor:pointer}.ok{color:var(--ok)}.bad{color:var(--bad)}
-pre{font:12px/1.5 'Geist Mono',ui-monospace,monospace;background:var(--act);border:1px solid var(--bd);border-radius:6px;padding:10px 12px;overflow:auto;white-space:pre}
+:root{${themeValues('light')}}
+@media(prefers-color-scheme:dark){:root{${themeValues('dark')}}}
+:root{--corner:0 var(--sc-round-control) var(--sc-round-control) var(--sc-round-control);--mono:ui-monospace,monospace}
+body{margin:0;background:var(--sc-page);color:var(--sc-ink);font:16px/1.5 var(--font-sc)}
+main{max-width:760px;margin:0 auto;padding:48px 24px 64px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:38px;line-height:42px;letter-spacing:-.03em;margin:0;overflow-wrap:anywhere}.meta{color:var(--sc-ink-2);font-size:15px;margin-bottom:16px}
+h2{font-size:20px;line-height:26px;margin:16px 0 0}
+.task{align-self:flex-end;max-width:85%;background:var(--sc-soft);border-radius:0 var(--sc-round-panel) var(--sc-round-panel) var(--sc-round-panel);padding:10px 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.text{white-space:pre-wrap;overflow-wrap:anywhere}.note,.step{color:var(--sc-ink-2);font-size:15px}
+.step summary{cursor:pointer}.ok{color:var(--sc-accent-ink)}.bad{color:var(--sc-danger)}
+pre{font:14px/1.5 var(--mono);color:var(--sc-ink);background:var(--sc-panel);border-radius:var(--corner);padding:12px 16px;overflow:auto;white-space:pre}
 ul{margin:0;padding-left:20px}.todo{list-style:none;padding:0}
 </style>
 </head>

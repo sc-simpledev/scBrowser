@@ -33,25 +33,11 @@
   --color-press: var(--sc-press);
   --color-transparent: transparent;
 
-  /* The names from before scStudios UI (see tokens.css). */
-  --color-bg: var(--sc-bg);
-  --color-surface: var(--sc-surface);
-  --color-surface-hover: var(--sc-surface-hover);
-  --color-surface-active: var(--sc-surface-active);
-  --color-field: var(--sc-field);
-  --color-border: var(--sc-border);
-  --color-border-strong: var(--sc-border-strong);
-  --color-text: var(--sc-text);
-  --color-text-muted: var(--sc-text-muted);
-  --color-text-faint: var(--sc-text-faint);
-  --color-link: var(--sc-link);
-  --color-link-hover: var(--sc-link-hover);
   --color-focus-ring: var(--sc-focus-ring);
 
   --font-sans: var(--sc-font-sans);
   --font-mono: var(--sc-font-mono);
 
-  --text-2xs: var(--sc-text-2xs);
   --text-xs: var(--sc-text-xs);
   --text-sm: var(--sc-text-sm);
   --text-base: var(--sc-text-base);
@@ -67,6 +53,8 @@
   --leading-tight: var(--sc-leading-tight);
   --leading-normal: var(--sc-leading-normal);
 
+  --tracking-normal: 0em;
+
   --spacing: var(--sc-space);
 
   /* Each has its square corner at the top left, so only whole shapes can use them: `rounded-t-md` has no meaning here. */
@@ -78,9 +66,7 @@
   --radius-bar: var(--sc-radius-bar);
   --radius-full: 9999px;
 
-  --shadow-1: var(--sc-shadow-1);
-  --shadow-2: var(--sc-shadow-2);
-  --shadow-3: var(--sc-shadow-3);
+  --shadow-popup: var(--sc-shadow-popup);
 
   --ease-out: var(--sc-ease-out);
   --ease-in-out: var(--sc-ease-in-out);
@@ -101,7 +87,7 @@
   border-radius: var(--sc-radius-popup);
   background: var(--sc-page);
   color: var(--sc-ink);
-  box-shadow: var(--sc-shadow-3);
+  box-shadow: var(--sc-shadow-popup);
 }
 
 /* The open tab, and the open workspace: a piece of the page on the frame. */

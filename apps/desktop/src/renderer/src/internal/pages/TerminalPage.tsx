@@ -1,4 +1,4 @@
-import { Code2, Eraser, MessageSquareShare, Plus, RotateCw, ShieldCheck, ShieldOff, SquareTerminal } from 'lucide-react'
+import { ChevronDown, Code2, Eraser, MessageSquareShare, Plus, RotateCw, ShieldCheck, ShieldOff } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
@@ -8,6 +8,7 @@ import { terminalOutputSeed, terminalUrl, type TerminalStarted } from '@scbrowse
 import { api } from '../api'
 import { addWebLinks, followTheme, listenForTerra, monoFont, pipeLineEditor, printedLines, themeColours } from '../terminal/xterm'
 import { SudoLevels, sudoChipLabel, useTerminalSudo } from '../terminal/SudoLevels'
+import { BOX_BUTTON } from '../../shared/chatLook'
 
 /** The last lines handed to Terra Code with "Ask Terra Code": enough for an error and what led to it. */
 const ASKED_LINES = 80
@@ -180,32 +181,34 @@ export function TerminalPage() {
   const allow = sudo?.level === 'allow'
   return (
     // Pinned to the window: a scrollbar coming and going would resize the terminal, which would bring it back, over and over.
-    <div className="fixed inset-0 flex flex-col overflow-hidden bg-bg">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border pr-2 pl-4 text-sm">
-        <SquareTerminal aria-hidden size={18} className="shrink-0 text-text-muted" />
-        <h1 className="shrink-0 font-medium">scTerminal</h1>
+    <div className="@container fixed inset-0 flex flex-col overflow-hidden bg-sidebar">
+      <header className="relative z-10 flex h-14 shrink-0 items-center gap-3 pr-3 pl-5 @max-[45rem]:pl-4">
+        <h1 className="shrink-0 text-lg leading-normal tracking-[-0.01em]">scTerminal</h1>
         {folder && (
-          <span title={folder} className="min-w-0 truncate font-mono text-xs text-text-faint" aria-label={`Folder: ${folder}`}>
+          <span title={folder} className="min-w-0 truncate font-mono text-xs text-ink-2" aria-label={`Folder: ${folder}`}>
             {folder}
           </span>
         )}
-        {info?.kind === 'pipes' && <span className="shrink-0 text-2xs text-text-faint">Basic: full-screen programs won’t draw here</span>}
-        <span className="ml-auto flex shrink-0 items-center gap-1">
+        {info?.kind === 'pipes' && <span className="min-w-0 truncate text-sm text-ink-2">Basic: full-screen programs won’t draw here</span>}
+        <span className="ml-auto flex shrink-0 items-center gap-0.5">
           {sudo?.supported && (
-            <div ref={sudoRef} className="relative">
+            // In a narrow window what it opens hangs from the bar's end instead, as there's no room to its left.
+            <div ref={sudoRef} className="relative @max-[45rem]:static">
               <button
                 type="button"
                 aria-haspopup="dialog"
                 aria-expanded={sudoOpen}
                 onClick={() => setSudoOpen(!sudoOpen)}
-                className={cx('flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors hover:bg-surface-hover', allow ? 'border-danger/50 text-danger' : 'border-border text-text-muted hover:text-text')}
+                className={cx(BOX_BUTTON, allow && 'font-semibold text-danger!')}
               >
-                {sudo.level === 'off' ? <ShieldOff aria-hidden size={14} /> : <ShieldCheck aria-hidden size={14} />}
-                {sudoChipLabel(sudo.level)}
+                {sudo.level === 'off' ? <ShieldOff aria-hidden size={16} className="shrink-0" /> : <ShieldCheck aria-hidden size={16} className="shrink-0" />}
+                {/* Where the bar is short of room the shield stands for the words, unless sudo asks nothing. */}
+                <span className={cx(!allow && '@max-[45rem]:sr-only')}>{sudoChipLabel(sudo.level)}</span>
+                <ChevronDown aria-hidden size={14} className="shrink-0" />
               </button>
               {sudoOpen && (
-                <MenuPanel label="sudo in scTerminal" role="dialog" className="absolute top-full right-0 mt-1 w-96 p-2">
-                  <p className="px-2.5 pt-1 pb-2 text-xs text-text-muted">How sudo works here. Other terminals keep your computer’s own.</p>
+                <MenuPanel label="sudo in scTerminal" role="dialog" className="absolute top-full right-0 mt-1 w-96 max-w-[calc(100vw-1.5rem)] p-2 @max-[45rem]:right-3 @max-[45rem]:-mt-1">
+                  <p className="px-3 pt-1.5 pb-2 text-sm text-ink-2">How sudo works here. Other terminals keep your computer’s own.</p>
                   <SudoLevels state={sudo} onChange={setSudo} compact />
                 </MenuPanel>
               )}
@@ -213,27 +216,30 @@ export function TerminalPage() {
           )}
           <Button size="sm" variant="ghost" disabled={!folder} onClick={askTerraCode} title="Opens Terra Code in this folder with what the terminal last printed in its box">
             <MessageSquareShare aria-hidden size={16} />
-            Ask Terra Code
+            <span className="@max-[34rem]:sr-only">Ask Terra Code</span>
           </Button>
-          <IconButton size="sm" label="Open Terra Code in this folder" disabled={!folder} onClick={() => folderRef.current && openCode(folderRef.current, null)}>
-            <Code2 size={16} />
+          <IconButton label="Open Terra Code in this folder" disabled={!folder} onClick={() => folderRef.current && openCode(folderRef.current, null)}>
+            <Code2 size={18} />
           </IconButton>
-          <IconButton size="sm" label="Clear" onClick={() => term.current?.clear()}>
-            <Eraser size={16} />
+          <IconButton label="Clear" onClick={() => term.current?.clear()}>
+            <Eraser size={18} />
           </IconButton>
-          <IconButton size="sm" label="New terminal in this folder" onClick={() => void api().invoke('browser:open', terminalUrl(folderRef.current))}>
+          <IconButton label="New terminal in this folder" onClick={() => void api().invoke('browser:open', terminalUrl(folderRef.current))}>
             <Plus size={18} />
           </IconButton>
         </span>
       </header>
       {problem && (
-        <p role="alert" className="px-4 py-2 text-sm text-danger">
+        <p role="alert" className="px-5 py-2 text-danger">
           {problem}
         </p>
       )}
-      <div ref={holder} aria-label="Terminal" className={cx('min-h-0 flex-1 overflow-hidden px-3 pt-2 [&_.xterm-viewport]:bg-transparent!', problem && 'hidden')} />
+      {/* The space round it is on a box of its own: xterm fits its columns to all of the one it's in, padding too. */}
+      <div className={cx('min-h-0 flex-1 pr-1 pb-1 pl-5 @max-[45rem]:pl-4', problem && 'hidden')}>
+        <div ref={holder} aria-label="Terminal" className="h-full overflow-hidden [&_.xterm-viewport]:bg-transparent!" />
+      </div>
       {(ended !== false || notice) && (
-        <footer className="flex h-10 shrink-0 items-center gap-3 border-t border-border px-4 text-xs text-text-muted">
+        <footer className="flex min-h-13 shrink-0 items-center gap-3 px-5 text-sm">
           {ended !== false ? (
             <>
               <span>The shell ended{ended ? ` with code ${ended}` : ''}.</span>

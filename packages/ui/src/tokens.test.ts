@@ -78,22 +78,29 @@ describe('scTerra on scStudios UI', () => {
     expect(missing).toEqual([])
   })
 
-  // Colours, sizes and corners live in scstudios.css and tokens.css. Folders join this list as they're moved over.
-  it('writes no colour or corner of its own in the kit, the browser’s frame, its popups or its pages', () => {
-    const app = join(root, 'apps/desktop/src/renderer/src')
-    // Still in the old look (the assistant's screens), or choosing colours is what they're for.
-    const waiting = /AssistantPanel|Assistant(Page|Parts)|Artifacts|Chat(Sidebar|Start)|Projects|Terminal(Page)?\.tsx/
-    const pickers = /ColorPicker|MarkupPage/
-    const files = [join(import.meta.dirname, 'components'), join(app, 'components'), join(app, 'overlay'), join(app, 'internal'), join(app, 'internal/pages'), join(app, 'internal/welcome'), join(app, 'installer')].flatMap((folder) =>
-      readdirSync(folder)
-        .map((name) => join(folder, name))
-        .filter((path) => statSync(path).isFile() && /\.(tsx|css)$/.test(path) && !waiting.test(path) && !pickers.test(path) && !path.endsWith('internal.css'))
-    )
-    expect(files.length).toBeGreaterThan(70)
+  // Colours, sizes and corners live in scstudios.css and tokens.css.
+  const app = join(root, 'apps/desktop/src/renderer/src')
+  const drawn = [join(import.meta.dirname, 'components'), app].flatMap((folder) =>
+    readdirSync(folder, { recursive: true, encoding: 'utf8' })
+      .filter((name) => /\.(tsx?|css)$/.test(name) && !/\.test\./.test(name))
+      .map((name) => join(folder, name))
+  )
+
+  it('writes no colour or corner of its own anywhere in the browser', () => {
+    // Choosing colours is what the first two are for, flags are their own looks, the globe is a picture, and the rest is what pages or terminals ask for.
+    const own = /ColorPicker|MarkupPage|funFlags|welcome[\\/]globe|internal\.css|terminal[\\/]xterm/
+    const files = drawn.filter((path) => /\.(tsx|css)$/.test(path) && !own.test(path))
+    expect(files.length).toBeGreaterThan(120)
     for (const path of files) {
       const text = readFileSync(path, 'utf8')
       const found = [...text.matchAll(/#[0-9a-f]{6}\b|\boklch\(|\brgba?\(|border-radius:\s*\d|\brounded-(?:\[\d|t-|b-|l-|r-|xl|2xl)/gi)].map(([match]) => match)
       expect([path.slice(root.length), found]).toEqual([path.slice(root.length), []])
     }
+  })
+
+  // Tailwind makes nothing of a class it doesn't know, so one of these would only be missing from the screen.
+  it('uses no name from before scStudios UI', () => {
+    const old = /(?<![\w-])(?:(?:text|bg|border|ring|fill|stroke|divide|outline|from|to|via|placeholder|caret|decoration)-(?:bg|surface(?:-hover|-active)?|field|border(?:-strong)?|text(?:-muted|-faint)?|link(?:-hover)?)(?![\w-])|text-2xs|shadow-[123])(?![\w-])/g
+    for (const path of drawn) expect([path.slice(root.length), [...readFileSync(path, 'utf8').matchAll(old)].map(([match]) => match)]).toEqual([path.slice(root.length), []])
   })
 })

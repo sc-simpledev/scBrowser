@@ -446,6 +446,26 @@ test('comments left on lines in review go to the model as a task', async () => {
   expect(sent()).toContain('a.txt, line 1')
 })
 
+test('New session keeps the one that has only just changed, and doesn’t go back to it', async () => {
+  const page = await open()
+  mock!.queue.push(tool({ tool: 'write', path: 'b.txt', content: 'new\n' }), 'Second.')
+  // Pressed as soon as the message is on screen, before the save that follows a moment later.
+  await page.evaluate(() => {
+    const watch = new MutationObserver(() => {
+      if (!document.querySelector('[role="log"]')?.textContent?.includes('beta task')) return
+      watch.disconnect()
+      // The one over the conversation: the list's loads the page anew, which saves too.
+      document.querySelector<HTMLElement>('button[aria-label^="New session"]')!.click()
+    })
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true })
+  })
+  await say(page, 'beta task')
+  const beta = page.getByRole('navigation', { name: 'Saved chats' }).getByRole('link', { name: /beta task/ })
+  await expect(beta).toBeVisible()
+  await expect(page.getByRole('heading', { name: /What should we do/ })).toBeVisible()
+  await expect(beta).not.toHaveAttribute('aria-current', 'page')
+})
+
 test('sessions are listed by project, marked when waiting, and can be searched, pinned and archived', async () => {
   const page = await open()
   mock!.queue.push('First.')
@@ -465,9 +485,9 @@ test('sessions are listed by project, marked when waiting, and can be searched, 
   await expect(beta).not.toContainText('Needs you')
   // Both under the project's folder.
   await expect(list.getByRole('region', { name: basename(folder) })).toContainText('alpha task')
-  await list.getByRole('textbox', { name: 'Search sessions' }).fill('alpha')
+  await list.getByRole('searchbox', { name: 'Search sessions' }).fill('alpha')
   await expect(list.getByRole('link')).toHaveCount(1)
-  await list.getByRole('textbox', { name: 'Search sessions' }).fill('')
+  await list.getByRole('searchbox', { name: 'Search sessions' }).fill('')
   await list.getByRole('link', { name: /alpha task/ }).hover()
   await list.getByRole('listitem').filter({ hasText: 'alpha task' }).getByRole('button', { name: 'Pin' }).click()
   await expect(list.getByRole('region', { name: 'Pinned' })).toContainText('alpha task')

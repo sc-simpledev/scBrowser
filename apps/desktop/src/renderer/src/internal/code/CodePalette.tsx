@@ -1,6 +1,6 @@
 import { CornerDownLeft, MessageSquareText, Search, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { cx } from '@scbrowser/ui'
+import { cx, Keys } from '@scbrowser/ui'
 import type { MessageHit } from '@scbrowser/shared'
 
 export interface PaletteEntry {
@@ -22,8 +22,8 @@ const matches = (entry: PaletteEntry, words: string[]) => {
 }
 
 /**
- * Terra Code's command palette (Ctrl Shift P), as in Claude's desktop app and editors: one box that
- * reaches every action, mode and session by typing a few letters. Enter runs the highlighted row.
+ * Terra Code's command palette (Ctrl Shift P), as editors have: one box that reaches every action, mode
+ * and session by typing a few letters. Enter runs the highlighted row.
  */
 export function CodePalette({ entries, onClose, searchMessages, onOpenMessage }: { entries: PaletteEntry[]; onClose: () => void; /** What was said in earlier sessions, found as you type. */ searchMessages?: (query: string) => Promise<MessageHit[]>; onOpenMessage?: (hit: MessageHit) => void }) {
   const [query, setQuery] = useState('')
@@ -62,10 +62,10 @@ export function CodePalette({ entries, onClose, searchMessages, onOpenMessage }:
     entry.run()
   }
   return (
-    <div className="absolute inset-0 z-50 flex justify-center bg-bg/60 px-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="absolute inset-0 z-50 flex justify-center bg-(--sc-scrim) px-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label="Command palette" className="sc-popup flex max-h-[min(30rem,70vh)] w-full max-w-144 flex-col overflow-hidden">
-        <label className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
-          <Search aria-hidden size={18} className="shrink-0 text-text-faint" />
+        <label className="flex h-14 shrink-0 items-center gap-3 px-4">
+          <Search aria-hidden size={18} className="shrink-0 text-ink-nav" />
           <input
             autoFocus
             role="combobox"
@@ -90,17 +90,17 @@ export function CodePalette({ entries, onClose, searchMessages, onOpenMessage }:
                 run(shown[at])
               }
             }}
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-text-faint"
+            className="h-full min-w-0 flex-1 bg-transparent outline-none"
           />
-          <kbd className="sc-kbd">Esc</kbd>
+          <Keys label="Esc" />
         </label>
-        <ul ref={list} id="terra-palette-list" role="listbox" aria-label="Actions and sessions" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto p-1.5">
-          {shown.length === 0 && <li className="px-3 py-6 text-center text-xs text-text-faint">Nothing matches that.</li>}
+        <ul ref={list} id="terra-palette-list" role="listbox" aria-label="Actions and sessions" className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
+          {shown.length === 0 && <li className="px-2.5 pt-1 pb-3 text-ink-2">Nothing matches that.</li>}
           {shown.map((entry, index) => {
             const heading = index === 0 || shown[index - 1]!.group !== entry.group
             return (
               <li key={entry.id} role="presentation">
-                {heading && <p className="px-2.5 pt-2 pb-1 text-2xs font-medium text-text-faint">{entry.group}</p>}
+                {heading && <p className="px-2.5 pt-2 pb-1 text-xs text-ink-2">{entry.group}</p>}
                 <div
                   role="option"
                   data-index={index}
@@ -110,23 +110,15 @@ export function CodePalette({ entries, onClose, searchMessages, onOpenMessage }:
                     e.preventDefault()
                     run(entry)
                   }}
-                  className={cx('flex min-h-9 cursor-default items-center gap-2.5 rounded-md px-2.5 py-1 text-sm', index === at && 'bg-surface-hover')}
+                  className={cx('flex min-h-9 cursor-default items-center gap-3 rounded-sm px-2.5 py-1 text-sm', index === at && 'bg-soft')}
                 >
-                  <entry.icon aria-hidden size={16} className="shrink-0 text-text-muted" />
+                  <entry.icon aria-hidden size={16} className="shrink-0 text-ink-nav" />
                   <span className="min-w-0 flex-1 truncate">
                     {entry.label}
-                    {entry.hint && <span className="text-xs text-text-faint"> · {entry.hint}</span>}
+                    {entry.hint && <span className="text-ink-2"> · {entry.hint}</span>}
                   </span>
-                  {entry.keys && (
-                    <span className="flex shrink-0 gap-1">
-                      {entry.keys.split(' ').map((key) => (
-                        <kbd key={key} className="sc-kbd" data-mark={/^[^\w\s]$/.test(key) || undefined}>
-                          {key}
-                        </kbd>
-                      ))}
-                    </span>
-                  )}
-                  {index === at && !entry.keys && <CornerDownLeft aria-hidden size={16} className="shrink-0 text-text-faint" />}
+                  {entry.keys && <Keys label={entry.keys} />}
+                  {index === at && !entry.keys && <CornerDownLeft aria-hidden size={16} className="shrink-0 text-ink-2" />}
                 </div>
               </li>
             )

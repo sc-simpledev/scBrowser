@@ -182,6 +182,8 @@ interface Session {
    * What one held before it was changed is under its first path in `originals`, wherever it is now.
    */
   moved: Map<string, string>
+  /** Every file moved, text or not, by where it is now, with where it was before the session: one change to count, not two. Undo doesn't use it. */
+  renamed: Map<string, string>
   /** Set once a snapshot fails, so a folder too big to scan doesn't slow down every command. */
   noSnapshots: boolean
   /** Its chat was deleted: a run still winding down mustn't save it again, or copy its files. */
@@ -519,6 +521,7 @@ export class Coder {
         originals: [...session.originals],
         opaque: [...session.opaque],
         moved: [...session.moved],
+        renamed: [...session.renamed],
         seen: [...session.seen],
         marks: [...session.marks],
         steps: [...session.steps]
@@ -540,6 +543,7 @@ export class Coder {
       seen: new Map(),
       opaque: new Map(),
       moved: new Map(),
+      renamed: new Map(),
       noSnapshots: false,
       marks: new Map(),
       model: null,
@@ -575,6 +579,7 @@ export class Coder {
     session.seen = new Map((saved.seen ?? []).filter(within))
     session.opaque = new Map((saved.opaque ?? []).filter(within))
     session.moved = new Map((saved.moved ?? []).filter(([to, from]) => within([to, null]) && within([from, null])))
+    session.renamed = new Map((saved.renamed ?? []).filter(([to, from]) => within([to, null]) && within([from, null])))
     session.marks = new Map((saved.marks ?? []).map(([id, mark]) => [id, { ...mark, files: mark.files.filter(within) }]))
     session.steps = new Map((saved.steps ?? []).filter(([, step]) => step.files.every(([full]) => full.startsWith(saved.folder + sep))))
     if (saved.native && !session.native) session.messages = flattenToolTurns(session.messages)
@@ -582,7 +587,7 @@ export class Coder {
     return session
   }
 
-  /** Every file the session changed, against how it was before. */
+  /** Every file the session changed, against how it was before. One that moved names its other place in each of its two, for `changedFiles`. */
   async changes(sessionId: string): Promise<CoderChange[]> {
     const session = await this.loaded(sessionId)
     if (!session) return []
@@ -605,6 +610,16 @@ export class Coder {
         const path = shown(session.folder, full)
         if (!files.some((file) => file.path === path)) files.push({ path, status, added: 0, removed: 0 })
       }
+    }
+    for (const [to, from] of session.renamed) {
+      // Only while it's still so: something else may have taken either place since.
+      const now = files.find((file) => file.path === shown(session.folder, to) && file.status === 'created')
+      const was = files.find((file) => file.path === shown(session.folder, from) && file.status === 'deleted')
+      if (!now || !was) continue
+      const before = session.opaque.has(from) ? null : session.originals.get(from)
+      const text = typeof before === 'string' ? await readFile(to, 'utf8').catch(() => null) : null
+      Object.assign(now, { from: was.path }, typeof before === 'string' && text !== null ? countLines(before, text) : {})
+      Object.assign(was, { to: now.path, added: 0, removed: 0 })
     }
     return files.sort((a, b) => a.path.localeCompare(b.path))
   }
@@ -651,6 +666,7 @@ export class Coder {
     const waiting = await moveAll(moved)
     restored += moved.length - waiting.length
     const handled: string[] = []
+    const written = new Set<string>()
     for (const [full, before] of [...session.originals]) {
       if (only && full !== only && !moved.some((pair) => pair.includes(full))) continue
       const object = session.opaque.get(full)
@@ -664,11 +680,13 @@ export class Coder {
         restored++
         continue
       }
-      if (await putBack(full, before)) restored++
+      if (await putBack(full, before)) written.add(full)
       handled.push(full)
     }
+    restored += filesIn(written, session.renamed)
     restored += waiting.length - (await moveAll(waiting)).length
     for (const [to] of moved) session.moved.delete(to)
+    for (const [to, from] of [...session.renamed]) if (!only || to === only || from === only) session.renamed.delete(to)
     for (const full of handled) session.originals.delete(full)
     session.seen.clear()
     // The files are as before the session, so no turn can be rewound to something else any more.
@@ -695,14 +713,19 @@ export class Coder {
       const back = [...session.moved].map(([now, from]): [string, string] => [now, start.get(from) ?? from]).filter(([now, then]) => now !== then)
       files += back.length - (await moveAll(back)).length
       session.moved = new Map(mark.moved ?? [])
+      const renamedThen = new Map((mark.renamed ?? []).map(([to, from]) => [from, to]))
+      const renamedSince = [...session.renamed].map(([now, from]): [string, string] => [now, renamedThen.get(from) ?? from])
+      session.renamed = new Map(mark.renamed ?? [])
+      const written = new Set<string>()
       const whole = new Set(mark.whole ?? [])
       for (const [full, before] of [...session.originals]) {
         if (session.opaque.has(full) || whole.has(full)) continue
         // A file first touched after this turn started was still as it was before the session.
         const target = then.has(full) ? then.get(full)! : before
-        if (await putBack(full, target)) files++
+        if (await putBack(full, target)) written.add(full)
         if (!then.has(full)) session.originals.delete(full)
       }
+      files += filesIn(written, renamedSince)
       // Steps from after this point no longer match the files.
       session.steps.clear()
     }
@@ -808,6 +831,7 @@ export class Coder {
       native: from.native,
       originals: new Map(from.originals),
       moved: new Map(from.moved),
+      renamed: new Map(from.renamed),
       introduced: from.introduced,
       seen: new Map(from.seen),
       marks: new Map(structuredClone([...from.marks])),
@@ -828,13 +852,17 @@ export class Coder {
     const full = await inside(session.folder, path)
     const name = shown(session.folder, full)
     const move = [...session.moved].find((pair) => pair.includes(full))
-    if (move && !session.originals.has(full)) return { path: name, status: move[0] === full ? 'created' : 'deleted', whole: true, binary: true, hunks: [] }
+    const from = (await this.changes(sessionId)).find((file) => file.path === name)?.from
+    const moved = from === undefined ? {} : { from }
+    if (move && !session.originals.has(full)) return { path: name, status: move[0] === full ? 'created' : 'deleted', whole: true, binary: true, hunks: [], ...moved }
     if (!session.originals.has(full)) return null
     if (session.opaque.has(full)) return { path: name, status: 'modified', whole: true, binary: true, hunks: [] }
     const before = session.originals.get(full) ?? null
     const after = await readFile(full, 'utf8').catch(() => null)
     const status = before === null ? 'created' : after === null ? 'deleted' : 'modified'
-    return { path: name, status, whole: status !== 'modified', binary: false, hunks: fileHunks(before ?? '', after ?? '').map(({ id, line, rows }) => ({ id, line, rows: rows.slice(0, 2000) })) }
+    // Moved here, it's shown against what it held where it was.
+    const against = from === undefined ? before : (session.originals.get(await inside(session.folder, from)) ?? null)
+    return { path: name, status, whole: status !== 'modified', binary: false, ...moved, hunks: fileHunks(against ?? '', after ?? '').map(({ id, line, rows }) => ({ id, line, rows: rows.slice(0, 2000) })) }
   }
 
   /** Keeps a change for good, or puts it back. With no hunk, it's the whole file. */
@@ -846,11 +874,19 @@ export class Coder {
     const move = [...session.moved].find((pair) => pair.includes(full))
     if (!session.originals.has(full) && !move) return this.changes(sessionId)
     if (hunk === null || !session.originals.has(full)) {
-      if (decision === 'reject') await this.undo(sessionId, path)
-      for (const one of new Set([full, ...(move ?? [])])) {
+      // A moved file is one change, so what's decided for one of its places goes for the other.
+      const change = (await this.changes(sessionId)).find((file) => file.path === shown(session.folder, full))
+      const other = change?.from ?? change?.to
+      const places = new Set([full, ...(move ?? []), ...(other === undefined ? [] : [await inside(session.folder, other)])])
+      if (decision === 'reject') {
+        await this.undo(sessionId, path)
+        for (const one of places) if (one !== full && session.originals.has(one)) await this.undo(sessionId, shown(session.folder, one))
+      }
+      for (const one of places) {
         session.originals.delete(one)
         session.opaque.delete(one)
         session.moved.delete(one)
+        session.renamed.delete(one)
       }
     } else {
       const before = session.originals.get(full) ?? ''
@@ -883,6 +919,7 @@ export class Coder {
     session.originals.clear()
     session.opaque.clear()
     session.moved.clear()
+    session.renamed.clear()
     session.marks.clear()
     await this.persist(sessionId, session)
   }
@@ -1226,7 +1263,7 @@ export class Coder {
       if (bytes && text === null) whole.push(full)
       else files.push([full, text])
     }
-    session.marks.set(turnId, { at: session.messages.length, files, ...(whole.length ? { whole } : {}), ...(session.moved.size ? { moved: [...session.moved] } : {}), task })
+    session.marks.set(turnId, { at: session.messages.length, files, ...(whole.length ? { whole } : {}), ...(session.moved.size ? { moved: [...session.moved] } : {}), ...(session.renamed.size ? { renamed: [...session.renamed] } : {}), task })
     // Oldest first out, by count and by how much text they hold.
     const ids = [...session.marks.keys()]
     let total = [...session.marks.values()].reduce((sum, mark) => sum + mark.files.reduce((n, [, text]) => n + (text?.length ?? 0), 0), 0)
@@ -1490,7 +1527,7 @@ export class Coder {
     if (found.some((file) => file.status === 'added') && found.some((file) => file.status === 'deleted'))
       for (const [from, to] of await snapshots.moved(sessionId, session.folder, before, after)) {
         moves.set(join(session.folder, to), join(session.folder, from))
-        noteMove(session.run.moved, join(session.folder, from), join(session.folder, to))
+        for (const moved of [session.run.moved, session.renamed]) noteMove(moved, join(session.folder, from), join(session.folder, to))
       }
     const left = new Set(moves.values())
     let kept = 0
@@ -1963,6 +2000,7 @@ export class Coder {
           }
           await moveFile(from, to)
           if (!byText) noteMove(session.moved, from, to)
+          noteMove(session.renamed, from, to)
           session.seen.delete(from)
           await this.publishChanges(sessionId, emit)
           this.touch(session, from, moved ?? undefined)
@@ -2226,6 +2264,11 @@ async function putBack(full: string, before: string | null): Promise<boolean> {
   return true
 }
 
+/** How many files were put back, where one that had moved was written at both its places. */
+function filesIn(written: Set<string>, moves: Iterable<[string, string]>): number {
+  return written.size - [...moves].filter(([to, from]) => to !== from && written.has(to) && written.has(from)).length
+}
+
 /** A slash command from the project or the person, as the task it stands for. */
 export function expandCommand(task: string, commands: MarkdownDef[]): string {
   const match = /^\/([A-Za-z0-9_.:-]+)(?:\s+([\s\S]*))?$/.exec(task.trim())
@@ -2343,11 +2386,11 @@ const isNetwork = (error: unknown) =>
   (error instanceof Error && 'kind' in error && (error as { kind: unknown }).kind === 'network') ||
   (error instanceof Error && /net::ERR_|fetch failed|Failed to fetch|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN/i.test(error.message))
 
-/** Lines added and removed, by a plain multiset comparison: close enough for a summary. */
+/** Lines added and removed, by a plain multiset comparison: close enough for a summary. The newline a file ends in isn't a line of its own. */
 export function countLines(before: string, after: string): { added: number; removed: number } {
   const count = (text: string) => {
     const lines = new Map<string, number>()
-    if (text) for (const line of text.split('\n')) lines.set(line, (lines.get(line) ?? 0) + 1)
+    if (text) for (const line of (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n')) lines.set(line, (lines.get(line) ?? 0) + 1)
     return lines
   }
   const a = count(before)

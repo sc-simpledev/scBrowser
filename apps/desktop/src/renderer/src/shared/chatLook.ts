@@ -8,6 +8,8 @@
 export const BOX = '@container relative flex flex-col rounded-lg border border-outline bg-raised has-[textarea:focus-visible]:outline-3 has-[textarea:focus-visible]:outline-focus-ring'
 export const BOX_TEXT = 'w-full resize-none bg-transparent px-4 pt-3.5 text-ink outline-none [field-sizing:content] disabled:cursor-default'
 export const BOX_FOOT = 'flex items-center gap-1 px-2 pb-2 @max-[20rem]:flex-wrap'
+/** A plain button in the box. In dark the box is that button's own colour, so it takes a see-through fill, which shows on both. */
+export const ON_BOX = 'bg-press! hover:bg-soft-hover!'
 /** Between its two ends. In a very narrow box, as beside a report, what follows goes on a row of its own. */
 export const BOX_GAP = 'min-w-0 flex-1 @max-[20rem]:basis-full'
 

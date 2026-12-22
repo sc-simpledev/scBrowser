@@ -106,7 +106,7 @@ export function OverlayApp() {
       {extensionFrame && (
         <div
           aria-hidden
-          className="absolute rounded-popup border-6 border-page shadow-3"
+          className="absolute rounded-popup border-6 border-page shadow-popup"
           style={{ left: extensionFrame.x - 6 - origin.x, top: extensionFrame.y - 6 - origin.y, width: extensionFrame.width + 12, height: extensionFrame.height + 12 }}
         />
       )}

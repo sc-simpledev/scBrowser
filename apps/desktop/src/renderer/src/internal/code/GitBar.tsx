@@ -1,8 +1,11 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, CircleAlert, CircleDot, ExternalLink, GitBranch, GitBranchPlus, GitMerge, GitPullRequest, GitPullRequestArrow, GitCommitHorizontal, ArrowLeft, MessageSquareText, RefreshCw, Sparkles, Undo2, UploadCloud, X, type LucideIcon } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, cx, Input, Menu, MenuItem, MenuLabel, MenuSeparator, Spinner, Textarea } from '@scbrowser/ui'
+import { ArrowDown, ArrowUp, ArrowUpDown, CircleAlert, ExternalLink, GitBranch, GitBranchPlus, GitMerge, GitPullRequest, GitPullRequestArrow, GitCommitHorizontal, ArrowLeft, MessageSquareText, RefreshCw, Sparkles, Undo2, UploadCloud, X, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Button, Checkbox, cx, IconButton, Input, Menu, MenuItem, MenuLabel, MenuSeparator, Select, Spinner, Textarea } from '@scbrowser/ui'
 import type { CoderCommit, CoderGitState, CoderMergeMethod, CoderPullRequest } from '@scbrowser/shared'
 import { api } from '../api'
+import { CHAT_CARD } from '../../shared/chatLook'
+import { Choice, ChoiceList } from '../../shared/ChoiceList'
+import { BAR_BUTTON, NOTE, PROBLEM } from './codeLook'
 
 const cleanError = (message: string) => message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
@@ -102,24 +105,24 @@ export function GitMenu({ session, git, busy, working, onAction }: { session: st
             if (!open) onAction('refresh')
             props.onClick()
           }}
-          className={cx('flex h-7 min-w-0 max-w-64 items-center gap-1 rounded-md px-1.5 font-mono text-2xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text', open && 'bg-surface-hover text-text')}
+          className={cx(BAR_BUTTON, 'max-w-[min(16rem,22cqw)]! font-mono text-xs')}
         >
           {busy ? <Spinner label="Working" /> : <GitBranch aria-hidden size={14} className="shrink-0" />}
           <span className="truncate">{name}</span>
           {git.ahead > 0 && (
-            <span className="flex shrink-0 items-center text-accent">
-              <ArrowUp aria-hidden size={12} />
+            <span className="flex shrink-0 items-center font-semibold text-accent-ink">
+              <ArrowUp aria-hidden size={14} />
               {git.ahead}
             </span>
           )}
           {git.behind > 0 && (
-            <span className="flex shrink-0 items-center text-text">
-              <ArrowDown aria-hidden size={12} />
+            <span className="flex shrink-0 items-center font-semibold text-ink">
+              <ArrowDown aria-hidden size={14} />
               {git.behind}
             </span>
           )}
           {git.conflicts.length > 0 && <CircleAlert aria-hidden size={14} className="shrink-0 text-danger" />}
-          {pr && pr.state === 'open' && <PrDot pr={pr} />}
+          {pr && pr.state === 'open' && <PrMark pr={pr} />}
         </button>
       )}
     >
@@ -131,7 +134,7 @@ export function GitMenu({ session, git, busy, working, onAction }: { session: st
             <MenuLabel>
               <span className="font-mono">{commit.sha.slice(0, 7)}</span> · {commit.author} · {since(commit.when)} ago
             </MenuLabel>
-            <p className="px-2 pb-1.5 text-xs text-text">{commit.subject}</p>
+            <p className="px-2.5 pb-2 text-sm [overflow-wrap:anywhere]">{commit.subject}</p>
             <MenuItem icon={<MessageSquareText size={16} />} label="Explain this commit" hint="Terra Code reads it and says what it did" disabled={working} onClick={() => act(`explain:${commit.sha}`)} />
             <MenuItem icon={<Undo2 size={16} />} label="Revert it" hint="A new commit that undoes it, asking before it runs git" disabled={working || !!git.midway} onClick={() => act(`revert:${commit.sha}`)} />
           </>
@@ -139,7 +142,7 @@ export function GitMenu({ session, git, busy, working, onAction }: { session: st
         <>
           {git.midway && (
             <>
-              <p className="px-2 pt-1 pb-1.5 text-2xs text-danger">
+              <p className="px-2.5 pt-1.5 pb-2 text-sm text-danger">
                 {git.midway === 'rebase' ? 'A rebase' : 'A merge'} stopped{git.conflicts.length ? ` with conflicts in ${plural(git.conflicts.length, 'file')}` : ''}.
               </p>
               {git.conflicts.length > 0 && <Row icon={Sparkles} label="Resolve the conflicts with Terra Code" disabled={working} onClick={() => act('resolve')} />}
@@ -182,7 +185,7 @@ export function GitMenu({ session, git, busy, working, onAction }: { session: st
           {/* The midway section ends in a line of its own, and nothing may come before the branches. */}
           {!git.midway && (git.remote || git.repo) && <MenuSeparator />}
           <MenuLabel>Branches</MenuLabel>
-          <div className="sc-scroll-quiet flex max-h-44 flex-col overflow-y-auto">
+          <div className="sc-scroll-quiet flex max-h-44 shrink-0 flex-col overflow-y-auto">
             {git.branches.slice(0, 12).map((branch) => (
               <Row key={branch} icon={GitBranch} label={branch} current={branch === git.branch} disabled={stopped || !!git.midway} onClick={() => act(`switch:${branch}`)} />
             ))}
@@ -213,10 +216,10 @@ export function GitMenu({ session, git, busy, working, onAction }: { session: st
   )
 }
 
-function PrDot({ pr }: { pr: CoderPullRequest }) {
-  const colour = pr.checks === 'failing' ? 'text-danger' : pr.checks === 'passing' ? 'text-success' : pr.checks === 'pending' ? 'text-text-muted' : 'text-text-faint'
+function PrMark({ pr }: { pr: CoderPullRequest }) {
+  const colour = pr.checks === 'failing' ? 'text-danger' : pr.checks === 'passing' ? 'text-success' : 'text-ink-2'
   return (
-    <span title={`#${pr.number}: ${checksLabel(pr)}`} className={cx('flex shrink-0 items-center gap-0.5', colour)}>
+    <span title={`#${pr.number}: ${checksLabel(pr)}`} className={cx('flex shrink-0 items-center gap-1', colour)}>
       <GitPullRequest aria-hidden size={14} />#{pr.number}
     </span>
   )
@@ -226,32 +229,33 @@ function PrDot({ pr }: { pr: CoderPullRequest }) {
 export function ConflictBar({ git, working, onResolve, onAbort }: { git: CoderGitState; working: boolean; onResolve: () => void; onAbort: () => void }) {
   if (!git.midway) return null
   return (
-    <section aria-label="Merge conflicts" className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/40 bg-danger/5 px-2.5 py-1.5 text-xs">
+    <section aria-label="Merge conflicts" className="flex flex-wrap items-center gap-2 rounded-lg bg-danger-soft px-4 py-2.5 text-sm">
       <CircleAlert aria-hidden size={16} className="shrink-0 text-danger" />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-60 flex-1 text-danger [overflow-wrap:anywhere]">
         {git.midway === 'rebase' ? 'A rebase' : 'A merge'} stopped{git.conflicts.length ? ` on conflicts in ${git.conflicts.length === 1 ? git.conflicts[0] : plural(git.conflicts.length, 'file')}` : ''}.
       </span>
-      {git.conflicts.length > 0 && (
-        <Button variant="primary" disabled={working} onClick={onResolve}>
-          Resolve with Terra Code
+      <span className="flex items-center gap-1">
+        {git.conflicts.length > 0 && (
+          <Button size="sm" variant="primary" disabled={working} onClick={onResolve}>
+            Resolve with Terra Code
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" disabled={working} onClick={onAbort}>
+          Give up
         </Button>
-      )}
-      <Button variant="ghost" disabled={working} onClick={onAbort}>
-        Give up
-      </Button>
+      </span>
     </section>
   )
 }
 
-function CardShell({ icon: Icon, title, children, onCancel }: { icon: LucideIcon; title: string; children: React.ReactNode; onCancel: () => void }) {
+function CardShell({ title, children, onCancel }: { title: string; children: ReactNode; onCancel: () => void }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2 rounded-lg border border-border-strong bg-surface p-2.5">
-      <div className="flex items-center gap-2 px-0.5 text-sm font-medium">
-        <Icon aria-hidden size={16} className="shrink-0 text-text-muted" />
-        <span className="min-w-0 flex-1 truncate">{title}</span>
-        <button type="button" aria-label="Close" onClick={onCancel} className="grid size-6 place-items-center rounded-md text-text-faint hover:bg-surface-hover hover:text-text">
-          <X aria-hidden size={16} />
-        </button>
+    <section aria-label={title} className={CHAT_CARD}>
+      <div className="flex items-start gap-2">
+        <h3 className="min-w-0 flex-1 [overflow-wrap:anywhere]">{title}</h3>
+        <IconButton size="sm" label="Close" onClick={onCancel} className="-mt-0.5 -mr-1">
+          <X size={16} />
+        </IconButton>
       </div>
       {children}
     </section>
@@ -313,39 +317,38 @@ export function PullRequestCard({ session, git, onDone, onCancel }: { session: s
   }
   const bases = [...new Set([git.defaultBranch, ...git.branches].filter((name): name is string => !!name && name !== git.branch))]
   return (
-    <CardShell icon={GitPullRequestArrow} title="Create a pull request" onCancel={onCancel}>
+    <CardShell title="Create a pull request" onCancel={onCancel}>
       {onBase && (
-        <label className="flex flex-col gap-1 px-0.5 text-2xs text-text-muted">
-          You’re on {git.branch}, so the work goes on a new branch first
-          <Input aria-label="New branch name" value={branch} placeholder="feature/short-name" onChange={(e) => setBranch(e.target.value)} className="h-7 font-mono text-xs" />
+        <label className="flex flex-col">
+          <span className="sc-label">You’re on {git.branch}, so the work goes on a new branch first</span>
+          <Input aria-label="New branch name" value={branch} placeholder="feature/short-name" onChange={(e) => setBranch(e.target.value)} className="font-mono text-xs" />
         </label>
       )}
       <Input aria-label="Pull request title" value={title} placeholder={writing ? 'Writing a title…' : 'What it does'} onChange={(e) => setTitle(e.target.value)} className="font-medium" />
-      <Textarea aria-label="Pull request description" value={body} placeholder={writing ? 'Writing a description…' : 'Why, and how it was tested'} onChange={(e) => setBody(e.target.value)} rows={6} className="font-mono text-xs" />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-0.5 text-xs text-text-muted">
-        <label className="flex items-center gap-1.5">
+      <Textarea aria-label="Pull request description" value={body} placeholder={writing ? 'Writing a description…' : 'Why, and how it was tested'} onChange={(e) => setBody(e.target.value)} className="h-36! font-mono text-xs" />
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <label className="flex items-center gap-2">
           Into
-          <select aria-label="Base branch" value={base} onChange={(e) => setBase(e.target.value)} className="sc-select h-6.5 rounded-md border border-border bg-field pl-1.5 font-mono text-xs">
+          <Select aria-label="Base branch" value={base} onChange={(e) => setBase(e.target.value)} className="max-w-56 font-mono text-xs">
             {bases.map((name) => (
               <option key={name} value={name}>
                 {name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} className="accent-(--sc-accent)" />
+        <Checkbox checked={draft} onChange={setDraft}>
           As a draft
-        </label>
-        <span className="text-2xs text-text-faint">{git.upstream && git.ahead === 0 ? 'Everything is pushed.' : 'Pushes the branch first.'}</span>
+        </Checkbox>
+        <span className="text-ink-2">{git.upstream && git.ahead === 0 ? 'Everything is pushed.' : 'Pushes the branch first.'}</span>
       </div>
-      {error && <p className="px-0.5 text-xs text-danger">{error}</p>}
-      <div className="flex justify-end gap-1.5">
-        <Button variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button variant="primary" disabled={busy || !title.trim() || !base || (onBase && !branch.trim())} onClick={() => void submit()}>
+      {error && <p className={PROBLEM}>{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="primary" disabled={busy || !title.trim() || !base || (onBase && !branch.trim())} onClick={() => void submit()}>
           {busy ? 'Opening…' : 'Open the pull request'}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
         </Button>
       </div>
     </CardShell>
@@ -375,40 +378,29 @@ export function MergeCard({ session, pr, onDone, onCancel }: { session: string; 
       })
   }
   return (
-    <CardShell icon={GitMerge} title={`Merge #${pr.number} into ${pr.base}`} onCancel={onCancel}>
-      <p className="px-0.5 text-xs text-text-muted">{pr.title}</p>
+    <CardShell title={`Merge #${pr.number} into ${pr.base}`} onCancel={onCancel}>
+      <p>{pr.title}</p>
       {(pr.checks === 'failing' || pr.checks === 'pending' || pr.mergeable === false) && (
-        <p className="flex items-center gap-1.5 px-0.5 text-xs text-danger">
-          <CircleDot aria-hidden size={14} />
+        <p className="flex items-start gap-2 text-sm text-danger">
+          <CircleAlert aria-hidden size={16} className="mt-0.5 shrink-0" />
           {pr.mergeable === false ? 'GitHub says it has conflicts with the base: pull the base in first.' : pr.checks === 'failing' ? 'Its checks are failing. /fix-ci can look into why.' : 'Its checks are still running.'}
         </p>
       )}
-      <div role="radiogroup" aria-label="How to merge" className="grid grid-cols-3 gap-1">
+      <ChoiceList label="How to merge" className="-mx-1">
         {METHODS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            role="radio"
-            aria-checked={method === option.id}
-            onClick={() => setMethod(option.id)}
-            className={cx('flex flex-col items-start gap-0.5 rounded-md border px-2 py-1.5 text-left text-xs transition-colors', method === option.id ? 'border-accent bg-accent/10' : 'border-border hover:bg-surface-hover')}
-          >
-            <span className="font-medium">{option.label}</span>
-            <span className="text-2xs text-text-faint">{option.hint}</span>
-          </button>
+          <Choice key={option.id} checked={method === option.id} label={option.label} note={option.hint} onSelect={() => setMethod(option.id)} />
         ))}
-      </div>
-      <label className="flex items-center gap-1.5 px-0.5 text-xs text-text-muted">
-        <input type="checkbox" checked={remove} onChange={(e) => setRemove(e.target.checked)} className="accent-(--sc-accent)" />
+      </ChoiceList>
+      <Checkbox checked={remove} onChange={setRemove}>
         Remove the branch afterwards, here and on GitHub
-      </label>
-      {error && <p className="px-0.5 text-xs text-danger">{error}</p>}
-      <div className="flex justify-end gap-1.5">
-        <Button variant="ghost" onClick={() => void api().invoke('browser:open', pr.url)}>
-          Open on GitHub
-        </Button>
-        <Button variant="primary" disabled={busy} onClick={submit}>
+      </Checkbox>
+      {error && <p className={PROBLEM}>{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="primary" disabled={busy} onClick={submit}>
           {busy ? 'Merging…' : 'Merge'}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => void api().invoke('browser:open', pr.url)}>
+          Open on GitHub
         </Button>
       </div>
     </CardShell>
@@ -434,7 +426,7 @@ export function BranchCard({ session, git, kind, onDone, onCancel }: { session: 
     })
   }
   return (
-    <CardShell icon={kind === 'new' ? GitBranchPlus : GitMerge} title={kind === 'new' ? 'New branch' : `Merge a branch into ${git.branch ?? 'this one'}`} onCancel={onCancel}>
+    <CardShell title={kind === 'new' ? 'New branch' : `Merge a branch into ${git.branch ?? 'this one'}`} onCancel={onCancel}>
       {kind === 'new' ? (
         <Input
           aria-label="Branch name"
@@ -443,25 +435,25 @@ export function BranchCard({ session, git, kind, onDone, onCancel }: { session: 
           placeholder="feature/short-name"
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && value.trim() && submit()}
-          className="h-7 font-mono text-xs"
+          className="font-mono text-xs"
         />
       ) : (
-        <select aria-label="Branch to merge in" value={value} onChange={(e) => setValue(e.target.value)} className="sc-select h-7 rounded-md border border-border bg-field pl-1.5 font-mono text-xs">
+        <Select aria-label="Branch to merge in" value={value} onChange={(e) => setValue(e.target.value)} className="max-w-full self-start font-mono text-xs">
           {[...others, ...(git.defaultBranch && git.remote ? [`origin/${git.defaultBranch}`] : [])].map((name) => (
             <option key={name} value={name}>
               {name}
             </option>
           ))}
-        </select>
+        </Select>
       )}
-      <p className="px-0.5 text-2xs text-text-faint">{kind === 'new' ? `Made from ${git.branch ?? 'here'}. Changes you haven’t committed come along.` : 'Here, on this computer. If it stops on conflicts, Terra Code can resolve them.'}</p>
-      {error && <p className="px-0.5 text-xs text-danger">{error}</p>}
-      <div className="flex justify-end gap-1.5">
-        <Button variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button variant="primary" disabled={busy || !value.trim()} onClick={submit}>
+      <p className={NOTE}>{kind === 'new' ? `Made from ${git.branch ?? 'here'}. Changes you haven’t committed come along.` : 'Here, on this computer. If it stops on conflicts, Terra Code can resolve them.'}</p>
+      {error && <p className={PROBLEM}>{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="primary" disabled={busy || !value.trim()} onClick={submit}>
           {kind === 'new' ? 'Make it' : 'Merge'}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
         </Button>
       </div>
     </CardShell>

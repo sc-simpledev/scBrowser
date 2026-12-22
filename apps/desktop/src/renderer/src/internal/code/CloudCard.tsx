@@ -1,9 +1,11 @@
-import { Check, ChevronRight, CircleAlert, Cloud, ExternalLink, GitBranch, GitPullRequest, Download, Server, X } from 'lucide-react'
+import { Check, Cloud, Download, ExternalLink, GitBranch, GitPullRequest, Server, Wrench, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Button, cx } from '@scbrowser/ui'
+import { Button, cx, Icon } from '@scbrowser/ui'
 import type { CoderCloudRun, CoderEvent } from '@scbrowser/shared'
+import { CHAT_CARD, FOLD, FOLD_BODY } from '../../shared/chatLook'
 import { ReplyMarkdown } from '../../shared/ReplyContent'
-import { Spinner, useElapsed } from './CodeParts'
+import { Chevron, Spinner, useElapsed } from './CodeParts'
+import { NOTE, PROBLEM } from './codeLook'
 import { applyEvent, emptyState, shortDuration } from './codeState'
 
 const STATE_WORDS: Record<CoderCloudRun['state'], string> = {
@@ -55,59 +57,51 @@ export function CloudCard({ run, events, onOpen, onCancel, onPr, onFetch, onStep
   // A server's branch is on GitHub only if it pushed it there.
   const onGithub = !onServer || (!!run.pushed && run.repo.includes('/'))
   return (
-    <section aria-label={onServer ? 'Run on your server' : 'Cloud run'} className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface">
-      <div className="flex min-w-0 items-start gap-2.5 px-2.5 py-2">
-        <span className={cx('mt-px grid size-5 shrink-0 place-items-center rounded-md', finished ? 'bg-surface-hover text-text-muted' : 'border border-border bg-surface text-text-muted')}>
-          {onServer ? <Server aria-hidden size={14} /> : <Cloud aria-hidden size={14} />}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-1.5 text-xs">
-            {!finished && <Spinner className="size-2.5 border-[1.5px]" label={words[run.state]} />}
-            {run.state === 'done' && <Check aria-hidden size={14} className="shrink-0 text-success" />}
-            {run.state === 'failed' && <CircleAlert aria-hidden size={14} className="shrink-0 text-danger" />}
-            {run.state === 'cancelled' && <X aria-hidden size={14} className="shrink-0 text-text-faint" />}
-            <span className="shrink-0 font-medium">{words[run.state]}</span>
-            <span aria-hidden className="text-text-faint">·</span>
-            <span className="shrink-0 text-text-faint tabular-nums">{shortDuration(elapsed)}</span>
+    <section aria-label={onServer ? 'Run on your server' : 'Cloud run'} className={CHAT_CARD}>
+      <header className="flex min-w-0 items-start gap-2.5">
+        <span className="grid size-6 shrink-0 place-items-center text-ink-nav">{finished ? onServer ? <Server aria-hidden size={18} /> : <Cloud aria-hidden size={18} /> : <Spinner label={words[run.state]} className="size-4" />}</span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+            <span className={cx('font-semibold', run.state === 'failed' && 'text-danger')}>{words[run.state]}</span>
+            {run.state === 'done' && <Icon name="tick" size={16} className="text-accent" />}
+            <span className="text-sm text-ink-2 tabular-nums">{shortDuration(elapsed)}</span>
           </span>
-          <span className="flex min-w-0 items-center gap-1.5 text-2xs text-text-faint">
-            <GitBranch aria-hidden size={14} className="shrink-0" />
-            <span className="min-w-0 truncate font-mono">{run.branch}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm text-ink-2">
+            <span className="flex min-w-0 items-start gap-1.5">
+              <GitBranch aria-hidden size={14} className="mt-0.75 shrink-0" />
+              <span className="min-w-0 font-mono text-xs leading-normal [overflow-wrap:anywhere]">{run.branch}</span>
+            </span>
             <span className="shrink-0">from {run.base}</span>
             {onServer && run.host && <span className="min-w-0 truncate">on {run.host}</span>}
           </span>
         </span>
         {run.runUrl && (
-          <Button variant="ghost" size="sm" onClick={() => onOpen(run.runUrl!)}>
+          <Button variant="ghost" size="sm" className="-mt-1.5 -mr-2" onClick={() => onOpen(run.runUrl!)}>
             Log
             <ExternalLink aria-hidden size={14} />
           </Button>
         )}
-      </div>
-      {(run.warning || run.error) && (
-        <div className="flex flex-col gap-1 border-t border-border px-2.5 py-2 text-2xs">
-          {run.warning && <p className="text-text-muted">{run.warning}</p>}
-          {run.error && <p className="text-danger">{run.error}</p>}
-        </div>
-      )}
+      </header>
+      {run.warning && <p className={NOTE}>{run.warning}</p>}
+      {run.error && <p className={PROBLEM}>{run.error}</p>}
       {!finished && run.live && run.live.length > 0 && (
-        <ul aria-label="Latest steps" className="flex flex-col gap-0.5 border-t border-border px-2.5 py-2">
+        <ul aria-label="Latest steps" className="flex flex-col gap-1.5 text-sm">
           {run.live.map((step, index) => (
-            <li key={index} className={cx('flex min-w-0 items-center gap-2 text-2xs', index === run.live!.length - 1 ? 'text-text' : 'text-text-faint')}>
-              {index === run.live!.length - 1 ? <Spinner className="size-2.5 border-[1.5px]" /> : <Check aria-hidden size={14} className="shrink-0" />}
+            <li key={index} className={cx('flex min-w-0 items-center gap-2.5', index < run.live!.length - 1 && 'text-ink-2')}>
+              {index === run.live!.length - 1 ? <Spinner /> : <Check aria-hidden size={14} className="shrink-0" />}
               <span className="min-w-0 truncate">{step}</span>
             </li>
           ))}
         </ul>
       )}
-      {!finished && <p className="border-t border-border px-2.5 py-2 text-2xs text-text-faint">You can close scTerra or turn this computer off. It carries on, and this shows what it did when you’re back.</p>}
+      {!finished && <p className={NOTE}>You can close scTerra or turn this computer off. It carries on, and this shows what it did when you’re back.</p>}
       {run.summary && (
-        <div className="sc-scroll-quiet max-h-80 overflow-y-auto border-t border-border px-2.5 py-2 text-sm select-text">
+        <div className="sc-scroll-quiet max-h-80 overflow-y-auto select-text">
           <ReplyMarkdown text={run.summary} onOpenLink={onOpen} />
         </div>
       )}
       {finished && (run.runId || onServer) && run.state !== 'cancelled' && (
-        <div className="border-t border-border">
+        <div className="flex flex-col">
           <button
             type="button"
             aria-expanded={open}
@@ -115,67 +109,72 @@ export function CloudCard({ run, events, onOpen, onCancel, onPr, onFetch, onStep
               if (!open && events === undefined) onSteps()
               setOpen(!open)
             }}
-            className="flex h-7.5 w-full min-w-0 items-center gap-2 px-2.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-hover"
+            className={cx(FOLD, 'text-sm')}
           >
-            <ChevronRight aria-hidden size={14} className={cx('shrink-0 text-text-faint transition-transform', open && 'rotate-90')} />
-            <span className="min-w-0 flex-1 truncate">{steps ? `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}` : 'Steps it took'}</span>
+            <Wrench aria-hidden size={16} className="shrink-0" />
+            <span className="min-w-0 truncate">{steps ? `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}` : 'Steps it took'}</span>
+            <Chevron open={open} />
           </button>
           {open && (
-            <div className="sc-scroll-quiet max-h-64 overflow-y-auto px-2.5 pb-2">
+            <div className={FOLD_BODY}>
               {events === undefined || (events === null && !steps) ? (
-                <p className="text-2xs text-text-faint">{events === null ? (onServer ? 'The server didn’t give the log back.' : 'GitHub didn’t give the log back.') : 'Reading the log…'}</p>
+                <p>{events === null ? (onServer ? 'The server didn’t give the log back.' : 'GitHub didn’t give the log back.') : 'Reading the log…'}</p>
               ) : steps && steps.length > 0 ? (
-                <ul className="flex flex-col gap-0.5">
+                <ul className="flex flex-col gap-1.5">
                   {steps.map((item) =>
                     item.kind === 'tool' ? (
-                      <li key={item.id} className="flex min-w-0 items-center gap-2 text-2xs">
-                        {item.ok === false ? <X aria-hidden size={14} className="shrink-0 text-danger" /> : <Check aria-hidden size={14} className="shrink-0 text-text-faint" />}
-                        <span className="min-w-0 truncate text-text-muted">{item.summary}</span>
+                      <li key={item.id} className="flex min-w-0 items-center gap-2">
+                        {item.ok === false ? <X aria-hidden size={14} className="shrink-0 text-danger" /> : <Check aria-hidden size={14} className="shrink-0" />}
+                        <span title={item.summary} className="min-w-0 truncate">
+                          {item.summary}
+                        </span>
                       </li>
                     ) : null
                   )}
                 </ul>
               ) : (
-                <p className="text-2xs text-text-faint">No steps were logged.</p>
+                <p>No steps were logged.</p>
               )}
             </div>
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-border px-2.5 py-2">
-        {!finished && (
-          <Button variant="ghost" onClick={onCancel}>
-            Cancel
-          </Button>
-        )}
-        {run.state === 'done' && (
-          <>
-            {onGithub && (
-              <Button variant="ghost" onClick={() => onOpen(branchUrl)}>
-                View on GitHub
-              </Button>
-            )}
-            <Button variant="ghost" onClick={onFetch} title={onServer ? `Brings ${run.branch} here from ${run.host ?? 'the server'}` : `git fetch origin ${run.branch}`}>
-              <Download aria-hidden size={14} />
-              Fetch the branch
+      {(!finished || run.state === 'done' || run.runUrl) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {!finished && (
+            <Button size="sm" onClick={onCancel}>
+              Cancel
             </Button>
-            <Button variant="ghost" onClick={onContinue} title="Fetch its branch, and tell Terra Code here what it did">
-              Continue here
-            </Button>
-            {onGithub && (
-              <Button variant="primary" onClick={onPr}>
-                <GitPullRequest aria-hidden size={14} />
-                {run.prUrl ? 'Open pull request' : 'Make a pull request'}
+          )}
+          {run.state === 'done' && (
+            <>
+              {onGithub && (
+                <Button size="sm" variant="primary" onClick={onPr}>
+                  <GitPullRequest aria-hidden size={16} />
+                  {run.prUrl ? 'Open pull request' : 'Make a pull request'}
+                </Button>
+              )}
+              <Button size="sm" onClick={onContinue} title="Fetch its branch, and tell Terra Code here what it did">
+                Continue here
               </Button>
-            )}
-          </>
-        )}
-        {(run.state === 'failed' || run.state === 'cancelled') && run.runUrl && (
-          <Button variant="ghost" onClick={() => onOpen(run.runUrl!)}>
-            See why on GitHub
-          </Button>
-        )}
-      </div>
+              <Button size="sm" variant="ghost" onClick={onFetch} title={onServer ? `Brings ${run.branch} here from ${run.host ?? 'the server'}` : `git fetch origin ${run.branch}`}>
+                <Download aria-hidden size={16} />
+                Fetch the branch
+              </Button>
+              {onGithub && (
+                <Button size="sm" variant="ghost" onClick={() => onOpen(branchUrl)}>
+                  View on GitHub
+                </Button>
+              )}
+            </>
+          )}
+          {(run.state === 'failed' || run.state === 'cancelled') && run.runUrl && (
+            <Button size="sm" onClick={() => onOpen(run.runUrl!)}>
+              See why on GitHub
+            </Button>
+          )}
+        </div>
+      )}
     </section>
   )
 }

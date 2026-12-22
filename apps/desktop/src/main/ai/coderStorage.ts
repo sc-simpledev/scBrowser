@@ -23,6 +23,8 @@ export interface CoderCheckpoint {
   opaque: [string, string][]
   /** Files that aren't text and were moved, as [where it is now, where it was]. */
   moved?: [string, string][]
+  /** Every file that was moved, text or not, the same way round, so each counts as one change. */
+  renamed?: [string, string][]
   seen: [string, number][]
   /** Where each turn started, and how the session's files were then, for rewinding to it. */
   marks?: [string, CoderMark][]
@@ -37,8 +39,9 @@ export interface CoderMark {
   files: [string, string | null][]
   /** Files that weren't text then, so what they held isn't here: rewinding leaves them alone. */
   whole?: string[]
-  /** `moved` as it stood then. */
+  /** `moved` and `renamed` as they stood then. */
   moved?: [string, string][]
+  renamed?: [string, string][]
   task: string
 }
 

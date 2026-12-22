@@ -1,11 +1,11 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { CoderEvent } from '@scbrowser/shared'
+import { changedFiles, type CoderEvent } from '@scbrowser/shared'
 import { applyEvent, emptyState, outcomeTitle, savedItems, sessionMarkdown, type CodeState } from '../../renderer/src/internal/code/codeState'
-import { Coder } from './coder'
-import { CoderSnapshots } from './coderStorage'
+import { Coder, countLines } from './coder'
+import { CoderCheckpoints, CoderSnapshots } from './coderStorage'
 
 // The report behind these: a run on a Downloads folder stopped at "Ran 2 commands", with no result,
 // progress or Stop button. The model's last reply had been empty.
@@ -110,5 +110,92 @@ describe.skipIf(process.platform === 'win32')('how a Terra Code run ends', () =>
     const { state } = await play([tool({ tool: 'write', path: 'made.txt', content: 'hi' }), ''])
     expect(savedItems(state.items).some((item) => item.kind === 'outcome')).toBe(true)
     expect(sessionMarkdown('Sorting', state.items, [])).toContain('Created: made.txt')
+  })
+})
+
+/** What the bar over the message box counts, for a run whose last line counts the same files its own way. */
+describe.skipIf(process.platform === 'win32')('counting what changed', () => {
+  const move = (from: string, to: string) => tool({ tool: 'move', from, to })
+  const start = (replies: string[]) => {
+    const coder = new Coder({ chat: async () => replies.shift() ?? 'Done.', snapshots: new CoderSnapshots(join(store, 'snaps')), checkpoints: new CoderCheckpoints(join(store, 'saved')) })
+    const go = async (turnId: string) => {
+      let total = -1
+      await coder.run('s', root, 'sort this folder', 'edits', (event) => {
+        if (event.type === 'outcome') total = event.total
+        if (event.type === 'approval') coder.answer(event.id, 'allow')
+      }, undefined, { turnId })
+      return total
+    }
+    const listed = async () => changedFiles(await coder.changes('s'))
+    return { coder, go, listed }
+  }
+  const files = async () => (await readdir(root, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(root.length + 1)).sort()
+
+  for (const [how, step] of [['the move tool', move('a.txt', 'notes/a.txt')], ['a command', run('mkdir -p notes && mv a.txt notes/')]] as const)
+    for (const [what, bytes] of [['text', 'one\ntwo\n'], ['a PDF', Buffer.from([0x25, 0x50, 0xff, 0xfe, 0x00, 0x0a])]] as const)
+      it(`counts ${what} moved by ${how} once, as the run’s last line does`, async () => {
+        await writeFile(join(root, 'a.txt'), bytes)
+        const { go, listed } = start([step, tool({ tool: 'write', path: 'b.txt', content: 'new\n' })])
+        expect(await go('t1')).toBe(2)
+        expect(await listed()).toEqual([
+          { path: 'b.txt', status: 'created', added: 1, removed: 0 },
+          { path: join('notes', 'a.txt'), status: 'created', from: 'a.txt', added: 0, removed: 0 }
+        ])
+      })
+
+  it('counts only the lines changed on the way, and still once after a restart or another move', async () => {
+    await writeFile(join(root, 'a.txt'), 'one\ntwo\n')
+    const first = start([move('a.txt', 'b.txt'), tool({ tool: 'edit', path: 'b.txt', find: 'two', replace: 'three' })])
+    expect(await first.go('t1')).toBe(1)
+    expect(await first.listed()).toEqual([{ path: 'b.txt', status: 'created', from: 'a.txt', added: 1, removed: 1 }])
+    const again = start([run('mv b.txt c.txt')])
+    expect(await again.listed()).toHaveLength(1)
+    expect(await again.go('t2')).toBe(1)
+    expect(await again.listed()).toEqual([{ path: 'c.txt', status: 'created', from: 'a.txt', added: 1, removed: 1 }])
+    expect(await again.coder.rewind('s', 't2')).toMatchObject({ files: 1 })
+    expect(await again.listed()).toEqual([{ path: 'b.txt', status: 'created', from: 'a.txt', added: 1, removed: 1 }])
+  })
+
+  it('counts two once something else has the old name', async () => {
+    await writeFile(join(root, 'a.txt'), 'one\n')
+    const { go, listed } = start([move('a.txt', 'b.txt'), tool({ tool: 'write', path: 'a.txt', content: 'other\n' })])
+    expect(await go('t1')).toBe(2)
+    expect((await listed()).map((file) => file.path)).toEqual(['a.txt', 'b.txt'])
+  })
+
+  it('shows a moved file in review against what it held, and puts back or keeps both its places', async () => {
+    for (const decision of ['reject', 'accept'] as const) {
+      await rm(root, { recursive: true })
+      await mkdir(root)
+      await writeFile(join(root, 'a.txt'), 'one\ntwo\n')
+      const { coder, go } = start([move('a.txt', 'b.txt'), tool({ tool: 'edit', path: 'b.txt', find: 'two', replace: 'three' })])
+      coder.reset('s')
+      await go('t1')
+      expect(await coder.review('s', 'b.txt')).toMatchObject({ from: 'a.txt', whole: true, hunks: [{ rows: ['  one', '- two', '+ three'] }] })
+      expect(await coder.decide('s', 'b.txt', null, decision)).toEqual([])
+      expect(await files()).toEqual([decision === 'reject' ? 'a.txt' : 'b.txt'])
+      expect(await readFile(join(root, decision === 'reject' ? 'a.txt' : 'b.txt'), 'utf8')).toBe(decision === 'reject' ? 'one\ntwo\n' : 'one\nthree\n')
+    }
+  })
+
+  it('says one file is back when a moved one is, by rewinding or undoing', async () => {
+    for (const how of ['rewind', 'undo'] as const) {
+      await rm(root, { recursive: true })
+      await mkdir(root)
+      await writeFile(join(root, 'a.txt'), 'one\ntwo\n')
+      const { coder, go } = start([move('a.txt', 'b.txt'), tool({ tool: 'write', path: 'c.txt', content: 'new\n' })])
+      coder.reset('s')
+      await go('t1')
+      expect(how === 'undo' ? await coder.undo('s') : (await coder.rewind('s', 't1')).files).toBe(2)
+      expect(await files()).toEqual(['a.txt'])
+    }
+  })
+
+  it('doesn’t count the newline a file ends in as a line', () => {
+    expect(countLines('scraps\n', '')).toEqual({ added: 0, removed: 1 })
+    expect(countLines('', 'a\nb\n')).toEqual({ added: 2, removed: 0 })
+    expect(countLines('a\n', 'a\nb\n')).toEqual({ added: 1, removed: 0 })
+    expect(countLines('a\n\n', 'a\n')).toEqual({ added: 0, removed: 1 })
+    expect(countLines('a', 'a\n')).toEqual({ added: 0, removed: 0 })
   })
 })

@@ -39,7 +39,7 @@ export function LinkPreviewCard({ preview, origin }: { preview: LinkPreviewState
       <div
         role="dialog"
         aria-label={`Preview of ${siteLabel(preview.url)}`}
-        className="absolute flex flex-col rounded-bar shadow-3"
+        className="absolute flex flex-col rounded-bar shadow-popup"
         style={{ left: card.x - origin.x, top: card.y - origin.y, width: card.width, height: card.height }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') act('close')

@@ -109,27 +109,27 @@ Known limits to pick up later: geolocation needs a Google API key in Electron; o
 **Hosted AI.** `server/` is a service that lets people use scTerra AI without a key, with limits per IP address. It runs on Cloudflare Workers, and on Deno Deploy for older versions. Its address is `HOSTED_AI_URL` in `packages/shared/src/ai.ts`.
 
 ## Design direction — modern, deliberate, not "vibe coded"
-The look should feel like a crafted product (think Dia, Arc, Linear, Raycast, Firefox's Proton), not a generated template. That comes from a real design system and restraint, not from effects.
+The look should feel like a crafted product (think Dia, Arc, Linear, Raycast, Firefox's Proton), not a generated template. That comes from a real design system and restraint, not from effects. The design system is `scstudios-ui/`, shared by every scStudios app: `SCSTUDIOS-UI.md` there has its rules, and where they differ from this list, they win.
 
 **Principles**
 1. **Content first.** The browser chrome stays quiet. Max ~40px top bar, or vertical tabs with a collapsible rail. The web page is the hero.
-2. **One accent colour, used sparingly.** Plain neutral greys (the scSpace look, with `theme.html`-style thin borders and near-black primary buttons), one teal brand accent for focus, active tab and the primary AI action. No rainbow gradients.
-3. **A tight scale for everything.** 4px spacing grid; type scale 11/12/13/15/20/28; radius scale 4/6/10 (pick one radius per component type and stick to it); 3 elevation levels at most.
-4. **Typography does the hierarchy.** Interface font: Inter Display / Geist (bundled, not system fallback), tabular numbers; mono: Geist Mono / JetBrains Mono for URLs and code. Hierarchy comes from weight and opacity, not boxes.
+2. **One accent colour, used sparingly.** Teal means "this is on" or "do this", and nothing else. Panels a shade off the page, not cards with borders. No gradients.
+3. **A tight scale for everything.** Page titles 38px, text 16px, nothing under 14px; controls 36, 44 or 52px high; one square corner, top left, on every shape. Only what floats has a shadow.
+4. **Typography does the hierarchy.** Interface font: Familjen Grotesk (bundled), with Geist for letters it lacks, tabular numbers; mono: Geist Mono for code. Hierarchy comes from size and weight, not boxes.
 5. **Motion with purpose.** 120–200ms, custom easing curves (e.g. `cubic-bezier(.2,.8,.2,1)`), spring physics only for tab drag, sidebar open and split view. Honour `prefers-reduced-motion`.
 6. **Native-feeling details.** Proper window controls on Windows (Snap Layouts on maximise hover, Mica/Acrylic backdrop on Windows 11) and on Linux (respect GTK theme light/dark, KDE/GNOME button order). Crisp at 100/125/150/200% scaling.
 7. **AI is part of the design, not stuck on top.** No sparkle emoji everywhere. AI gets one recognisable motif (e.g. a subtle animated accent edge while generating), streaming text that reflows calmly, and clear source citations linking back to tabs.
 
 **Anti-patterns to avoid (the "vibe coded" tells)**
-- Purple-to-blue gradients, glass on everything, glowing drop shadows. Glass is for floating things only: popups and new tab cards.
+- Gradients, glass, pills, glowing drop shadows.
 - Untouched default shadcn/Tailwind look: identical `rounded-2xl` cards, `shadow-lg`, grey-500 text everywhere.
-- Emoji as icons; mixed icon sets. → Use **one** icon set (Lucide or Phosphor at 1.5px stroke, 16/20px grid) plus custom-drawn brand icons.
+- Emoji as icons; mixed icon sets. → Use the scStudios icons, and Lucide at the same stroke only for what they lack.
 - Placeholder copy, inconsistent capitalisation, "✨ AI-powered" labels. → Write the copy on purpose (sentence case, short verbs).
 - Spinners for everything. → Skeletons and optimistic UI; the omnibox and tab switching must feel instant (<16ms input response, <100ms tab switch).
 - Hard-coded colours and pixel values in components.
 
 **How we keep it consistent**
-- **Design tokens** in `packages/ui/tokens` (colour, type, spacing, radius, motion, elevation) built with Style Dictionary into CSS variables. Components may only use tokens; a lint rule (stylelint + custom ESLint rule) rejects raw hex/px values.
+- **Design tokens** in `scstudios-ui/scstudios.css` and `packages/ui/src/tokens.css` (colour, type, radius, motion, elevation), as CSS variables. Components may only use tokens; `tokens.test.ts` fails on a raw colour or corner.
 - Light, dark and high-contrast themes from day one; user accent and theme presets layer on top of the tokens.
 - **Design before code** for each major surface (tab strip, omnibox, AI sidebar, new tab page, settings): Figma mockups covering states (hover, focus, active, loading, empty, error) before implementing.
 - **Storybook** for `packages/ui` with visual regression (Playwright screenshots) so polish doesn't silently regress.
@@ -142,7 +142,7 @@ The look should feel like a crafted product (think Dia, Arc, Linear, Raycast, Fi
 | Runtime | Electron (latest stable), `BaseWindow` + `WebContentsView` per tab (not deprecated `BrowserView`) |
 | Language / build | TypeScript, `electron-vite`, pnpm workspaces (via `corepack`; Node 22 is installed) |
 | Browser UI ("chrome") | React + Zustand; Tailwind configured **only** from our design tokens (no default palette); Radix primitives (unstyled) skinned by `packages/ui`; Motion (Framer) for springs |
-| Design system | Style Dictionary tokens, Storybook, Lucide/Phosphor icons, bundled Geist/Inter fonts |
+| Design system | `scstudios-ui/` (tokens, components, icons), Lucide for the gaps, bundled Familjen Grotesk and Geist |
 | Storage | SQLite via Electron's built-in `node:sqlite` (no native rebuilds) for history/bookmarks/sessions; embeddings store to be chosen in Phase 4 |
 | Secrets | Electron `safeStorage` (libsecret on Linux, DPAPI on Windows) for API keys |
 | Ad/tracker blocking | `@ghostery/adblocker-electron` with EasyList/EasyPrivacy |

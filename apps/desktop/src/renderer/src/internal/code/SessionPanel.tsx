@@ -1,43 +1,43 @@
-import { Bot, Brain, Cloud, Compass, Cpu, FileMinus, FilePen, FilePlus, Folder, GitBranch, Layers, Monitor, PanelRightClose, Server, Shield, Square, SquareArrowOutUpRight, type LucideIcon } from 'lucide-react'
+import { Bot, Brain, Cloud, Compass, Cpu, Folder, GitBranch, Layers, Monitor, PanelRightClose, Server, Shield, Square, SquareArrowOutUpRight, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, cx, IconButton } from '@scbrowser/ui'
-import { CODER_EFFORTS, type CoderAgentRun, type CoderContextBreakdown, type CoderChange, type CoderEffort, type CoderMode, type CoderServerCheck, type CoderStatus, type CoderTodo, type CoderWorktree, type Settings } from '@scbrowser/shared'
+import { Button, cx, IconButton, Input } from '@scbrowser/ui'
+import { changedFiles, CODER_EFFORTS, type CoderAgentRun, type CoderContextBreakdown, type CoderEffort, type CoderMode, type CoderServerCheck, type CoderStatus, type CoderTodo, type CoderWorktree, type Settings } from '@scbrowser/shared'
 import { Choices, EffortChoices, sandboxLabel, ModeChoices, ModelChoices, SandboxChoices, SettingRow, SettingsTab, SwitchRow } from './PanelSettings'
 import { api } from '../api'
 import { useGithubStatus } from './GithubSettings'
 import type { ModelPick } from './Composer'
-import { ChecklistItems, CONTEXT_SHADES, Spinner, useElapsed } from './CodeParts'
+import { ChangeIcon, ChangePath, ChecklistItems, CONTEXT_SHADES, LineCounts, Spinner, useElapsed } from './CodeParts'
+import { LINE, LINE_BUTTON, NOTE, PROBLEM, ROW_BUTTONS } from './codeLook'
 import { FilesTab } from './FilesTab'
 import { sessionStats, shortDuration, shortTokens, type CodeState } from './codeState'
 import { MODES } from './Composer'
 
 function Section({ title, aside, children, className }: { title: string; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={cx('flex flex-col gap-2 border-b border-border px-4 py-3.5 last:border-b-0', className)}>
-      <div className="flex min-h-5 items-center gap-2">
-        <h3 className="text-xs font-medium">{title}</h3>
-        {aside && <span className="ml-auto flex items-center gap-1 text-2xs text-text-faint">{aside}</span>}
+    <section aria-label={title} className={cx('flex flex-col gap-1.5 px-4 pt-3 pb-2', className)}>
+      <div className="flex items-center gap-2">
+        <h3 className="text-base leading-normal tracking-normal">{title}</h3>
+        {aside && <span className="ml-auto flex items-center gap-1 text-sm text-ink-2 tabular-nums">{aside}</span>}
       </div>
       {children}
     </section>
   )
 }
 
-function Row({ icon: Icon, label, value, title, onClick }: { icon: LucideIcon; label: ReactNode; value?: ReactNode; title?: string; onClick?: () => void }) {
+function Row({ icon: Drawn, label, value, title, onClick }: { icon: LucideIcon; label: ReactNode; value?: ReactNode; title?: string; onClick?: () => void }) {
   const body = (
     <>
-      <Icon aria-hidden size={16} className="shrink-0 text-text-faint" />
+      <Drawn aria-hidden size={16} className="shrink-0 text-ink-nav" />
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-      {value !== undefined && <span className="shrink-0 text-text-muted tabular-nums">{value}</span>}
+      {value !== undefined && <span className="shrink-0 text-ink-2 tabular-nums">{value}</span>}
     </>
   )
-  const style = 'flex h-7 min-w-0 items-center gap-2 rounded-md px-1 -mx-1 text-xs'
   return onClick ? (
-    <button type="button" title={title} onClick={onClick} className={cx(style, 'transition-colors hover:bg-surface-hover')}>
+    <button type="button" title={title} onClick={onClick} className={cx(LINE_BUTTON, '-mx-2.5')}>
       {body}
     </button>
   ) : (
-    <div title={title} className={style}>
+    <div title={title} className={cx(LINE, '-mx-2.5')}>
       {body}
     </div>
   )
@@ -46,24 +46,22 @@ function Row({ icon: Icon, label, value, title, onClick }: { icon: LucideIcon; l
 /** "3 commands", or nothing at all for none, so a line of counts only says what happened. */
 const counted = (count: number, one: string, many = `${one}s`) => (count ? `${count} ${count === 1 ? one : many}` : null)
 
-const STATUS_ICONS: Record<CoderChange['status'], LucideIcon> = { created: FilePlus, modified: FilePen, deleted: FileMinus }
-
 function AgentRow({ run }: { run: CoderAgentRun }) {
   const elapsed = useElapsed(run.startedAt, run.endedAt)
-  const Icon = run.name === 'explore' ? Compass : Bot
+  const Kind = run.name === 'explore' ? Compass : Bot
   return (
-    <li className="flex min-w-0 items-start gap-2 text-xs">
-      <Icon aria-hidden size={16} className={cx('mt-0.5 shrink-0', run.state === 'running' ? 'text-accent' : 'text-text-faint')} />
+    <li className="flex min-w-0 items-start gap-2 text-sm">
+      <Kind aria-hidden size={16} className="mt-0.5 shrink-0 text-ink-nav" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span title={run.task} className="flex min-w-0 items-baseline gap-1.5">
           <span className="shrink-0 font-medium">{run.name.charAt(0).toUpperCase() + run.name.slice(1)}</span>
-          <span className="min-w-0 truncate text-text-muted">{run.task}</span>
+          <span className="min-w-0 truncate text-ink-2">{run.task}</span>
         </span>
-        <span className="truncate text-2xs text-text-faint tabular-nums">
+        <span className={cx('truncate text-xs tabular-nums', run.state === 'failed' ? 'text-danger' : 'text-ink-2')}>
           {run.state === 'running' ? (run.last ?? 'Starting') : run.state === 'done' ? 'Reported back' : 'Stopped'} · {run.steps} steps · {shortDuration(elapsed)}
         </span>
       </span>
-      {run.state === 'running' && <Spinner className="mt-0.5" />}
+      {run.state === 'running' && <Spinner className="mt-1" />}
     </li>
   )
 }
@@ -96,28 +94,25 @@ function ServerSetup({ prefs, onPrefs, cloudPr, onCloudPr, hosted }: { prefs: Se
       .then(setCheck, (error: Error) => setCheck({ ok: false, message: error.message, node: null, git: null, system: null }))
   }
   return (
-    <div className="flex flex-col gap-1.5 pt-1">
-      <label className="flex flex-col gap-1 text-2xs text-text-muted">
-        Server
+    <div className="flex flex-col gap-2 pt-1">
+      <label className="flex flex-col">
+        <span className="sc-label">Server</span>
         <span className="flex gap-1.5">
-          <input
-            value={host}
-            onChange={(e) => setHost(e.target.value)}
-            onBlur={save}
-            onKeyDown={(e) => e.key === 'Enter' && test()}
-            placeholder="user@host or a name from ~/.ssh/config"
-            spellCheck={false}
-            className="h-7 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 font-mono text-2xs text-text outline-none placeholder:font-sans placeholder:text-text-faint focus:border-accent"
-          />
-          <Button variant="ghost" size="sm" disabled={!host.trim() || check === 'checking'} onClick={test}>
+          <Input aria-label="Server" value={host} onChange={(e) => setHost(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && test()} placeholder="user@host" className="min-w-0 flex-1 font-mono text-xs" />
+          <Button className="px-4" disabled={!host.trim() || check === 'checking'} onClick={test}>
             {check === 'checking' ? 'Checking…' : 'Check'}
           </Button>
         </span>
+        <span className={cx(NOTE, 'pt-1.5')}>An address, or a name from ~/.ssh/config.</span>
       </label>
-      {check && check !== 'checking' && <p role="status" className={cx('text-2xs', check.ok ? 'text-success' : 'text-danger')}>{check.message}</p>}
+      {check && check !== 'checking' && (
+        <p role="status" className={check.ok ? 'text-sm text-success' : PROBLEM}>
+          {check.message}
+        </p>
+      )}
       <SwitchRow label="Push its branch" hint="To this project’s remote, with the server’s own git sign-in" checked={prefs?.coderServerPush ?? false} onChange={(coderServerPush) => onPrefs({ coderServerPush })} />
       {prefs?.coderServerPush && <SwitchRow label="Open a pull request" hint="On GitHub, when it’s done, if anything changed" checked={cloudPr} onChange={onCloudPr} />}
-      <p className="text-2xs text-text-faint">
+      <p className={NOTE}>
         Needs SSH with a key, plus git and Node 20 or newer there. Your folder goes as it is, uncommitted changes too; the work comes back as a branch you fetch. Every step is allowed there, so use an account set aside for it. It uses this session’s model{hosted ? ' (scTerra AI, with its shared limits)' : ''}.
       </p>
     </div>
@@ -182,12 +177,14 @@ export interface SessionPanelProps {
   onPin: (path: string) => void
 }
 
-/** Beside the conversation, as in Claude: where it's working, how full its memory is, and what it's doing. */
+/** Beside the conversation: where it's working, how full its memory is, and what it's doing. */
 export function SessionPanel(props: SessionPanelProps) {
   const { sessionId, status, worktree, mode, onMode, model, onModel, modelName, providerName, effort, onEffort, prefs, onPrefs, state, tab, onTab, settingsFocus, onSetupChanged, onClose, onOpenFolder, onReview, onCommit, onCompact, onStopJob, onTodo, onParallel, where, onWhere, cloudPr, onCloudPr, onOpenSettings, onOpenFile, onAttach, pins, onPin } = props
   const github = useGithubStatus()
   const blocker = cloudBlocker(status, github.status, prefs?.coderGithub)
-  const { context, todo, agents, jobs, changes, items, working, runStartedAt, lastRunMs } = state
+  const { context, todo, agents, jobs, items, working, runStartedAt, lastRunMs } = state
+  // A moved file once, as everywhere else that counts them.
+  const changes = changedFiles(state.changes)
   const [showAllAgents, setShowAllAgents] = useState(false)
   // What fills the model's memory, part by part, asked again as the session moves on.
   const [parts, setParts] = useState<CoderContextBreakdown | null>(null)
@@ -212,8 +209,6 @@ export function SessionPanel(props: SessionPanelProps) {
   const sandbox = sandboxLabel(sandboxValue, status.sandboxAvailable, !!status.devContainer)
   const runMs = useElapsed(runStartedAt)
   const stats = sessionStats(items)
-  const share = context ? Math.min(1, context.used / Math.max(1, context.limit)) : 0
-  const percent = Math.round(share * 100)
   const added = changes.reduce((sum, file) => sum + file.added, 0)
   const removed = changes.reduce((sum, file) => sum + file.removed, 0)
   const running = jobs.filter((job) => job.running)
@@ -222,33 +217,25 @@ export function SessionPanel(props: SessionPanelProps) {
   const folder = status.folder ? status.folder.split(/[\\/]/).filter(Boolean).at(-1) : null
   const shownAgents = showAllAgents ? agents : agents.slice(-5)
   return (
-    <aside aria-label="Session" className="flex h-full w-full flex-col bg-bg">
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-3">
-        <div role="tablist" aria-label="Session panel" className="flex items-center gap-0.5">
+    <aside aria-label="Session" className="flex h-full w-full flex-col bg-sidebar">
+      <div className="flex shrink-0 items-center gap-2 pt-3 pr-3 pb-2 pl-4">
+        <div role="tablist" aria-label="Session panel" className="sc-seg sc-seg--sm">
           {(['session', 'files', 'settings'] as const).map((name) => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              aria-selected={tab === name}
-              onClick={() => onTab(name)}
-              className={cx('h-7 rounded-md px-2.5 text-xs transition-colors', tab === name ? 'bg-surface-active font-medium text-text' : 'text-text-muted hover:bg-surface-hover hover:text-text')}
-            >
+            <button key={name} type="button" role="tab" aria-selected={tab === name} onClick={() => onTab(name)} className="px-2.5!">
               {name === 'session' ? 'Session' : name === 'files' ? 'Files' : 'Settings'}
             </button>
           ))}
         </div>
         {working && (
-          <span title="Working" className="ml-1 flex items-center gap-1.5 text-2xs text-text-faint tabular-nums">
-            <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-accent" />
-            {shortDuration(runMs)}
+          <span title={`Working for ${shortDuration(runMs)}`} className="flex min-w-0">
+            <Spinner />
           </span>
         )}
-        <IconButton size="sm" label="Hide the session panel" className="ml-auto" onClick={onClose}>
-          <PanelRightClose size={16} />
+        <IconButton label="Hide the session panel" className="-mr-1 ml-auto" onClick={onClose}>
+          <PanelRightClose size={18} />
         </IconButton>
       </div>
-      <div className="sc-scroll-quiet min-h-0 flex-1 overflow-y-auto">
+      <div className="sc-scroll-quiet relative min-h-0 flex-1 overflow-y-auto pb-6">
         {tab === 'files' && status.folder ? (
           <FilesTab sessionId={sessionId} changes={changes} pins={pins} onPin={onPin} onAttach={onAttach} onOpenFile={onOpenFile} />
         ) : tab === 'settings' ? (
@@ -271,19 +258,19 @@ export function SessionPanel(props: SessionPanelProps) {
                 />
                 {where === 'server' && <ServerSetup prefs={prefs} onPrefs={onPrefs} cloudPr={cloudPr} onCloudPr={onCloudPr} hosted={status.hosted && !model} />}
                 {blocker && where !== 'server' && (
-                  <p className="text-2xs text-text-muted">
+                  <p className="text-sm">
                     {blocker}{' '}
                     {!blocker.startsWith('Checking') && (
-                      <button type="button" onClick={() => onOpenSettings('github')} className="text-link hover:text-link-hover">
+                      <button type="button" onClick={() => onOpenSettings('github')} className="sc-link">
                         Open settings
                       </button>
                     )}
                   </p>
                 )}
                 {where === 'cloud' && <SwitchRow label="Open a pull request" hint="When it’s done, if anything changed" checked={cloudPr} onChange={onCloudPr} />}
-                {where === 'cloud' && <p className="text-2xs text-text-faint">Every step is allowed there, as GitHub’s machine is thrown away after. It uses this session’s model{status.hosted && !model ? ' (scTerra AI, with its shared limits)' : ''} and your Actions minutes.</p>}
+                {where === 'cloud' && <p className={NOTE}>Every step is allowed there, as GitHub’s machine is thrown away after. It uses this session’s model{status.hosted && !model ? ' (scTerra AI, with its shared limits)' : ''} and your Actions minutes.</p>}
               </SettingRow>
-              {(worktree || status.branch) && <Row icon={GitBranch} label={<span className="font-mono text-2xs">{worktree?.branch ?? status.branch}</span>} value={worktree ? 'Separate copy' : undefined} />}
+              {(worktree || status.branch) && <Row icon={GitBranch} label={<span className="font-mono text-xs">{worktree?.branch ?? status.branch}</span>} value={worktree ? 'Separate copy' : undefined} />}
               <SettingRow icon={Shield} label="Permissions" value={modeLabel} open={open === 'mode'} onToggle={() => toggle('mode')}>
                 <ModeChoices mode={mode} onMode={onMode} />
               </SettingRow>
@@ -306,10 +293,10 @@ export function SessionPanel(props: SessionPanelProps) {
           </Section>
 
           {/* What follows fills in as it works; before that, one line says so instead of empty sections. */}
-          {!context && changes.length === 0 && stats.tools === 0 && <p className="px-4 py-3.5 text-2xs text-text-faint">Memory, changes and activity show here as Terra Code works.</p>}
+          {!context && changes.length === 0 && stats.tools === 0 && <p className={cx(NOTE, 'px-4 pt-3')}>Memory, changes and activity show here as Terra Code works.</p>}
 
           {context && (() => {
-            // Claude's desktop app shows the same: how full, out of what, and what it's full of.
+            // How full, out of what, and what it's full of.
             const used = parts?.used ?? context.used
             const limit = parts?.limit ?? context.limit
             const full = Math.min(1, used / Math.max(1, limit))
@@ -318,54 +305,52 @@ export function SessionPanel(props: SessionPanelProps) {
             return (
               <Section title="Context">
                 <div className="flex flex-col gap-2">
-                  <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
                     <span className={cx('font-medium tabular-nums', full > 0.8 && 'text-danger')}>{shown}% used</span>
-                    <span className="text-text-muted tabular-nums">
+                    <span className="text-ink-2 tabular-nums">
                       {shortTokens(used)} / {shortTokens(limit)}
                     </span>
                   </div>
-                  <div role="meter" aria-label="Memory used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={shown} className="flex h-1.5 overflow-hidden rounded-full bg-surface-hover">
+                  <div role="meter" aria-label="Memory used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={shown} className="flex h-2 overflow-hidden rounded-xs bg-track">
                     {parts ? parts.parts.map((part, index) => <span key={part.label} className={CONTEXT_SHADES[index % CONTEXT_SHADES.length]} style={{ width: width(part.tokens) }} />) : used > 0 && <span className={full > 0.8 ? 'bg-danger' : 'bg-accent'} style={{ width: width(used) }} />}
                   </div>
                   {parts && (
-                    <ul aria-label="What fills it" className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-x-2 gap-y-1 text-2xs">
+                    <ul aria-label="What fills it" className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-x-2 gap-y-1 text-xs">
                       {parts.parts
                         .filter((part) => part.tokens > 0)
                         .map((part) => {
                           const index = parts.parts.indexOf(part)
                           return (
                             <li key={part.label} className="contents">
-                              <span aria-hidden className={cx('size-2 rounded-sm', CONTEXT_SHADES[index % CONTEXT_SHADES.length])} />
-                              <span className="truncate text-text-muted">{part.label}</span>
-                              <span className="text-right text-text-faint tabular-nums">{shortTokens(part.tokens)}</span>
-                              <span className="w-9 text-right text-text-faint tabular-nums">{((part.tokens / Math.max(1, limit)) * 100).toFixed(1)}%</span>
+                              <span aria-hidden className={cx('size-2.5 rounded-xs', CONTEXT_SHADES[index % CONTEXT_SHADES.length])} />
+                              <span className="truncate">{part.label}</span>
+                              <span className="text-right text-ink-2 tabular-nums">{shortTokens(part.tokens)}</span>
+                              <span className="w-11 text-right text-ink-2 tabular-nums">{((part.tokens / Math.max(1, limit)) * 100).toFixed(1)}%</span>
                             </li>
                           )
                         })}
                     </ul>
                   )}
-                  <div className="flex items-baseline justify-between gap-2 text-2xs text-text-faint">
-                    <span className="tabular-nums">
-                      {shortTokens(context.inputTokens)} in · {shortTokens(context.outputTokens)} out this session
-                    </span>
-                    {full >= 0.25 && (
-                      <button type="button" disabled={working} onClick={onCompact} className="shrink-0 font-medium text-text-muted hover:text-text disabled:text-text-faint">
-                        Compact now
-                      </button>
-                    )}
-                  </div>
-                  {full > 0.8 && <p className="text-2xs text-text-faint">Nearly full. Older steps get summarised soon.</p>}
+                  <p className={cx(NOTE, 'tabular-nums')}>
+                    {shortTokens(context.inputTokens)} in · {shortTokens(context.outputTokens)} out this session
+                  </p>
+                  {full >= 0.25 && (
+                    <Button size="sm" className="self-start" disabled={working} onClick={onCompact}>
+                      Compact now
+                    </Button>
+                  )}
+                  {full > 0.8 && <p className={NOTE}>Nearly full. Older steps get summarised soon.</p>}
                 </div>
                 {(prefs?.coderBudget ?? 0) > 0 && (
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-baseline justify-between text-2xs text-text-faint">
-                      <span>Budget</span>
-                      <span className="tabular-nums">
+                  <div className="flex flex-col gap-1.5 pt-1.5">
+                    <div className="flex items-baseline justify-between text-sm">
+                      <span className="font-medium">Budget</span>
+                      <span className="text-ink-2 tabular-nums">
                         {shortTokens(context.inputTokens + context.outputTokens)} of {shortTokens(prefs!.coderBudget)}
                       </span>
                     </div>
-                    <div role="meter" aria-label="Budget used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(1, (context.inputTokens + context.outputTokens) / prefs!.coderBudget) * 100)} className="h-1 overflow-hidden rounded-full bg-surface-hover">
-                      <div className="h-full rounded-full bg-text-muted transition-[width]" style={{ width: `${Math.min(100, ((context.inputTokens + context.outputTokens) / prefs!.coderBudget) * 100)}%` }} />
+                    <div role="meter" aria-label="Budget used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(1, (context.inputTokens + context.outputTokens) / prefs!.coderBudget) * 100)} className="h-2 overflow-hidden rounded-xs bg-track">
+                      <div className="h-full bg-accent transition-[width]" style={{ width: `${Math.min(100, ((context.inputTokens + context.outputTokens) / prefs!.coderBudget) * 100)}%` }} />
                     </div>
                   </div>
                 )}
@@ -384,7 +369,7 @@ export function SessionPanel(props: SessionPanelProps) {
               title="Agents"
               aside={
                 agents.length > 5 ? (
-                  <button type="button" onClick={() => setShowAllAgents(!showAllAgents)} className="hover:text-text">
+                  <button type="button" onClick={() => setShowAllAgents(!showAllAgents)} className="sc-link">
                     {showAllAgents ? 'Latest' : `All ${agents.length}`}
                   </button>
                 ) : (
@@ -402,13 +387,15 @@ export function SessionPanel(props: SessionPanelProps) {
 
           {running.length > 0 && (
             <Section title="Background" aside={`${running.length} running`}>
-              <ul className="flex flex-col gap-1">
+              <ul className="flex flex-col">
                 {running.map((job) => (
-                  <li key={job.id} className="group flex h-7 min-w-0 items-center gap-2 text-xs">
-                    <span aria-hidden className="size-1.5 shrink-0 animate-pulse rounded-full bg-accent" />
-                    <code className="min-w-0 flex-1 truncate font-mono text-2xs">{job.command}</code>
+                  <li key={job.id} className="flex min-h-9 min-w-0 items-center gap-2 text-sm">
+                    <Spinner label="Running" />
+                    <code title={job.command} className="min-w-0 flex-1 truncate font-mono text-xs">
+                      {job.command}
+                    </code>
                     <IconButton size="sm" label={`Stop ${job.command}`} onClick={() => onStopJob(job.id)}>
-                      <Square size={12} />
+                      <Square size={14} />
                     </IconButton>
                   </li>
                 ))}
@@ -421,51 +408,45 @@ export function SessionPanel(props: SessionPanelProps) {
               title="Changes"
               aside={
                 <>
-                  <span className="text-success">+{added}</span>
-                  <span className="text-danger">−{removed}</span>
+                  {changes.length} {changes.length === 1 ? 'file' : 'files'} <LineCounts added={added} removed={removed} />
                 </>
               }
             >
-              <ul className="-mx-1 flex flex-col">
-                {changes.slice(0, 12).map((file) => {
-                  const Icon = STATUS_ICONS[file.status]
-                  return (
-                    <li key={file.path} className="group flex min-w-0 items-center">
-                      <button type="button" onClick={() => onReview(file.path)} title={file.path} className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left text-xs transition-colors hover:bg-surface-hover">
-                        <Icon aria-label={file.status} size={16} className={cx('shrink-0', file.status === 'created' ? 'text-success' : file.status === 'deleted' ? 'text-danger' : 'text-text-faint')} />
-                        <span dir="rtl" className="min-w-0 flex-1 truncate text-left font-mono text-2xs">
-                          {file.path}
-                        </span>
-                        <span className="shrink-0 text-2xs tabular-nums">
-                          <span className="text-success">+{file.added}</span> <span className="text-danger">−{file.removed}</span>
-                        </span>
-                      </button>
-                      {file.status !== 'deleted' && (
-                        <IconButton size="sm" label={`Open ${file.path.split('/').at(-1)} in your editor`} className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => onOpenFile(file.path)}>
+              <ul className="-mx-2.5 flex flex-col">
+                {changes.slice(0, 12).map((file) => (
+                  <li key={file.path} className="group relative flex min-w-0 items-center">
+                    <button type="button" onClick={() => onReview(file.path)} className={cx(LINE_BUTTON, 'flex-1')}>
+                      <ChangeIcon file={file} />
+                      <ChangePath file={file} />
+                      <LineCounts added={file.added} removed={file.removed} />
+                    </button>
+                    {file.status !== 'deleted' && (
+                      <span className={cx(ROW_BUTTONS, 'absolute right-1 rounded-sm bg-soft')}>
+                        <IconButton size="sm" label={`Open ${file.path.split('/').at(-1)} in your editor`} onClick={() => onOpenFile(file.path)}>
                           <SquareArrowOutUpRight size={14} />
                         </IconButton>
-                      )}
-                    </li>
-                  )
-                })}
+                      </span>
+                    )}
+                  </li>
+                ))}
               </ul>
-              {changes.length > 12 && <p className="text-2xs text-text-faint">And {changes.length - 12} more</p>}
-              <div className="flex gap-1.5">
-                <Button size="sm" className="flex-1" onClick={() => onReview()}>
-                  Review
-                </Button>
+              {changes.length > 12 && <p className={NOTE}>And {changes.length - 12} more</p>}
+              <div className="flex gap-2 pt-1">
                 {(status.git || worktree) && (
-                  <Button variant="primary" size="sm" className="flex-1" disabled={working} onClick={onCommit}>
+                  <Button variant="primary" size="sm" disabled={working} onClick={onCommit}>
                     Commit
                   </Button>
                 )}
+                <Button size="sm" onClick={() => onReview()}>
+                  Review
+                </Button>
               </div>
             </Section>
           )}
 
           {stats.tools > 0 && (
             <Section title="Activity" aside={lastRunMs !== null && !working ? `Last run ${lastRunMs < 1000 ? 'under 1 s' : shortDuration(lastRunMs)}` : undefined}>
-              <p className="text-xs text-text-muted">
+              <p className={NOTE}>
                 {[counted(stats.messages, 'message'), counted(stats.tools, 'step'), counted(stats.commands, 'command'), counted(stats.reads, 'look', 'looks'), counted(stats.edits, 'edit'), counted(stats.failed, 'failed', 'failed')].filter(Boolean).join(' · ')}
               </p>
             </Section>

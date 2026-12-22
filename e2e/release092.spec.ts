@@ -266,7 +266,7 @@ test('Terra Code runs a task on your own server over SSH, and brings its branch 
   const panel = page.getByRole('complementary', { name: 'Session' })
   await panel.getByRole('button', { name: /Runs on/ }).click()
   await panel.getByRole('radio', { name: /Your server/ }).click()
-  await panel.getByPlaceholder('user@host or a name from ~/.ssh/config').fill('me@box')
+  await panel.getByRole('textbox', { name: 'Server', exact: true }).fill('me@box')
   await panel.getByRole('button', { name: 'Check' }).click()
   await expect(panel.getByRole('status')).toContainText('Ready: me@box has Node')
   await panel.getByRole('button', { name: 'Hide the session panel' }).click()

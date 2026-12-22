@@ -216,6 +216,14 @@
   text-decoration: line-through;
 }
 
+/* A line of code added or taken out (Terra Code): on a tint, with the words left in ink so they stay easy to read. */
+.sc-line-add {
+  background-color: color-mix(in oklch, var(--sc-success) 20%, transparent);
+}
+.sc-line-del {
+  background-color: color-mix(in oklch, var(--sc-danger) 17%, transparent);
+}
+
 /*
  * The plain new tab isn't bare white: a still, soft wash of the accent with a hue either side of
  * it (1.1.8). The aurora flag draws its moving one instead.

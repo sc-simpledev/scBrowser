@@ -41,19 +41,6 @@
   /* Dims the page behind something opened over it, like a link preview. */
   --sc-scrim: color-mix(in oklab, black 34%, transparent);
 
-  /* Names the components used before scStudios UI, now pointing at its values. */
-  --sc-bg: var(--sc-sidebar);
-  --sc-surface: var(--sc-page);
-  --sc-surface-hover: var(--sc-soft);
-  --sc-surface-active: var(--sc-accent-soft);
-  --sc-field: var(--sc-raised);
-  --sc-border: var(--sc-soft);
-  --sc-border-strong: var(--sc-outline);
-  --sc-text: var(--sc-ink);
-  --sc-text-muted: var(--sc-ink-2);
-  --sc-text-faint: var(--sc-ink-2);
-  --sc-link: var(--sc-accent-ink);
-  --sc-link-hover: var(--sc-on-accent-soft);
   --sc-focus-ring: var(--sc-accent-ink);
   --sc-selection: var(--sc-accent);
   --sc-on-selection: var(--sc-on-accent);
@@ -63,7 +50,6 @@
   --font-sc: var(--sc-font-sans);
   --sc-font-mono: 'Geist Mono Variable', ui-monospace, monospace;
   /* Nothing is smaller than 14px. */
-  --sc-text-2xs: 14px;
   --sc-text-xs: 14px;
   --sc-text-sm: 15px;
   --sc-text-base: 16px;
@@ -89,9 +75,7 @@
   --sc-radius-bar: 0 var(--sc-round-popup) 0 0;
 
   /* Only things that float over a page have a shadow: a website under them can be any colour. */
-  --sc-shadow-1: 0 0 #0000;
-  --sc-shadow-2: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 9%, transparent), 0 2px 8px rgb(20 32 31 / 0.1);
-  --sc-shadow-3: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 9%, transparent), 0 4px 14px rgb(20 32 31 / 0.16);
+  --sc-shadow-popup: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 9%, transparent), 0 4px 14px rgb(20 32 31 / 0.16);
 
   /* Motion */
   --sc-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -113,8 +97,7 @@
   --sc-press: color-mix(in srgb, var(--sc-accent) 20%, transparent);
   --sc-danger-soft: color-mix(in srgb, var(--sc-danger) 16%, var(--sc-page));
   --sc-success: oklch(0.8 0.12 155);
-  --sc-shadow-2: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 10%, transparent), 0 2px 8px rgb(0 0 0 / 0.35);
-  --sc-shadow-3: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 10%, transparent), 0 4px 14px rgb(0 0 0 / 0.5);
+  --sc-shadow-popup: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 10%, transparent), 0 4px 14px rgb(0 0 0 / 0.5);
 }
 
 /*
@@ -235,7 +218,6 @@
 
 @media (prefers-contrast: more) {
   :root {
-    --sc-border: var(--sc-outline);
     --sc-ink-2: var(--sc-ink-nav);
     --sc-ink-nav: var(--sc-ink);
   }

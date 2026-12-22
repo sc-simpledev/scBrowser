@@ -1,9 +1,9 @@
-import { ChevronDown, Eraser, ExternalLink, RotateCw, Send, SquareTerminal } from 'lucide-react'
+import { ChevronDown, Eraser, ExternalLink, RotateCw, Send } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
-import { cx, IconButton } from '@scbrowser/ui'
+import { Button, cx, Icon, IconButton } from '@scbrowser/ui'
 import { terminalFileRefs, terminalOutputSeed, terminalUrl, type TerminalStarted } from '@scbrowser/shared'
 import { api } from '../api'
 import { followTheme, listenForTerra, monoFont, pipeLineEditor, printedLines, themeColours } from '../terminal/xterm'
@@ -155,26 +155,30 @@ export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () =>
   }
 
   return (
-    <section aria-label="Terminal" className="relative flex shrink-0 flex-col border-t border-border bg-bg" style={{ height }}>
+    <section aria-label="Terminal" className="@container relative flex shrink-0 flex-col bg-sidebar" style={{ height }}>
       <div role="separator" aria-orientation="horizontal" aria-label="Terminal height" onPointerDown={drag} className="absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize" />
-      <header className="flex h-9 shrink-0 items-center gap-2 border-b border-border pr-1.5 pl-3 text-xs">
-        <SquareTerminal aria-hidden size={16} className="shrink-0 text-text-muted" />
-        <span className="font-medium">Terminal</span>
-        {info && <span className="min-w-0 truncate font-mono text-2xs text-text-faint">{info.folder.split(/[\\/]/).filter(Boolean).at(-1)}</span>}
-        {info?.kind === 'pipes' && <span className="shrink-0 text-2xs text-text-faint">Basic: full-screen programs won’t draw here</span>}
-        {ended !== false && <span className="shrink-0 text-2xs text-text-faint">Ended{ended ? ` with code ${ended}` : ''}</span>}
+      <header className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4 text-sm">
+        <Icon name="terminal" size={16} className="text-ink-nav" />
+        <span className="font-semibold">Terminal</span>
+        {info && (
+          <span title={info.folder} className="min-w-0 truncate font-mono text-xs text-ink-2">
+            {info.folder.split(/[\\/]/).filter(Boolean).at(-1)}
+          </span>
+        )}
+        {info?.kind === 'pipes' && <span className="min-w-0 truncate text-ink-2">Basic: full-screen programs won’t draw here</span>}
+        {ended !== false && <span className="shrink-0 text-ink-2">Ended{ended ? ` with code ${ended}` : ''}</span>}
         <span className="ml-auto flex shrink-0 items-center gap-0.5">
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={() => {
               const text = printed()
               if (text) onSend(terminalOutputSeed(text, info?.folder ?? 'the project folder'))
             }}
-            className="flex h-6 items-center gap-1.5 rounded-md px-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
           >
             <Send aria-hidden size={14} />
-            Send to Terra Code
-          </button>
+            <span className="@max-[30rem]:sr-only">Send to Terra Code</span>
+          </Button>
           <IconButton size="sm" label="Open a terminal here in scTerminal, in its own tab" onClick={() => void api().invoke('browser:open', terminalUrl(folderRef.current))}>
             <ExternalLink size={16} />
           </IconButton>
@@ -192,11 +196,14 @@ export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () =>
         </span>
       </header>
       {problem && (
-        <p role="alert" className="px-3 py-2 text-xs text-danger">
+        <p role="alert" className="px-4 py-2 text-sm text-danger">
           {problem}
         </p>
       )}
-      <div ref={holder} aria-label="Terminal output" className={cx('min-h-0 flex-1 px-2 pt-1.5 [&_.xterm-viewport]:bg-transparent!', problem && 'hidden')} />
+      {/* The space round it is on a box of its own: xterm fits its columns to all of the one it's in, padding too. */}
+      <div className={cx('min-h-0 flex-1 pr-1 pb-1 pl-4', problem && 'hidden')}>
+        <div ref={holder} aria-label="Terminal output" className="h-full overflow-hidden [&_.xterm-viewport]:bg-transparent!" />
+      </div>
     </section>
   )
 }

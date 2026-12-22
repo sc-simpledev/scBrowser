@@ -99,7 +99,14 @@ export interface CoderChange {
   status: 'created' | 'modified' | 'deleted'
   added: number
   removed: number
+  /** Where it was, for a file that was moved here rather than made. Its lines are then what changed on the way. */
+  from?: string
+  /** Where it is now, for one that was moved away rather than deleted. */
+  to?: string
 }
+
+/** The changes to list and count, a moved file once: under its new place, without the old one. */
+export const changedFiles = (files: CoderChange[]): CoderChange[] => files.filter((file) => file.to === undefined)
 
 /** One separate change within a file, as `lineDiff`-style rows: two spaces, or "- ", or "+ ", before each line. */
 export interface CoderHunk {
@@ -116,6 +123,8 @@ export interface CoderReview {
   whole: boolean
   binary: boolean
   hunks: CoderHunk[]
+  /** Where it was, for a file that was moved: its hunks are then what changed on the way, if anything did. */
+  from?: string
 }
 
 export type CoderDecision = 'accept' | 'reject'

@@ -5,7 +5,7 @@ import { calendarDaysBetween, CODER_EFFORTS, CONTINUE_PROMPT, isCodeChat, REPLY_
 import { splitPartner, useAssistant, type Turn } from '../state/assistant'
 import { useActiveTab, useTabs } from '../state/tabs'
 import { CopyReply, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../shared/ReplyContent'
-import { ATTACHED, BOX, BOX_TEXT, CHAT_CARD, SAID, UNDER_MESSAGE } from '../shared/chatLook'
+import { ATTACHED, BOX, BOX_TEXT, CHAT_CARD, ON_BOX, SAID, UNDER_MESSAGE } from '../shared/chatLook'
 import { QuoteSelection } from '../shared/QuoteSelection'
 import { CUT_OFF } from '../shared/stopNotes'
 import { ReportPane } from '../shared/ReportPane'
@@ -700,7 +700,7 @@ export function AssistantPanel() {
                       </IconButton>
                     )}
                     {streamId ? (
-                      <Button size="sm" title="Stop (Esc)" onClick={stop} className="ml-0.5">
+                      <Button size="sm" title="Stop (Esc)" onClick={stop} className={cx(ON_BOX, 'ml-0.5')}>
                         <Square aria-hidden size={11} className="fill-current" />
                         Stop
                       </Button>

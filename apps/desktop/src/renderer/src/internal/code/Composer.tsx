@@ -1,9 +1,10 @@
 import { ArrowUp, AtSign, BookmarkPlus, ChevronDown, FileText, Globe, ImagePlus, Keyboard, Pin, Plus, Shield, Square, SquareTerminal, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { cx, IconButton, Menu, MenuItem, MenuLabel, MenuPanel, MenuSeparator, type MenuTriggerProps } from '@scbrowser/ui'
+import { cx, IconButton, Keys, Menu, MenuItem, MenuLabel, MenuPanel, MenuSeparator, type MenuTriggerProps } from '@scbrowser/ui'
 import { CODER_BUILTIN_COMMANDS, CODER_EFFORTS, CODER_MAX_IMAGES, CODER_MAX_MENTIONS, type CoderEffort, type CoderExtension, type CoderMention, type CoderMode, type CoderModelChoice } from '@scbrowser/shared'
 import { api } from '../api'
 import { shortTokens, type ContextUse } from './codeState'
+import { ATTACHED, BOX, BOX_BUTTON, BOX_FOOT, BOX_TEXT, ON_BOX } from '../../shared/chatLook'
 import { isComposing } from '../../shared/composing'
 import { useEscapeStops } from '../../shared/useEscapeStops'
 
@@ -86,10 +87,10 @@ function ContextRing({ context }: { context: ContextUse }) {
   const percent = Math.round(share * 100)
   const label = `Memory ${percent}% full (${shortTokens(context.used)} of ${shortTokens(context.limit)} tokens). This session has used ${shortTokens(context.inputTokens)} in and ${shortTokens(context.outputTokens)} out.`
   return (
-    <span role="img" aria-label={label} title={label} className={cx('flex h-5 shrink-0 items-center gap-1 px-1 text-2xs tabular-nums', share > 0.8 ? 'text-danger' : 'text-text-faint')}>
-      <svg viewBox="0 0 14 14" className="size-3 -rotate-90">
-        <circle cx="7" cy="7" r={r} fill="none" strokeWidth="2" className="stroke-border-strong" />
-        <circle cx="7" cy="7" r={r} fill="none" strokeWidth="2" strokeLinecap="round" strokeDasharray={`${share * length} ${length}`} className={share > 0.8 ? 'stroke-danger' : 'stroke-text-muted'} />
+    <span role="img" aria-label={label} title={label} className={cx('flex shrink-0 items-center gap-1.5 px-1.5 text-sm tabular-nums', share > 0.8 ? 'text-danger' : 'text-ink-2')}>
+      <svg viewBox="0 0 14 14" className="size-3.5 -rotate-90">
+        <circle cx="7" cy="7" r={r} fill="none" strokeWidth="2.5" className="stroke-track" />
+        <circle cx="7" cy="7" r={r} fill="none" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={`${share * length} ${length}`} className={share > 0.8 ? 'stroke-danger' : 'stroke-accent'} />
       </svg>
       {percent}%
     </span>
@@ -107,7 +108,7 @@ export function ModelRows({ pick, onPick }: { /** The chosen one, ticked; undefi
   return (
     <>
       <MenuItem label="Same as the assistant" checked={pick === undefined ? undefined : pick === null} onClick={() => onPick(null)} />
-      {choices === null && <p className="px-2 py-1.5 text-xs text-text-faint">Finding models…</p>}
+      {choices === null && <p className="px-2.5 py-1.5 text-sm text-ink-2">Finding models…</p>}
       {providers.map((provider) => (
         <div key={provider} role="group" aria-label={provider} className="flex flex-col">
           <MenuLabel>{provider}</MenuLabel>
@@ -128,23 +129,36 @@ export const effortLabel = (effort: CoderEffort | null) => (effort ? (CODER_EFFO
 export function EffortBars({ effort }: { effort: CoderEffort | null }) {
   const level = effort ? CODER_EFFORTS.findIndex((option) => option.id === effort) + 1 : 0
   return (
-    <span aria-hidden className="flex h-3 shrink-0 items-end gap-px">
+    <span aria-hidden className="flex h-3 shrink-0 items-end gap-0.5">
       {[1, 2, 3, 4, 5].map((bar) => (
-        <span key={bar} className={cx('w-0.75 rounded-[1px]', bar <= level ? 'bg-text-muted' : 'bg-border-strong')} style={{ height: `${4 + bar * 1.6}px` }} />
+        <span key={bar} className={cx('w-0.75', bar <= level ? 'bg-accent' : 'bg-outline/45')} style={{ height: `${4 + bar * 1.6}px` }} />
       ))}
     </span>
   )
 }
 
-/** A quiet word-and-chevron button under the box, as Claude's desktop app has for its model and mode. */
-const underClass = 'flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text aria-expanded:bg-surface-hover aria-expanded:text-text'
-
-function UnderButton({ props, label, title, children }: { props: MenuTriggerProps; label?: string; title?: string; children: ReactNode }) {
+/** A menu in the box's foot: a word and a chevron. */
+function FootButton({ props, label, title, children }: { props: MenuTriggerProps; label?: string; title?: string; children: ReactNode }) {
   return (
-    <button type="button" {...props} aria-label={label} title={title} className={underClass}>
+    <button type="button" {...props} aria-label={label} title={title} className={cx(BOX_BUTTON, 'shrink!')}>
       {children}
-      <ChevronDown aria-hidden size={14} className="shrink-0 text-text-faint" />
+      <ChevronDown aria-hidden size={14} className="shrink-0" />
     </button>
+  )
+}
+
+/** A file or tab that goes with the message, as a small tile with a way to take it off. */
+function Attachment({ icon: Drawn, name, title, removeLabel, onRemove }: { icon: LucideIcon; name: string; title: string; removeLabel: string; onRemove: () => void }) {
+  return (
+    <li className={cx(ATTACHED, 'h-8 pr-0.5 pl-2')}>
+      <Drawn aria-hidden size={14} className="shrink-0 text-ink-nav" />
+      <span title={title} className="min-w-0 truncate font-mono text-xs">
+        {name}
+      </span>
+      <button type="button" aria-label={removeLabel} onClick={onRemove} className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-nav transition-colors hover:bg-hover">
+        <X size={14} />
+      </button>
+    </li>
   )
 }
 
@@ -183,9 +197,8 @@ export interface ComposerProps {
 }
 
 /**
- * The box at the bottom, shaped like Claude's desktop app: the message with /commands, @files and
- * @tabs and pictures, a + for what can go with it and Send inside, and the mode, model and thinking
- * as quiet menus on a line under it.
+ * The box at the bottom: the message with /commands, @files, @tabs and pictures, and in its foot a +
+ * for what can go with it, the mode, model and thinking as quiet menus, and Send.
  */
 export function Composer({ enabled, ready, working, placeholder, mode, onMode, commands, defaultModel, model, effort, onModel, onEffort, history, modelMenuRequest, context, seed, aside, attach, pins = [], onPins, keysRequest = 0, onSend, onStop }: ComposerProps) {
   // Esc anywhere on the page stops the session's work, not only in the box.
@@ -390,9 +403,10 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
 
   return (
     <div className="flex flex-col gap-1">
-      <div className={cx('@container relative flex flex-col rounded-lg border bg-field shadow-[0_1px_3px_oklch(0_0_0/0.05)] transition-[border-color,box-shadow] focus-within:shadow-[0_2px_10px_oklch(0_0_0/0.07)]', special === 'shell' ? 'border-text-muted' : special === 'memory' ? 'border-accent' : 'border-border focus-within:border-border-strong')}>
+      {/* A command to run is dark round the edge and a note for TERRA.md teal, so neither is sent as a message by mistake. */}
+      <div className={cx(BOX, special === 'shell' ? 'border-ink! has-[textarea:focus-visible]:outline-ink!' : special === 'memory' && 'border-accent!')}>
         {rows.length > 0 && (
-          <ul role="listbox" aria-label={slash !== null ? 'Commands' : 'Files and tabs'} className="sc-popup absolute inset-x-0 bottom-full z-20 mb-1.5 max-h-72 overflow-y-auto p-1">
+          <ul role="listbox" aria-label={slash !== null ? 'Commands' : 'Files and tabs'} className="sc-popup absolute inset-x-0 bottom-full z-20 mb-1.5 max-h-80 overflow-y-auto p-1.5">
             {rows.map((row, index) => (
               <li
                 key={row.key}
@@ -403,92 +417,71 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
                   row.pick()
                 }}
                 onMouseEnter={() => setSelected(index)}
-                className={cx('flex h-8 cursor-default items-center gap-2.5 rounded-md px-2 text-xs', index === highlighted && 'bg-surface-hover')}
+                className={cx('flex h-9 cursor-default items-center gap-2.5 rounded-sm px-2.5 text-sm', index === highlighted && 'bg-soft')}
               >
-                {row.icon && <row.icon aria-hidden size={16} className="shrink-0 text-text-faint" />}
-                <span title={row.label} className={cx('max-w-[55%] shrink-0 truncate', row.icon ? 'text-text' : 'font-mono text-2xs text-text')}>
+                {row.icon && <row.icon aria-hidden size={16} className="shrink-0 text-ink-nav" />}
+                <span title={row.label} className={cx('max-w-[55%] shrink-0 truncate', !row.icon && 'font-mono text-xs')}>
                   {row.label}
-                  {row.args && <span className="text-text-faint"> {row.args}</span>}
+                  {row.args && <span className="text-ink-2"> {row.args}</span>}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-text-faint">{row.detail}</span>
+                <span className="min-w-0 flex-1 truncate text-ink-2">{row.detail}</span>
               </li>
             ))}
           </ul>
         )}
         {images.length > 0 && (
-          <div className="flex gap-1.5 px-3 pt-3">
+          <div className="flex flex-wrap gap-2 px-3 pt-3">
             {images.map((url, index) => (
-              <div key={index} className="group relative size-12 shrink-0 overflow-hidden rounded-md border border-border">
+              <div key={index} className="group relative size-14 shrink-0 overflow-hidden rounded-sm bg-soft">
                 <img src={url} alt={`Picture ${index + 1}`} className="size-full object-cover" />
-                <button type="button" aria-label={`Remove picture ${index + 1}`} onClick={() => setImages((current) => current.filter((_, i) => i !== index))} className="absolute top-0.5 right-0.5 grid size-4 place-items-center rounded-sm bg-surface/90 text-text opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100">
-                  <X size={12} />
+                <button type="button" aria-label={`Remove picture ${index + 1}`} onClick={() => setImages((current) => current.filter((_, i) => i !== index))} className="absolute top-0.5 right-0.5 grid size-6 place-items-center rounded-xs bg-page opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100">
+                  <X size={14} />
                 </button>
               </div>
             ))}
           </div>
         )}
         {(attached.length > 0 || pins.length > 0 || texts.length > 0) && (
-          <ul aria-label="Attached" className="flex flex-wrap gap-1 px-3 pt-3">
+          <ul aria-label="Attached" className="flex flex-wrap gap-1.5 px-3 pt-3">
             {pins.map((path) => (
-              <li key={`pin:${path}`} className="flex h-6 max-w-60 min-w-0 items-center gap-1 rounded-md border border-border-strong bg-surface-active pr-0.5 pl-1.5 text-2xs text-text-muted">
-                <Pin aria-hidden size={14} className="shrink-0" />
-                <span title={`${path}\nPinned: sent with every message`} className="min-w-0 truncate font-mono text-text">
-                  {path.split('/').at(-1)}
-                </span>
-                <button type="button" aria-label={`Unpin ${path}`} onClick={() => onPins?.(pins.filter((one) => one !== path))} className="grid size-4 shrink-0 place-items-center rounded-sm text-text-faint hover:bg-surface-hover hover:text-text">
-                  <X size={12} />
-                </button>
-              </li>
+              <Attachment key={`pin:${path}`} icon={Pin} name={path.split('/').at(-1)!} title={`${path}\nPinned: sent with every message`} removeLabel={`Unpin ${path}`} onRemove={() => onPins?.(pins.filter((one) => one !== path))} />
             ))}
             {texts.map((file) => (
-              <li key={`text:${file.name}`} className="flex h-6 max-w-60 min-w-0 items-center gap-1 rounded-md border border-border bg-surface pr-0.5 pl-1.5 text-2xs text-text-muted">
-                <FileText aria-hidden size={14} className="shrink-0" />
-                <span title={`${file.name}\nSent in full with the message`} className="min-w-0 truncate font-mono text-text">
-                  {file.name}
-                </span>
-                <button type="button" aria-label={`Remove ${file.name}`} onClick={() => setTexts((current) => current.filter((one) => one.name !== file.name))} className="grid size-4 shrink-0 place-items-center rounded-sm text-text-faint hover:bg-surface-hover hover:text-text">
-                  <X size={12} />
-                </button>
-              </li>
+              <Attachment key={`text:${file.name}`} icon={FileText} name={file.name} title={`${file.name}\nSent in full with the message`} removeLabel={`Remove ${file.name}`} onRemove={() => setTexts((current) => current.filter((one) => one.name !== file.name))} />
             ))}
             {attached.map((entry) => (
-              <li key={entry.token} className="flex h-6 max-w-60 min-w-0 items-center gap-1 rounded-md border border-border bg-surface pr-0.5 pl-1.5 text-2xs text-text-muted">
-                {entry.mention.kind === 'tab' ? <Globe aria-hidden size={14} className="shrink-0" /> : <FileText aria-hidden size={14} className="shrink-0" />}
-                <span title={entry.token.slice(1)} className="min-w-0 truncate font-mono text-text">
-                  {entry.mention.kind === 'file' ? entry.mention.path.split('/').at(-1) : entry.token.slice(5)}
-                </span>
-                <button type="button" aria-label={`Remove ${entry.token.slice(1)}`} onClick={() => detach(entry.token)} className="grid size-4 shrink-0 place-items-center rounded-sm text-text-faint hover:bg-surface-hover hover:text-text">
-                  <X size={12} />
-                </button>
-              </li>
+              <Attachment
+                key={entry.token}
+                icon={entry.mention.kind === 'tab' ? Globe : FileText}
+                name={entry.mention.kind === 'file' ? entry.mention.path.split('/').at(-1)! : entry.token.slice(5)}
+                title={entry.token.slice(1)}
+                removeLabel={`Remove ${entry.token.slice(1)}`}
+                onRemove={() => detach(entry.token)}
+              />
             ))}
           </ul>
         )}
         {keysOpen && (
           <div className="absolute inset-x-0 bottom-full z-20 mb-1.5">
-            <MenuPanel label="Keyboard shortcuts" role="dialog" className="p-2">
-              <p className="px-1 pb-1.5 text-2xs font-medium text-text-faint">Keys in the box · any key closes this</p>
-              <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5 px-1 text-xs">
+            <MenuPanel label="Keyboard shortcuts" role="dialog" className="p-4">
+              <p className="pb-2.5 text-sm text-ink-2">Keys in the box. Any key closes this.</p>
+              <dl className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-1.5 text-sm">
                 {KEYS.map(([keys, what]) => (
                   <div key={what} className="contents">
-                    <dt className="flex gap-1">
-                      {keys.split(' ').map((key) => (
-                        <kbd key={key} className="sc-kbd" data-mark={/^[^\w\s]$/.test(key) || undefined}>
-                          {key}
-                        </kbd>
-                      ))}
+                    <dt className="flex">
+                      <Keys label={keys} />
                     </dt>
-                    <dd className="text-text-muted">{what}</dd>
+                    <dd>{what}</dd>
                   </div>
                 ))}
               </dl>
             </MenuPanel>
           </div>
         )}
-        {warning && <p className="px-3.5 pt-2.5 text-2xs text-danger">{warning}</p>}
+        {warning && <p className="px-4 pt-3 text-sm text-danger">{warning}</p>}
         {special && (
-          <p role="status" className={cx('flex items-center gap-1.5 px-3.5 pt-2.5 text-2xs', special === 'shell' ? 'text-text-muted' : 'text-link')}>
-            {special === 'shell' ? <SquareTerminal aria-hidden size={14} /> : <BookmarkPlus aria-hidden size={14} />}
+          <p role="status" className={cx('flex items-start gap-2 px-4 pt-3 text-sm', special === 'shell' ? 'text-ink' : 'text-accent-ink')}>
+            {special === 'shell' ? <SquareTerminal aria-hidden size={16} className="mt-0.5 shrink-0" /> : <BookmarkPlus aria-hidden size={16} className="mt-0.5 shrink-0" />}
             {special === 'shell' ? 'Command: runs in your project folder now, and Terra Code sees what it printed' : 'Memory: Enter adds this line to TERRA.md, read at the start of every session'}
           </p>
         )}
@@ -577,9 +570,9 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
             if (e.key === 'ArrowUp' && onFirstLine && (draft === '' || back > 0) && recall(1)) e.preventDefault()
             else if (e.key === 'ArrowDown' && onLastLine && back > 0 && recall(-1)) e.preventDefault()
           }}
-          className={cx('max-h-56 min-h-14 resize-none bg-transparent px-4 pt-3.5 pb-1 text-text outline-none [field-sizing:content] placeholder:text-text-faint disabled:cursor-not-allowed', special === 'shell' ? 'font-mono text-xs leading-5' : 'text-sm leading-[1.6]')}
+          className={cx(BOX_TEXT, 'max-h-56 min-h-15 pb-1.5', special && 'pt-2!', special === 'shell' && 'font-mono text-xs')}
         />
-        <div className="flex items-center gap-0.5 px-2.5 pb-2.5">
+        <div className={BOX_FOOT}>
           <input
             ref={picker}
             type="file"
@@ -597,7 +590,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
             placement="above"
             width="w-72"
             trigger={(props) => (
-              <IconButton {...props} label="Add to the message" disabled={!enabled} className="size-7">
+              <IconButton {...props} label="Add to the message" disabled={!enabled}>
                 <Plus size={18} />
               </IconButton>
             )}
@@ -619,10 +612,10 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
             placement="above"
             width="w-80"
             trigger={(props) => (
-              <UnderButton props={props} label={`Changes: ${modeInfo.label}`} title={`${modeInfo.hint} Shift+Tab switches.`}>
-                <Shield aria-hidden size={14} className="shrink-0" />
+              <FootButton props={props} label={`Changes: ${modeInfo.label}`} title={`${modeInfo.hint} Shift+Tab switches.`}>
+                <Shield aria-hidden size={16} className="shrink-0" />
                 {modeInfo.label}
-              </UnderButton>
+              </FootButton>
             )}
           >
             {(close) => (
@@ -640,12 +633,13 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
             placement="above"
             align="end"
             width="w-72"
+            className="min-w-0"
             open={modelOpen}
             onOpenChange={setModelOpen}
             trigger={(props) => (
-              <UnderButton props={props} label={modelLabel} title={`The model for this session. Commands you allow run with your own permissions.`}>
+              <FootButton props={props} label={modelLabel} title={`The model for this session. Commands you allow run with your own permissions.`}>
                 <span className="max-w-44 truncate">{modelLabel}</span>
-              </UnderButton>
+              </FootButton>
             )}
           >
             {(close) => (
@@ -664,10 +658,10 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
             align="end"
             width="w-80"
             trigger={(props) => (
-              <UnderButton props={props} label={`Thinking: ${effortLabel(effort)}`} title="How hard the model thinks">
+              <FootButton props={props} label={`Thinking: ${effortLabel(effort)}`} title="How hard the model thinks">
                 <EffortBars effort={effort} />
                 {effort && <span className="@max-[480px]:hidden">{effortLabel(effort)}</span>}
-              </UnderButton>
+              </FootButton>
             )}
           >
             {(close) => (
@@ -682,23 +676,23 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
           {/* Only once it's worth knowing; the summary takes over when it fills. */}
           {context && context.used / Math.max(1, context.limit) >= 0.1 && <ContextRing context={context} />}
           {working && draft.trim() && (
-            <IconButton label="Send to Terra Code" className="size-8 bg-text! text-surface! hover:opacity-85" onClick={send}>
+            <IconButton label="Send to Terra Code" variant="primary" onClick={send}>
               <ArrowUp size={18} />
             </IconButton>
           )}
           {working ? (
-            <IconButton label="Stop" shortcut="Esc" onClick={onStop} className="size-8 bg-surface-active! text-text!">
+            <IconButton label="Stop" shortcut="Esc" variant="filled" onClick={onStop} className={ON_BOX}>
               <Square size={14} className="fill-current" />
             </IconButton>
           ) : (
-            <IconButton label="Send" disabled={!canSend} className={cx('size-8', canSend ? 'bg-text! text-surface! hover:opacity-85' : 'bg-surface-active! text-text-faint! opacity-100!')} onClick={send}>
+            <IconButton label="Send" variant="primary" disabled={!canSend} onClick={send}>
               <ArrowUp size={18} />
             </IconButton>
           )}
         </div>
       </div>
 
-      {aside && <div className="flex min-h-7 items-center justify-end gap-0.5 px-0.5">{aside}</div>}
+      {aside && <div className="flex min-h-7 items-center justify-end">{aside}</div>}
     </div>
   )
 }

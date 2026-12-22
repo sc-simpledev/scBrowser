@@ -6,10 +6,10 @@ export function themeColours() {
   const css = getComputedStyle(document.documentElement)
   const token = (name: string) => css.getPropertyValue(name).trim()
   return {
-    background: token('--sc-bg'),
-    foreground: token('--sc-text'),
-    cursor: token('--sc-text'),
-    cursorAccent: token('--sc-bg'),
+    background: token('--sc-sidebar'),
+    foreground: token('--sc-ink'),
+    cursor: token('--sc-ink'),
+    cursorAccent: token('--sc-sidebar'),
     selectionBackground: token('--sc-accent-soft') || 'rgba(64, 160, 160, 0.25)'
   }
 }

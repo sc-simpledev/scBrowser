@@ -66,7 +66,7 @@ function Preview({ file, preview, reload }: { file: FileVersion; preview: Previe
   }
   if (failed) return <p className="p-6 text-ink-2">This file couldn’t be previewed.</p>
   if (!url) return <div className="p-6"><Thinking label="Getting the preview ready" /></div>
-  return <iframe key={`${url}:${reload}`} title={`Preview of ${file.name}`} src={url} sandbox="allow-scripts allow-modals" className="size-full border-0 bg-white" />
+  return <iframe key={`${url}:${reload}`} title={`Preview of ${file.name}`} src={url} sandbox="allow-scripts allow-modals" className="size-full border-0" />
 }
 
 /** Asks for a change to the open file. The reply becomes its next version. */

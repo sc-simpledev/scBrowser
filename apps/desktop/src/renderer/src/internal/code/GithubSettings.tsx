@@ -1,11 +1,12 @@
-import { Check, ExternalLink, FolderGit2, LogOut, Plus, Terminal } from 'lucide-react'
+import { ExternalLink, FolderGit2, LogOut, Plus, Terminal } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Button, cx, Input } from '@scbrowser/ui'
+import { Button, Checkbox, cx, Icon, Input } from '@scbrowser/ui'
 import { isGithubRepoName, type CoderGithubStatus, type Settings } from '@scbrowser/shared'
 import { api } from '../api'
 import { Choices } from './PanelSettings'
 import { CopyButton, Spinner } from './CodeParts'
 import { RepoPicker } from './ProjectStart'
+import { NOTE, PROBLEM } from './codeLook'
 
 const cleanError = (message: string) => message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
@@ -85,75 +86,75 @@ export function GithubSettings({ prefs, onPrefs, github }: { prefs: Settings; on
       .finally(() => setBusy(false))
   }
 
-  if (!status) return <p className="text-2xs text-text-faint">Checking GitHub…</p>
+  if (!status) return <p className={NOTE}>Checking GitHub…</p>
 
   if (!status.source)
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <Steps step={1} />
-        <p className="text-2xs text-text-faint">Let Terra Code read issues, pull requests and Actions runs, and with your yes, open issues and pull requests. Cloud runs need it too. First, sign in to your GitHub account:</p>
+        <p className={NOTE}>Let Terra Code read issues, pull requests and Actions runs, and with your yes, open issues and pull requests. Cloud runs need it too. First, sign in to your GitHub account:</p>
         {deviceCode && (
-          <div role="status" className="flex flex-col gap-1.5 rounded-md border border-border bg-surface p-2.5">
-            <span className="text-2xs text-text-muted">Type this code on the GitHub page that opened:</span>
+          <div role="status" className="flex flex-col gap-2 text-sm">
+            <span>Type this code on the GitHub page that opened:</span>
             <span className="flex items-center gap-2">
-              <code className="font-mono text-md font-semibold tracking-[0.15em]">{deviceCode}</code>
+              <code className="font-mono text-lg font-semibold tracking-[0.15em]">{deviceCode}</code>
               <CopyButton text={deviceCode} label="Copy the code" />
             </span>
-            <span className="flex items-center gap-1.5 text-2xs text-text-faint">
+            <span className="flex items-center gap-2 text-ink-2">
               <Spinner /> Waiting for you to approve it
             </span>
           </div>
         )}
         {status.deviceFlow && !deviceCode && (
-          <Button variant="primary" disabled={busy} onClick={signIn} className="self-start">
+          <Button size="sm" variant={pasting ? 'secondary' : 'primary'} disabled={busy} onClick={signIn} className="self-start">
             Sign in with GitHub
           </Button>
         )}
         {status.cliReady && !deviceCode ? (
-          <Button variant={status.deviceFlow ? 'secondary' : 'primary'} disabled={busy} onClick={() => act(api().invoke('coder:github-use-cli'))} className="self-start">
+          <Button size="sm" variant={status.deviceFlow || pasting ? 'secondary' : 'primary'} disabled={busy} onClick={() => act(api().invoke('coder:github-use-cli'))} className="self-start">
             <Terminal aria-hidden size={16} />
             Use the GitHub CLI’s sign-in
           </Button>
         ) : status.deviceFlow || deviceCode ? null : (
-          <p className="text-2xs text-text-muted">
-            Quickest: install the GitHub CLI and run <code className="font-mono whitespace-nowrap">gh auth login</code>, then come back here.
+          <p className="text-sm">
+            Quickest: install the GitHub CLI and run <code className="font-mono text-xs whitespace-nowrap">gh auth login</code>, then come back here.
           </p>
         )}
         {pasting ? (
           <form
-            className="flex flex-col gap-1.5"
+            className="flex flex-col gap-2"
             onSubmit={(event) => {
               event.preventDefault()
               act(api().invoke('coder:github-save-token', token))
             }}
           >
-            <Input type="password" aria-label="GitHub token" autoFocus value={token} placeholder="github_pat_…" onChange={(event) => setToken(event.target.value)} className="h-7 font-mono text-2xs" />
-            <p className="text-2xs text-text-faint">Kept encrypted on this computer. Give it Contents, Issues, Pull requests and Actions; cloud runs also need Workflows and Secrets.</p>
+            <Input type="password" aria-label="GitHub token" autoFocus value={token} placeholder="github_pat_…" onChange={(event) => setToken(event.target.value)} className="font-mono text-xs" />
+            <p className={NOTE}>Kept encrypted on this computer. Give it Contents, Issues, Pull requests and Actions; cloud runs also need Workflows and Secrets.</p>
             <div className="flex flex-wrap gap-1">
-              <Button type="submit" variant="primary" disabled={busy || !token.trim()}>
+              <Button size="sm" type="submit" variant="primary" disabled={busy || !token.trim()}>
                 {busy ? 'Checking…' : 'Connect'}
               </Button>
-              <Button variant="ghost" onClick={() => void api().invoke('browser:open', NEW_TOKEN_URL)}>
+              <Button size="sm" variant="ghost" onClick={() => void api().invoke('browser:open', NEW_TOKEN_URL)}>
                 Make a token
                 <ExternalLink aria-hidden size={14} />
               </Button>
-              <Button variant="ghost" onClick={() => setPasting(false)}>
+              <Button size="sm" variant="ghost" onClick={() => setPasting(false)}>
                 Cancel
               </Button>
             </div>
           </form>
         ) : (
-          <button type="button" onClick={() => setPasting(true)} className="self-start text-2xs text-link hover:text-link-hover">
+          <button type="button" onClick={() => setPasting(true)} className="sc-link self-start text-sm">
             {status.cliReady ? 'Or paste a token instead' : 'Paste a token'}
           </button>
         )}
-        {error && <p className="text-2xs text-danger">{error}</p>}
+        {error && <p className={PROBLEM}>{error}</p>}
       </div>
     )
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex min-w-0 items-center gap-2 text-xs">
+    <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 items-center gap-2 text-sm">
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate">
             {status.login ? (
@@ -164,14 +165,14 @@ export function GithubSettings({ prefs, onPrefs, github }: { prefs: Settings; on
               'Connected'
             )}
           </span>
-          <span className="text-2xs text-text-faint">{status.source === 'cli' ? 'With the GitHub CLI’s sign-in' : 'With a token, kept encrypted'}</span>
+          <span className="text-ink-2">{status.source === 'cli' ? 'With the GitHub CLI’s sign-in' : 'With a token, kept encrypted'}</span>
         </span>
-        <Button variant="ghost" disabled={busy} onClick={() => act(api().invoke('coder:github-disconnect'))}>
+        <Button size="sm" variant="ghost" className="-mr-2.5" disabled={busy} onClick={() => act(api().invoke('coder:github-disconnect'))}>
           <LogOut aria-hidden size={14} />
           Disconnect
         </Button>
       </div>
-      {status.error && <p className="text-2xs text-danger">{status.error}</p>}
+      {status.error && <p className={PROBLEM}>{status.error}</p>}
       <ProjectStep status={status} onStatus={set} />
       <Choices
         label="What Terra Code may do on GitHub"
@@ -183,7 +184,7 @@ export function GithubSettings({ prefs, onPrefs, github }: { prefs: Settings; on
           { id: 'off', label: 'Off', hint: 'Stays connected, but Terra Code doesn’t use it' }
         ]}
       />
-      {error && <p className="text-2xs text-danger">{error}</p>}
+      {error && <p className={PROBLEM}>{error}</p>}
     </div>
   )
 }
@@ -192,14 +193,14 @@ export function GithubSettings({ prefs, onPrefs, github }: { prefs: Settings; on
 function Steps({ step }: { step: 1 | 2 | 3 }) {
   const names = ['Your account', 'This project', 'What it may do']
   return (
-    <ol aria-label="Connecting GitHub" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs">
+    <ol aria-label="Connecting GitHub" className="flex flex-col gap-1.5 text-sm">
       {names.map((name, index) => {
         const number = index + 1
         const done = number < step
         return (
-          <li key={name} aria-current={number === step ? 'step' : undefined} className={cx('flex items-center gap-1', number === step ? 'font-medium text-text' : 'text-text-faint')}>
-            <span aria-hidden className={cx('grid size-3.5 place-items-center rounded-full border text-[9px]', done ? 'border-accent bg-accent text-on-accent' : number === step ? 'border-accent text-accent' : 'border-border-strong')}>
-              {done ? <Check size={10} /> : number}
+          <li key={name} aria-current={number === step ? 'step' : undefined} className={cx('flex items-center gap-2.5', number === step ? 'font-medium' : 'text-ink-2')}>
+            <span aria-hidden className={cx('grid size-6 shrink-0 place-items-center rounded-xs text-xs tabular-nums', done ? 'bg-accent text-on-accent' : number === step ? 'bg-accent-soft text-on-accent-soft' : 'bg-soft')}>
+              {done ? <Icon name="tick" size={12} /> : number}
             </span>
             {name}
           </li>
@@ -238,34 +239,38 @@ function ProjectStep({ status, onStatus }: { status: CoderGithubStatus; onStatus
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-border p-2.5">
+    <div className="flex flex-col gap-3">
       <Steps step={step} />
-      {status.project === 'no-folder' && <p className="text-2xs text-text-muted">Choose a project folder first. If it’s only on GitHub, use Clone from GitHub on Terra Code’s start screen.</p>}
+      {status.project === 'no-folder' && <p className="text-sm">Choose a project folder first. If it’s only on GitHub, use Clone from GitHub on Terra Code’s start screen.</p>}
       {linked && (
-        <p className="flex min-w-0 items-center gap-1.5 text-2xs text-text-muted">
-          <FolderGit2 aria-hidden size={14} className="shrink-0 text-text-faint" />
-          <span className="min-w-0 truncate">
-            This project is <span className="font-mono text-text">{status.repo}</span> on GitHub.
-          </span>
-          <button type="button" className="shrink-0 text-link hover:text-link-hover" onClick={() => void api().invoke('browser:open', `https://github.com/${status.repo}`)}>
+        <p className="text-sm [overflow-wrap:anywhere]">
+          This project is <span className="font-mono text-xs">{status.repo}</span> on GitHub.{' '}
+          <button type="button" className="sc-link" onClick={() => void api().invoke('browser:open', `https://github.com/${status.repo}`)}>
             Open
           </button>
         </p>
       )}
       {status.project === 'other-remote' && (
-        <p className="text-2xs text-text-muted">
-          This project’s git remote is <span className="font-mono break-all">{status.remote}</span>, which isn’t on GitHub, so Terra Code can only reach GitHub as a whole.
+        <p className="text-sm">
+          This project’s git remote is <span className="font-mono text-xs break-all">{status.remote}</span>, which isn’t on GitHub, so Terra Code can only reach GitHub as a whole.
         </p>
       )}
       {(status.project === 'not-git' || status.project === 'no-remote') && mode === 'idle' && (
         <>
-          <p className="text-2xs text-text-muted">{status.project === 'not-git' ? `${folderName || 'This folder'} isn’t on GitHub yet (it isn’t a git repository either; linking starts one).` : `${folderName || 'This project'} uses git but isn’t on GitHub yet.`} Put it there, or link it to a repository you already have:</p>
-          <div className="flex flex-wrap gap-1">
-            <Button variant="primary" onClick={() => { setName(folderName.replace(/[^\w.-]+/g, '-')); setMode('create') }}>
-              <Plus aria-hidden size={14} />
+          <p className="text-sm">{status.project === 'not-git' ? `${folderName || 'This folder'} isn’t on GitHub yet (it isn’t a git repository either; linking starts one).` : `${folderName || 'This project'} uses git but isn’t on GitHub yet.`} Put it there, or link it to a repository you already have:</p>
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                setName(folderName.replace(/[^\w.-]+/g, '-'))
+                setMode('create')
+              }}
+            >
+              <Plus aria-hidden size={16} />
               Create a repository
             </Button>
-            <Button variant="secondary" onClick={() => setMode('link')}>
+            <Button size="sm" onClick={() => setMode('link')}>
               Link to an existing one
             </Button>
           </div>
@@ -273,26 +278,25 @@ function ProjectStep({ status, onStatus }: { status: CoderGithubStatus; onStatus
       )}
       {mode === 'create' && (
         <form
-          className="flex flex-col gap-1.5"
+          className="flex flex-col gap-2.5"
           onSubmit={(event) => {
             event.preventDefault()
             create()
           }}
         >
-          <label className="flex flex-col gap-1 text-2xs text-text-muted">
-            Repository name
-            <Input aria-label="Repository name" autoFocus value={name} onChange={(event) => setName(event.target.value)} className="h-7 font-mono text-2xs" />
+          <label className="flex flex-col">
+            <span className="sc-label">Repository name</span>
+            <Input aria-label="Repository name" autoFocus value={name} onChange={(event) => setName(event.target.value)} className="font-mono text-xs" />
           </label>
-          <label className="flex items-center gap-1.5 text-2xs text-text-muted">
-            <input type="checkbox" checked={makePrivate} onChange={(event) => setMakePrivate(event.target.checked)} className="accent-(--sc-accent)" />
+          <Checkbox checked={makePrivate} onChange={setMakePrivate}>
             Private (only you and people you add can see it)
-          </label>
-          <p className="text-2xs text-text-faint">Made on @{status.login}’s account. If the project has commits, the current branch is pushed to it.</p>
+          </Checkbox>
+          <p className={NOTE}>Made on @{status.login}’s account. If the project has commits, the current branch is pushed to it.</p>
           <div className="flex flex-wrap gap-1">
-            <Button type="submit" variant="primary" disabled={busy || !isGithubRepoName(name.trim())}>
+            <Button size="sm" type="submit" variant="primary" disabled={busy || !isGithubRepoName(name.trim())}>
               {busy ? 'Creating…' : 'Create and push'}
             </Button>
-            <Button variant="ghost" disabled={busy} onClick={() => setMode('idle')}>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setMode('idle')}>
               Cancel
             </Button>
           </div>
@@ -315,8 +319,12 @@ function ProjectStep({ status, onStatus }: { status: CoderGithubStatus; onStatus
           }
         />
       )}
-      {done && <p role="status" className="text-2xs text-text-muted">{done}</p>}
-      {error && <p className="text-2xs text-danger">{error}</p>}
+      {done && (
+        <p role="status" className="text-sm [overflow-wrap:anywhere]">
+          {done}
+        </p>
+      )}
+      {error && <p className={PROBLEM}>{error}</p>}
     </div>
   )
 }
@@ -338,18 +346,22 @@ export function GithubStartLine({ folder, onSetUp }: { folder: string; onSetUp: 
       : 'This project isn’t on GitHub yet.'
   if (status.source && status.repo)
     return (
-      <p className="flex items-center gap-1.5 text-xs text-text-faint">
-        <FolderGit2 aria-hidden size={16} className="shrink-0" />
-        On GitHub as <span className="font-mono text-text-muted">{status.repo}</span>
+      <p className="flex items-start gap-2 text-sm text-ink-2">
+        <FolderGit2 aria-hidden size={16} className="mt-0.5 shrink-0" />
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          On GitHub as <span className="font-mono text-xs text-ink">{status.repo}</span>
+        </span>
       </p>
     )
   return (
-    <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-text-faint">
-      <FolderGit2 aria-hidden size={16} className="shrink-0" />
-      {words}
-      <button type="button" onClick={onSetUp} className="font-medium text-link hover:text-link-hover">
-        {status.source ? 'Put it on GitHub' : 'Connect GitHub'}
-      </button>
+    <p className="flex items-start gap-2 text-sm text-ink-2">
+      <FolderGit2 aria-hidden size={16} className="mt-0.5 shrink-0" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        {words}{' '}
+        <button type="button" onClick={onSetUp} className="sc-link">
+          {status.source ? 'Put it on GitHub' : 'Connect GitHub'}
+        </button>
+      </span>
     </p>
   )
 }

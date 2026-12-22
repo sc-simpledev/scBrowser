@@ -1,12 +1,14 @@
-import { Check, ChevronRight, LogIn, LogOut, Pencil, Plus, RotateCw, Trash2, X, type LucideIcon } from 'lucide-react'
+import { LogIn, LogOut, Pencil, Plus, RotateCw, Trash2, X, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Button, cx, IconButton, Input, Segmented, Switch } from '@scbrowser/ui'
+import { Button, cx, Icon, IconButton, Input, Segmented, Spinner, Switch, Textarea } from '@scbrowser/ui'
 import { CODER_BUDGETS, CODER_EFFORTS, CODER_STYLES, MCP_DIRECTORY, type CoderEffort, type McpDirectoryEntry, type CoderExtension, type CoderMode, type CoderModelChoice, type CoderSetup, type CoderHookEvent, type McpServerConfig, type McpServerView, type Settings } from '@scbrowser/shared'
 import { api } from '../api'
 import { MODES, type ModelPick } from './Composer'
 import { GithubSettings, githubLabel, type useGithubStatus } from './GithubSettings'
 import { AutomationsSettings, type AutomationsState } from './AutomationsSettings'
 import { DirsSettings, PluginsSettings, StatusLineSettings } from './PanelExtras'
+import { Chevron } from './CodeParts'
+import { LINE_BUTTON, NOTE, PROBLEM, ROW_BUTTONS } from './codeLook'
 
 export const budgetLabel = (budget: number) => (budget === 0 ? 'No limit' : budget >= 1_000_000 ? `${budget / 1_000_000}M tokens` : `${budget / 1000}k tokens`)
 
@@ -16,21 +18,21 @@ const cleanError = (message: string) => message.replace(/^Error invoking remote 
  * A setting as one line, with what it's set to on the right. Clicking it opens its choices just
  * below, in the sidebar itself; clicking again (or another) closes it.
  */
-export function SettingRow({ icon: Icon, label, value, open, onToggle, children, mono = false }: { icon?: LucideIcon; label: ReactNode; value?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode; mono?: boolean }) {
+export function SettingRow({ icon: Drawn, label, value, open, onToggle, children, mono = false }: { icon?: LucideIcon; label: ReactNode; value?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode; mono?: boolean }) {
   return (
     <div className="flex flex-col">
       <button
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className={cx('-mx-1 flex h-7 min-w-0 items-center gap-2 rounded-md px-1 text-left text-xs transition-colors hover:bg-surface-hover', open && 'bg-surface-hover')}
+        className={cx(LINE_BUTTON, '-mx-2.5', open && 'font-medium')}
       >
-        {Icon && <Icon aria-hidden size={16} className="shrink-0 text-text-faint" />}
-        <span className={cx('min-w-0 flex-1 truncate', mono && 'font-mono text-2xs')}>{label}</span>
-        {value !== undefined && <span className="max-w-[55%] shrink-0 truncate text-text-muted">{value}</span>}
-        <ChevronRight aria-hidden size={14} className={cx('shrink-0 text-text-faint transition-transform duration-(--sc-duration-fast)', open && 'rotate-90')} />
+        {Drawn && <Drawn aria-hidden size={16} className="shrink-0 text-ink-nav" />}
+        <span className={cx('min-w-0 flex-1 truncate', mono && 'font-mono text-xs')}>{label}</span>
+        {value !== undefined && <span className="max-w-[55%] shrink-0 truncate font-regular text-ink-2">{value}</span>}
+        <Chevron open={open} />
       </button>
-      {open && <div className="mt-1 mb-1.5 flex flex-col gap-2 border-l-2 border-border pl-3">{children}</div>}
+      {open && <div className="flex flex-col gap-3 pt-1 pb-4">{children}</div>}
     </div>
   )
 }
@@ -38,10 +40,10 @@ export function SettingRow({ icon: Icon, label, value, open, onToggle, children,
 /** A switch on one line, with a word on what it does underneath. */
 export function SwitchRow({ label, hint, checked, onChange, disabled }: { label: string; hint?: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
   return (
-    <div className={cx('flex min-h-7 items-center gap-2', hint && 'py-1')}>
-      <span className="flex min-w-0 flex-1 flex-col gap-px">
-        <span className="text-xs">{label}</span>
-        {hint && <span className="text-2xs text-text-faint">{hint}</span>}
+    <div className={cx('flex min-h-9 items-center gap-3 text-sm', hint && 'py-1')}>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span>{label}</span>
+        {hint && <span className="text-ink-2">{hint}</span>}
       </span>
       <Switch label={label} checked={checked} disabled={disabled} onChange={onChange} />
     </div>
@@ -51,7 +53,7 @@ export function SwitchRow({ label, hint, checked, onChange, disabled }: { label:
 /** One of a few, as a short list: the chosen one ticked, each with a word on what it means. */
 export function Choices<T extends string | null>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string; hint?: string; disabled?: boolean }[]; onChange: (value: T) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="-mx-1 flex flex-col">
+    <div role="radiogroup" aria-label={label} className="-mx-2.5 flex flex-col gap-0.5">
       {options.map((option) => (
         <button
           key={String(option.id)}
@@ -60,13 +62,13 @@ export function Choices<T extends string | null>({ label, value, options, onChan
           aria-checked={value === option.id}
           disabled={option.disabled}
           onClick={() => onChange(option.id)}
-          className={cx('flex min-w-0 items-start gap-2 rounded-md px-1 py-1 text-left transition-colors enabled:hover:bg-surface-hover disabled:opacity-50', value === option.id && 'bg-accent-soft/60')}
+          className={cx('flex min-w-0 items-start gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors disabled:opacity-50', value === option.id ? 'bg-accent-soft text-on-accent-soft' : 'enabled:hover:bg-hover')}
         >
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className={cx('text-xs', value === option.id && 'font-medium')}>{option.label}</span>
-            {option.hint && <span className="text-2xs text-text-faint">{option.hint}</span>}
+            <span className={cx('[overflow-wrap:anywhere]', value === option.id && 'font-semibold')}>{option.label}</span>
+            {option.hint && <span className={cx(value !== option.id && 'text-ink-2')}>{option.hint}</span>}
           </span>
-          {value === option.id && <Check aria-hidden size={14} className="mt-0.5 shrink-0 text-accent" />}
+          {value === option.id && <Icon name="tick" size={16} className="mt-0.5" />}
         </button>
       ))}
     </div>
@@ -97,8 +99,8 @@ export function SandboxChoices({ value, available, container = false, onChange }
           { id: 'container', label: 'Dev container', hint: 'Inside the project’s own dev container', disabled: !container && value !== 'container' }
         ]}
       />
-      {!available && <p className="text-2xs text-text-faint">Project only and No network need bubblewrap on Linux, or a Mac.</p>}
-      {!container && <p className="text-2xs text-text-faint">Dev container needs a .devcontainer in the project and the devcontainer CLI.</p>}
+      {!available && <p className={NOTE}>Project only and No network need bubblewrap on Linux, or a Mac.</p>}
+      {!container && <p className={NOTE}>Dev container needs a .devcontainer in the project and the devcontainer CLI.</p>}
     </>
   )
 }
@@ -111,12 +113,12 @@ export function ModelChoices({ model, onModel }: { model: ModelPick | null; onMo
   }, [])
   const providers = [...new Set((choices ?? []).map((choice) => choice.providerName))]
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2">
       <Choices<string | null> label="Model" value={model ? null : 'same'} options={[{ id: 'same', label: 'Same as the assistant' }]} onChange={() => onModel(null)} />
-      {choices === null && <p className="text-2xs text-text-faint">Finding models…</p>}
+      {choices === null && <p className={NOTE}>Finding models…</p>}
       {providers.map((provider) => (
         <div key={provider} role="group" aria-label={provider} className="flex flex-col">
-          <p className="pt-1 text-2xs font-medium text-text-faint">{provider}</p>
+          <p className="pb-1 text-sm text-ink-2">{provider}</p>
           <Choices<string>
             label={provider}
             value={model && model.providerName === provider ? `${model.providerId}:${model.model}` : ''}
@@ -141,13 +143,15 @@ function RuleList({ label, rules, placeholder, onChange }: { label: string; rule
     setAdding('')
   }
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {rules.length > 0 && (
-        <ul aria-label={label} className="-mx-1 flex flex-col">
+        <ul aria-label={label} className="flex flex-col">
           {rules.map((rule) => (
-            <li key={rule} className="group flex h-6.5 items-center gap-2 rounded-md px-1 hover:bg-surface-hover">
-              <code className="min-w-0 flex-1 truncate font-mono text-2xs">{rule}</code>
-              <IconButton size="sm" label={`Remove ${rule}`} className="size-5! opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => onChange(rules.filter((other) => other !== rule))}>
+            <li key={rule} className="flex min-h-8 items-center gap-2">
+              <code title={rule} className="min-w-0 flex-1 truncate font-mono text-xs">
+                {rule}
+              </code>
+              <IconButton size="sm" label={`Remove ${rule}`} onClick={() => onChange(rules.filter((other) => other !== rule))}>
                 <X size={14} />
               </IconButton>
             </li>
@@ -155,14 +159,14 @@ function RuleList({ label, rules, placeholder, onChange }: { label: string; rule
         </ul>
       )}
       <form
-        className="flex gap-1"
+        className="flex gap-1.5"
         onSubmit={(e) => {
           e.preventDefault()
           add()
         }}
       >
-        <Input aria-label={`Add to ${label.toLowerCase()}`} value={adding} placeholder={placeholder} onChange={(e) => setAdding(e.target.value)} className="h-7 min-w-0 flex-1 font-mono text-2xs" />
-        <Button type="submit" disabled={!adding.trim()}>
+        <Input aria-label={`Add to ${label.toLowerCase()}`} value={adding} placeholder={placeholder} onChange={(e) => setAdding(e.target.value)} className="min-w-0 flex-1 font-mono text-xs" />
+        <Button type="submit" className="px-4" disabled={!adding.trim()}>
           Add
         </Button>
       </form>
@@ -170,7 +174,8 @@ function RuleList({ label, rules, placeholder, onChange }: { label: string; rule
   )
 }
 
-const STATE_COLOURS: Record<McpServerView['state'], string> = { ready: 'bg-success', starting: 'bg-accent', error: 'bg-danger', off: 'bg-border-strong', signin: 'bg-accent' }
+/** A server's state as a small square, or the spinner while it starts: what's wrong or wanted is also said in words under it. */
+const STATE_COLOURS: Record<McpServerView['state'], string> = { ready: 'bg-success', starting: '', error: 'bg-danger', off: 'bg-outline/60', signin: 'bg-accent' }
 const STATE_WORDS: Record<McpServerView['state'], string> = { ready: 'Running', starting: 'Starting', error: 'Not working', off: 'Starts when Terra Code needs it', signin: 'Needs you to sign in' }
 
 /** Splits a command line into words, keeping quoted parts together. */
@@ -202,8 +207,8 @@ function ServerForm({ editing, initial, onDone }: { editing: McpServerView | nul
     void api().invoke('coder:mcp-save', server).then(onDone, (failure: Error) => setError(cleanError(failure.message)))
   }
   return (
-    <div role="group" aria-label={editing ? `Change ${editing.name}` : 'Add an MCP server'} className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface p-2">
-      <Input aria-label="Server name" value={name} disabled={!!editing} placeholder="Name, such as github" onChange={(e) => setName(e.target.value)} className="h-7 text-xs" />
+    <div role="group" aria-label={editing ? `Change ${editing.name}` : 'Add an MCP server'} className="flex flex-col gap-2.5">
+      <Input aria-label="Server name" value={name} disabled={!!editing} placeholder="Name, such as github" onChange={(e) => setName(e.target.value)} />
       <Segmented
         label="How it runs"
         size="sm"
@@ -214,28 +219,28 @@ function ServerForm({ editing, initial, onDone }: { editing: McpServerView | nul
           ['http', 'An address']
         ]}
       />
-      <Input aria-label={type === 'stdio' ? 'Command' : 'Address'} value={target} placeholder={type === 'stdio' ? 'npx -y @modelcontextprotocol/server-github' : 'https://example.com/mcp'} onChange={(e) => setTarget(e.target.value)} className="h-7 font-mono text-2xs" />
-      <textarea
+      <Input aria-label={type === 'stdio' ? 'Command' : 'Address'} value={target} placeholder={type === 'stdio' ? 'npx -y @modelcontextprotocol/server-github' : 'https://example.com/mcp'} onChange={(e) => setTarget(e.target.value)} className="font-mono text-xs" />
+      <Textarea
         aria-label={type === 'stdio' ? 'Environment variables' : 'Headers'}
         value={secrets}
         placeholder={type === 'stdio' ? 'TOKEN=…  one per line, kept encrypted' : 'Authorization: Bearer …  one per line'}
         onChange={(e) => setSecrets(e.target.value)}
         rows={2}
-        className="resize-none rounded-md border border-border bg-field px-2 py-1.5 font-mono text-2xs outline-none placeholder:text-text-faint focus:border-border-strong"
+        className="resize-none font-mono text-xs"
       />
-      {editing && <p className="text-2xs text-text-faint">Leave a value empty to keep the one saved.</p>}
+      {editing && <p className={NOTE}>Leave a value empty to keep the one saved.</p>}
       {initial?.keys.map((key) => (
-        <p key={key.name} className="text-2xs text-text-faint">
-          <code className="font-mono">{key.name}</code>: {key.hint}
+        <p key={key.name} className={NOTE}>
+          <code className="font-mono text-xs">{key.name}</code>: {key.hint}
         </p>
       ))}
-      {error && <p className="text-2xs text-danger">{error}</p>}
-      <div className="flex justify-end gap-1">
-        <Button variant="ghost" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button variant="primary" disabled={!name.trim() || !target.trim()} onClick={save}>
+      {error && <p className={PROBLEM}>{error}</p>}
+      <div className="flex gap-2">
+        <Button size="sm" variant="primary" disabled={!name.trim() || !target.trim()} onClick={save}>
           Save
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onDone}>
+          Cancel
         </Button>
       </div>
     </div>
@@ -271,15 +276,17 @@ function ServerRow({ server, onChange, onEdit }: { server: McpServerView; onChan
       .finally(() => setSigning(false))
   }
   return (
-    <li className="group -mx-1 flex flex-col gap-0.5 rounded-md px-1 py-1 hover:bg-surface-hover">
-      <div className="flex min-w-0 items-center gap-2">
-        <span role="img" aria-label={STATE_WORDS[server.state]} title={STATE_WORDS[server.state]} className={cx('size-1.5 shrink-0 rounded-full', STATE_COLOURS[server.state])} />
-        <span className="min-w-0 truncate text-xs font-medium">{server.name}</span>
-        {!own && <span className="shrink-0 text-2xs text-text-faint">project</span>}
+    <li className="group -mx-2.5 flex flex-col gap-0.5 rounded-md px-2.5 py-1.5 text-sm hover:bg-hover">
+      <div className="flex min-h-8 min-w-0 items-center gap-2">
+        {server.state === 'starting' ? <Spinner label={STATE_WORDS.starting} className="size-3" /> : <span role="img" aria-label={STATE_WORDS[server.state]} title={STATE_WORDS[server.state]} className={cx('mx-px size-2.5 shrink-0 rounded-xs', STATE_COLOURS[server.state])} />}
+        <span title={server.name} className="min-w-0 truncate font-medium">
+          {server.name}
+        </span>
+        {!own && <span className="shrink-0 text-ink-2">project</span>}
         <span className="min-w-0 flex-1" />
-        {server.tools.length > 0 && <span className="shrink-0 text-2xs text-text-faint tabular-nums">{server.tools.length} tools</span>}
+        {server.tools.length > 0 && <span className="shrink-0 text-ink-2 tabular-nums">{server.tools.length} tools</span>}
         {server.state === 'signin' && (
-          <Button disabled={signing} onClick={signIn}>
+          <Button size="sm" disabled={signing} onClick={signIn}>
             <LogIn aria-hidden size={14} />
             {signing ? 'Waiting…' : 'Sign in'}
           </Button>
@@ -287,55 +294,61 @@ function ServerRow({ server, onChange, onEdit }: { server: McpServerView; onChan
         {own ? (
           <Switch label={`Use ${server.name}`} checked={server.enabled} onChange={() => act(toggleServer(server))} />
         ) : server.trusted ? (
-          <Button variant="ghost" onClick={() => act(api().invoke('coder:mcp-trust', server.name, false))}>
+          <Button size="sm" variant="ghost" onClick={() => act(api().invoke('coder:mcp-trust', server.name, false))}>
             Stop
           </Button>
         ) : (
-          <Button onClick={() => act(api().invoke('coder:mcp-trust', server.name, true))}>Allow</Button>
+          <Button size="sm" onClick={() => act(api().invoke('coder:mcp-trust', server.name, true))}>
+            Allow
+          </Button>
         )}
       </div>
-      <div className="flex min-w-0 items-center gap-1 pl-3.5">
-        <code title={server.target} className="min-w-0 flex-1 truncate font-mono text-2xs text-text-faint">
+      <div className="flex min-h-7 min-w-0 items-center gap-1 pl-5">
+        <code title={server.target} className="min-w-0 flex-1 truncate font-mono text-xs text-ink-2">
           {server.target}
         </code>
         {own && (
-          <span className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-            <IconButton size="sm" label={`Restart ${server.name}`} className="size-5!" onClick={() => act(api().invoke('coder:mcp-restart', server.name))}>
+          <span className={ROW_BUTTONS}>
+            <IconButton size="sm" label={`Restart ${server.name}`} onClick={() => act(api().invoke('coder:mcp-restart', server.name))}>
               <RotateCw size={14} />
             </IconButton>
-            <IconButton size="sm" label={`Change ${server.name}`} className="size-5!" onClick={onEdit}>
+            <IconButton size="sm" label={`Change ${server.name}`} onClick={onEdit}>
               <Pencil size={14} />
             </IconButton>
             {server.type === 'http' && (
-              <IconButton size="sm" label={`Sign out of ${server.name}`} className="size-5!" onClick={() => act(api().invoke('coder:mcp-signout', server.name))}>
+              <IconButton size="sm" label={`Sign out of ${server.name}`} onClick={() => act(api().invoke('coder:mcp-signout', server.name))}>
                 <LogOut size={14} />
               </IconButton>
             )}
-            <IconButton size="sm" label={`Remove ${server.name}`} className="size-5!" onClick={() => act(api().invoke('coder:mcp-remove', server.name))}>
+            <IconButton size="sm" label={`Remove ${server.name}`} onClick={() => act(api().invoke('coder:mcp-remove', server.name))}>
               <Trash2 size={14} />
             </IconButton>
           </span>
         )}
       </div>
-      {!own && !server.trusted && <p className="pl-3.5 text-2xs text-text-muted">The project asks to run this on your computer. Allow it only if you trust the project.</p>}
-      {server.state === 'signin' && !signing && <p className="pl-3.5 text-2xs text-text-muted">It needs your account. Sign in opens its page in a tab.</p>}
-      {signing && <p className="pl-3.5 text-2xs text-text-muted">Finish signing in in the tab that opened, then come back.</p>}
-      {(problem ?? server.error) && <p className="pl-3.5 text-2xs text-danger">{problem ?? server.error}</p>}
+      {!own && !server.trusted && <p className="pl-5 text-ink-2">The project asks to run this on your computer. Allow it only if you trust the project.</p>}
+      {server.state === 'signin' && !signing && <p className="pl-5 text-ink-2">It needs your account. Sign in opens its page in a tab.</p>}
+      {signing && <p className="pl-5 text-ink-2">Finish signing in in the tab that opened, then come back.</p>}
+      {(problem ?? server.error) && <p className={cx(PROBLEM, 'pl-5')}>{problem ?? server.error}</p>}
     </li>
   )
 }
 
 function Extensions({ items, empty }: { items: CoderExtension[]; empty: ReactNode }) {
-  if (items.length === 0) return <p className="text-2xs text-text-faint">{empty}</p>
+  if (items.length === 0) return <p className={NOTE}>{empty}</p>
   return (
-    <ul className="flex flex-col gap-1.5">
+    <ul className="flex flex-col gap-2">
       {items.map((item) => (
-        <li key={`${item.source}:${item.name}`} className="flex min-w-0 flex-col">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="min-w-0 truncate font-mono text-2xs">{item.name}</span>
-            {item.source === 'project' && <span className="shrink-0 text-2xs text-text-faint">project</span>}
+        <li key={`${item.source}:${item.name}`} className="flex min-w-0 flex-col text-sm">
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className="min-w-0 truncate font-mono text-xs">{item.name}</span>
+            {item.source === 'project' && <span className="shrink-0 text-ink-2">project</span>}
           </span>
-          {item.description && <span className="line-clamp-2 text-2xs text-text-muted">{item.description}</span>}
+          {item.description && (
+            <span title={item.description} className="line-clamp-2 text-ink-2">
+              {item.description}
+            </span>
+          )}
         </li>
       ))}
     </ul>
@@ -347,8 +360,8 @@ const HOOK_WORDS: Record<CoderHookEvent, string> = { afterEdit: 'After an edit',
 /** A short heading over a few rows, as in a settings sidebar. */
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-0.5 border-b border-border px-4 py-3.5 last:border-b-0">
-      <h3 className="flex min-h-5 items-center pb-1 text-xs font-medium">{title}</h3>
+    <section aria-label={title} className="flex flex-col px-4 pt-3 pb-2">
+      <h3 className="pb-1 text-base leading-normal tracking-normal">{title}</h3>
       {children}
     </section>
   )
@@ -359,18 +372,20 @@ function Directory({ added, onAdd }: { added: string[]; onAdd: (entry: McpDirect
   const left = MCP_DIRECTORY.filter((entry) => !added.includes(entry.name))
   if (left.length === 0) return null
   return (
-    <ul aria-label="Common MCP servers" className="-mx-1 flex flex-col">
+    <ul aria-label="Common MCP servers" className="flex flex-col gap-3">
       {left.map((entry) => (
-        <li key={entry.id} className="group flex min-w-0 items-start gap-2 rounded-md px-1 py-1 hover:bg-surface-hover">
+        <li key={entry.id} className="flex min-w-0 items-start gap-3 text-sm">
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="flex items-center gap-1.5 text-xs">
-              {entry.name}
-              {entry.signIn && <span className="text-2xs text-text-faint">sign in</span>}
-              {entry.keys.length > 0 && <span className="text-2xs text-text-faint">needs a key</span>}
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-medium">{entry.name}</span>
+              {entry.signIn && <span className="text-ink-2">sign in</span>}
+              {entry.keys.length > 0 && <span className="text-ink-2">needs a key</span>}
             </span>
-            <span className="line-clamp-2 text-2xs text-text-faint">{entry.description}</span>
+            <span title={entry.description} className="line-clamp-2 text-ink-2">
+              {entry.description}
+            </span>
           </span>
-          <Button className="shrink-0" onClick={() => onAdd(entry)} aria-label={`Add ${entry.name}`}>
+          <Button size="sm" onClick={() => onAdd(entry)} aria-label={`Add ${entry.name}`}>
             Add
           </Button>
         </li>
@@ -437,7 +452,7 @@ export function SettingsTab({ prefs, onPrefs, sandboxAvailable, devContainer, fo
   }
   const where = (kind: string) => (
     <>
-      Markdown files in <code className="font-mono">.terra/{kind}/</code> or <code className="font-mono">.claude/{kind}/</code>, or in your own folder for every project: <code className="font-mono break-all">{setup?.home}/{kind}</code>
+      Markdown files in <code className="font-mono text-xs">.terra/{kind}/</code> or <code className="font-mono text-xs">.claude/{kind}/</code>, or in your own folder for every project: <code className="font-mono text-xs break-all">{setup?.home}/{kind}</code>
     </>
   )
   const count = (n: number | undefined) => (n ? String(n) : 'None')
@@ -448,9 +463,9 @@ export function SettingsTab({ prefs, onPrefs, sandboxAvailable, devContainer, fo
 
   return (
     <div role="region" aria-label="Terra Code settings" className="flex flex-col">
-      {error && <p className="px-4 pt-3 text-2xs text-danger">{error}</p>}
+      {error && <p className={cx(PROBLEM, 'px-4 pt-4')}>{error}</p>}
       <Group title="Working">
-        <p className="pb-1.5 text-2xs text-text-faint">Permissions, the model and thinking are under the box, for this session.</p>
+        <p className={cx(NOTE, 'pb-1.5')}>Permissions, the model and thinking are chosen in the message box, for this session.</p>
         {prefs && (
           <>
             <SettingRow label="Helpers use" value={prefs.coderAgentModel === 'quick' ? 'Quick model' : 'Session’s model'} open={open === 'helpers'} onToggle={() => toggle('helpers')}>
@@ -487,17 +502,17 @@ export function SettingsTab({ prefs, onPrefs, sandboxAvailable, devContainer, fo
           </SettingRow>
         )}
         <SettingRow label="Allowed commands" value={count(setup?.rules.allow.length)} open={open === 'allow'} onToggle={() => toggle('allow')}>
-          <p className="text-2xs text-text-faint">
-            Run without asking in {projectName ?? 'this project'}. End with * for anything after, such as <code className="font-mono">npm test*</code>. Commands that only look never ask.
+          <p className={NOTE}>
+            Run without asking in {projectName ?? 'this project'}. End with * for anything after, such as <code className="font-mono text-xs">npm test*</code>. Commands that only look never ask.
           </p>
           {setup && <RuleList label="Allowed commands" rules={setup.rules.allow} placeholder="npm test*" onChange={(allow) => setRules({ ...setup.rules, allow })} />}
         </SettingRow>
         <SettingRow label="Blocked commands" value={count((setup?.rules.deny.length ?? 0) + (setup?.projectDeny.length ?? 0))} open={open === 'deny'} onToggle={() => toggle('deny')}>
-          <p className="text-2xs text-text-faint">Terra Code is told no straight away, without asking you.</p>
+          <p className={NOTE}>Terra Code is told no straight away, without asking you.</p>
           {setup && <RuleList label="Blocked commands" rules={setup.rules.deny} placeholder="git push*" onChange={(deny) => setRules({ ...setup.rules, deny })} />}
           {setup && setup.projectDeny.length > 0 && (
-            <p className="text-2xs text-text-muted">
-              The project also blocks <code className="font-mono">{setup.projectDeny.join(', ')}</code>.
+            <p className={NOTE}>
+              The project also blocks <code className="font-mono text-xs">{setup.projectDeny.join(', ')}</code>.
             </p>
           )}
         </SettingRow>
@@ -549,7 +564,7 @@ export function SettingsTab({ prefs, onPrefs, sandboxAvailable, devContainer, fo
           open={open === 'mcp'}
           onToggle={() => toggle('mcp')}
         >
-          <p className="text-2xs text-text-faint">Tools from other programs, such as GitHub or a database. Each tool asks before it runs.</p>
+          <p className={NOTE}>Tools from other programs, such as GitHub or a database. Each tool asks before it runs.</p>
           {setup && setup.mcp.length > 0 && (
             <ul className="flex flex-col">
               {setup.mcp.map((server) => (
@@ -568,19 +583,19 @@ export function SettingsTab({ prefs, onPrefs, sandboxAvailable, devContainer, fo
               }}
             />
           ) : (
-            <div className="flex flex-wrap gap-1">
-              <Button onClick={() => setBrowsing(!browsing)} aria-expanded={browsing}>
+            <div className="flex flex-wrap gap-1.5">
+              <Button size="sm" onClick={() => setBrowsing(!browsing)} aria-expanded={browsing}>
                 {browsing ? 'Hide servers' : 'Browse servers'}
               </Button>
-              <Button variant="ghost" onClick={() => setEditing('new')}>
+              <Button size="sm" variant="ghost" onClick={() => setEditing('new')}>
                 <Plus aria-hidden size={14} />
                 Add your own
               </Button>
             </div>
           )}
           {browsing && !editing && setup && <Directory added={setup.mcp.map((server) => server.name)} onAdd={addFromDirectory} />}
-          <p className="text-2xs text-text-faint">
-            A project’s own, from <code className="font-mono">.mcp.json</code>, run once you allow them.
+          <p className={NOTE}>
+            A project’s own, from <code className="font-mono text-xs">.mcp.json</code>, run once you allow them.
           </p>
         </SettingRow>
         <SettingRow label="Agents" value={count(setup?.agents.length)} open={open === 'agents'} onToggle={() => toggle('agents')}>
@@ -591,7 +606,7 @@ export function SettingsTab({ prefs, onPrefs, sandboxAvailable, devContainer, fo
             items={setup?.skills ?? []}
             empty={
               <>
-                Folders with a <code className="font-mono">SKILL.md</code> in <code className="font-mono">.terra/skills/</code> or <code className="font-mono">.claude/skills/</code>, or in <code className="font-mono break-all">{setup?.home}/skills</code>
+                Folders with a <code className="font-mono text-xs">SKILL.md</code> in <code className="font-mono text-xs">.terra/skills/</code> or <code className="font-mono text-xs">.claude/skills/</code>, or in <code className="font-mono text-xs break-all">{setup?.home}/skills</code>
               </>
             }
           />
@@ -602,12 +617,13 @@ export function SettingsTab({ prefs, onPrefs, sandboxAvailable, devContainer, fo
         <SettingRow label="Hooks" value={count(setup?.hooks.reduce((sum, set) => sum + set.hooks.length, 0))} open={open === 'hooks'} onToggle={() => toggle('hooks')}>
           {setup?.hooks.length ? (
             setup.hooks.map((set) => (
-              <div key={set.source} className="flex flex-col gap-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-2xs text-text-faint">{set.source === 'project' ? 'This project’s' : 'Yours'}</span>
+              <div key={set.source} className="flex flex-col gap-1.5">
+                <div className="flex min-h-9 items-center gap-2">
+                  <span className={NOTE}>{set.source === 'project' ? 'This project’s' : 'Yours'}</span>
                   <span className="min-w-0 flex-1" />
                   {set.source === 'project' && (
                     <Button
+                      size="sm"
                       variant={set.trusted ? 'ghost' : 'secondary'}
                       onClick={() =>
                         void api()
@@ -619,19 +635,21 @@ export function SettingsTab({ prefs, onPrefs, sandboxAvailable, devContainer, fo
                     </Button>
                   )}
                 </div>
-                <ul className="flex flex-col gap-1">
+                <ul className="flex flex-col gap-2">
                   {set.hooks.map((hook, index) => (
-                    <li key={index} className="flex min-w-0 flex-col">
-                      <span className="text-2xs text-text-muted">{HOOK_WORDS[hook.event]}</span>
-                      <code className="truncate font-mono text-2xs">{hook.command}</code>
+                    <li key={index} className="flex min-w-0 flex-col text-sm">
+                      <span>{HOOK_WORDS[hook.event]}</span>
+                      <code title={hook.command} className="truncate font-mono text-xs text-ink-2">
+                        {hook.command}
+                      </code>
                     </li>
                   ))}
                 </ul>
               </div>
             ))
           ) : (
-            <p className="text-2xs text-text-faint">
-              Commands run around Terra Code’s steps, such as a formatter after each edit. Set them in <code className="font-mono">.terra/hooks.json</code>.
+            <p className={NOTE}>
+              Commands run around Terra Code’s steps, such as a formatter after each edit. Set them in <code className="font-mono text-xs">.terra/hooks.json</code>.
             </p>
           )}
         </SettingRow>

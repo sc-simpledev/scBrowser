@@ -1,9 +1,10 @@
 import { ExternalLink, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Button, IconButton, Select } from '@scbrowser/ui'
+import { Button, IconButton, Select, Textarea } from '@scbrowser/ui'
 import { scheduleCron, type CoderAutomations, type CoderSchedule } from '@scbrowser/shared'
 import { api } from '../api'
 import { SwitchRow } from './PanelSettings'
+import { NOTE, PROBLEM, ROW_BUTTONS } from './codeLook'
 
 const cleanError = (message: string) => message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 const EVERY = [
@@ -42,7 +43,7 @@ export function AutomationsSettings({ canAct, onState }: { canAct: boolean; onSt
       })
   }, [onState])
   if (!state) return null
-  if (!state.repo) return <p className="text-2xs text-text-faint">This project isn’t on GitHub, so there’s nothing to install it on.</p>
+  if (!state.repo) return <p className={NOTE}>This project isn’t on GitHub, so there’s nothing to install it on.</p>
   const add = () => {
     const words = task.trim()
     if (!words) return
@@ -67,37 +68,41 @@ export function AutomationsSettings({ canAct, onState }: { canAct: boolean; onSt
       .finally(() => setBusy(false))
   }
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-2xs text-text-faint">Terra Code works on {state.repo} in GitHub Actions by itself, and opens pull requests. It’s added through a pull request you merge.</p>
+    <div className="flex flex-col gap-3">
+      <p className={NOTE}>Terra Code works on {state.repo} in GitHub Actions by itself, and opens pull requests. It’s added through a pull request you merge.</p>
       <SwitchRow label="Start from @terra comments" hint="On issues and pull requests, by people who can push" checked={comments} onChange={setComments} />
-      <div className="flex flex-col gap-1">
-        <span className="text-xs">Scheduled tasks</span>
-        {schedules.length === 0 && !adding && <span className="text-2xs text-text-faint">None yet, such as “update dependencies” every Monday.</span>}
+      <div className="flex flex-col gap-1.5 text-sm">
+        <span className="font-medium">Scheduled tasks</span>
+        {schedules.length === 0 && !adding && <span className="text-ink-2">None yet, such as “update dependencies” every Monday.</span>}
         <ul className="flex flex-col">
           {schedules.map((one, index) => (
-            <li key={index} className="group -mx-1 flex min-w-0 items-start gap-2 rounded-md px-1 py-1 hover:bg-surface-hover">
+            <li key={index} className="group -mx-2.5 flex min-w-0 items-start gap-2 rounded-md px-2.5 py-1.5 hover:bg-hover">
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-xs">{one.task}</span>
-                <span className="text-2xs text-text-faint">{one.label}</span>
+                <span title={one.task} className="truncate">
+                  {one.task}
+                </span>
+                <span className="text-ink-2">{one.label}</span>
               </span>
-              <IconButton size="sm" label={`Remove ${one.task}`} className="size-5! opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => setSchedules(schedules.filter((_, at) => at !== index))}>
-                <X size={14} />
-              </IconButton>
+              <span className={ROW_BUTTONS}>
+                <IconButton size="sm" label={`Remove ${one.task}`} onClick={() => setSchedules(schedules.filter((_, at) => at !== index))}>
+                  <X size={14} />
+                </IconButton>
+              </span>
             </li>
           ))}
         </ul>
         {adding ? (
-          <div role="group" aria-label="New scheduled task" className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface p-2">
-            <textarea autoFocus aria-label="Task" rows={2} value={task} placeholder="Update dependencies that are safe to move, and fix what breaks" onChange={(event) => setTask(event.target.value)} className="resize-none rounded-md border border-border bg-field px-2 py-1.5 text-xs outline-none placeholder:text-text-faint focus:border-border-strong" />
-            <div className="flex gap-1">
-              <Select aria-label="How often" value={every} onChange={(event) => setEvery(event.target.value as typeof every)} className="h-7 min-w-0 flex-1 text-xs">
+          <div role="group" aria-label="New scheduled task" className="flex flex-col gap-2">
+            <Textarea autoFocus aria-label="Task" rows={2} value={task} placeholder="Update dependencies that are safe to move, and fix what breaks" onChange={(event) => setTask(event.target.value)} className="resize-none" />
+            <div className="flex gap-1.5">
+              <Select aria-label="How often" value={every} onChange={(event) => setEvery(event.target.value as typeof every)} className="min-w-0 flex-1">
                 {EVERY.map(([id, words]) => (
                   <option key={id} value={id}>
                     {words}
                   </option>
                 ))}
               </Select>
-              <Select aria-label="At" value={hour} onChange={(event) => setHour(Number(event.target.value))} className="h-7 w-22 text-xs">
+              <Select aria-label="At" value={hour} onChange={(event) => setHour(Number(event.target.value))} className="w-26">
                 {Array.from({ length: 24 }, (_, at) => (
                   <option key={at} value={at}>
                     {at}:00
@@ -105,30 +110,30 @@ export function AutomationsSettings({ canAct, onState }: { canAct: boolean; onSt
                 ))}
               </Select>
             </div>
-            <div className="flex justify-end gap-1">
-              <Button variant="ghost" onClick={() => setAdding(false)}>
-                Cancel
-              </Button>
-              <Button variant="primary" disabled={!task.trim()} onClick={add}>
+            <div className="flex gap-2">
+              <Button size="sm" disabled={!task.trim()} onClick={add}>
                 Add
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
+                Cancel
               </Button>
             </div>
           </div>
         ) : (
-          <button type="button" onClick={() => setAdding(true)} className="-mx-1 flex h-6 w-fit items-center gap-1.5 rounded-md px-1 text-xs text-text-faint transition-colors hover:bg-surface-hover hover:text-text">
+          <Button variant="ghost" size="sm" className="-ml-2.5 self-start" onClick={() => setAdding(true)}>
             <Plus aria-hidden size={16} />
             Add a scheduled task
-          </button>
+          </Button>
         )}
       </div>
-      {!canAct && <p className="text-2xs text-text-muted">Choose Look and act for GitHub above to install this.</p>}
-      {error && <p className="text-2xs text-danger">{error}</p>}
+      {!canAct && <p className="text-sm">Choose Look and act for GitHub above to install this.</p>}
+      {error && <p className={PROBLEM}>{error}</p>}
       <div className="flex flex-wrap items-center gap-1.5">
-        <Button variant="primary" disabled={busy || !canAct || (!comments && schedules.length === 0)} onClick={install}>
+        <Button size="sm" variant="primary" disabled={busy || !canAct || (!comments && schedules.length === 0)} onClick={install}>
           {busy ? 'Opening a pull request…' : state.saved ? 'Update on GitHub' : 'Install on GitHub'}
         </Button>
         {state.prUrl && (
-          <Button variant="ghost" onClick={() => void api().invoke('browser:open', state.prUrl!)}>
+          <Button size="sm" variant="ghost" onClick={() => void api().invoke('browser:open', state.prUrl!)}>
             Its pull request
             <ExternalLink aria-hidden size={14} />
           </Button>
