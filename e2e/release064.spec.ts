@@ -131,7 +131,7 @@ test('tabs: Recently closed lists closed tabs to pick from', async () => {
   for (const path of ['/beta', '/gamma']) await main((g, url: string) => g.scbTabs.create(url, { activate: false }), site.url(path))
   await expect.poll(async () => (await snapshot()).tabs.length).toBe(3)
   const [, beta, gamma] = (await snapshot()).tabs.map((tab) => tab.id)
-  await expect.poll(async () => (await snapshot()).tabs.find((tab) => tab.id === gamma)?.title).toBe('Gamma page')
+  await expect.poll(async () => (await snapshot()).tabs.slice(1).map((tab) => tab.title)).toEqual(['Beta page', 'Gamma page'])
   await main((g, ids: number[]) => ids.forEach((id) => g.scbTabs.close(id)), [beta!, gamma!])
   await captureMenus()
   await h.chrome.evaluate((id) => window.scb.invoke('tabs:context-menu', id), (await snapshot()).activeId)

@@ -14,7 +14,7 @@ describe('1.2.0', () => {
 
   it('says what Act on page can now do, and the fixes', () => {
     const all = WHATS_NEW[0]!.items.join(' ')
-    for (const said of ['real mouse', 'real keyboard', 'web components', 'up to 30 steps', 'while it’s working', 'login’s note', 'moved or linked', 'instead of your question', 'AppImage', 'Stop', 'couldn’t be sent']) expect(all).toContain(said)
+    for (const said of ['real mouse', 'real keyboard', 'web components', 'up to 30 steps', 'while it’s working', 'login’s note', 'moved or linked', 'instead of your question', 'close the whole browser', 'AppImage', 'Stop', 'couldn’t be sent']) expect(all).toContain(said)
   })
 
   it('describes no look that went before it was published', () => {

@@ -54,7 +54,7 @@ export const WHATS_NEW: ReleaseNotes[] = [
       'Terra Code: pictures, files and tabs you send while it’s working now reach it, every run ends by saying what it changed, and a file it moved counts as one change.',
       'Fixed: changing a saved password erased that login’s note. In Terra Code, undo could lose files that had been moved or linked, commits could fail or take in files you had staged yourself, and a reopened session showed steps you allowed as declined.',
       'Fixed: a web search with a document attached looked up the document’s words instead of your question, and a chat’s summary could end up in another chat. Reloading the assistant in the middle of a reply lost your question.',
-      'Fixed: the AppImage didn’t come back after Restart or after installing itself. Closing many tabs woke the sleeping ones first, importing a lot of bookmarks froze the window, and History’s search box vanished after a search with no results.',
+      'Fixed: closing a tab that was still loading could, now and then, close the whole browser. The AppImage didn’t come back after Restart or after installing itself. Closing many tabs woke the sleeping ones first, importing a lot of bookmarks froze the window, and History’s search box vanished after a search with no results.',
       'Fixed: pressing Stop while the assistant searched the web could leave the chat waiting, unlocking passwords while a login was saved could lose it, and a message that couldn’t be sent now says so.'
     ]
   },
