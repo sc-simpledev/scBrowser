@@ -6,7 +6,6 @@ import { api } from '../api'
 import { shortTokens, type ContextUse } from './codeState'
 import { ATTACHED, BOX, BOX_BUTTON, BOX_FOOT, BOX_TEXT, ON_BOX } from '../../shared/chatLook'
 import { isComposing } from '../../shared/composing'
-import { useEscapeStops } from '../../shared/useEscapeStops'
 
 export const MODES: { id: CoderMode; label: string; hint: string }[] = [
   { id: 'plan', label: 'Plan', hint: 'It looks around and writes a plan. Nothing changes.' },
@@ -201,8 +200,6 @@ export interface ComposerProps {
  * for what can go with it, the mode, model and thinking as quiet menus, and Send.
  */
 export function Composer({ enabled, ready, working, placeholder, mode, onMode, commands, defaultModel, model, effort, onModel, onEffort, history, modelMenuRequest, context, seed, aside, attach, pins = [], onPins, keysRequest = 0, onSend, onStop }: ComposerProps) {
-  // Esc anywhere on the page stops the session's work, not only in the box.
-  useEscapeStops(working, onStop)
   const [draft, setDraft] = useState('')
   const [images, setImages] = useState<string[]>([])
   const [mentions, setMentions] = useState<{ token: string; mention: CoderMention }[]>([])
@@ -349,6 +346,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
   }, [dismissed, slash, at, commands, files, tabs, before, draft, caret])
 
   const highlighted = Math.min(selected, Math.max(0, rows.length - 1))
+  const list = useRef<HTMLUListElement>(null)
 
   const addImages = async (list: File[]) => {
     const room = CODER_MAX_IMAGES - images.length
@@ -406,7 +404,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
       {/* A command to run is dark round the edge and a note for TERRA.md teal, so neither is sent as a message by mistake. */}
       <div className={cx(BOX, special === 'shell' ? 'border-ink! has-[textarea:focus-visible]:outline-ink!' : special === 'memory' && 'border-accent!')}>
         {rows.length > 0 && (
-          <ul role="listbox" aria-label={slash !== null ? 'Commands' : 'Files and tabs'} className="sc-popup absolute inset-x-0 bottom-full z-20 mb-1.5 max-h-80 overflow-y-auto p-1.5">
+          <ul ref={list} role="listbox" aria-label={slash !== null ? 'Commands' : 'Files and tabs'} className="sc-popup absolute inset-x-0 bottom-full z-20 mb-1.5 max-h-80 overflow-y-auto p-1.5">
             {rows.map((row, index) => (
               <li
                 key={row.key}
@@ -416,7 +414,8 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
                   e.preventDefault()
                   row.pick()
                 }}
-                onMouseEnter={() => setSelected(index)}
+                // Rows sliding under a still pointer fire mouse events too; only real movement counts.
+                onMouseMove={(e) => (e.movementX !== 0 || e.movementY !== 0) && setSelected(index)}
                 className={cx('flex h-9 cursor-default items-center gap-2.5 rounded-sm px-2.5 text-sm', index === highlighted && 'bg-soft')}
               >
                 {row.icon && <row.icon aria-hidden size={16} className="shrink-0 text-ink-nav" />}
@@ -531,7 +530,9 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
             if (rows.length > 0) {
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault()
-                setSelected((highlighted + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length)
+                const next = (highlighted + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length
+                setSelected(next)
+                list.current?.children[next]?.scrollIntoView({ block: 'nearest' })
                 return
               }
               // A command typed out in full goes with Enter; Tab (or Enter on a part of one) completes it.

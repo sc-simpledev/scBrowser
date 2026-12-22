@@ -4,6 +4,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { Button, cx, IconButton, Input, Select, Switch, Segmented } from '@scbrowser/ui'
 import { DEFAULT_PRINT, pagesIn, parsePageRanges, type PrintChoice, type PrinterChoice } from '@scbrowser/shared'
 import { api } from '../api'
+import { useFocusBack } from '../useFocusBack'
 
 const PREVIEW_WIDTH = 150
 /** Enough to see what's chosen, without drawing a whole long document. */
@@ -59,6 +60,9 @@ export function PrintDialog({ doc, onClose, onPrint, onSystem }: { doc: PDFDocum
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const set = (patch: Partial<PrintChoice>) => setChoice((old) => ({ ...old, ...patch }))
+  const box = useRef<HTMLDivElement>(null)
+  useFocusBack()
+  useEffect(() => box.current?.focus(), [])
 
   useEffect(() => {
     void api()
@@ -91,7 +95,7 @@ export function PrintDialog({ doc, onClose, onPrint, onSystem }: { doc: PDFDocum
 
   return (
     <div className="sc-pdf-chrome fixed inset-0 z-50 grid place-items-center bg-(--sc-scrim) p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Print" className="sc-popup flex h-[min(700px,100%)] w-[min(920px,100%)] overflow-hidden rounded-lg">
+      <div ref={box} role="dialog" aria-modal="true" aria-label="Print" tabIndex={-1} className="sc-popup flex h-[min(700px,100%)] w-[min(920px,100%)] overflow-hidden rounded-lg outline-none">
         <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-soft p-6">
           {pages.length === 0 ? (
             <p className="grid h-full place-items-center text-ink-2">No pages chosen</p>

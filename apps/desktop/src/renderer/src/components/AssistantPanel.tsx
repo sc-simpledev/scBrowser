@@ -81,8 +81,13 @@ interface PickerItem {
 }
 
 function ComposerPicker({ items, selected }: { items: PickerItem[]; selected: number }) {
+  const list = useRef<HTMLUListElement>(null)
+  // More tabs than fit scroll with the arrow keys, so Enter never picks one that's out of sight.
+  useEffect(() => {
+    list.current?.children[selected]?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
   return (
-    <ul role="listbox" aria-label="Suggestions" className="sc-popup flex max-h-52 flex-col overflow-y-auto p-1.5">
+    <ul ref={list} role="listbox" aria-label="Suggestions" className="sc-popup flex max-h-52 flex-col overflow-y-auto p-1.5">
       {items.map((item, index) => (
         <li key={item.id} role="option" aria-selected={index === selected}>
           <button
@@ -371,11 +376,19 @@ export function AssistantPanel() {
     if (open) inputRef.current?.focus()
   }, [open, focusRequest])
 
-  // Follow the reply as it streams, unless the person has scrolled up to read.
+  /** The conversation as last drawn, and whose it was: the panel opening, or a saved chat, draws it anew. */
+  const drawn = useRef<{ log: HTMLDivElement; chatId: string | null } | null>(null)
+  // Follow the reply as it streams, unless the person has scrolled up to read. Drawn anew, it starts at the newest message.
   useLayoutEffect(() => {
     const log = logRef.current
-    if (log && log.scrollHeight - log.scrollTop - log.clientHeight < 120) log.scrollTop = log.scrollHeight
-  }, [turns])
+    if (!log || empty) {
+      drawn.current = null
+      return
+    }
+    const anew = log !== drawn.current?.log || chatId !== drawn.current.chatId
+    if (anew || log.scrollHeight - log.scrollTop - log.clientHeight < 120) log.scrollTop = log.scrollHeight
+    drawn.current = { log, chatId }
+  }, [turns, empty, chatId, open, chats])
 
   if (!open) return null
 

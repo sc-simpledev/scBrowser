@@ -163,6 +163,23 @@ describe('Coder agent behaviour', () => {
     expect(coder.steer('s', 'too late')).toBe(false)
   })
 
+  it('takes the pictures and files sent with a message during a run', async () => {
+    const picture = 'data:image/png;base64,iVBORw0KGgo='
+    let last: { content: string; images?: string[] } | null = null
+    const replies = [tool({ tool: 'list', path: '.' }), 'Finished.']
+    const coder = new Coder({
+      chat: async (messages) => {
+        if (!last) coder.steer('s', 'like this', { images: [picture], mentions: [{ kind: 'file', path: 'a.txt' }] })
+        last = messages.at(-1)!
+        return replies.shift() ?? 'Finished.'
+      }
+    })
+    await coder.run('s', root, 'go', 'ask', finish)
+    expect(last!.content).toContain('like this')
+    expect(last!.content).toContain('hello')
+    expect(last!.images).toEqual([picture])
+  })
+
   it('refuses an edit to a file that changed since it was read', async () => {
     const seen: string[][] = []
     const replies = [tool({ tool: 'read', path: 'a.txt' }), tool({ tool: 'edit', path: 'a.txt', find: 'hello', replace: 'bye' }), 'Stopping.']

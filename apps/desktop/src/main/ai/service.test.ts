@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatEvent, ChatRequest, ToolUse } from '@scbrowser/ai'
-import type { AssistantEvent, AssistantRequest, ChatPermission } from '@scbrowser/shared'
+import { CONTINUE_PROMPT, withDocuments, type AssistantEvent, type AssistantRequest, type ChatPermission } from '@scbrowser/shared'
 
 /** What the fake model says, request by request, and every request it was sent. */
 const model = vi.hoisted(() => ({ turns: [] as ((request: ChatRequest) => ChatEvent[])[], requests: [] as ChatRequest[], searched: [] as string[], searching: null as (() => void) | null }))
@@ -112,6 +112,17 @@ describe('retry with another model (1.1.7)', () => {
     expect(model.requests[0]!.system).toContain('The person chose Full auto')
     expect(tabs.map((tab) => tab.url)).toContain('https://shop.example/checkout')
   })
+})
+
+it('searches the web for the person’s own words, never for the text of a document sent with them', async () => {
+  const { ai } = service()
+  const question = { role: 'user' as const, content: withDocuments('Is this salary usual?', [{ name: 'payslip.pdf', text: 'Jane Doe, account 12345678' }]) }
+  await send(ai, { ...request('ask'), webSearch: true, messages: [question] })
+  // Asked to carry on after a cut-off reply, it's still the question that's looked up.
+  await send(ai, { ...request('ask'), webSearch: true, messages: [question, { role: 'assistant', content: 'It is' }, { role: 'user', content: CONTINUE_PROMPT }] })
+  expect(model.searched).toEqual(['Is this salary usual?', 'Is this salary usual?'])
+  // The document still reaches the model, which was asked about it.
+  expect(JSON.stringify(model.requests[0]!.messages)).toContain('account 12345678')
 })
 
 describe('stopping before the model is asked (debug pass)', () => {

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, cx, IconButton } from '@scbrowser/ui'
 import { reportSlides, type Report, type Slide, type SlideLine } from '@scbrowser/shared'
 import { Thinking } from './ReplyContent'
+import { useCovers } from './useCovers'
 
 function Line({ line, index }: { line: SlideLine; index: number }) {
   return (
@@ -95,6 +96,7 @@ export function PresentMode({ report, loadNotes, onClose }: { report: Report; lo
   const [notes, setNotes] = useState<string[] | 'loading' | 'failed' | null>(null)
   const [showNotes, setShowNotes] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  useCovers(root, true)
   const last = slides.length - 1
   const fill = () => {
     if (document.fullscreenElement) void document.exitFullscreen()

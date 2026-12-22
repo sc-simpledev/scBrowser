@@ -338,6 +338,7 @@ export class TabManager {
     if (id === DEFAULT_WORKSPACE.id) return
     // Its tabs move first, so switching finds them there rather than opening a new tab in an empty first workspace.
     for (const tab of this.tabs.values()) if (tab.state.workspace === id) tab.state.workspace = DEFAULT_WORKSPACE.id
+    this.settleGroups()
     if (this.workspaceId === id) this.switchWorkspace(DEFAULT_WORKSPACE.id)
     this.workspaces = this.workspaces.filter((w) => w.id !== id)
     this.emitChange()
@@ -468,6 +469,21 @@ export class TabManager {
     this.emitChange()
   }
 
+  /**
+   * Closes several. If the open tab is one of them, the nearest that stays takes over first: closed one
+   * by one, each sleeping tab next in line would be opened, and its page loaded, only to be closed.
+   */
+  closeMany(ids: TabId[]): void {
+    const visible = this.visible
+    const at = this.activeId === null ? -1 : visible.indexOf(this.activeId)
+    if (this.activeId !== null && ids.includes(this.activeId)) {
+      const stays = (id: TabId) => !ids.includes(id)
+      const next = this.split?.find(stays) ?? visible.slice(at + 1).find(stays) ?? visible.slice(0, at).findLast(stays)
+      if (next !== undefined) this.activate(next)
+    }
+    for (const id of ids) this.close(id)
+  }
+
   /** Reopens a tab's page in a container (or none), replacing the tab. */
   reopenInContainer(id: TabId, container: string | null): void {
     const tab = this.tabs.get(id)
@@ -491,9 +507,34 @@ export class TabManager {
     this.emitChange()
   }
 
+  /** Ungroups every tab in the open workspace. */
   clearGroups(): void {
-    for (const tab of this.tabs.values()) tab.state.group = null
+    for (const id of this.visible) this.tabs.get(id)!.state.group = null
     this.emitChange()
+  }
+
+  /**
+   * Brings each group's tabs together in their own workspace, where the first of them is, as its
+   * heading is drawn above each run of them. Two workspaces often have a group of the same name
+   * ("Group 1"), so a place worked out from the name alone can be among the other one's tabs.
+   */
+  private settleGroups(): void {
+    const groupOf = (id: TabId) => {
+      const { group, pinned, workspace } = this.tabs.get(id)!.state
+      return group && !pinned ? JSON.stringify([workspace, group]) : null
+    }
+    const groups = new Map<string, TabId[]>()
+    for (const id of this.order) {
+      const group = groupOf(id)
+      if (group !== null) groups.set(group, [...(groups.get(group) ?? []), id])
+    }
+    this.order = this.order.flatMap((id) => {
+      const group = groupOf(id)
+      if (group === null) return [id]
+      const together = groups.get(group) ?? []
+      groups.delete(group)
+      return together
+    })
   }
 
   /** Group names in this workspace, in the order they appear. */
@@ -540,6 +581,7 @@ export class TabManager {
         this.order.splice(end + 1, 0, id)
       }
     }
+    this.settleGroups()
     this.settlePinned()
     this.emitChange()
   }
@@ -586,7 +628,7 @@ export class TabManager {
       const tab = this.tabs.get(id)
       return tab ? [{ url: effectiveUrl(tab.state.url), title: tab.state.title || tab.saved?.title || '', container: tab.state.container ?? null }] : []
     })
-    for (const id of ids) this.close(id)
+    this.closeMany(ids)
     return kept
   }
 
@@ -661,6 +703,7 @@ export class TabManager {
       tab.openedFrom = undefined
       if (this.split?.includes(id)) this.endSplit()
     }
+    this.settleGroups()
     if (leaving) {
       const next = this.visible.at(-1)
       if (next !== undefined) this.activate(next)
@@ -674,13 +717,13 @@ export class TabManager {
     const at = visible.indexOf(id)
     if (at === -1) return 0
     const doomed = visible.slice(at + 1).filter((other) => !this.tabs.get(other)?.state.pinned)
-    for (const other of doomed) this.close(other)
+    this.closeMany(doomed)
     return doomed.length
   }
 
   closeOthers(id: TabId): number {
     const doomed = this.visible.filter((other) => other !== id && !this.tabs.get(other)?.state.pinned)
-    for (const other of doomed) this.close(other)
+    this.closeMany(doomed)
     return doomed.length
   }
 

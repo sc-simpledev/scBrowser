@@ -1,12 +1,14 @@
 import { ChevronDown, Download, FileText, FolderClosed, PanelLeft, Pencil, RotateCcw, Settings2, Shield, ShieldAlert, Star, StarOff, Trash2, TriangleAlert } from 'lucide-react'
 import { createPortal } from 'react-dom'
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, cx, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator, Notice } from '@scbrowser/ui'
 import { CHAT_PERMISSIONS, CODER_EFFORTS, FULL_AUTO_WARNING, type AiState, type ChatPermission, type ChatSummary, type CoderEffort, type ModelRef, type ProjectSummary } from '@scbrowser/shared'
 import { EffortBars, effortLabel } from '../code/Composer'
 import { api } from '../api'
 import { RenameBox } from '../SideColumn'
+import { useFocusBack } from '../useFocusBack'
 import { BOX_BUTTON, CHAT_CARD, CODE_BLOCK } from '../../shared/chatLook'
+import { useCovers } from '../../shared/useCovers'
 
 export type View = 'chat' | 'code'
 
@@ -94,8 +96,12 @@ export function PermissionPicker({ permission, onChange }: { permission: ChatPer
 
 /** The one question Full auto asks: everything it will do without asking, said before it's on (1.1.7). */
 export function FullAutoWarning({ onAgree, onCancel }: { onAgree: () => void; onCancel: () => void }) {
+  const root = useRef<HTMLDivElement>(null)
+  useFocusBack()
+  useCovers(root)
   return createPortal(
     <div
+      ref={root}
       className="sc-app fixed inset-0 z-50 flex items-center justify-center bg-(--sc-scrim) p-6"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onCancel()

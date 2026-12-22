@@ -206,8 +206,11 @@ test('the command palette reaches modes and actions, and every session shows on 
   await page.getByRole('menuitem', { name: /All sessions/ }).click()
   const board = page.getByRole('region', { name: 'All sessions' })
   await expect(board.getByRole('region', { name: 'Recent' })).toContainText('alpha task')
+  // What it covers can't be reached until it's closed: not by Tab, nor by a screen reader.
+  expect(await box(page).evaluate((element) => !!element.closest('[inert]'))).toBe(true)
   await board.getByRole('button', { name: 'Close the board' }).click()
   await expect(board).toHaveCount(0)
+  expect(await box(page).evaluate((element) => !!element.closest('[inert]'))).toBe(false)
 })
 
 test('review shows changes side by side, a pinned file goes with every message, and a dropped text file goes in whole', async () => {

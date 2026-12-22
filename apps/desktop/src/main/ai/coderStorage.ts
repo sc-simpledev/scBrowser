@@ -116,6 +116,8 @@ export const MAX_COMMAND_FILES = 2000
 export interface SnapshotChange {
   path: string
   status: 'added' | 'modified' | 'deleted'
+  /** It was a symbolic link before, so what the snapshot holds is where it led. */
+  wasLink?: boolean
 }
 
 /**
@@ -162,11 +164,15 @@ export class CoderSnapshots {
 
   async changed(sessionId: string, folder: string, before: string, after: string): Promise<SnapshotChange[]> {
     if (before === after) return []
-    const out = await this.git(sessionId, folder, ['diff-tree', '-r', '-z', '--no-renames', '--name-status', before, after])
+    const out = await this.git(sessionId, folder, ['diff-tree', '-r', '-z', '--no-renames', '--raw', before, after])
     if (!out) return []
     const parts = out.toString('utf8').split('\0')
     const found: SnapshotChange[] = []
-    for (let i = 0; i + 1 < parts.length; i += 2) found.push({ path: parts[i + 1]!, status: parts[i] === 'A' ? 'added' : parts[i] === 'D' ? 'deleted' : 'modified' })
+    // Each is ":<mode before> <mode after> <object before> <object after> <letter>", then its path.
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      const [was, , , , letter] = parts[i]!.split(' ')
+      found.push({ path: parts[i + 1]!, status: letter === 'A' ? 'added' : letter === 'D' ? 'deleted' : 'modified', ...(was === ':120000' ? { wasLink: true } : {}) })
+    }
     return found
   }
 

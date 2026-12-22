@@ -404,7 +404,9 @@ export class PasswordVault {
     if (!entry.password) throw new Error('Enter a password.')
     const existing = entry.id ? contents.logins.find((login) => login.id === entry.id) : contents.logins.find((login) => login.origin === origin && login.username === entry.username)
     const totp = totpFrom(entry.totp, existing?.totp)
-    const login: Login = { id: existing?.id ?? randomUUID(), origin, username: entry.username, password: entry.password, note: entry.note, updatedAt: Date.now(), ...(totp ? { totp } : {}) }
+    // Only an edit of the login itself can empty its note: a password changed on the site knows nothing of it.
+    const note = entry.note || (entry.id === undefined && existing?.note) || ''
+    const login: Login = { id: existing?.id ?? randomUUID(), origin, username: entry.username, password: entry.password, note, updatedAt: Date.now(), ...(totp ? { totp } : {}) }
     contents.logins = [...contents.logins.filter((candidate) => candidate !== existing), login]
     this.save()
     return login.id
@@ -469,7 +471,7 @@ export class PasswordVault {
       const totp = entry.totp ? (parseTotp(entry.totp) ?? existing?.totp) : existing?.totp
       if (existing?.password === entry.password && totp?.secret === existing.totp?.secret) continue
       contents.logins = contents.logins.filter((login) => login !== existing)
-      contents.logins.push({ id: existing?.id ?? randomUUID(), origin, username: entry.username, password: entry.password, note: entry.note, updatedAt: Date.now(), ...(totp ? { totp } : {}) })
+      contents.logins.push({ id: existing?.id ?? randomUUID(), origin, username: entry.username, password: entry.password, note: entry.note || existing?.note || '', updatedAt: Date.now(), ...(totp ? { totp } : {}) })
       changed++
     }
     if (changed > 0) this.save()

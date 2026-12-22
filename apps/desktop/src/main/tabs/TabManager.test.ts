@@ -54,7 +54,7 @@ vi.mock('electron', async () => {
 
 const { TabManager } = await import('./TabManager')
 
-function setup() {
+function setup(onTabCreated: () => void = () => undefined) {
   const window = {
     contentView: { addChildView: () => undefined, removeChildView: () => undefined },
     getContentBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
@@ -69,7 +69,7 @@ function setup() {
     onDevToolsWidth: noop,
     onDevToolsCreated: noop,
     onChange: noop,
-    onTabCreated: noop,
+    onTabCreated,
     onTabClosed: noop,
     onActivate: noop,
     onNewTabLoaded: noop,
@@ -172,6 +172,69 @@ describe('TabManager hiding pages', () => {
     tabs.setPagesHidden(false)
     expect(shown(tabs, tabs.active!.id)).toBe(true)
     expect(hidden.at(-1)).toBe(false)
+  })
+})
+
+describe('TabManager closing several tabs', () => {
+  const saved = (name: string, group: string | null = null) => ({ url: `https://${name}.example/`, title: name, faviconUrl: null, container: null, group, pinned: false, workspace: 'main', entries: [{ url: `https://${name}.example/`, title: name }], entryIndex: 0 }) as never
+  const left = (tabs: ReturnType<typeof setup>) => tabs.snapshot().tabs.map((tab) => tab.title)
+
+  it('never loads a sleeping tab only to close it, and lands where closing them one by one would', () => {
+    for (const [close, remain, open] of [
+      [(tabs) => tabs.closeAfter(tabs.snapshot().tabs[0]!.id), ['a'], 'a'],
+      [(tabs) => tabs.closeOthers(tabs.snapshot().tabs[4]!.id), ['e'], 'e'],
+      [(tabs) => tabs.closeGroup('G'), ['a', 'e'], 'e'],
+      [(tabs) => tabs.closeMany(tabs.snapshot().tabs.slice(1, 4).map((tab) => tab.id)), ['a', 'e'], 'e']
+    ] as [(tabs: ReturnType<typeof setup>) => unknown, string[], string][]) {
+      let loaded = 0
+      const tabs = setup(() => loaded++)
+      tabs.restore([saved('a'), saved('b', 'G'), saved('c', 'G'), saved('d', 'G'), saved('e')], 1)
+      expect(loaded).toBe(1)
+      close(tabs)
+      expect([left(tabs), tabs.active?.title]).toEqual([remain, open])
+      // The one that was open, and the one that's left open.
+      expect(loaded).toBe(2)
+      // Reopened, they sit as they did.
+      tabs.reopenClosedMany(5 - remain.length)
+      expect(left(tabs).filter((name) => !remain.includes(name))).toEqual(['a', 'b', 'c', 'd', 'e'].filter((name) => !remain.includes(name)))
+    }
+  })
+})
+
+describe('TabManager groups with one name in two workspaces', () => {
+  /** What's shown, as "group:tab". */
+  const shown = (tabs: ReturnType<typeof setup>) => tabs.snapshot().tabs.map((tab) => `${tab.group ?? ''}:${new URL(tab.url).host[0]}`)
+  const two = () => {
+    const tabs = setup()
+    tabs.setWorkspaces([{ id: 'main', name: 'Personal', focus: false }, { id: 'work', name: 'Work', focus: false }])
+    const tab = (name: string, workspace: string) => ({ url: `https://${name}.example/`, title: name, faviconUrl: null, container: null, group: null, pinned: false, workspace, entries: [{ url: `https://${name}.example/`, title: name }], entryIndex: 0 }) as never
+    tabs.restore([tab('a', 'main'), tab('b', 'main'), tab('c', 'main'), tab('x', 'work'), tab('y', 'work')], 0)
+    const id = (name: string) => tabs.snapshot().tabs.find((one) => one.title === name)!.id
+    const [a, c] = [id('a'), id('c')]
+    tabs.setGroup([a], tabs.freshGroupName())
+    tabs.switchWorkspace('work')
+    tabs.setGroup([id('x')], tabs.freshGroupName())
+    return { tabs, c, y: id('y') }
+  }
+
+  it('keeps each together in its own, when a tab joins or a workspace’s tabs move in', () => {
+    const { tabs, c, y } = two()
+    expect(shown(tabs)).toEqual(['Group 1:x', ':y'])
+    tabs.switchWorkspace('main')
+    tabs.setGroup([c], 'Group 1')
+    expect(shown(tabs)).toEqual(['Group 1:a', 'Group 1:c', ':b'])
+    tabs.switchWorkspace('work')
+    tabs.moveToWorkspace([y], 'main')
+    tabs.removeWorkspace('work')
+    expect(shown(tabs)).toEqual(['Group 1:a', 'Group 1:c', 'Group 1:x', ':b', ':y'])
+  })
+
+  it('removes the groups of the workspace in view, not another’s', () => {
+    const { tabs } = two()
+    tabs.clearGroups()
+    expect(shown(tabs)).toEqual([':x', ':y'])
+    tabs.switchWorkspace('main')
+    expect(shown(tabs)).toEqual(['Group 1:a', ':b', ':c'])
   })
 })
 

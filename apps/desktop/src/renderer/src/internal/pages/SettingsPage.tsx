@@ -1576,7 +1576,8 @@ const GROUP_PAGES: Record<SettingsGroupId, (props: { settings: Settings; update:
   about: AboutPage
 }
 
-const SWATCH = 'grid size-8 place-items-center rounded-sm outline-2 outline-offset-2 transition-[outline-color]'
+// The outline marks the chosen one, so it says where the keyboard is too.
+const SWATCH = 'grid size-8 place-items-center rounded-sm outline-2 outline-offset-2 transition-[outline-color] focus-visible:outline-3 focus-visible:outline-focus-ring has-focus-visible:outline-3 has-focus-visible:outline-focus-ring'
 
 /** The sidebar's colour: a row of swatches, then one of the person's own. */
 function SidebarColors({ value, onChange }: { value: string; onChange: (value: string) => void }) {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import type { ChatMessage, ToolOutput, ToolSpec, ToolUse } from '@scbrowser/ai'
-import { alwaysAsks, coworkPrompt, privateData, MAX_PLAN_STEPS, needsApproval, PLAN_ONLY_NOTE, planSteps, type AssistantEvent, type ChatPermission, type ChatToolKind, type CoworkFolder, type CoworkOutputs } from '@scbrowser/shared'
+import { alwaysAsks, calendarDaysBetween, coworkPrompt, privateData, MAX_PLAN_STEPS, needsApproval, PLAN_ONLY_NOTE, planSteps, type AssistantEvent, type ChatPermission, type ChatToolKind, type CoworkFolder, type CoworkOutputs } from '@scbrowser/shared'
 import type { CoworkFiles } from './coworkFiles'
 import type { CoderMcpHost, McpTool } from './coder'
 import { APPS_OPEN_PROMPT, APPS_PROMPT, type AppControl } from '../desktopApps/control'
@@ -307,7 +307,7 @@ export const KEEP_GOING = {
 export function historyLines(entries: { title: string; url: string; lastVisit: number; visitCount: number }[], now = Date.now()): string {
   if (entries.length === 0) return 'Nothing in the history matches those words. Try other words, or a longer time.'
   const day = (at: number) => {
-    const days = Math.floor((now - at) / 86_400_000)
+    const days = calendarDaysBetween(at, now)
     return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`
   }
   return entries.map((entry) => `- ${entry.title || '(no title)'} | ${entry.url} | last visited ${day(entry.lastVisit)}${entry.visitCount > 1 ? `, ${entry.visitCount} visits` : ''}`).join('\n')
@@ -417,6 +417,8 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
  */
 export class ChatTools {
   private readonly approvals = new Map<string, (allow: boolean) => void>()
+  /** The last question each reply has out. */
+  private readonly asking = new Map<string, Promise<boolean>>()
 
   constructor(private readonly host: ChatToolHost) {}
 
@@ -459,7 +461,19 @@ export class ChatTools {
     this.host.apps?.end(streamId)
   }
 
+  /**
+   * Asks the person. A reply's questions wait for one another, as the chat shows one at a time: calls
+   * that run side by side may both need a yes, and the one it wasn't showing would never be answered.
+   */
   ask(context: ChatToolContext, text: string, reason: string): Promise<boolean> {
+    const before = this.asking.get(context.streamId)
+    const answer = before ? before.then(() => this.askNow(context, text, reason)) : this.askNow(context, text, reason)
+    this.asking.set(context.streamId, answer)
+    void answer.then(() => this.asking.get(context.streamId) === answer && this.asking.delete(context.streamId))
+    return answer
+  }
+
+  private askNow(context: ChatToolContext, text: string, reason: string): Promise<boolean> {
     const approvalId = randomUUID()
     return new Promise((resolve) => {
       // Cancelled during an earlier tool: an abort listener added now would never fire.

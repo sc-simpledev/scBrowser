@@ -33,7 +33,7 @@ export class BookmarksRepo {
   private readonly iconsQuery: StatementSync
   private readonly saveIcon: StatementSync
 
-  constructor(db: DatabaseSync) {
+  constructor(private readonly db: DatabaseSync) {
     this.listQuery = db.prepare(`SELECT id, url, title, created_at, group_id, position FROM bookmarks ORDER BY position, id`)
     this.findQuery = db.prepare(`SELECT id FROM bookmarks WHERE url = ?`)
     this.insert = db.prepare(`INSERT INTO bookmarks (url, title, created_at, position) VALUES (?, ?, ?, ?)`)
@@ -147,9 +147,25 @@ export class BookmarksRepo {
     this.arrange(items.map((entry) => (entry.kind === 'group' ? { kind: 'group', id: entry.item.id } : { kind: 'bookmark', id: sorted.shift()!.id })))
   }
 
+  /**
+   * Many changes as one: all of them or none. Each on its own is written through to the disk before the
+   * next, so bringing in a few thousand bookmarks froze the browser for seconds, or far longer on a slow disk.
+   */
+  private together<T>(work: () => T): T {
+    this.db.exec('BEGIN')
+    try {
+      const result = work()
+      this.db.exec('COMMIT')
+      return result
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+  }
+
   /** Saves a new order for the bar, or for what's in one group. */
   arrange(items: BarItem[]): void {
-    items.forEach(({ kind, id }, position) => (kind === 'group' ? this.setGroupPosition : this.setPosition).run(position, id))
+    this.together(() => items.forEach(({ kind, id }, position) => (kind === 'group' ? this.setGroupPosition : this.setPosition).run(position, id)))
   }
 
   /** Adds the URL, or removes it if it's already bookmarked. */
@@ -162,14 +178,16 @@ export class BookmarksRepo {
   /** Adds bookmarks that aren't already saved and returns how many were new. */
   importMany(items: { url: string; title: string }[], now = Date.now()): number {
     const existing = new Set(this.list().map((b) => b.url))
-    let added = 0
-    for (const { url, title } of items) {
-      if (existing.has(url)) continue
-      existing.add(url)
-      this.insert.run(url, title, now, this.next())
-      added++
-    }
-    return added
+    return this.together(() => {
+      let added = 0
+      for (const { url, title } of items) {
+        if (existing.has(url)) continue
+        existing.add(url)
+        this.insert.run(url, title, now, this.next())
+        added++
+      }
+      return added
+    })
   }
 
   /**
@@ -192,11 +210,13 @@ export class BookmarksRepo {
       }
       return parent
     }
-    for (const { url, folder } of items) {
-      const id = ids.get(url)
-      if (id === undefined || !newUrls.has(url) || !folder?.length) continue
-      this.setGroup(id, folderId(folder))
-    }
+    this.together(() => {
+      for (const { url, folder } of items) {
+        const id = ids.get(url)
+        if (id === undefined || !newUrls.has(url) || !folder?.length) continue
+        this.setGroup(id, folderId(folder))
+      }
+    })
   }
 
   rename(id: number, title: string): void {

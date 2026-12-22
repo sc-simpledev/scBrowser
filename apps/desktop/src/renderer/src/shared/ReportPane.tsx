@@ -30,6 +30,7 @@ import { ASK_LINE, ASK_LINE_TEXT, CHAT_CARD, PANE, PANE_HEAD, PANE_TITLE, PANE_T
 import { ReplyMarkdown, ReportView, Thinking, type OpenSource } from './ReplyContent'
 import { ResizeHandle } from './ResizeHandle'
 import { PresentMode } from './PresentMode'
+import { useCovers } from './useCovers'
 
 // A saved report stands alone, so it takes the tokens but not the fonts they import.
 const REPORT_CSS = `${standaloneTokens()}\n${contentCss}`
@@ -210,6 +211,8 @@ export interface QuizMemory {
  * decides when that question comes back in a later session.
  */
 function QuizMode({ cards, memory, progress, onClose }: { cards: QuizCard[]; memory?: QuizMemory; progress: QuizProgress; onClose: () => void }) {
+  const root = useRef<HTMLDivElement>(null)
+  useCovers(root)
   const [start] = useState(() => orderCards(cards, progress, Date.now()))
   const [queue, setQueue] = useState(start)
   const [shown, setShown] = useState(false)
@@ -246,7 +249,7 @@ function QuizMode({ cards, memory, progress, onClose }: { cards: QuizCard[]; mem
     return counts
   }, {})
   return (
-    <div role="dialog" aria-label="Quiz" className="absolute inset-0 z-20 flex flex-col bg-sidebar">
+    <div ref={root} role="dialog" aria-label="Quiz" className="absolute inset-0 z-20 flex flex-col bg-sidebar">
       <header className={PANE_HEAD}>
         <h2 className="flex-1 text-lg!">Quiz</h2>
         <span className="mr-2 text-sm text-ink-2 tabular-nums">

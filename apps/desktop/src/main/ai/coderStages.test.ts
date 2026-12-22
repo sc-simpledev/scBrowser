@@ -348,6 +348,20 @@ describe('odds and ends', () => {
   })
 })
 
+it.skipIf(posixOnly)('answers a message sent while its Stop hooks run, rather than leaving it unread', async () => {
+  await writeFile(join(home, 'hooks.json'), JSON.stringify({ afterTurn: ['sleep 0.3'] }))
+  const { coder, seen } = scripted(['First.', 'Second.'])
+  const said: string[] = []
+  let taken: boolean | null = null
+  await coder.run('s', root, 'go', 'edits', (event) => {
+    if (event.type === 'text') said.push(event.text)
+    if (event.type === 'tool' && event.tool === 'hook' && taken === null) taken = coder.steer('s', 'and the tests too')
+  })
+  expect(taken).toBe(true)
+  expect(seen.at(-1)!.messages.at(-1)!.content).toContain('and the tests too')
+  expect(said).toEqual(['First.', 'Second.'])
+})
+
 describe('sandbox and checks', () => {
   it.runIf(sandboxAvailable())('fences commands into the project, and cuts the network off when asked', async () => {
     const { runCommand } = await import('./coderTools')

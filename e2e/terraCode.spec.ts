@@ -282,6 +282,56 @@ test('a run carries on while another chat is on screen, and its chat catches up'
   await expect(other.getByRole('log', { name: 'Terra Code' }).getByText('sleep 2')).toBeVisible()
 })
 
+test('a session opened again is as it was left: what was allowed, the person’s own commands, and nothing rewound', async () => {
+  const page = await open()
+  const chats = page.getByRole('navigation', { name: 'Saved chats' })
+  const leaveAndReturn = async () => {
+    await page.waitForTimeout(600)
+    await chats.getByRole('button', { name: 'New session' }).click()
+    await expect(page.getByText('Ran it.')).toHaveCount(0)
+    await chats.getByRole('link', { name: /alpha task/ }).click()
+    await expect(page.getByText('Ran it.')).toBeVisible()
+  }
+  mock!.queue.push(tool({ tool: 'run', command: 'echo first' }), 'Ran it.', 'Second answer.')
+  await say(page, 'alpha task')
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.getByText('Ran it.')).toBeVisible()
+  await say(page, '!echo mine')
+  await expect(page.getByRole('region', { name: 'Your command' })).toBeVisible()
+  await leaveAndReturn()
+  await expect(page.getByRole('region', { name: 'Your command' })).toBeVisible()
+  await expect(page.getByText('Declined')).toHaveCount(0)
+
+  await say(page, 'beta request')
+  await expect(page.getByText('Second answer.')).toBeVisible()
+  await say(page, '/undo')
+  await expect(page.getByText('Second answer.')).toHaveCount(0)
+  await leaveAndReturn()
+  await expect(page.getByText('Second answer.')).toHaveCount(0)
+})
+
+test('a session stays in its project when another tab chooses a different one', async () => {
+  const other = mkdtempSync(join(tmpdir(), 'scb-terra-other-'))
+  try {
+    const page = await open('edits')
+    mock!.queue.push('First answer.', tool({ tool: 'write', path: 'made.txt', content: 'x' }), 'Second answer.')
+    await say(page, 'alpha task')
+    await expect(page.getByText('First answer.')).toBeVisible()
+    // As scTerminal's Ask Terra Code does, or Terra Code in another tab.
+    await setSetting(h, { coderFolder: other })
+    await say(page, 'beta request')
+    await expect(page.getByText('Second answer.')).toBeVisible()
+    expect([existsSync(join(folder, 'made.txt')), existsSync(join(other, 'made.txt'))]).toEqual([true, false])
+    // Opened again, it brings its own project back.
+    await page.waitForTimeout(600)
+    await page.reload()
+    await expect(page.getByText('Second answer.')).toBeVisible()
+    await expect(page.getByRole('button', { name: basename(folder) }).first()).toBeVisible()
+  } finally {
+    rmSync(other, { recursive: true, force: true })
+  }
+})
+
 test('a screenshot of the preview goes to the model as a picture, and reading a tab asks first', async () => {
   const site = await serveSite({ '/': titled('Docs page', '<h1>How to configure the widget</h1><p>Set colour to teal.</p>'), '/app': titled('App', '<h1>App</h1>') })
   try {

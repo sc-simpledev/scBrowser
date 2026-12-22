@@ -46,6 +46,7 @@ import { ColorPicker } from '../ColorPicker'
 import { IconTile } from '../IconTile'
 import { CARD_ROW, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
 import { SiteTile } from '../SiteTile'
+import { useStudy } from '../useStudy'
 import { siteLabel } from '../../shared/urls'
 
 const NOTES_SAVE_DELAY_MS = 500
@@ -451,8 +452,14 @@ function ShortcutsWidget({ config, update }: { config: NewTabConfig; update: Upd
   }, [config.topSites, hidden.length])
   useEffect(() => {
     if (!menu) return
+    const from = document.activeElement
     const close = () => setMenu(null)
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && close()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      close()
+      // Back on the shortcut it was opened from.
+      if (from instanceof HTMLElement) from.focus()
+    }
     menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
     addEventListener('pointerdown', close)
     addEventListener('keydown', onKey)
@@ -885,27 +892,11 @@ function BriefsMenu({ issues }: { issues: BriefIssue[] }) {
 
 /** Today's focused time, and a button per activity to start or stop the timer from the new tab. */
 function FocusWidget() {
-  const [state, setState] = useState<StudyState | null>(null)
-  const [now, setNow] = useState(Date.now())
-  const load = useCallback(() => void api().invoke('study:state').then(setState).catch(() => undefined), [])
-  useEffect(() => {
-    load()
-    const refresh = () => document.visibilityState === 'visible' && load()
-    document.addEventListener('visibilitychange', refresh)
-    return () => document.removeEventListener('visibilitychange', refresh)
-  }, [load])
-  const running = state?.running ?? null
-  useEffect(() => {
-    if (!running) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [running])
+  // The timer can end a round, or be stopped from the sidebar, while this tab is looked at.
+  const { state, todayTotal: today, update } = useStudy()
   if (!state) return null
-  const midnight = new Date(now).setHours(0, 0, 0, 0)
-  const live = running ? Math.max(0, now - Math.max(running.startedAt, midnight)) : 0
-  const today = (state.days.at(-1)?.total ?? 0) + live
+  const running = state.running
   const goal = state.prefs.goalMinutes * 60_000
-  const act = (call: Promise<StudyState>) => void call.then(setState).catch(() => load())
   return (
     <Widget title="Focus timer">
       <div className="flex flex-col gap-4">
@@ -932,7 +923,7 @@ function FocusWidget() {
                   aria-pressed={on}
                   aria-label={`${on ? (running?.endsAt ? 'Stop' : 'Pause') : 'Start'} ${subject.name}`}
                   className="max-w-full"
-                  onClick={() => act(on ? api().invoke('study:stop') : api().invoke('study:start', subject.id))}
+                  onClick={() => void update(on ? api().invoke('study:stop') : api().invoke('study:start', subject.id))}
                 >
                   <Icon name={on ? 'pause' : 'play'} size={14} />
                   <span className="truncate">{subject.name}</span>

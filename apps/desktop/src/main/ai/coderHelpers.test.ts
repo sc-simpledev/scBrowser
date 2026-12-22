@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parseCoderReply, type ChatMessage, type ToolSpec, type ToolUse } from '@scbrowser/ai'
 import { type CoderEvent } from '@scbrowser/shared'
-import { applyEvent, emptyState, sessionStats } from '../../renderer/src/internal/code/codeState'
+import { applyEvent, catchUp, emptyState, savedItems, sessionStats, type CodeState, type Item } from '../../renderer/src/internal/code/codeState'
 import { Coder, describeCall, type ChatOptions } from './coder'
 
 let root = ''
@@ -147,6 +147,55 @@ describe('the screen', () => {
       const item = applyEvent(asked, end).items.find((one) => one.kind === 'approval')
       expect(item).toMatchObject({ answer: 'deny' })
     }
+    const question = applyEvent(emptyState(), { ...sid, type: 'question', id: 'q', questions: [] })
+    expect(applyEvent(question, { ...sid, type: 'done', reason: 'stopped' }).items[0]).toMatchObject({ kind: 'question', answers: null })
+  })
+
+  // Coming back to a session rebuilt its last turn from the run's events alone: steps the person had allowed
+  // read "Declined", and everything after that turn (their own commands, cloud runs, notes) was gone for good.
+  it('catches a saved screen up with its last run, losing nothing that happened after or beside it', () => {
+    const ran: CoderEvent[] = [
+      { ...sid, type: 'tool', id: 't1', tool: 'run', summary: 'Run npm test' },
+      { ...sid, type: 'approval', id: 'a', kind: 'command', summary: 'Run npm test', detail: 'npm test', answer: 'allow' },
+      { ...sid, type: 'tool-result', id: 't1', ok: true, output: 'ok' },
+      { ...sid, type: 'jobs', jobs: [{ id: 1, command: 'npm run dev', running: true, exitCode: null, tail: '' }] },
+      { ...sid, type: 'text', text: 'Done.' },
+      { ...sid, type: 'done', reason: 'finished' }
+    ]
+    const replay = (count: number) => ({ turnId: 'r1', task: 'test it', events: ran.slice(0, count), running: count < ran.length })
+    const kinds = (state: CodeState) => state.items.map((item) => (item.kind === 'task' || item.kind === 'text' ? item.text : item.kind))
+    const start: CodeState = { ...emptyState(), items: [{ kind: 'text', text: 'Earlier.' }, { kind: 'task', text: 'test it', turnId: 'r1' }], run: { id: 'r1', at: 2 } }
+    const steered: Item = { kind: 'task', text: 'and lint' }
+    const shell: Item = { kind: 'shell', id: 's', command: 'git status', output: '', code: 0 }
+
+    // Left halfway, with a message sent and a command run meanwhile: each keeps its place.
+    const half = [...ran.slice(0, 3).reduce(applyEvent, start).items, steered, shell]
+    const caught = catchUp({ ...start, items: savedItems(half) }, replay(6), false)
+    expect(kinds(caught)).toEqual(['Earlier.', 'test it', 'tool', 'approval', 'and lint', 'shell', 'Done.'])
+    expect(caught.items[3]).toMatchObject({ answer: 'allow' })
+    expect(caught.working).toBe(false)
+
+    // Left after it was over: as it was, with what the events don't know, and the jobs only they do.
+    const over = [...ran.reduce(applyEvent, start).items.map((item) => (item.kind === 'tool' ? { ...item, undone: true } : item)), shell]
+    const same = catchUp({ ...start, items: savedItems(over) }, replay(6), true)
+    expect(same.items).toEqual(savedItems(over))
+    expect(same.jobs).toHaveLength(1)
+
+    // Sent again after the network failed, it's one message on screen, not two.
+    const again = catchUp({ ...start, run: { id: 'r1', at: 2 }, items: [...start.items.map((item) => (item.kind === 'task' ? { ...item, turnId: 'first' } : item))] }, replay(6), false)
+    expect(kinds(again).filter((one) => one === 'test it')).toHaveLength(1)
+    // One saved before screens said this is found by its message, and one that never got to save is added.
+    expect(kinds(catchUp({ ...start, run: null }, replay(6), false))).toEqual(['Earlier.', 'test it', 'tool', 'approval', 'Done.'])
+    expect(kinds(catchUp(emptyState(), replay(1), false))).toEqual(['test it', 'tool'])
+    expect(catchUp(emptyState(), replay(1), false).working).toBe(true)
+  })
+
+  it('leaves no question or step waiting either, as Stop ends both without an answer', () => {
+    let asked = applyEvent(emptyState(), { ...sid, type: 'tool', id: 't', tool: 'ask', summary: 'Ask you: Which colour?' })
+    asked = applyEvent(asked, { ...sid, type: 'question', id: 'q', questions: [{ question: 'Which colour?', header: '', options: [{ label: 'Red', description: '' }], multiSelect: false }] })
+    const { items } = applyEvent(asked, { ...sid, type: 'done', reason: 'stopped' })
+    expect(items.find((one) => one.kind === 'question')).toMatchObject({ answers: null })
+    expect(items.find((one) => one.kind === 'tool')).toMatchObject({ ok: false })
   })
 
   it('keeps reasoning in the conversation once the step moves on', () => {

@@ -810,7 +810,8 @@ export interface InternalCommands {
   'groups:reopen': (id: string) => void
   'groups:forget': (id: string) => void
   /** Terra Code, agentic coding (beta). Only sc://assistant may call these. */
-  'coder:status': () => CoderStatus
+  /** For a session that has started, its own project becomes the chosen folder again, as another tab may have picked one since. */
+  'coder:status': (sessionId?: string) => CoderStatus
   'coder:pick-folder': () => string | null
   'coder:open-folder': () => void
   'coder:run': (sessionId: string, task: string, options?: CoderRunOptions) => void
@@ -939,7 +940,7 @@ export interface InternalCommands {
   /** A task handed over from the command line (`scterra code …`), taken once. */
   'coder:pending': () => { task: string } | null
   /** A message for a run already under way, read at its next step. False if nothing is running. */
-  'coder:steer': (sessionId: string, text: string) => boolean
+  'coder:steer': (sessionId: string, text: string, options?: Pick<CoderRunOptions, 'images' | 'mentions'>) => boolean
   /** Keeps what the chat shows. The folder is recorded by the main process, not taken from the page. */
   'coder:save': (sessionId: string, title: string, data: string) => void
   /** Goes back to a saved chat and its folder. `data` is what was given to coder:save. */

@@ -352,7 +352,13 @@ export function BookmarksPage() {
     void api().invoke('bookmarks:list').then(setBookmarks)
     void api().invoke('bookmarks:groups').then(setGroups)
   }, [])
-  useEffect(load, [load])
+  // Read again on coming back: pages are bookmarked, and the bar rearranged, from other tabs.
+  useEffect(() => {
+    load()
+    const again = () => document.visibilityState === 'visible' && load()
+    document.addEventListener('visibilitychange', again)
+    return () => document.removeEventListener('visibilitychange', again)
+  }, [load])
 
   const cleanError = (error: Error) => error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
   // A bookmarks file is the HTML every browser saves and reads, so nothing is locked in here.

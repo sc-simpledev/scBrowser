@@ -33,7 +33,14 @@ export function TerminalPage() {
   const [sudo, setSudo] = useTerminalSudo()
   const [sudoOpen, setSudoOpen] = useState(false)
   const sudoRef = useRef<HTMLDivElement>(null)
-  useDismiss(sudoRef, () => setSudoOpen(false), sudoOpen)
+  useDismiss(
+    sudoRef,
+    (escaped) => {
+      setSudoOpen(false)
+      if (escaped) sudoRef.current?.querySelector<HTMLElement>('[aria-haspopup]')?.focus()
+    },
+    sudoOpen
+  )
 
   const showFolder = useCallback((next: string | null) => {
     if (!next) return

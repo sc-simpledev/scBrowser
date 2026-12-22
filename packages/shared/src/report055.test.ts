@@ -114,6 +114,16 @@ describe('continuing and repairing a reply', () => {
     expect(settleReply([{ role: 'user', content: 'Hi' }, { role: 'assistant', content: 'Hello' }])).toMatchObject({ repair: false })
   })
 
+  it('never loses the Undo of files either reply changed', () => {
+    const [first, second] = [{ undoId: '1' }, { undoId: '2' }]
+    const begun = [{ role: 'user', content: 'Sort these' }, { role: 'assistant', content: 'Sorted the f', outputs: first }, { role: 'user', content: CONTINUE_PROMPT }]
+    const outputs = (last: object) => settleReply([...begun, { role: 'assistant', content: 'irst half.', ...last }]).turns.flatMap((turn) => ('outputs' in turn && turn.outputs ? [turn.outputs] : []))
+    expect(outputs({})).toEqual([first])
+    expect(outputs({ outputs: second })).toEqual([first, second])
+    const silent = settleReply([begun[0]!, { role: 'assistant', content: 'Sorted.' }, begun[2]!, { role: 'assistant', content: '', outputs: second }])
+    expect(silent.turns).toEqual([begun[0], { role: 'assistant', content: 'Sorted.', outputs: second }])
+  })
+
   it('shows the requests in plain words', () => {
     expect(shownMessage(CONTINUE_PROMPT)).toBe('Continue')
     expect(shownMessage(REPAIR_PROMPT)).toBe('Write that report again')

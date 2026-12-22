@@ -166,3 +166,16 @@ export function xlsxFile(tables: SheetTable[]): Buffer {
     ...tables.map((table, index): [string, string] => [`xl/worksheets/sheet${index + 1}.xml`, sheet(table.rows)])
   ])
 }
+
+/**
+ * A text file's words, or null when it isn't text. Excel on Windows saves CSV in Windows' Western
+ * letters, and "Unicode text" as UTF-16: read as UTF-8, every é and £ in the first was lost.
+ */
+export function plainText(bytes: Uint8Array): string | null {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes)
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes)
+  if (bytes.subarray(0, 8000).includes(0)) return null
+  const text = new TextDecoder().decode(bytes)
+  // Some of its other letters do read as UTF-8, so it's that with a damaged spot, not another encoding.
+  return text.includes('\uFFFD') && !/[^\0-\x7F\uFFFD]/.test(text) ? new TextDecoder('windows-1252').decode(bytes) : text
+}

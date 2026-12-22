@@ -88,7 +88,9 @@ export const runSsh: SshRunner = (args, input, timeoutMs, output) =>
     let stdout = ''
     let stderr = ''
     const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs)
-    child.stdout.on('data', (chunk: Buffer) => (output ? output.write(chunk) : (stdout += chunk.toString('utf8'))))
+    // Words are decoded as a stream, as a letter of more than one byte can arrive in two pieces.
+    if (!output) child.stdout.setEncoding('utf8')
+    child.stdout.on('data', (chunk: Buffer | string) => (output ? output.write(chunk) : (stdout += chunk)))
     child.stderr.on('data', (chunk: Buffer) => (stderr = (stderr + chunk.toString('utf8')).slice(-20_000)))
     child.on('error', (error: NodeJS.ErrnoException) => {
       clearTimeout(timer)

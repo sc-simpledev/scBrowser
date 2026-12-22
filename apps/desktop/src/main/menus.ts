@@ -421,7 +421,7 @@ export function popupSelectionMenu(ids: TabId[], actions: BrowserActions, window
     { label: `Reload ${count}`, click: then(() => all.forEach((id) => tabs.reload(id))) },
     { label: `Copy links of ${count}`, click: then(() => actions.copyTabLinks(all)) },
     { type: 'separator' },
-    { label: `Close ${count}`, click: then(() => all.forEach((id) => tabs.close(id))) }
+    { label: `Close ${count}`, click: then(() => tabs.closeMany(all)) }
   ]).popup({ window })
 }
 

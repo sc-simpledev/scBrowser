@@ -20,13 +20,13 @@ function useNow(running: boolean, from: number): number {
 }
 
 /**
- * The focus timer as it stands, for the two pages that show it (the timer and its stats): kept fresh
+ * The focus timer as it stands, for the two pages that show it (the timer and its stats) and New Tab's widget: kept fresh
  * while the page is looked at, with the running session's time counted as it goes.
  */
 export function useStudy() {
   const [state, setState] = useState<StudyState | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  const load = useCallback(() => void api().invoke('study:state').then(setState), [])
+  const load = useCallback(() => void api().invoke('study:state').then(setState, () => undefined), [])
   const update: StudyUpdate = useCallback(
     async (call) => {
       setProblem(null)
@@ -63,7 +63,7 @@ export function useStudy() {
   const today = state?.days.at(-1)
   const midnight = new Date(now).setHours(0, 0, 0, 0)
   /** The running session's part of today, which `state.days` leaves out. */
-  const live = running ? now - Math.max(running.startedAt, midnight) : 0
+  const live = running ? Math.max(0, now - Math.max(running.startedAt, midnight)) : 0
   const todayTotal = (today?.total ?? 0) + live
   const todayOn = (subjectId: string) => (today?.bySubject[subjectId] ?? 0) + (running?.subjectId === subjectId ? live : 0)
   return { state, now, live, todayTotal, todayOn, problem, update }

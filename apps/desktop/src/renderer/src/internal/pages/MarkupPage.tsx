@@ -205,7 +205,7 @@ export function MarkupPage() {
         </div>
         <div role="radiogroup" aria-label="Colour" className="flex items-center gap-2">
           {COLOURS.map((one) => (
-            <button key={one} type="button" role="radio" aria-checked={colour === one} aria-label={`Colour ${one}`} onClick={() => setColour(one)} className={cx('size-6 rounded-xs border border-outline outline-2 outline-offset-2', colour === one ? 'outline-accent' : 'outline-transparent')} style={{ background: one }} />
+            <button key={one} type="button" role="radio" aria-checked={colour === one} aria-label={`Colour ${one}`} onClick={() => setColour(one)} className={cx('size-6 rounded-xs border border-outline outline-2 outline-offset-2 focus-visible:outline-3 focus-visible:outline-focus-ring', colour === one ? 'outline-accent' : 'outline-transparent')} style={{ background: one }} />
           ))}
         </div>
         <Button variant="ghost" size="sm" disabled={marks.length === 0} onClick={() => setMarks((current) => current.slice(0, -1))} title="Undo (Ctrl Z)">

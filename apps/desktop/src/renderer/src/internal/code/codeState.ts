@@ -49,9 +49,11 @@ export interface CodeState {
   /** When the run under way started, and how long the last one took. */
   runStartedAt: number | null
   lastRunMs: number | null
+  /** The last run started here, and how many items stood before what it did. */
+  run: { id: string; at: number } | null
 }
 
-export const emptyState = (): CodeState => ({ items: [], todo: [], changes: [], jobs: [], agents: [], context: null, streaming: '', reasoning: '', step: null, working: false, retrySeconds: null, runStartedAt: null, lastRunMs: null })
+export const emptyState = (): CodeState => ({ items: [], todo: [], changes: [], jobs: [], agents: [], context: null, streaming: '', reasoning: '', step: null, working: false, retrySeconds: null, runStartedAt: null, lastRunMs: null, run: null })
 
 type Outcome = Extract<Item, { kind: 'outcome' }>
 
@@ -116,9 +118,9 @@ export function applyEvent(state: CodeState, event: CoderEvent): CodeState {
     case 'tool-result':
       return { ...next, items: next.items.map((item) => (item.kind === 'tool' && item.id === event.id ? { ...item, ok: event.ok, output: event.output, live: undefined, ...(event.undoable ? { undoable: true } : {}) } : item)) }
     case 'question':
-      return { ...next, items: [...next.items, { kind: 'question', id: event.id, questions: event.questions }] }
+      return { ...next, items: [...next.items, { kind: 'question', id: event.id, questions: event.questions, ...(event.answers === undefined ? {} : { answers: event.answers }) }] }
     case 'approval':
-      return { ...next, items: [...next.items, { kind: 'approval', id: event.id, type: event.kind, summary: event.summary, detail: event.detail, answer: null, ...(event.rule ? { rule: event.rule } : {}), ...(event.always ? { always: event.always } : {}) }] }
+      return { ...next, items: [...next.items, { kind: 'approval', id: event.id, type: event.kind, summary: event.summary, detail: event.detail, answer: event.answer ?? null, ...(event.rule ? { rule: event.rule } : {}), ...(event.always ? { always: event.always } : {}) }] }
     case 'note':
       return { ...next, items: [...next.items, { kind: 'note', text: event.text, error: false }] }
     case 'compacted':
@@ -140,8 +142,41 @@ export function applyEvent(state: CodeState, event: CoderEvent): CodeState {
   }
 }
 
-/** A run that ended can't leave a question waiting: one nobody answered wasn't done, so it reads as declined. */
-const settleAsks = (items: Item[]): Item[] => items.map((item) => (item.kind === 'approval' && item.answer === null ? { ...item, answer: 'deny' as const } : item))
+/**
+ * A run that ended can't leave anything waiting: a change nobody answered wasn't made, so it reads as declined, a
+ * question reads as closed, and a step cut off by Stop, which sends no result, as not done.
+ */
+const settleAsks = (items: Item[]): Item[] =>
+  items.map((item) => {
+    if (item.kind === 'approval' && item.answer === null) return { ...item, answer: 'deny' as const }
+    if (item.kind === 'question' && item.answers === undefined) return { ...item, answers: null }
+    if (item.kind === 'tool' && item.ok === null) return { ...item, ok: false, live: undefined }
+    return item
+  })
+
+/** What the page puts on screen itself: messages sent while it worked, the person's own commands, runs elsewhere, /context and /doctor. */
+const pageItem = (item: Item) => item.kind === 'task' || item.kind === 'shell' || item.kind === 'cloud' || item.kind === 'context' || item.kind === 'doctor'
+
+/**
+ * A saved screen, caught up with the last run's own events, which may have gone on after it was
+ * saved. `settled` says the screen was saved with that run over, so it already holds all of it, and
+ * things the events don't: steps undone since, notes, and what the person did next.
+ */
+export function catchUp(state: CodeState, replay: { turnId: string | null; task: string; events: CoderEvent[]; running: boolean }, settled: boolean): CodeState {
+  const { items, run } = state
+  const known = run !== null && run.id === replay.turnId
+  const asked = replay.turnId ? items.findIndex((item) => item.kind === 'task' && item.turnId === replay.turnId) : -1
+  const at = known ? run.at : asked + 1
+  const before: Item[] = at > 0 ? items.slice(0, at) : [...items, { kind: 'task', text: replay.task, ...(replay.turnId ? { turnId: replay.turnId } : {}) }]
+  const caught = replay.events.reduce(applyEvent, { ...state, items: before, working: replay.running, step: replay.running ? 1 : null, run: replay.turnId ? { id: replay.turnId, at: before.length } : null })
+  // Its commands still running, and how full the model's memory is, are only ever in the events.
+  if (known && settled && !replay.running) return { ...state, jobs: caught.jobs, context: caught.context }
+  // Each goes back between the same steps as before.
+  const after = at > 0 ? items.slice(at) : []
+  const all = [...caught.items]
+  after.forEach((item, index) => pageItem(item) && all.splice(Math.min(before.length + index, all.length), 0, item))
+  return { ...caught, items: all }
+}
 
 /** A run that ended can't leave a helper looking busy. */
 const stopAgents = (runs: CoderAgentRun[]) => runs.map((run) => (run.state === 'running' ? { ...run, state: 'failed' as const, endedAt: Date.now(), report: run.report ?? 'Stopped.' } : run))

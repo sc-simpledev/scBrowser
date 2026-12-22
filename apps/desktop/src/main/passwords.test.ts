@@ -21,6 +21,24 @@ const keychain = {
   decrypt: async (value: string) => Buffer.from(value.replace(/^sealed:/, ''), 'base64').toString()
 }
 
+it('keeps a login’s note when its password changes on the site or in an import, and only an edit empties it', async () => {
+  const { vault } = setup()
+  await vault.create(MASTER)
+  const id = vault.saveEntry({ url: 'https://example.com', username: 'sam', password: 'old', note: 'Recovery codes: 1234' })
+  const note = () => vault.list().find((login) => login.id === id)!.note
+  // As Update in the box a sign-in with a new password brings up.
+  expect(vault.saveEntry({ url: 'https://example.com', username: 'sam', password: 'new', note: '' })).toBe(id)
+  expect([vault.reveal(id), note()]).toEqual(['new', 'Recovery codes: 1234'])
+  expect(vault.importCsv('url,username,password\nhttps://example.com,sam,newer\n')).toBe(1)
+  expect([vault.reveal(id), note()]).toEqual(['newer', 'Recovery codes: 1234'])
+  vault.saveEntry({ id, url: 'https://example.com', username: 'sam', password: 'newer', note: '' })
+  expect(note()).toBe('')
+}, 60_000)
+
+it('takes the first address of a Bitwarden login that has several', () => {
+  expect(parsePasswordCsv('login_uri,login_username,login_password\n"https://example.com,https://app.example.com/in",sam,secret\n').map((entry) => originOf(entry.url))).toEqual(['https://example.com'])
+})
+
 describe('PasswordVault without a master password', () => {
   it('opens by itself, stays open, and can gain and lose a master password', async () => {
     const db = new DatabaseSync(':memory:')

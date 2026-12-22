@@ -794,8 +794,11 @@ export function settleReply<T extends { role: string; content: string }>(turns: 
   if (!last || last.role !== 'assistant') return { turns, repair: false }
   const helper = asked?.role === 'user' && (asked.content === CONTINUE_PROMPT || asked.content === REPAIR_PROMPT) && earlier?.role === 'assistant'
   if (helper) {
-    if (!last.content) return { turns: turns.slice(0, -2), repair: false }
-    const content = asked.content === CONTINUE_PROMPT ? stitchReply(earlier.content, last.content) : last.content
+    // Files each of the two changed have an Undo of their own, and one reply holds one: they stay two replies.
+    const changed = (turn: T) => !!(turn as { outputs?: unknown }).outputs
+    if (changed(last) && changed(earlier)) return { turns, repair: false }
+    if (!last.content && !changed(last)) return { turns: turns.slice(0, -2), repair: false }
+    const content = !last.content ? earlier.content : asked.content === CONTINUE_PROMPT ? stitchReply(earlier.content, last.content) : last.content
     return { turns: [...turns.slice(0, -3), { ...earlier, ...last, content }], repair: false }
   }
   return { turns, repair: !!last.content && splitReply(last.content, true).unread !== undefined }

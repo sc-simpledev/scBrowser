@@ -63,10 +63,24 @@ export function HistoryPage() {
     searched.current = query
   }, [query])
 
+  /** The search the rows are for, which trails the box by a moment. */
+  const listed = useRef(query)
   const load = useCallback(() => {
-    void api().invoke('history:list', query, PAGE_SIZE, 0).then(setEntries)
+    void api()
+      .invoke('history:list', query, PAGE_SIZE, 0)
+      .then((entries) => {
+        listed.current = query
+        setEntries(entries)
+      })
   }, [query])
   useEffect(load, [load])
+  // Pages visited in other tabs meanwhile show on coming back. A search stays as it was, as the AI may have found it.
+  useEffect(() => {
+    if (query) return
+    const again = () => document.visibilityState === 'visible' && load()
+    document.addEventListener('visibilitychange', again)
+    return () => document.removeEventListener('visibilitychange', again)
+  }, [load, query])
 
   const days = Map.groupBy(entries, (entry) => dayLabel(entry.lastVisit))
   const [openSites, setOpenSites] = useState<Set<string>>(new Set())
@@ -79,7 +93,8 @@ export function HistoryPage() {
 
   // Nothing until it's read, so a full history never opens on the words for an empty one.
   if (!found) return null
-  if (entries.length === 0 && !query && !note) return <EmptyState>Pages you visit appear here, newest first.</EmptyState>
+  // Emptying the box after a search that found nothing isn't an empty history: the box has to stay.
+  if (entries.length === 0 && !query && !listed.current && !note) return <EmptyState>Pages you visit appear here, newest first.</EmptyState>
   return (
     <>
       {/* The search, with Ask AI in it once there's a description to ask about; recaps under it. */}

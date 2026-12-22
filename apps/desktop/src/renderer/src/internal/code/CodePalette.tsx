@@ -2,6 +2,8 @@ import { CornerDownLeft, MessageSquareText, Search, type LucideIcon } from 'luci
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cx, Keys } from '@scbrowser/ui'
 import type { MessageHit } from '@scbrowser/shared'
+import { useCovers } from '../../shared/useCovers'
+import { useFocusBack } from '../useFocusBack'
 
 export interface PaletteEntry {
   id: string
@@ -30,6 +32,9 @@ export function CodePalette({ entries, onClose, searchMessages, onOpenMessage }:
   const [selected, setSelected] = useState(0)
   const [hits, setHits] = useState<MessageHit[]>([])
   const list = useRef<HTMLUListElement>(null)
+  const root = useRef<HTMLDivElement>(null)
+  useFocusBack()
+  useCovers(root)
   // A moment after typing stops, so each key doesn't read every session.
   useEffect(() => {
     if (!searchMessages || query.trim().length < 2) return setHits([])
@@ -62,7 +67,7 @@ export function CodePalette({ entries, onClose, searchMessages, onOpenMessage }:
     entry.run()
   }
   return (
-    <div className="absolute inset-0 z-50 flex justify-center bg-(--sc-scrim) px-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div ref={root} className="absolute inset-0 z-50 flex justify-center bg-(--sc-scrim) px-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label="Command palette" className="sc-popup flex max-h-[min(30rem,70vh)] w-full max-w-144 flex-col overflow-hidden">
         <label className="flex h-14 shrink-0 items-center gap-3 px-4">
           <Search aria-hidden size={18} className="shrink-0 text-ink-nav" />

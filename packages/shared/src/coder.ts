@@ -175,14 +175,15 @@ export type CoderEvent =
    * `rule` is what "Always allow" would save for this project, such as `npm test*`; `always` is the
    * button's words where there's no rule, such as allowing a tool for the rest of the session.
    */
-  | { sessionId: string; type: 'approval'; id: string; kind: CoderApprovalKind; summary: string; detail: string; rule?: string; always?: string }
+  /** `answer` is only on one replayed for a screen that comes back to the session, once it was given. */
+  | { sessionId: string; type: 'approval'; id: string; kind: CoderApprovalKind; summary: string; detail: string; rule?: string; always?: string; answer?: CoderAnswer }
   | { sessionId: string; type: 'thinking'; step: number }
   /** The model couldn't be reached or was busy, and it's trying again shortly. */
   | { sessionId: string; type: 'retrying'; seconds: number }
   /** The model's plan, as a checklist. `by: 'person'` when the person ticked, added or changed steps. */
   | { sessionId: string; type: 'todo'; items: CoderTodo[]; by?: 'person' }
   /** The model asks the person something and waits. Answered with `coder:answer-question`. */
-  | { sessionId: string; type: 'question'; id: string; questions: CoderQuestion[] }
+  | { sessionId: string; type: 'question'; id: string; questions: CoderQuestion[]; answers?: CoderQuestionAnswer[] | null }
   /** Every file this session has changed so far. */
   | { sessionId: string; type: 'changes'; files: CoderChange[] }
   /** Commands left running in the background. */

@@ -2,7 +2,8 @@ import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { applyEdit, clip, commandEnv, inside, lineDiff, listFiles, readLines, runCommand, searchFiles, startDetached, ToolError } from './coderTools'
+import { applyEdit, applyEdits, clip, commandEnv, inside, lineDiff, listFiles, readLines, runCommand, searchFiles, startDetached, ToolError } from './coderTools'
+import { CoderJobs } from './coderJobs'
 
 let root = ''
 let outside = ''
@@ -101,5 +102,21 @@ describe('starting an editor on its own (debug pass)', () => {
     expect(refused).toEqual(['fallback'])
     const missing = await new Promise<string>((resolve) => startDetached(join(root, 'no-such-editor'), ['-g', 'a.ts'], () => resolve('fallback')))
     expect(missing).toBe('fallback')
+  })
+
+  it('keeps a file’s Windows line endings through an edit, however many lines it has', () => {
+    expect(applyEdits('a\r\nb\r\nc\r\n', [{ find: 'a\nb', replace: 'a\nB\nD' }])).toBe('a\r\nB\r\nD\r\nc\r\n')
+    expect(applyEdits('a\r\nb\r\nc\r\n', [{ find: 'b', replace: 'B\r\nD' }, { find: 'c', replace: 'c\nd' }])).toBe('a\r\nB\r\nD\r\nc\r\nd\r\n')
+    // One that already mixes them is left as it is.
+    expect(applyEdits('a\r\nb\nc\n', [{ find: 'b', replace: 'B\nD' }])).toBe('a\r\nB\nD\nc\n')
+  })
+
+  it.skipIf(process.platform === 'win32')('reads letters that arrive in two pieces', async () => {
+    const halves = "printf 'caf\\303'; sleep 0.2; printf '\\251\\n'"
+    expect((await runCommand(root, halves, new AbortController().signal)).output).toContain('café')
+    const jobs = new CoderJobs()
+    const job = jobs.start('s', root, halves)
+    await expect.poll(() => jobs.list('s')[0]!.running).toBe(false)
+    expect(await jobs.output('s', job.id, 0, new AbortController().signal)).toContain('café')
   })
 })

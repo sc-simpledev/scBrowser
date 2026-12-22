@@ -463,6 +463,9 @@ describe('the assistant looking through history', () => {
     expect(out.output).toBe('- Rust ownership explained | https://example.com/rust | last visited 2 days ago, 3 visits')
     expect(steps).toEqual(['Looked through your history for “rust ownership”'])
     expect(historyLines([])).toMatch(/^Nothing in the history/)
+    // Late last night is yesterday, however few hours ago.
+    const lateLastNight = { title: 'Late', url: 'https://example.com/', lastVisit: new Date(2026, 11, 21, 23, 30).getTime(), visitCount: 1 }
+    expect(historyLines([lateLastNight], new Date(2026, 11, 22, 1).getTime())).toContain('last visited yesterday')
   })
 })
 

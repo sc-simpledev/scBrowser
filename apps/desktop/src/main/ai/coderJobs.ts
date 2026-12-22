@@ -51,8 +51,8 @@ export class CoderJobs {
         this.onChange(sessionId, this.list(sessionId))
       }, 500)
     }
-    const add = (chunk: Buffer) => {
-      job.output += chunk.toString('utf8')
+    const add = (text: string) => {
+      job.output += text
       if (job.output.length > MAX_KEPT) {
         const cut = job.output.length - MAX_KEPT
         job.output = job.output.slice(cut)
@@ -62,8 +62,9 @@ export class CoderJobs {
       for (const wake of job.waiters.splice(0)) wake()
       changed()
     }
-    child.stdout?.on('data', add)
-    child.stderr?.on('data', add)
+    // Decoded as streams, as a letter of more than one byte can arrive in two pieces.
+    child.stdout?.setEncoding('utf8').on('data', add)
+    child.stderr?.setEncoding('utf8').on('data', add)
     const ended = (code: number | null, error?: Error) => {
       if (!job.running) return
       job.running = false

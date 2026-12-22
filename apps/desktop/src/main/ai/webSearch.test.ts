@@ -74,4 +74,13 @@ describe('web search', () => {
     expect(sent).toBeLessThan(3_000_000)
     expect(cancelled).toBe(true)
   })
+
+  it('reads pages in their own encoding, from the header or the page itself', async () => {
+    const words = Buffer.from([...'Привет, мир. '].map((letter) => (letter.charCodeAt(0) < 128 ? letter.charCodeAt(0) : letter.charCodeAt(0) - 0x350)))
+    const body = (head: string) => Buffer.concat([Buffer.from(`<html><head>${head}</head><body><p>`), ...Array<Buffer>(30).fill(words), Buffer.from('</p></body></html>')])
+    for (const [type, head] of [['text/html; charset=windows-1251', ''], ['text/html', '<meta http-equiv="Content-Type" content="text/html; charset=windows-1251">'], ['text/html', '<meta charset=windows-1251>']] as const) {
+      net.fetch = async () => new Response(body(head), { headers: { 'content-type': type } })
+      expect((await readResult({ url: 'https://old.example/', title: 'Old' }))?.text).toContain('Привет, мир.')
+    }
+  })
 })

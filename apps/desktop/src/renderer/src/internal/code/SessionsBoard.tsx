@@ -1,7 +1,10 @@
 import { Plus, X } from 'lucide-react'
+import { useRef } from 'react'
 import { isCodeChat, type ChatSummary } from '@scbrowser/shared'
 import { Button, IconButton, Spinner } from '@scbrowser/ui'
+import { useCovers } from '../../shared/useCovers'
 import { EmptyState } from '../EmptyState'
+import { useFocusBack } from '../useFocusBack'
 import { useActivity } from './CodeSessions'
 
 const folderName = (folder: string | undefined) => (folder ? (folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder) : 'No folder')
@@ -20,6 +23,9 @@ function ago(time: number): string {
  */
 export function SessionsBoard({ chats, onClose }: { chats: ChatSummary[]; onClose: () => void }) {
   const { running, waiting } = useActivity()
+  const root = useRef<HTMLElement>(null)
+  useFocusBack()
+  useCovers(root)
   const sessions = chats.filter((chat) => isCodeChat(chat.id) && !chat.archived).sort((a, b) => b.updatedAt - a.updatedAt)
   const columns: { title: string; list: ChatSummary[]; tone: 'waiting' | 'running' | 'done' }[] = [
     { title: 'Needs you', list: sessions.filter((chat) => waiting.has(chat.id)), tone: 'waiting' },
@@ -27,7 +33,7 @@ export function SessionsBoard({ chats, onClose }: { chats: ChatSummary[]; onClos
     { title: 'Recent', list: sessions.filter((chat) => !running.has(chat.id) && !waiting.has(chat.id)).slice(0, 24), tone: 'done' }
   ]
   return (
-    <section aria-label="All sessions" className="absolute inset-0 z-50 flex flex-col overflow-y-auto bg-page px-8 pt-8 pb-8 max-[720px]:px-4 max-[720px]:pt-4">
+    <section ref={root} aria-label="All sessions" className="absolute inset-0 z-50 flex flex-col overflow-y-auto bg-page px-8 pt-8 pb-8 max-[720px]:px-4 max-[720px]:pt-4">
       <header className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-3 pb-6">
         <h1 className="flex-1">All sessions</h1>
         <Button size="sm" onClick={() => (location.href = 'sc://assistant/?mode=code')}>

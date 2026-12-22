@@ -128,6 +128,18 @@ describe('importing', () => {
     bookmarks.toggle('https://a.dev/', 'Mine')
     expect(bookmarks.importMany([{ url: 'https://a.dev/', title: 'X' }, { url: 'https://c.dev/', title: 'C' }, { url: 'https://c.dev/', title: 'C' }])).toBe(1)
   })
+
+  it('brings in many bookmarks as one change, so an import that fails halfway leaves nothing behind', () => {
+    const bookmarks = new BookmarksRepo(db)
+    const broken = { url: 'https://b.dev/', title: null as unknown as string }
+    expect(() => bookmarks.importMany([{ url: 'https://a.dev/', title: 'A' }, broken])).toThrow()
+    expect(bookmarks.list()).toEqual([])
+    // Nothing is left half open: the next one goes in, folders and all.
+    expect(bookmarks.importMany([{ url: 'https://a.dev/', title: 'A' }])).toBe(1)
+    bookmarks.placeImported([{ url: 'https://a.dev/', folder: ['Work', 'Reading'] }], new Set(['https://a.dev/']))
+    expect(bookmarks.groups().map((group) => group.name)).toEqual(['Work', 'Reading'])
+    expect(bookmarks.list()[0]!.groupId).toBe(bookmarks.groups()[1]!.id)
+  })
 })
 
 describe('HistoryRepo management', () => {

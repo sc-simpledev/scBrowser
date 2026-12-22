@@ -124,9 +124,25 @@ describe('reading', () => {
     expect(rest.text).not.toContain('Read on')
     writeFileSync(join(work, 'blob.bin'), Buffer.from([0, 1, 2, 0]))
     expect((await files.read(folder, 'blob.bin', 0)).text).toContain("isn't text")
+    writeFileSync(join(work, 'sheet.csv'), Buffer.from('Café,£4', 'latin1'))
+    expect((await files.read(folder, 'sheet.csv', 0)).text).toContain('Café,£4')
     writeFileSync(join(work, 'photo.png'), 'png')
     expect((await files.read(folder, 'photo.png', 0)).images).toEqual(['data:image/jpeg;base64,AAAA'])
   })
+})
+
+it('dates files by the person’s own day, not the one in Greenwich', async () => {
+  const zone = process.env.TZ
+  try {
+    process.env.TZ = 'Australia/Sydney'
+    writeFileSync(join(work, 'today.txt'), 'x')
+    const breakfast = new Date(2026, 11, 22, 8)
+    utimesSync(join(work, 'today.txt'), breakfast, breakfast)
+    expect(await files.list(folder, undefined, 1)).toContain('today.txt (1 B, 2026-12-22)')
+  } finally {
+    if (zone === undefined) delete process.env.TZ
+    else process.env.TZ = zone
+  }
 })
 
 describe('changing, and Undo', () => {

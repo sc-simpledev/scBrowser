@@ -1,7 +1,7 @@
 import { session, type WebContents } from 'electron'
 import { Agent } from './agent'
 import { AiError, ASK_TOOL, ASK_TOOL_PROMPT, type ChatEffort, type ChatMessage, createProvider, type ToolOutput, historyQueryPrompt, MAX_PAGE_CHARS, parseHistoryQuery, REPORT_TOOL, REPORT_TOOL_PROMPT, SYSTEM_PROMPT, trimPage, withContext, WORKSPACE_PROMPT, type FetchLike, type HistoryQuery, type PageContext, type Provider, type ToolUse } from '@scbrowser/ai'
-import { chatPermission, splitDocuments, DOCUMENTS_PROMPT, MAX_APP_ACTIONS, visionGuess, ruleCovers, CHAT_COMPACT_PROMPT, estimateCost, REMEMBER_INSTRUCTIONS, localDay, memoryPrompt, replyStylePrompt, effectiveUrl, QUESTION_FENCE, QUESTION_INSTRUCTIONS, MAX_MENTIONED_TABS, type AssistantEvent, type AssistantMessage, type AssistantRequest, type CoderCloudModel, type CoderModelChoice, type CoderStatus, type CoderStyle, type CoworkFolder, type ModelRef, type ReplyStyle } from '@scbrowser/shared'
+import { chatPermission, CONTINUE_PROMPT, REPAIR_PROMPT, shownMessage, splitDocuments, DOCUMENTS_PROMPT, MAX_APP_ACTIONS, visionGuess, ruleCovers, CHAT_COMPACT_PROMPT, estimateCost, REMEMBER_INSTRUCTIONS, localDay, memoryPrompt, replyStylePrompt, effectiveUrl, QUESTION_FENCE, QUESTION_INSTRUCTIONS, MAX_MENTIONED_TABS, type AssistantEvent, type AssistantMessage, type AssistantRequest, type CoderCloudModel, type CoderModelChoice, type CoderStatus, type CoderStyle, type CoworkFolder, type ModelRef, type ReplyStyle } from '@scbrowser/shared'
 import { extractContext, UnreadablePdfError } from './pageText'
 import { readResult, webContext } from './webSearch'
 import { Coder, git, type CoderBrowserHost, type CoderGithubHost, type CoderMcpHost } from './coder'
@@ -563,7 +563,10 @@ export class AiService {
       if (!contents || !URL.canParse(contents.getURL())) return []
       return this.store.disabledHosts().includes(new URL(effectiveUrl(contents.getURL())).host) ? [] : [contents]
     })
-    const question = request.webSearch ? [...request.messages].reverse().find((message) => message.role === 'user')?.content ?? '' : ''
+    // Only the person's own words go to the search engine: never the text of a document sent with them, or
+    // the instructions behind a report. Asked to carry on, it's what they asked before that.
+    const asked = request.messages.findLast((message) => message.role === 'user' && message.content !== CONTINUE_PROMPT && message.content !== REPAIR_PROMPT)
+    const question = request.webSearch && asked ? shownMessage(asked.content) : ''
     const isSiteOff = (url: string) => URL.canParse(url) && this.store.disabledHosts().includes(new URL(url).host)
     const [read, web] = await Promise.all([
       Promise.all(allowed.map(async (contents) => ({ page: await extractContext(contents), tabId: this.tabIdOf(contents) }))),

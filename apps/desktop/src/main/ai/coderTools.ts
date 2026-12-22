@@ -203,6 +203,11 @@ export async function searchFiles(folder: string, path: string, pattern: string,
 
 /** Several edits in order. One that fails leaves the file as it was, and says which. */
 export function applyEdits(text: string, edits: { find: string; replace: string }[]): string {
+  // A file with Windows line endings keeps them: a model writes plain newlines, which would leave it with both.
+  if (text.includes('\r\n') && !/(?<!\r)\n/.test(text)) {
+    const plain = (words: string) => words.replaceAll('\r\n', '\n')
+    return applyEdits(plain(text), edits.map(({ find, replace }) => ({ find: plain(find), replace: plain(replace) }))).replaceAll('\n', '\r\n')
+  }
   return edits.reduce((current, { find, replace }, index) => {
     try {
       return applyEdit(current, find, replace)
@@ -455,15 +460,15 @@ function runShell(root: string, command: string, signal: AbortSignal, timeoutMs:
     let output = ''
     let finished = false
     const child = spawn(file, args, { cwd: root, env: { ...commandEnv(), ...options.env }, detached: !windows, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-    const add = (chunk: Buffer) => {
-      const text = chunk.toString('utf8')
+    const add = (text: string) => {
       output += text
       options.onOutput?.(text)
       // Holds on to a little more than gets shown, which keeps the tail.
       if (output.length > MAX_OUTPUT * 4) output = output.slice(0, MAX_OUTPUT) + output.slice(-MAX_OUTPUT * 2)
     }
-    child.stdout.on('data', add)
-    child.stderr.on('data', add)
+    // Decoded as streams, as a letter of more than one byte can arrive in two pieces.
+    child.stdout.setEncoding('utf8').on('data', add)
+    child.stderr.setEncoding('utf8').on('data', add)
     const kill = () => killTree(child)
     const timer = setTimeout(() => {
       output += `\n(stopped after ${Math.round(timeoutMs / 1000)} seconds)`

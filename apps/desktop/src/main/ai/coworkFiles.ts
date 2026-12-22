@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { chmod, copyFile, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { addChange, COWORK_UNDO_DAYS, coworkPath, markdownReport, MAX_COWORK_LIST, MAX_COWORK_OUTPUT_FILES, MAX_COWORK_READ_CHARS, MAX_COWORK_WRITE_CHARS, runsWhenOpened, sheetTables, undoableAlone, type CoworkChange, type CoworkFolder, type CoworkOutputs, type Report } from '@scbrowser/shared'
-import { docxText, pptxText, xlsxFile, xlsxText } from './officeFiles'
+import { addChange, COWORK_UNDO_DAYS, coworkPath, localDay, markdownReport, MAX_COWORK_LIST, MAX_COWORK_OUTPUT_FILES, MAX_COWORK_READ_CHARS, MAX_COWORK_WRITE_CHARS, runsWhenOpened, sheetTables, undoableAlone, type CoworkChange, type CoworkFolder, type CoworkOutputs, type Report } from '@scbrowser/shared'
+import { docxText, plainText, pptxText, xlsxFile, xlsxText } from './officeFiles'
 
 /**
  * The folder a chat works in (Cowork in the chat). The person picks it in a dialog; the page and
@@ -210,7 +210,7 @@ export class CoworkFiles {
           if (level + 1 < depth) await walk(full, level + 1)
         } else if (entry.isFile()) {
           const detail = await stat(full).catch(() => null)
-          lines.push(`${'  '.repeat(level)}${shown}${detail ? ` (${size(detail.size)}, ${detail.mtime.toISOString().slice(0, 10)})` : ''}`)
+          lines.push(`${'  '.repeat(level)}${shown}${detail ? ` (${size(detail.size)}, ${localDay(detail.mtimeMs)})` : ''}`)
         }
       }
     }
@@ -241,9 +241,9 @@ export class CoworkFiles {
       text = extension === '.docx' ? docxText(data) : extension === '.pptx' ? pptxText(data) : xlsxText(data)
     } else {
       if (info.size > MAX_TEXT_BYTES) return { text: `${rel} is too big to read as text (${size(info.size)}).` }
-      const data = await readFile(abs)
-      if (data.subarray(0, 8000).includes(0)) return { text: `${rel} isn't text (${size(info.size)}), so it can't be read here.` }
-      text = data.toString('utf8')
+      const plain = plainText(await readFile(abs))
+      if (plain === null) return { text: `${rel} isn't text (${size(info.size)}), so it can't be read here.` }
+      text = plain
     }
     const from = typeof fromValue === 'number' && Number.isFinite(fromValue) ? Math.max(0, Math.min(text.length, Math.round(fromValue))) : 0
     const piece = text.slice(from, from + MAX_COWORK_READ_CHARS)

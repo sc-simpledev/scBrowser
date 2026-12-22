@@ -21,6 +21,14 @@ describe('documentText', () => {
     expect(await documentText('empty.txt', bytes('   '))).toMatchObject({ error: expect.stringContaining('is empty') })
   })
 
+  it('reads text files as Excel on Windows saves them, not only UTF-8', async () => {
+    const latin = Uint8Array.from('Café,£4.50', (letter) => letter.charCodeAt(0))
+    expect(await documentText('sheet.csv', latin)).toEqual({ text: 'Café,£4.50' })
+    expect(await documentText('sheet.csv', Uint8Array.from([0xff, 0xfe, ...Buffer.from('Café,£4.50', 'utf16le')]))).toEqual({ text: 'Café,£4.50' })
+    // UTF-8 with one damaged letter is still UTF-8.
+    expect(await documentText('notes.txt', Uint8Array.from([...bytes('Zürich '), 0xc3]))).toEqual({ text: 'Zürich \uFFFD' })
+  })
+
   it('reads RTF in any language, without its font and colour tables', async () => {
     // As WordPad and LibreOffice write it: \uN with a ? for older readers, and code-page bytes.
     const wordpad = String.raw`{\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset204 Calibri;}}{\colortbl ;\red0\green0\blue0;}{\*\generator Riched20 10.0;}\viewkind4\uc1\pard\f0\fs22\lang1049 \u1055?\u1088?\u1080?\u1074?\u1077?\u1090? \'ec\'e8\'f0\par}`

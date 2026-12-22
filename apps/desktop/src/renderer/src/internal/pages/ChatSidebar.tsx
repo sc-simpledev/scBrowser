@@ -20,14 +20,26 @@ const dayLabel = (time: number) => {
 function RowMenu({ label, anchor, onClose, children }: { label: string; anchor: HTMLElement; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null)
-  useDismiss(ref, onClose)
+  useDismiss(ref, (escaped) => {
+    if (escaped) anchor.focus()
+    onClose()
+  })
   useLayoutEffect(() => {
     const at = anchor.getBoundingClientRect()
     const height = ref.current?.offsetHeight ?? 200
     const below = at.bottom + 4 + height < innerHeight - 8
     setPlace({ top: below ? at.bottom + 4 : Math.max(8, at.top - 4 - height), left: Math.max(8, Math.min(at.left, innerWidth - 232)) })
-    ref.current?.querySelector<HTMLElement>('[role="menu"]')?.focus({ preventScroll: true })
+    const box = ref.current
+    // A row picked with the keys goes with the menu, so its button has them again.
+    return () => {
+      if (box?.querySelector(':focus-visible')) anchor.focus()
+    }
   }, [anchor])
+  // Only once it's placed: what's hidden can't take the keyboard.
+  const placed = place !== null
+  useLayoutEffect(() => {
+    if (placed) ref.current?.querySelector<HTMLElement>('[role="menu"]')?.focus({ preventScroll: true })
+  }, [placed])
   return (
     <div ref={ref} className="fixed z-50" style={place ?? { visibility: 'hidden', top: 0, left: 0 }}>
       <MenuPanel label={label} className="w-56">
@@ -66,7 +78,7 @@ function ChatRow({ chat, current, projects, find, onDelete, onChanged }: { chat:
         before={isCodeChat(chat.id) && <SquareTerminal aria-label="Terra Code" size={16} className="shrink-0" />}
         after={project && <FolderClosed aria-label={`In ${project.name}`} size={14} />}
         buttons={
-          <IconButton size="sm" label="Chat options" aria-haspopup="menu" aria-expanded={!!menu} onClick={(e) => setMenu(menu ? null : e.currentTarget)}>
+          <IconButton size="sm" label="Chat options" aria-haspopup="menu" aria-expanded={!!menu} onMouseDown={(e) => menu && e.stopPropagation()} onClick={(e) => setMenu(menu ? null : e.currentTarget)}>
             <Ellipsis size={16} />
           </IconButton>
         }

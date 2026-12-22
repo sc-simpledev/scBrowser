@@ -165,7 +165,19 @@ export async function readCapped(response: Response, max: number): Promise<strin
     // Nothing more is wanted, so the rest isn't downloaded.
     void reader.cancel().catch(() => undefined)
   }
-  return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, max))
+  const bytes = Buffer.concat(chunks).subarray(0, max)
+  return decoderFor(response.headers.get('content-type') ?? '', bytes).decode(bytes)
+}
+
+/** The letters a page says it's written in, by its header or its own <meta>: plenty of older ones aren't UTF-8. */
+function decoderFor(type: string, bytes: Buffer): InstanceType<typeof TextDecoder> {
+  const said = /charset\s*=\s*["']?([\w:.-]+)/i
+  const name = said.exec(type)?.[1] ?? said.exec(/<meta\b[^>]*charset[^>]*>/i.exec(bytes.subarray(0, 4096).toString('latin1'))?.[0] ?? '')?.[1]
+  try {
+    return new TextDecoder(name ?? 'utf-8')
+  } catch {
+    return new TextDecoder()
+  }
 }
 
 /** Reads one page as plain text, as the web search does. Null if it can't be read. */

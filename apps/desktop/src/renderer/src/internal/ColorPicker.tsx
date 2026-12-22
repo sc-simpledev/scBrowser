@@ -92,7 +92,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (col
             key={preset}
             type="button"
             aria-label={`Use ${preset}`}
-            className={cx('aspect-square rounded-sm border border-outline outline-2 outline-offset-2', preset === value ? 'outline-accent' : 'outline-transparent')}
+            className={cx('aspect-square rounded-sm border border-outline outline-2 outline-offset-2 focus-visible:outline-3 focus-visible:outline-focus-ring', preset === value ? 'outline-accent' : 'outline-transparent')}
             style={{ background: preset }}
             onClick={() => {
               setHsv(hexToHsv(preset))

@@ -261,9 +261,9 @@ export function PdfPage() {
     setScale((current) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, current * factor)))
   }
 
-  /** With no choice, it's the system's own print box. */
+  /** With no choice, it's the system's own print box. Ours stays until it's done, to say if it couldn't. */
   const print = async (choice?: PrintChoice): Promise<string | null> => {
-    setPrintBox(false)
+    if (!choice) setPrintBox(false)
     setPrinting(true)
     try {
       // Long enough for every page to finish drawing.
@@ -305,7 +305,7 @@ export function PdfPage() {
 
   return (
     <TooltipProvider>
-      <div className="flex h-full flex-col">
+      <div inert={printBox} className="flex h-full flex-col">
         <header role="toolbar" aria-label="PDF" className="sc-pdf-chrome flex h-13 shrink-0 items-center gap-1 bg-page px-3">
           <IconButton label="Pages" aria-pressed={thumbnails} onClick={() => setThumbnails(!thumbnails)}>
             <PanelLeft size={18} />

@@ -35,7 +35,7 @@ import type { SettingsStore } from '../settings'
 import type { TabManager } from '../tabs/TabManager'
 import { rememberNote, transcriptOf } from './coder'
 import type { CoderBrowserHost } from './coder'
-import { changeSummary, commit, COMMIT_MESSAGE_PROMPT, createWorktree, isBranchName, mergeWorktree, removeWorktree, runGit } from './coderGit'
+import { changeSummary, commit, committable, COMMIT_MESSAGE_PROMPT, createWorktree, isBranchName, mergeWorktree, removeWorktree, runGit } from './coderGit'
 import { extraDirsFor, setExtraDirs } from './coderDirs'
 import { runStatusLine } from './coderStatusLine'
 import { installPlugin, listPlugins, previewPlugins, removePlugin, setPluginEnabled } from './coderPlugins'
@@ -186,8 +186,17 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
     else delete all[id]
     kv.set(WORKTREES_KEY, all)
   }
-  /** A session in a separate copy works there; any other in the chosen folder. */
-  const folderFor = (id: string) => worktreeOf(id)?.path ?? settings.get().coderFolder
+  /** The project each session is for, so another tab choosing a folder never moves one. Choosing a folder here starts a new session. */
+  const projects = new Map<string, string>()
+  const projectOf = (id: string) => projects.get(id) ?? settings.get().coderFolder
+  /** Goes back to a session's own project, for everything that works in the chosen folder. */
+  const backTo = (id: string) => {
+    const folder = projectOf(id)
+    if (folder) projects.set(id, folder)
+    if (folder !== settings.get().coderFolder) settings.set({ coderFolder: folder })
+  }
+  /** A session in a separate copy works there; any other in its project. */
+  const folderFor = (id: string) => worktreeOf(id)?.path ?? projectOf(id)
   const projectFolder = () => {
     const { coderFolder } = settings.get()
     if (!coderFolder) throw new Error('Choose a project folder first.')
@@ -219,6 +228,14 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
     }
   }
 
+  /** Notes what the person answered in the session's log, or coming back to it would ask again, or call it declined. */
+  const answered = (type: 'approval' | 'question', id: string, answer: object) => {
+    for (const { events } of logs.values()) {
+      const at = events.findIndex((event) => event.type === type && event.id === id)
+      if (at !== -1) return void (events[at] = { ...events[at]!, ...answer } as CoderEvent)
+    }
+  }
+
   const changedPaths = async (id: string) => (await ai.coder.changes(id)).map((change) => change.path)
   /** The folder git works in for a session: its separate copy, or the project. */
   const gitFolder = (sessionId: unknown) => {
@@ -231,8 +248,9 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
   }
 
   return {
-    'coder:status': () => {
+    'coder:status': (sessionId) => {
       coderOnly()
+      if (sessionId !== undefined) backTo(text(sessionId, 64))
       return ai.coderStatus(settings.get().coderFolder)
     },
     'coder:pick-folder': async () => {
@@ -256,39 +274,51 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       if (!folder) throw new Error('Choose a project folder first.')
       const checked = runOptions(options)
       const said = text(task, CODER_MAX_TASK_CHARS)
+      projects.set(id, projectOf(id))
       logs.set(id, { turnId: checked.turnId ?? null, task: said, events: [] })
       // A run keeps going while another chat is on screen; its page catches up from the log when it's back.
       // One that can't start (already working, a checkpoint that can't be read) says so, rather than rejecting unheard.
       void ai.coder.run(id, folder, said, settings.get().coderMode, broadcast, savedCodeMessages(chats, id), checked).catch((error: unknown) => broadcast({ sessionId: id, type: 'error', message: error instanceof Error ? error.message : 'Terra Code couldn’t start.' }))
     },
-    'coder:steer': (sessionId, message) => {
+    'coder:steer': (sessionId, message, options) => {
       coderOnly()
-      return ai.coder.steer(text(sessionId, 64), text(message, CODER_MAX_TASK_CHARS))
+      const { images, mentions } = runOptions(options)
+      return ai.coder.steer(text(sessionId, 64), text(message, CODER_MAX_TASK_CHARS), { images, mentions })
     },
     'coder:save': (sessionId, title, data) => {
       coderOnly()
-      const { saveChats, coderFolder } = settings.get()
-      if (saveChats && coderFolder) chats.saveCode(text(sessionId, 64), text(title, 20_000), coderFolder, text(data, MAX_CODE_CHAT_CHARS))
+      const id = text(sessionId, 64)
+      const folder = projectOf(id)
+      if (!settings.get().saveChats || !folder) return
+      projects.set(id, folder)
+      chats.saveCode(id, text(title, 20_000), folder, text(data, MAX_CODE_CHAT_CHARS))
     },
     'coder:open': (sessionId) => {
       coderOnly()
-      const saved = chats.getCode(text(sessionId, 64))
-      if (saved && saved.folder !== settings.get().coderFolder) settings.set({ coderFolder: saved.folder })
+      const id = text(sessionId, 64)
+      const saved = chats.getCode(id)
+      if (saved) projects.set(id, saved.folder)
+      backTo(id)
       return saved
     },
     'coder:answer': (id, answer) => {
       coderOnly()
       if (answer !== 'allow' && answer !== 'always' && answer !== 'deny') throw new Error('Invalid answer')
+      answered('approval', text(id, 64), { answer })
       ai.coder.answer(text(id, 64), answer)
     },
     'coder:answer-question': (id, answers) => {
       coderOnly()
-      if (answers === null) return ai.coder.answerQuestion(text(id, 64), null)
+      if (answers === null) {
+        answered('question', text(id, 64), { answers: null })
+        return ai.coder.answerQuestion(text(id, 64), null)
+      }
       if (!Array.isArray(answers) || answers.length > CODER_MAX_QUESTIONS) throw new Error('Invalid answers')
       const checked = answers.map((picked) => {
         if (!Array.isArray(picked) || picked.length > CODER_MAX_OPTIONS + 1) throw new Error('Invalid answers')
         return picked.map((one) => text(one, 2000).trim()).filter(Boolean)
       })
+      answered('question', text(id, 64), { answers: checked })
       ai.coder.answerQuestion(text(id, 64), checked)
     },
     'coder:todo': async (sessionId, items) => {
@@ -403,6 +433,7 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       if (!isRecord(options) || typeof options.pr !== 'boolean') throw new Error('Invalid options')
       const checked = runOptions({ model: options.model, effort: options.effort })
       const where = options.where === 'server' ? 'server' : 'github'
+      projects.set(id, projectOf(id))
       return cloud.start(id, folderFor(id) || projectFolder(), text(task, CODER_MAX_TASK_CHARS), { pr: options.pr, effort: checked.effort ?? null, model: checked.model ?? null, where })
     },
     'coder:server-check': (host) => {
@@ -540,10 +571,14 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       coderOnly()
       ai.coder.stopTool(text(sessionId, 64), text(toolId, 64))
     },
-    'coder:rewind': (sessionId, turnId, what) => {
+    'coder:rewind': async (sessionId, turnId, what) => {
       coderOnly()
       if (what !== undefined && what !== 'both' && what !== 'code' && what !== 'conversation') throw new Error('Invalid choice')
-      return ai.coder.rewind(text(sessionId, 64), text(turnId, 64), what ?? 'both')
+      const id = text(sessionId, 64)
+      const done = await ai.coder.rewind(id, text(turnId, 64), what ?? 'both')
+      // That turn is gone from the conversation, so it mustn't come back when the session is opened again.
+      if (what !== 'code') logs.delete(id)
+      return done
     },
     'coder:undo-step': (sessionId, toolId, redo) => {
       coderOnly()
@@ -563,6 +598,7 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       const from = text(sessionId, 64)
       const to = `${CODE_CHAT_PREFIX}${randomUUID()}`
       if (!(await ai.coder.fork(from, to))) return null
+      projects.set(to, projectOf(from))
       const saved = chats.getCode(from)
       if (saved && settings.get().saveChats) {
         let title = 'Terra Code'
@@ -704,7 +740,7 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       const id = text(sessionId, 64)
       const existing = worktreeOf(id)
       if (existing) return existing
-      const project = projectFolder()
+      const project = projects.get(id) ?? projectFolder()
       const worktree = await createWorktree(project, home, id)
       setWorktree(id, { ...worktree, project })
       return worktree
@@ -747,10 +783,12 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       const picked = Array.isArray(only) && changed ? changed.filter((path) => only.some((one) => text(one, 1024) === path)) : null
       const paths = picked ?? changed
       if (paths && paths.length === 0) throw new Error(picked ? 'Pick at least one file to commit.' : 'This session hasn’t changed anything to commit.')
+      // Some can't go in: ones the project ignores, or in a folder added from outside the repository.
+      const taken = paths && (await committable(folderFor(id), paths)).all
       const done = await commit(folderFor(id), text(message, 10_000), paths, branch === null ? null : text(branch, 100).trim() || null, force === true)
-      if (picked && picked.length < (changed?.length ?? 0)) {
+      if (taken && taken.length < (changed?.length ?? 0)) {
         // The rest stay as the session's changes, to review or commit next.
-        for (const path of picked) await ai.coder.decide(id, path, null, 'accept')
+        for (const path of taken) await ai.coder.decide(id, path, null, 'accept')
       } else await ai.coder.keepAll(id)
       return done
     },

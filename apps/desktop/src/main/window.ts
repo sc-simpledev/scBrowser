@@ -1389,7 +1389,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       onPasswordSuggest: (choice) => answerSuggest(choice),
       onCleanup: (ids) => {
         if (!ids || ids.length === 0) return
-        ids.forEach((id) => tabs.close(id))
+        tabs.closeMany(ids)
         notify(`Closed ${ids.length} ${ids.length === 1 ? 'tab' : 'tabs'}. Ctrl Shift T brings them back`)
       },
       onWorkspaceSave: saveWorkspace,

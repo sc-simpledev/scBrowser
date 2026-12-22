@@ -103,8 +103,9 @@ import {
 import { api } from '../api'
 import { ReplyMarkdown, Thinking } from '../../shared/ReplyContent'
 import { AiNetworkHelp } from '../../shared/AiNetworkHelp'
+import { useEscapeStops } from '../../shared/useEscapeStops'
 import { CHAT_CARD, CODE_BLOCK, FOLD, SAID } from '../../shared/chatLook'
-import { OUTCOME_WORDS, outcomeTitle, applyEvent, emptyState, savedItems, sessionHtml, sessionMarkdown, shortDuration, shortTokens, type CodeState, type Item } from './codeState'
+import { OUTCOME_WORDS, outcomeTitle, applyEvent, catchUp, emptyState, savedItems, sessionHtml, sessionMarkdown, shortDuration, shortTokens, type CodeState, type Item } from './codeState'
 import { AgentCard, ChangeIcon, ChangePath, Checklist, Chevron, CONTEXT_SHADES, CopyButton, LineCounts, ReasoningBlock, useElapsed } from './CodeParts'
 import { BAR_BUTTON, FOLDED, INLINE_INPUT, LINE, LINE_BUTTON, NOTE, ON_PANEL, PROBLEM } from './codeLook'
 import { Composer, effortLabel, MODES, ModelRows, type ModelPick, type SendPayload } from './Composer'
@@ -1200,6 +1201,9 @@ interface SavedData {
   agents?: CoderAgentRun[]
   model?: ModelPick | null
   effort?: CoderEffort | null
+  /** The last run started from this screen, and whether it was over when this was saved. */
+  run?: CodeState['run']
+  settled?: boolean
 }
 
 const HELP = `Terra Code works on files in your project folder. It asks before changing anything or running commands, unless you let edits through (Auto-edit), let it work on its own (Auto, which still asks before risky commands), or allow a command for this project.
@@ -1371,7 +1375,9 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
   const [awayFromEnd, setAwayFromEnd] = useState(false)
   const sizeWatch = useRef<ResizeObserver | null>(null)
   // A callback, as the screen only draws once its status has loaded.
+  const root = useRef<HTMLDivElement | null>(null)
   const rootRef = useCallback((node: HTMLDivElement | null) => {
+    root.current = node
     sizeWatch.current?.disconnect()
     sizeWatch.current = null
     if (!node) return
@@ -1413,7 +1419,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
   const refresh = useCallback(
     () =>
       void api()
-        .invoke('coder:status')
+        .invoke('coder:status', session.current)
         .then((next) => {
           setStatus(next)
           setStatusError(null)
@@ -1443,6 +1449,8 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [refresh, loadCommands])
 
+  /** A session opened again starts at its newest step, where it goes on, rather than at its first. */
+  const atEnd = useRef(false)
   // Going back to a saved chat brings its folder, what was on screen, and what it did while away.
   useEffect(() => {
     if (!chat) return
@@ -1460,7 +1468,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
         }
       })() : null
       if (data) {
-        next = { ...next, items: data.items ?? [], todo: data.todo, agents: data.agents ?? [] }
+        next = { ...next, items: data.items ?? [], todo: data.todo, agents: data.agents ?? [], run: data.run ?? null }
         setModel(data.model ?? null)
         setEffort(data.effort ?? null)
         setWhere(data.where ?? 'local')
@@ -1468,13 +1476,9 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
       }
       const replay = await api().invoke('coder:replay', chat)
       if (cancelled) return
-      if (replay) {
-        // The last turn as it really went, which may have carried on after the screen was saved.
-        const at = replay.turnId ? next.items.findIndex((item) => item.kind === 'task' && item.turnId === replay.turnId) : -1
-        const before = at === -1 ? next.items : next.items.slice(0, at)
-        const task = at === -1 ? { kind: 'task' as const, text: replay.task, ...(replay.turnId ? { turnId: replay.turnId } : {}) } : next.items[at]!
-        next = replay.events.reduce(applyEvent, { ...next, items: [...before, task], working: replay.running, step: replay.running ? 1 : null })
-      }
+      // The last turn as it really went, which may have carried on after the screen was saved.
+      if (replay) next = catchUp(next, replay, data?.settled === true)
+      atEnd.current = true
       setState(next)
       refresh()
       loadCommands()
@@ -1496,7 +1500,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
     const id = session.current
     const save = () => {
       unsaved.current = null
-      const data: SavedData = { items: savedItems(items), todo, agents: state.agents, model, effort, where, cloudPr }
+      const data: SavedData = { items: savedItems(items), todo, agents: state.agents, model, effort, where, cloudPr, run: state.run, settled: !working }
       // Leaving the page can beat the save to the main process, which then turns it away: the last timed save stands.
       void api()
         .invoke('coder:save', id, first.shown ?? first.text, JSON.stringify(data))
@@ -1505,7 +1509,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
     unsaved.current = save
     const timer = setTimeout(save, 400)
     return () => clearTimeout(timer)
-  }, [items, todo, state.agents, model, effort, where, cloudPr])
+  }, [items, todo, state.agents, model, effort, where, cloudPr, state.run, working])
   useEffect(() => {
     const leave = () => unsaved.current?.()
     window.addEventListener('pagehide', leave)
@@ -1523,7 +1527,8 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
 
   useEffect(() => {
     const log = logRef.current
-    if (log && log.scrollHeight - log.scrollTop - log.clientHeight < 200) log.scrollTop = log.scrollHeight
+    if (log && (atEnd.current || log.scrollHeight - log.scrollTop - log.clientHeight < 200)) log.scrollTop = log.scrollHeight
+    atEnd.current = false
   }, [items, step, streaming, reasoning, todo])
 
   // The panel sits beside the conversation when there's room, and floats over it when there isn't.
@@ -1549,6 +1554,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
         working: true,
         step: 1,
         runStartedAt: Date.now(),
+        run: { id: turnId, at: current.items.length + (show ? 1 : 0) },
         items: show ? [...current.items, { kind: 'task', text: task, turnId, mode: runMode ?? modeRef.current, ...(shown ? { shown } : {}), ...(images.length ? { pictures: images.length } : {}) }] : current.items
       }))
       void api()
@@ -1689,7 +1695,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
             const at = current.items.findIndex((item) => item.kind === 'task' && item.turnId === turnId)
             const kept = at === -1 ? current.items : current.items.slice(0, at)
             const said = what === 'conversation' ? 'Went back in the conversation. The files stay as they are.' : files ? `Rewound: ${filesBack}.` : 'Rewound the conversation.'
-            return { ...current, items: [...kept, { kind: 'note', text: said, error: false }], changes: changed, todo: [] }
+            return { ...current, items: [...kept, { kind: 'note', text: said, error: false }], changes: changed, todo: [], run: null }
           })
           if (what !== 'code') setSeed({ text: task, at: Date.now() })
         },
@@ -2053,11 +2059,11 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
     }
     if (!working) return start(task, { images, mentions, shown })
     // It reads this at its next step. If it has only just finished, this starts it again instead.
-    setState((current) => ({ ...current, items: [...current.items, { kind: 'task', text: task }] }))
+    setState((current) => ({ ...current, items: [...current.items, { kind: 'task', text: task, ...(shown ? { shown } : {}), ...(images.length ? { pictures: images.length } : {}) }] }))
     void api()
-      .invoke('coder:steer', session.current, task)
+      .invoke('coder:steer', session.current, task, { images, mentions })
       .then((taken) => {
-        if (!taken) start(task, { show: false, images, mentions })
+        if (!taken) start(task, { show: false, images, mentions, shown })
       })
   }
 
@@ -2210,9 +2216,14 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
       // They stay for this visit.
     }
   }
+  const stop = () => void api().invoke('coder:stop', session.current)
+  // Esc anywhere on the page stops the session's work, not only in the box, unless it's working out of sight behind Chat.
+  useEscapeStops(working, stop, undefined, root)
   // Ctrl Shift P opens the command palette from anywhere on the page, and Ctrl ` the terminal, as in editors.
   useEffect(() => {
     const open = (event: KeyboardEvent) => {
+      // It stays behind Chat with its work going on, where these keys aren't meant for it.
+      if (!root.current?.checkVisibility()) return
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'p') {
         event.preventDefault()
         setPaletteOpen(true)
@@ -2732,7 +2743,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
               context={context}
               seed={seed}
               onSend={send}
-              onStop={() => void api().invoke('coder:stop', session.current)}
+              onStop={stop}
               attach={attachRequest}
               pins={pins}
               onPins={setPins}

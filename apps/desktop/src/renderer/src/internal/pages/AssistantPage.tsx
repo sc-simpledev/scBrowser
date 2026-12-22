@@ -52,10 +52,12 @@ interface Turn extends SavedTurn {
 /** From here the box says how big the message is. */
 const BIG_MESSAGE_TOKENS = 2_000
 
+/** A reply that changed files is kept even if it failed or stopped before saying anything, so its Undo isn't lost. */
+const isKept = (turn: Turn) => (!!turn.content && !turn.error) || !!turn.outputs
+
 const toSave = (turns: Turn[]) =>
   turns
-    // A reply that changed files is kept even if it failed or stopped before saying anything, so its Undo isn't lost.
-    .filter((t) => (t.content && !t.error) || t.outputs)
+    .filter(isKept)
     .map(({ role, content, sources, plan, thinking, images, pictures, outputs, model }) => {
       const photos = images?.length ?? pictures ?? 0
       return {
@@ -131,6 +133,12 @@ export function AssistantPage() {
   statusRef.current = status
   /** After the model is changed from the box. */
   const refreshStatus = useCallback(() => void api().invoke('ai:status').then(setStatus), [])
+  // AI is set up, and its model changed, in a tab of its own: this one says so on coming back.
+  useEffect(() => {
+    const again = () => document.visibilityState === 'visible' && refreshStatus()
+    document.addEventListener('visibilitychange', again)
+    return () => document.removeEventListener('visibilitychange', again)
+  }, [refreshStatus])
   const [turns, setTurnsState] = useState<Turn[]>([])
   // Events arrive faster than renders, so the conversation is kept here and the state follows it.
   const turnsRef = useRef<Turn[]>([])
@@ -157,10 +165,6 @@ export function AssistantPage() {
     void api().invoke('ai:agent-answer', approval.id, allow)
     setApproval(null)
   }
-  // Esc anywhere on the page stops the reply, not only in the box.
-  useEscapeStops(!!streamId, () => {
-    if (streamRef.current) void api().invoke('ai:cancel', streamRef.current)
-  })
   const [chats, setChats] = useState<ChatSummary[]>([])
   /** A temporary chat keeps nothing: it isn't saved, and memory is off for it. Only a new chat can be one. */
   const [temporary, setTemporaryState] = useState(() => {
@@ -264,6 +268,10 @@ export function AssistantPage() {
   const [codeId, setCodeId] = useState(openedCode)
   const codeIdRef = useRef(openedCode)
   const [view, setViewState] = useState<View>(openedCode || new URLSearchParams(location.search).get('mode') === 'code' ? 'code' : 'chat')
+  // Esc anywhere on the page stops the reply, not only in the box. In Terra Code it's that session's.
+  useEscapeStops(!!streamId && view === 'chat', () => {
+    if (streamRef.current) void api().invoke('ai:cancel', streamRef.current)
+  })
   // Only made once it's first shown, then kept, so going to Chat and back doesn't lose a run in progress.
   const [codeOpened, setCodeOpened] = useState(view === 'code')
   const [codeTask, setCodeTask] = useState<string | null>(null)
@@ -383,6 +391,8 @@ export function AssistantPage() {
   const summary = useRef<{ text: string; upTo: number } | null>(null)
   const [remembered, setRemembered] = useState<Record<number, 'kept' | 'dismissed'>>({})
 
+  /** The newest message replaces one that was answered (Retry, or edited): what's saved stays until the new reply is in. */
+  const replacing = useRef(false)
   /** `images` are the photos for this message; any waiting in the box go with it otherwise. Documents go only when the box sends them. */
   const send = useCallback((text: string, images: string[] = photosRef.current, attached: AttachedDocument[] = [], model?: ModelRef) => {
     const asked = text.trim() || (attached.length ? (attached.length > 1 ? DOCUMENTS_QUESTION : DOCUMENT_QUESTION) : images.length ? PHOTO_QUESTION : '')
@@ -404,7 +414,9 @@ export function AssistantPage() {
     // The reply keeps the model it came from, shown faintly under it and in the export.
     // Retry with another model names its own for this one reply (1.1.7).
     const replyModel = model?.model ?? statusRef.current?.model
-    setTurns([...turnsRef.current.filter((t) => (t.content && !t.error) || t.outputs), asking, { role: 'assistant', content: '', ...(replyModel ? { model: replyModel } : {}), ...(model ? { via: model } : {}) }])
+    setTurns([...turnsRef.current.filter(isKept), asking, { role: 'assistant', content: '', ...(replyModel ? { model: replyModel } : {}), ...(model ? { via: model } : {}) }])
+    // Kept from the start, so a page closed or reloaded halfway through the reply doesn't take the question with it.
+    if (!replacing.current) saveChat(toSave(turnsRef.current))
     void api().invoke('ai:send', id, {
       // Photos stay with the chat so a follow-up can still see them, the newest few that fit.
       messages: withSummary(newestPictures(history.map(({ role, content, images: sent }) => ({ role, content, ...(sent?.length ? { images: sent } : {}) }))), summary.current),
@@ -428,7 +440,7 @@ export function AssistantPage() {
       setStreamId(null)
       setApproval(null)
     })
-  }, [setTurns, setStreamId, setPhotos, setDocuments])
+  }, [setTurns, setStreamId, setPhotos, setDocuments, saveChat])
 
   /** Reads photos picked, pasted or dropped, up to the number a message takes. */
   const addPhotos = async (files: File[]) => {
@@ -490,6 +502,7 @@ export function AssistantPage() {
     summary.current = keptSummary(kept, summary.current)
     // A new reply in the same place gets its own "Remember this?" offer.
     setRemembered((current) => Object.fromEntries(Object.entries(current).filter(([key]) => Number(key) < index)))
+    replacing.current = true
     setTurns(kept)
     setApproval(null)
   }
@@ -542,7 +555,11 @@ export function AssistantPage() {
       if (event.type === 'text') update((last) => ({ ...last, content: last.content + event.text }))
       if (event.type === 'step') update((last) => ({ ...last, steps: [...(last.steps ?? []), event.text] }))
       if (event.type === 'plan') update((last) => ({ ...last, plan: event.steps }))
-      if (event.type === 'outputs') update((last) => ({ ...last, outputs: event.outputs }))
+      if (event.type === 'outputs') {
+        update((last) => ({ ...last, outputs: event.outputs }))
+        // Saved as they change: whatever becomes of the reply, their Undo is still under it when the chat is opened again.
+        saveChat(toSave(turnsRef.current))
+      }
       if (event.type === 'notice') update((last) => ({ ...last, notice: event.notice }))
       if (event.type === 'reasoning') update((last) => ({ ...last, thinking: (last.thinking ?? '') + event.text }))
       if (event.type === 'usage') update((last) => ({ ...last, tokens: (last.tokens ?? 0) + event.inputTokens + event.outputTokens }))
@@ -566,6 +583,7 @@ export function AssistantPage() {
           send(REPAIR_PROMPT, [], [], current.findLast((turn) => turn.role === 'assistant')?.via)
           return
         }
+        replacing.current = false
         const saved = toSave(current)
         if (saved.length > 0) saveChat(saved)
         const written = latestReport(current.slice(-1))
@@ -630,10 +648,14 @@ export function AssistantPage() {
     }
   }, [send, showReport, showFile, setTurns])
 
+  /** The conversation as last drawn: opening a saved chat, or coming back from Code or Projects, draws it anew. */
+  const drawnLog = useRef<HTMLDivElement | null>(null)
   useLayoutEffect(() => {
     const log = logRef.current
-    if (log && log.scrollHeight - log.scrollTop - log.clientHeight < 160) log.scrollTop = log.scrollHeight
-  }, [turns])
+    // Drawn anew it starts at the newest message, where the chat goes on, rather than at its first.
+    if (log && (log !== drawnLog.current || log.scrollHeight - log.scrollTop - log.clientHeight < 160)) log.scrollTop = log.scrollHeight
+    drawnLog.current = log
+  }, [turns, view, section])
 
   // The reply that wrote the open report: its sources are the report's, and edits are made in it.
   const reportTurn = report ? thread.findIndex((turn) => turn.role === 'assistant' && repliesReports(turn.content).some((found) => JSON.stringify(found) === JSON.stringify(report))) : -1
@@ -686,6 +708,7 @@ export function AssistantPage() {
     // A reopened chat has only the count of its photos: asked again without them, the model couldn't see what was asked about.
     if (!images?.length && pictures) return setNotice('The photos in this message weren’t kept with the chat. Attach them again to ask about them.')
     setRemembered((current) => Object.fromEntries(Object.entries(current).filter(([key]) => Number(key) < lastUser)))
+    replacing.current = true
     setTurns(turns.slice(0, lastUser))
     send(text, images ?? [], [], model)
   }
@@ -695,7 +718,7 @@ export function AssistantPage() {
     const kept = turnsRef.current.filter((turn) => turn.content && !turn.error)
     const upTo = kept.length - 2
     if (upTo < 2) return setNotice('There’s too little in this chat to sum up yet.')
-    setTurns(kept)
+    setTurns(turnsRef.current.filter(isKept))
     setNotice('Summing up the chat so far…')
     void api()
       .invoke('ai:compact', kept.slice(0, upTo).map(({ role, content }) => ({ role, content })))
@@ -747,6 +770,7 @@ export function AssistantPage() {
     projectRef.current = project
     setChatProject(project)
     chatId.current = crypto.randomUUID()
+    replacing.current = false
     void api().invoke('chats:flag', chatId.current, { project })
     showSection(null)
     setTurns([])

@@ -7,9 +7,10 @@ const hasOwnEscape = (target: EventTarget | null) =>
 /**
  * Esc stops what's running, wherever the focus is on the page (or inside `within`), as in Claude:
  * not only in the message box. A field, dialog or menu that has an Esc of its own keeps it, and the
- * box's own Esc, which already stops, marks the key as handled.
+ * box's own Esc, which already stops, marks the key as handled. With `seen`, only while that's on
+ * screen: Terra Code carries on behind Chat, where Esc isn't meant for it.
  */
-export function useEscapeStops(running: boolean, stop: () => void, within?: RefObject<HTMLElement | null>): void {
+export function useEscapeStops(running: boolean, stop: () => void, within?: RefObject<HTMLElement | null>, seen?: RefObject<HTMLElement | null>): void {
   const latest = useRef(stop)
   latest.current = stop
   useEffect(() => {
@@ -19,10 +20,11 @@ export function useEscapeStops(running: boolean, stop: () => void, within?: RefO
     const onKey = (event: Event) => {
       const key = event as KeyboardEvent
       if (key.key !== 'Escape' || key.defaultPrevented || key.isComposing || hasOwnEscape(key.target)) return
+      if (seen && !seen.current?.checkVisibility()) return
       key.preventDefault()
       latest.current()
     }
     target.addEventListener('keydown', onKey)
     return () => target.removeEventListener('keydown', onKey)
-  }, [running, within])
+  }, [running, within, seen])
 }

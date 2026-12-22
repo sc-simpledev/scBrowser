@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, readlink, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -186,6 +186,105 @@ describe.skipIf(process.platform === 'win32')('undoing a move of a file that isn
     await coder.undo('s')
     expect(await files()).toEqual(['a.txt'])
     expect(await readFile(join(root, 'a.txt'), 'utf8')).toBe('one\n')
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('rewinding past a move of a file made in the session', () => {
+  for (const [how, step] of [['the move tool', move('chart.png', 'docs/chart.png')], ['a command', run('mkdir docs && mv chart.png docs/')]] as const)
+    it(`puts a picture back where it was made, rather than deleting it, after ${how}`, async () => {
+      await writeFile(join(store, 'drawn'), PDF)
+      const { coder, go } = start([run(`cp "${join(store, 'drawn')}" chart.png`), 'Made.', step, 'Moved.'])
+      await go('t1')
+      await go('t2')
+      expect(await files()).toEqual(['docs/chart.png'])
+      expect((await coder.rewind('s', 't2')).files).toBe(1)
+      expect(await files()).toEqual(['chart.png'])
+      expect(await same('chart.png')).toBe(true)
+      await coder.undo('s')
+      expect(await files()).toEqual([])
+    })
+
+  it('keeps a script one that runs, when its move is undone, rewound or undone as a step', async () => {
+    await writeFile(join(root, 'run.sh'), '#!/bin/sh\n')
+    await chmod(join(root, 'run.sh'), 0o755)
+    const runs = async () => ((await stat(join(root, 'run.sh'))).mode & 0o111) === 0o111
+    const { coder } = start([move('run.sh', 'bin/run.sh'), 'One.', move('run.sh', 'bin/run.sh'), 'Two.', move('run.sh', 'bin/run.sh')])
+    const ids: string[] = []
+    const again = (turnId: string) => coder.run('s', root, 'x', 'edits', (event) => event.type === 'tool' && ids.push(event.id), undefined, { turnId })
+    await again('t1')
+    await coder.undo('s')
+    expect(await runs()).toBe(true)
+    await again('t2')
+    await coder.rewind('s', 't2')
+    expect(await runs()).toBe(true)
+    await again('t3')
+    await coder.undoStep('s', ids.at(-1)!)
+    expect(await runs()).toBe(true)
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('links a command makes or changes', () => {
+  const text = (name: string) => readFile(join(root, name), 'utf8')
+
+  it('undoes a file that became a link to its new place, losing nothing', async () => {
+    for (const back of ['undo', 'rewind', 'reject'] as const) {
+      await writeFile(join(root, 'CLAUDE.md'), 'rules\n')
+      const { coder } = start([run('mv CLAUDE.md AGENTS.md && ln -s AGENTS.md CLAUDE.md')])
+      await coder.run(back, root, 'x', 'edits', (event) => event.type === 'approval' && coder.answer(event.id, 'allow'), undefined, { turnId: 't' })
+      expect(await readlink(join(root, 'CLAUDE.md'))).toBe('AGENTS.md')
+      expect((await coder.changes(back)).map((file) => `${file.status} ${file.path}`)).toEqual(['created AGENTS.md', 'modified CLAUDE.md'])
+      expect(await coder.patch(back)).toContain('new file mode 120000')
+      expect(await coder.review(back, 'CLAUDE.md')).toMatchObject({ path: 'CLAUDE.md', whole: true })
+      if (back === 'undo') await coder.undo(back)
+      else if (back === 'rewind') await coder.rewind(back, 't')
+      else for (const path of ['CLAUDE.md', 'AGENTS.md']) await coder.decide(back, path, null, 'reject')
+      expect(await files()).toEqual(['CLAUDE.md'])
+      expect(await text('CLAUDE.md')).toBe('rules\n')
+      expect(await coder.changes(back)).toEqual([])
+    }
+  })
+
+  it('points a link back where it was, without writing through it', async () => {
+    await writeFile(join(root, 'dev.json'), 'dev\n')
+    await writeFile(join(root, 'prod.json'), 'prod\n')
+    await symlink('dev.json', join(root, 'config.json'))
+    const { coder, go } = start([run('ln -sf prod.json config.json'), 'One.', run('rm config.json'), 'Two.'])
+    await go('t1')
+    await go('t2')
+    // From what a restart reads back.
+    const later = start([]).coder
+    await later.rewind('s', 't2')
+    expect(await readlink(join(root, 'config.json'))).toBe('prod.json')
+    await later.undo('s')
+    expect(await readlink(join(root, 'config.json'))).toBe('dev.json')
+    expect([await text('dev.json'), await text('prod.json')]).toEqual(['dev\n', 'prod\n'])
+    await coder.forget('s')
+  })
+
+  it('puts a folder’s files back in it, not in the folder a link in its place leads to', async () => {
+    await mkdir(join(root, 'src'))
+    await writeFile(join(root, 'src', 'a.ts'), 'a\n')
+    await writeFile(join(root, 'src', 'logo.png'), PDF)
+    for (const back of ['undo', 'rewind'] as const) {
+      const { coder } = start([run('mv src lib && ln -s lib src')])
+      await coder.run(back, root, 'x', 'edits', (event) => event.type === 'approval' && coder.answer(event.id, 'allow'), undefined, { turnId: 't' })
+      if (back === 'undo') await coder.undo(back)
+      else await coder.rewind(back, 't')
+      expect(await files()).toEqual(['src/a.ts', 'src/logo.png'])
+      expect(await text('src/a.ts')).toBe('a\n')
+      expect(await same('src/logo.png')).toBe(true)
+    }
+  })
+
+  it('takes away a link that leads nowhere, or puts back a picture one took the name of', async () => {
+    await writeFile(join(root, 'logo.png'), PDF)
+    const { coder, go } = start([run('ln -s missing gone && mkdir art && mv logo.png art/ && ln -s art/logo.png logo.png')])
+    await go('t1')
+    await coder.undo('s')
+    expect(await readdir(root)).toEqual(expect.arrayContaining(['art', 'logo.png']))
+    expect(await readdir(root)).not.toContain('gone')
+    expect(await files()).toEqual(['logo.png'])
+    expect(await same('logo.png')).toBe(true)
   })
 })
 

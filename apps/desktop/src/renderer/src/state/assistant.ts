@@ -112,6 +112,11 @@ interface AssistantStore {
   applyPrompt: (prompt: AssistantPrompt) => void
 }
 
+/** What was said, as the model reads it. */
+const isSaid = (turn: Turn) => !!turn.content && !turn.error
+/** What stays in the chat: also a reply from the assistant page that changed files and said nothing, which holds their Undo. */
+const isKept = (turn: Turn) => isSaid(turn) || !!turn.outputs
+
 export const useAssistant = create<AssistantStore>((set, get) => ({
   open: false,
   status: { ready: false, model: null, providerName: null, disabledHosts: [], hostedAvailable: false, skills: [], vision: null },
@@ -176,14 +181,15 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
   compact: () => {
     const { turns, streamId, compacting } = get()
     if (streamId || compacting) return
-    const kept = turns.filter((turn) => turn.content && !turn.error)
+    const kept = turns.filter(isSaid)
     const note = (content: string) => set((s) => ({ turns: [...s.turns, { role: 'assistant', content: '', note: content }] }))
     // The last exchange stays as it is, so the chat carries on naturally.
     const upTo = kept.length - 2
     if (upTo < 2) return note('There’s too little in this chat to sum up yet.')
-    set({ compacting: true, turns: kept })
+    const shown = turns.filter(isKept)
+    set({ compacting: true, turns: shown })
     // A summary that comes back after the chat was changed, left or started again belongs to nothing.
-    const still = () => get().compacting && get().turns.length >= kept.length && get().turns[upTo] === kept[upTo]
+    const still = () => get().compacting && get().turns.length >= shown.length && get().turns.includes(kept[upTo]!)
     void window.scb.invoke('ai:compact', kept.slice(0, upTo).map(({ role, content }) => ({ role, content }))).then(
       (text) => {
         if (!still()) return
@@ -231,7 +237,7 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
     const tweak = tweakCommand(text)
     const tweakTab = useTabs.getState().activeId
     if (tweak !== null && !streamId && tweakTab !== null) {
-      const before: Turn[] = [...turns.filter((t) => t.content && !t.error), { role: 'user', content: text.trim() }]
+      const before: Turn[] = [...turns.filter(isKept), { role: 'user', content: text.trim() }]
       const working = crypto.randomUUID()
       set({ turns: [...before, { role: 'assistant', content: '' }], streamId: working, chatId: chatId ?? crypto.randomUUID(), chats: null })
       void window.scb
@@ -246,7 +252,7 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
     const words = text.trim() || (image ? IMAGE_QUESTION : '')
     if (streamId || !status.ready || !words) return
     const id = crypto.randomUUID()
-    const sent: Turn[] = [...turns.filter((t) => t.content && !t.error), { role: 'user', content: words, ...(image ? { image } : {}) }]
+    const sent: Turn[] = [...turns.filter(isKept), { role: 'user', content: words, ...(image ? { image } : {}) }]
     // The reply keeps the model it came from, shown faintly under it and in the export.
     set({ turns: [...sent, { role: 'assistant', content: '', ...(status.model ? { model: status.model } : {}) }], streamId: id, selection: null, image: null, chatId: chatId ?? crypto.randomUUID(), chats: null, mentions: [] })
     const tabId = useTabs.getState().activeId
@@ -256,7 +262,7 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
       return
     }
     void window.scb.invoke('ai:send', id, {
-      messages: withSummary(withPictures(sent), summary),
+      messages: withSummary(withPictures(sent.filter(isSaid)), summary),
       tabId,
       includePage,
       extraTabIds: withSplitPartner(mentions, includePage ? tabId : null),
@@ -310,7 +316,7 @@ function saveChat() {
   const { chatId, turns, temporary } = useAssistant.getState()
   if (temporary) return
   const saved = turns
-    .filter((turn) => turn.content && !turn.error)
+    .filter(isKept)
     // A chat begun on the assistant page keeps what the page saved with it (its reasoning, photo count and folder changes, for Undo).
     .map(({ role, content, pageTitle, source, truncated, sources, plan, thinking, pictures, outputs, image, model }) => ({
       role,

@@ -159,7 +159,9 @@ export function parsePasswordCsv(text: string): PasswordEntry[] {
   const totp = column('totp', 'login_totp', 'otpauth')
   if (url === -1 || password === -1) return []
   return rows.flatMap((row) => {
-    const entry: PasswordEntry = { url: row[url] ?? '', username: row[username] ?? '', password: row[password] ?? '', note: row[note] ?? '' }
+    // Bitwarden puts every address of a login in one cell: the first is the site's own.
+    const address = (row[url] ?? '').split(/,(?=https?:\/\/)/i)[0]!
+    const entry: PasswordEntry = { url: address, username: row[username] ?? '', password: row[password] ?? '', note: row[note] ?? '' }
     if (row[totp]?.trim()) entry.totp = row[totp]!.trim()
     return entry.password && originOf(entry.url) ? [entry] : []
   })

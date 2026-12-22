@@ -71,6 +71,29 @@ function context(tools: ChatTools, permission: ChatPermission | undefined, answe
 let next = 0
 const use = (name: string, input: unknown): ToolUse => ({ id: `call-${++next}`, name, input })
 
+it('asks one question at a time, as the chat shows one: two tabs read side by side can both need a yes', async () => {
+  const window = fakeWindow([
+    { id: 1, title: 'Your order', url: 'https://shop.example/orders', active: true, group: null, pinned: false },
+    { id: 2, title: 'Inbox: 3 messages', url: 'https://mail.example/', active: false, group: null, pinned: false }
+  ])
+  window.host.read = async (id) => ({ title: `Tab ${id}`, url: `https://site.example/${id}`, text: `Words of ${id}` })
+  const { tools } = setup({}, window)
+  // The page holds the newest question only, and answers that.
+  let shown: string | null = null
+  const asked: string[] = []
+  const value = context(tools, 'auto', true, { emit: (event) => event.type === 'approval' && ((shown = event.approvalId), asked.push(event.text)) }).value
+  const running = tools.runAll([use('read_tab', { id: 1 }), use('read_tab', { id: 2 })], [], value, new Set())
+  for (let press = 0; press < 2; press++) {
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    if (shown) tools.answer(shown, true)
+    shown = null
+  }
+  const results = await Promise.race([running, new Promise<null>((resolve) => setTimeout(() => resolve(null), 200))])
+  expect(results?.map((result) => /Words of \d/.exec(result.output)?.[0])).toEqual(['Words of 1', 'Words of 2'])
+  expect(asked).toHaveLength(2)
+  expect(tools.waiting).toBe(0)
+})
+
 describe('the chat’s browser tools', () => {
   it('are offered with every message, shared page or not', async () => {
     const { tools } = setup()

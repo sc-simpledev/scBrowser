@@ -2,17 +2,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { cx } from '../cx'
 import { Icon } from './Icon'
 
-/** Closes something open when the pointer goes down outside `ref`, or on Escape. */
-export function useDismiss(ref: RefObject<HTMLElement | null>, onClose: () => void, active = true) {
+/** Closes something open when the pointer goes down outside `ref`, or on Escape, which `onClose` is told of so it can give the keys back to what opened it. */
+export function useDismiss(ref: RefObject<HTMLElement | null>, onClose: (escaped: boolean) => void, active = true) {
   useEffect(() => {
     if (!active) return
     const away = (event: MouseEvent) => {
-      if (!ref.current?.contains(event.target as Node)) onClose()
+      if (!ref.current?.contains(event.target as Node)) onClose(false)
     }
     const escape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.stopPropagation()
-      onClose()
+      onClose(true)
     }
     document.addEventListener('mousedown', away)
     document.addEventListener('keydown', escape, true)
@@ -87,8 +87,17 @@ export function Menu({
     },
     [onOpenChange]
   )
-  const close = useCallback(() => set(false), [set])
-  useDismiss(ref, close, open)
+  // The keys were in the menu, which is about to go: its button has them again, rather than nothing on the
+  // page. After a click on a row they stay where they were, or that button would show its tooltip.
+  const dismiss = useCallback(
+    (escaped: boolean) => {
+      if (escaped || panel.current?.querySelector(':focus-visible')) ref.current?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus()
+      set(false)
+    },
+    [set]
+  )
+  const close = useCallback(() => dismiss(false), [dismiss])
+  useDismiss(ref, dismiss, open)
   // Where its own side has no room, as a box in the middle of an empty page, it opens the other way
   // if it fits there, or else on the roomier side, scrolling within the room there is.
   const [side, setSide] = useState(placement)
