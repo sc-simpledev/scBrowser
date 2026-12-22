@@ -1,6 +1,6 @@
-import { AppWindow, ArrowDown, ArrowUp, Bot, Calculator, Check, ChevronRight, TextSearch, Pause, Play, Columns2, Command, Globe, History, LayoutGrid, MessageCircle, Newspaper, Pin, Plus, Search, Settings2, Sparkles, Square, Star, Volume2, X, type LucideIcon } from 'lucide-react'
+import { AppWindow, ArrowDown, ArrowUp, Bot, Calculator, ChevronDown, Columns2, Command, File, Globe, History, LayoutGrid, Pin, Search, Settings2, Sparkles, Square, Star, TextSearch, Volume2, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Button, cx, IconButton, Input, menuKeys, Select, Switch } from '@scbrowser/ui'
+import { Button, cx, Icon, IconButton, Input, Menu, MenuItem, MenuPanel, MenuSeparator, Notice, Segmented, Select, Switch, Textarea } from '@scbrowser/ui'
 import { isComposing } from '../../shared/composing'
 import {
   DEFAULT_NEW_TAB,
@@ -13,6 +13,7 @@ import {
   type AssistantEvent,
   type Bookmark,
   briefPreview,
+  goalLabel,
   speechText,
   stopwatch,
   WIDGET_TIME_LABELS,
@@ -29,6 +30,7 @@ import {
   type PageWatch,
   type ReadingItem,
   type NewTabConfig,
+  type NewTabWidget,
   type NewTabLink,
   type NewTabWidgetId,
   type Settings,
@@ -39,7 +41,11 @@ import { ReplyContent } from '../../shared/ReplyContent'
 import { useSpeak } from '../../shared/speak'
 import { useAutofill } from '../../shared/useAutofill'
 import { api, applyPerformance, applyTint } from '../api'
+import { Card } from '../Card'
 import { ColorPicker } from '../ColorPicker'
+import { IconTile } from '../IconTile'
+import { CARD_ROW, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
+import { SiteTile } from '../SiteTile'
 import { siteLabel } from '../../shared/urls'
 
 const NOTES_SAVE_DELAY_MS = 500
@@ -48,32 +54,36 @@ const MAX_SHORTCUTS = 8
 const openHere = (input: string) => void api().invoke('newtab:go', input)
 const openNewTab = (url: string) => void api().invoke('browser:open', url)
 
-
 type Update = (patch: Partial<NewTabConfig>) => void
 
-/** A widget's card, headed as theme.html's are: its name, and a link to the page it comes from on the right. */
-function Card({ title, more, children }: { title?: string; more?: { label: string; page: string }; children: ReactNode }) {
+/** A widget with things in it: a panel under its name, as tall as the one beside it. */
+function Widget({ title, count, flush, children }: { title: string; /** Beside the name, such as `3 unread`. */ count?: string; flush?: boolean; children: ReactNode }) {
   return (
-    <section aria-label={title} className="bg-panel flex flex-col gap-3 rounded-lg px-4 pt-3.5 pb-4 text-text shadow-1">
-      {title && (
-        <div className="flex min-h-5 items-center justify-between gap-3">
-          <h2 className="truncate text-sm font-semibold tracking-[-0.005em]">{title}</h2>
-          {more && <MoreLink {...more} />}
-        </div>
-      )}
+    <Card
+      className="h-full"
+      flush={flush}
+      label={count ? `${title} · ${count}` : title}
+      title={
+        count ? (
+          <>
+            {title} <span className="font-regular text-ink-2">{count}</span>
+          </>
+        ) : (
+          title
+        )
+      }
+    >
       {children}
-    </section>
+    </Card>
   )
 }
 
-function MoreLink({ label, page }: { label: string; page: string }) {
-  return (
-    <button type="button" className="-mr-1 flex shrink-0 items-center gap-0.5 rounded-sm px-1 text-xs text-text-muted transition-colors hover:text-text" onClick={() => openNewTab(page)}>
-      {label}
-      <ChevronRight aria-hidden size={14} />
-    </button>
-  )
-}
+/** At the foot of a widget, the page it comes from. */
+const MoreLink = ({ label, page }: { label: string; page: string }) => (
+  <button type="button" className="sc-link self-start text-sm" onClick={() => openNewTab(page)}>
+    {label}
+  </button>
+)
 
 function useNow(everySecond: boolean): Date {
   const [now, setNow] = useState(() => new Date())
@@ -93,11 +103,9 @@ function ClockWidget({ config }: { config: NewTabConfig }) {
     hour12: !config.clock24
   })
   return (
-    <div role="timer" aria-label="Clock" className="sc-newtab-text flex flex-col items-center gap-1 text-center">
-      <div className="font-medium tabular-nums" style={{ fontSize: 'calc(var(--sc-text-xl) * 1.75)', lineHeight: 1.1, letterSpacing: '-0.035em' }}>
-        {time}
-      </div>
-      <div className="opacity-75">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+    <div role="timer" aria-label="Clock" className="sc-newtab-text @container pb-4 text-center">
+      <div className="sc-newtab-clock">{time}</div>
+      <div className="sc-newtab-quiet mt-1 text-md">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
     </div>
   )
 }
@@ -105,8 +113,12 @@ function ClockWidget({ config }: { config: NewTabConfig }) {
 function GreetingWidget({ name }: { name: string }) {
   const hour = useNow(false).getHours()
   const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  return <h1 className="sc-newtab-text text-center text-lg font-medium tracking-[-0.02em]">{name ? `${greeting}, ${name}` : greeting}</h1>
+  return <h1 className="sc-newtab-text pb-2 text-center text-balance [overflow-wrap:anywhere]">{name ? `${greeting}, ${name}` : greeting}</h1>
 }
+
+/** A box to type in with an icon before the words: the kit's text box, at the size of a page's main control. */
+const BOX = 'flex h-13 items-center gap-3 rounded-md border border-outline bg-raised px-4 text-ink has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus-ring'
+const BOX_INPUT = 'min-w-0 flex-1 bg-transparent outline-none'
 
 const SUGGEST_DELAY_MS = 120
 const SUGGESTION_ICONS: Partial<Record<SuggestionKind, LucideIcon>> = { bookmark: Star, history: History, navigate: Globe, calc: Calculator, tab: AppWindow, ask: Bot, keyword: TextSearch }
@@ -176,8 +188,8 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
         else if (query.trim()) openHere(query.trim())
       }}
     >
-      <div className="flex h-11 items-center gap-2.5 rounded-lg bg-surface px-3.5 text-text shadow-1 focus-within:shadow-[0_0_0_1px_var(--sc-accent)]">
-        <Search aria-hidden size={18} className="shrink-0 text-text-faint" />
+      <div className={BOX}>
+        <Search aria-hidden size={18} className="shrink-0 text-ink-2" />
         <input
           role="combobox"
           aria-expanded={showing}
@@ -187,7 +199,7 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
           placeholder="Search or enter an address"
           spellCheck={false}
           autoComplete="off"
-          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-text-faint"
+          className={BOX_INPUT}
           ref={inputRef}
           value={value ?? ''}
           onChange={(e) => {
@@ -223,25 +235,26 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
         />
       </div>
       {showing && (
-        <ul id="newtab-suggestions" role="listbox" aria-label="Suggestions" className="sc-popup absolute inset-x-0 top-full z-20 mt-1 p-1">
+        <ul id="newtab-suggestions" role="listbox" aria-label="Suggestions" className="sc-popup absolute inset-x-0 top-full z-20 mt-2 p-1.5">
           {suggestions.map((row, index) => {
-            const Icon = SUGGESTION_ICONS[row.kind] ?? Search
+            const Kind = SUGGESTION_ICONS[row.kind] ?? Search
+            const chosen = index === selected
             return (
               <li
                 key={row.id}
                 role="option"
-                aria-selected={index === selected}
+                aria-selected={chosen}
                 // On mouse down, because by click time the box has lost focus and closed the list.
                 onMouseDown={(e) => {
                   e.preventDefault()
                   pick(row)
                 }}
-                className={cx('flex h-9 items-center gap-3 rounded-md px-2.5', index === selected ? 'bg-accent-soft' : 'hover:bg-surface-hover')}
+                className={cx('flex h-10 items-center gap-3 rounded-sm px-2.5', chosen ? 'bg-accent-soft text-on-accent-soft' : 'hover:bg-soft')}
               >
-                <Icon aria-hidden size={16} className={cx('shrink-0', index === selected ? 'text-accent' : 'text-text-faint')} />
+                <Kind aria-hidden size={16} className={cx('shrink-0', !chosen && 'text-ink-2')} />
                 <span className="min-w-0 shrink truncate">{row.title}</span>
-                {row.detail && <span className="min-w-0 flex-1 truncate text-xs text-text-faint">{row.detail}</span>}
-                {SUGGESTION_HINTS[row.kind] && <span className="ml-auto shrink-0 text-2xs font-medium text-text-muted">{SUGGESTION_HINTS[row.kind]}</span>}
+                {row.detail && <span className="min-w-0 flex-1 truncate text-sm text-ink-2">{row.detail}</span>}
+                {SUGGESTION_HINTS[row.kind] && <span className="ml-auto shrink-0 text-sm text-ink-nav">{SUGGESTION_HINTS[row.kind]}</span>}
               </li>
             )
           })}
@@ -315,35 +328,35 @@ function QuickAiWidget({ keepChats }: { keepChats: boolean }) {
 
   if (status && !status.ready) {
     return (
-      <section aria-label="Quick AI" className="bg-panel flex h-11 items-center gap-2.5 rounded-lg pr-1.5 pl-3.5 text-text shadow-1">
-        <Bot aria-hidden size={18} className="shrink-0 text-text-faint" />
-        <p className="min-w-0 flex-1 truncate text-text-muted">Choose an AI provider to ask quick questions here</p>
-        <Button size="sm" className="shrink-0" onClick={() => openHere('sc://ai')}>
-          Set up
-        </Button>
+      <section aria-label="Quick AI">
+        <Notice
+          icon={<Icon name="ai" />}
+          action={
+            <Button size="sm" className="-mr-1.5" onClick={() => openHere('sc://ai')}>
+              Set up
+            </Button>
+          }
+        >
+          Choose an AI provider to ask quick questions here
+        </Notice>
       </section>
     )
   }
 
   return (
-    <section aria-label="Quick AI" className="bg-panel flex flex-col rounded-lg text-text shadow-1">
+    <section aria-label="Quick AI" className="flex flex-col gap-2">
       <form
-        className="flex h-11 items-center gap-2.5 pr-1.5 pl-3.5"
+        className={cx(BOX, 'pr-2')}
         onSubmit={(e) => {
           e.preventDefault()
           ask()
         }}
       >
-        <Sparkles aria-hidden size={18} className="shrink-0 text-text-faint" />
-        <input
-          aria-label="Ask a quick question"
-          placeholder="Ask AI a quick question"
-          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-text-faint"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-        />
+        <Sparkles aria-hidden size={18} className="shrink-0 text-ink-2" />
+        <input aria-label="Ask a quick question" placeholder="Ask AI a quick question" className={BOX_INPUT} value={question} onChange={(e) => setQuestion(e.target.value)} />
         {streamId ? (
           <IconButton
+            variant="filled"
             label="Stop"
             onClick={() => {
               void api().invoke('ai:cancel', streamId)
@@ -351,20 +364,20 @@ function QuickAiWidget({ keepChats }: { keepChats: boolean }) {
               setStreamId(null)
             }}
           >
-            <Square size={16} />
+            <Square aria-hidden size={12} fill="currentColor" />
           </IconButton>
         ) : (
-          <button type="submit" aria-label="Ask" disabled={!question.trim()} className="grid size-7 shrink-0 place-items-center rounded-md bg-text text-bg transition-opacity disabled:opacity-0">
-            <ArrowUp size={16} />
-          </button>
+          <IconButton type="submit" variant="primary" label="Ask" disabled={!question.trim()}>
+            <ArrowUp aria-hidden size={18} />
+          </IconButton>
         )}
       </form>
       {(streamId || answer || error) && (
-        <div className="flex flex-col gap-2 border-t border-border px-3.5 py-3">
-          {asked && <p className="text-xs font-medium text-text-muted">{asked}</p>}
-          {streamId && !answer && <p className="text-text-faint">Thinking…</p>}
+        <div className="sc-panel flex flex-col items-start gap-3">
+          {asked && <p className="max-w-full text-sm text-ink-2 [overflow-wrap:anywhere]">{asked}</p>}
+          {streamId && !answer && <p className="text-ink-2">Thinking…</p>}
           {answer && (
-            <div className="sc-scroll-quiet max-h-80 overflow-y-auto">
+            <div className="sc-scroll-quiet max-h-80 w-full overflow-y-auto">
               <ReplyContent text={answer} onOpenLink={openNewTab} streaming={streamId !== null} />
             </div>
           )}
@@ -374,11 +387,9 @@ function QuickAiWidget({ keepChats }: { keepChats: boolean }) {
             </p>
           )}
           {answer && !streamId && keepChats && (
-            <div className="-ml-2">
-              <Button variant="ghost" onClick={continueInAssistant}>
-                Continue in Assistant
-              </Button>
-            </div>
+            <Button size="sm" onClick={continueInAssistant}>
+              Continue in Assistant
+            </Button>
           )}
         </div>
       )}
@@ -393,13 +404,13 @@ const tileLetter = (link: NewTabLink) => {
   return (fromHost || link.title || host).match(/[\p{L}\p{N}]/u)?.[0] ?? '·'
 }
 
-function SiteTile({ link, pinned, onMenu }: { link: NewTabLink; pinned?: boolean; onMenu?: (x: number, y: number) => void }) {
+function Shortcut({ link, pinned, onMenu }: { link: NewTabLink; pinned?: boolean; onMenu?: (x: number, y: number) => void }) {
   const label = link.title || siteLabel(link.url)
   return (
     <a
       href={link.url}
       title={pinned ? `${link.url} (pinned)` : link.url}
-      className="group/site relative flex min-w-0 flex-col items-center gap-2 rounded-lg px-2 pt-2.5 pb-2 transition-colors hover:bg-surface-hover"
+      className="relative flex min-w-0 flex-col items-center gap-2 rounded-md px-1.5 pt-3 pb-2 transition-colors hover:bg-raised"
       onClick={(e) => {
         e.preventDefault()
         openHere(link.url)
@@ -416,12 +427,12 @@ function SiteTile({ link, pinned, onMenu }: { link: NewTabLink; pinned?: boolean
         onMenu(box.left + 8, box.bottom)
       }}
     >
-      {pinned && <Pin aria-label="Pinned" size={12} className="absolute top-1.5 right-1.5 text-text-faint" />}
+      {pinned && <Pin aria-label="Pinned" size={14} className="absolute top-1.5 right-1.5 text-ink-2" />}
       {/* A letter rather than a favicon, so that opening a new tab contacts no website. */}
-      <span aria-hidden className="grid size-10 place-items-center rounded-lg border border-border bg-surface text-md font-semibold text-text uppercase transition-colors group-hover/site:border-border-strong">
+      <span aria-hidden className="grid size-11 place-items-center rounded-md bg-accent-soft text-lg font-semibold text-on-accent-soft uppercase">
         {tileLetter(link)}
       </span>
-      <span className="w-full truncate text-center text-xs text-text-muted">{label}</span>
+      <span className="line-clamp-2 w-full text-center text-sm leading-[1.3] text-balance [overflow-wrap:anywhere]">{label}</span>
     </a>
   )
 }
@@ -429,6 +440,7 @@ function SiteTile({ link, pinned, onMenu }: { link: NewTabLink; pinned?: boolean
 function ShortcutsWidget({ config, update }: { config: NewTabConfig; update: Update }) {
   const [frequent, setFrequent] = useState<NewTabLink[]>([])
   const [menu, setMenu] = useState<{ link: NewTabLink; x: number; y: number } | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const hidden = config.hiddenSites ?? []
   useEffect(() => {
     if (!config.topSites) return setFrequent([])
@@ -441,6 +453,7 @@ function ShortcutsWidget({ config, update }: { config: NewTabConfig; update: Upd
     if (!menu) return
     const close = () => setMenu(null)
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && close()
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
     addEventListener('pointerdown', close)
     addEventListener('keydown', onKey)
     addEventListener('blur', close)
@@ -464,49 +477,41 @@ function ShortcutsWidget({ config, update }: { config: NewTabConfig; update: Upd
       hiddenSites: frequent.some((other) => other.url === link.url) ? [...hidden.filter((url) => url !== link.url), link.url].slice(-MAX_HIDDEN_SITES) : hidden
     })
   return (
-    <Card title="Shortcuts">
-      <div className="-mx-2 -mb-1 grid grid-cols-4 gap-1">
-        {links.map((link) => (
-          <SiteTile key={link.url} link={link} pinned={pinned(link)} onMenu={(x, y) => setMenu({ link, x, y })} />
-        ))}
+    <Widget title="Shortcuts">
+      <div className="@container -mx-2 -mb-2">
+        <div className="grid grid-cols-3 gap-1 @min-[400px]:grid-cols-4 @min-[760px]:grid-cols-8">
+          {links.map((link) => (
+            <Shortcut key={link.url} link={link} pinned={pinned(link)} onMenu={(x, y) => setMenu({ link, x, y })} />
+          ))}
+        </div>
       </div>
       {menu && (
-        <div
-          role="menu"
-          onKeyDown={menuKeys}
-          aria-label={`Shortcut: ${menu.link.title || siteLabel(menu.link.url)}`}
-          style={{ left: Math.min(menu.x, innerWidth - 216), top: Math.min(menu.y, innerHeight - 120) }}
-          className="sc-popup fixed z-50 flex w-52 flex-col p-1"
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          {[
-            pinned(menu.link)
-              ? { label: 'Unpin', run: () => update({ links: config.links.filter((other) => other.url !== menu.link.url) }) }
-              : config.links.length < MAX_NEW_TAB_LINKS && /^https?:\/\//i.test(menu.link.url)
-                ? { label: 'Pin in place', run: () => pin(menu.link) }
-                : null,
-            { label: 'Open in a new tab', run: () => openNewTab(menu.link.url) },
-            { label: 'Remove from shortcuts', run: () => remove(menu.link) }
-          ]
-            .filter((item) => item !== null)
-            .map((item, index) => (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                autoFocus={index === 0}
-                className="flex h-8 items-center rounded-md px-2.5 text-left text-sm hover:bg-surface-hover"
-                onClick={() => {
-                  setMenu(null)
-                  item.run()
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
+        <div ref={menuRef} onPointerDown={(e) => e.stopPropagation()}>
+          <MenuPanel label={`Shortcut: ${menu.link.title || siteLabel(menu.link.url)}`} style={{ left: Math.min(menu.x, innerWidth - 240), top: Math.min(menu.y, innerHeight - 136) }} className="fixed w-56">
+            {[
+              pinned(menu.link)
+                ? { label: 'Unpin', run: () => update({ links: config.links.filter((other) => other.url !== menu.link.url) }) }
+                : config.links.length < MAX_NEW_TAB_LINKS && /^https?:\/\//i.test(menu.link.url)
+                  ? { label: 'Pin in place', run: () => pin(menu.link) }
+                  : null,
+              { label: 'Open in a new tab', run: () => openNewTab(menu.link.url) },
+              { label: 'Remove from shortcuts', run: () => remove(menu.link) }
+            ]
+              .filter((item) => item !== null)
+              .map((item) => (
+                <MenuItem
+                  key={item.label}
+                  label={item.label}
+                  onClick={() => {
+                    setMenu(null)
+                    item.run()
+                  }}
+                />
+              ))}
+          </MenuPanel>
         </div>
       )}
-    </Card>
+    </Widget>
   )
 }
 
@@ -516,42 +521,55 @@ function BookmarksWidget() {
     void api().invoke('bookmarks:list').then(setBookmarks)
   }, [])
   return (
-    <Card title="Bookmarks">
-      {bookmarks.length === 0 && <p className="text-text-muted">Nothing bookmarked yet.</p>}
-      <div className="sc-scroll-quiet flex max-h-60 flex-col overflow-y-auto">
-        {bookmarks.slice(0, 50).map((bookmark) => (
-          <a
-            key={bookmark.id}
-            href={bookmark.url}
-            title={bookmark.url}
-            className="truncate rounded-md px-2 py-1 transition-colors hover:bg-surface-hover"
-            onClick={(e) => {
-              e.preventDefault()
-              openHere(bookmark.url)
-            }}
-          >
-            {bookmark.title || siteLabel(bookmark.url)}
-          </a>
-        ))}
+    <Widget title="Bookmarks" flush>
+      {bookmarks.length === 0 ? (
+        <p className="text-ink-2">Nothing bookmarked yet.</p>
+      ) : (
+        <div className="sc-scroll-quiet -mx-2 flex max-h-71 flex-col overflow-y-auto px-2">
+          {bookmarks.slice(0, 50).map((bookmark) => (
+            <a
+              key={bookmark.id}
+              href={bookmark.url}
+              title={bookmark.url}
+              className="-mx-2 flex min-h-11 shrink-0 items-center gap-3 rounded-md px-2 hover:bg-raised"
+              onClick={(e) => {
+                e.preventDefault()
+                openHere(bookmark.url)
+              }}
+            >
+              <SiteTile name={bookmark.title || siteLabel(bookmark.url)} />
+              <span className="truncate">{bookmark.title || siteLabel(bookmark.url)}</span>
+            </a>
+          ))}
+        </div>
+      )}
+    </Widget>
+  )
+}
+
+/** A short list, the same for every list widget: a few rows or what to do when there are none, then the page they come from. */
+function ListWidget({ title, count, empty, more, children }: { title: string; count?: string; empty: string | null; more: { label: string; page: string }; children: ReactNode }) {
+  return (
+    <Widget title={title} count={count} flush>
+      {empty ? <p className="text-ink-2">{empty}</p> : children}
+      <div className="flex pt-2">
+        <MoreLink {...more} />
       </div>
-    </Card>
+    </Widget>
   )
 }
 
-/** A short list in a card, the same for every list widget: a line of text, a quieter line under it, and what to do when it's empty. */
-function ListCard({ title, empty, more, children }: { title: string; empty: string | null; more: { label: string; page: string }; children: ReactNode }) {
+function ListItem({ tile, title, mark, detail, onOpen }: { tile: ReactNode; title: string; /** Said in teal after the title. */ mark?: string; detail: string; onOpen: () => void }) {
   return (
-    <Card title={title} more={more}>
-      {empty ? <p className="text-text-muted">{empty}</p> : <div className="-mx-2 -mb-1 flex flex-col">{children}</div>}
-    </Card>
-  )
-}
-
-function ListItem({ title, detail, onOpen }: { title: string; detail: string; onOpen: () => void }) {
-  return (
-    <button type="button" onClick={onOpen} className="flex min-w-0 flex-col rounded-md px-2 py-1 text-left transition-colors hover:bg-surface-hover">
-      <span className="truncate">{title}</span>
-      <span className="truncate text-xs text-text-faint">{detail}</span>
+    <button type="button" onClick={onOpen} className={cx(CARD_ROW, 'text-left')}>
+      {tile}
+      <span className={ROW_TEXT}>
+        <span className="flex min-w-0 items-baseline gap-3">
+          <span className={ROW_TITLE}>{title}</span>
+          {mark && <span className="shrink-0 text-sm font-semibold text-accent-ink">{mark}</span>}
+        </span>
+        <span className={ROW_META}>{detail}</span>
+      </span>
     </button>
   )
 }
@@ -568,16 +586,17 @@ function DownloadsWidget() {
   const [downloads, setDownloads] = useState<DownloadInfo[]>([])
   useEffect(() => void api().invoke('downloads:list').then((all) => setDownloads(all.toSorted((a, b) => b.startedAt - a.startedAt).slice(0, 4))), [])
   return (
-    <ListCard title="Recent downloads" empty={downloads.length === 0 ? 'Nothing downloaded yet.' : null} more={{ label: 'All downloads', page: 'sc://downloads' }}>
+    <ListWidget title="Recent downloads" empty={downloads.length === 0 ? 'Nothing downloaded yet.' : null} more={{ label: 'All downloads', page: 'sc://downloads' }}>
       {downloads.map((download) => (
         <ListItem
           key={download.id}
+          tile={<IconTile>{download.state === 'progressing' || download.state === 'paused' ? <Icon name="downloads" /> : <File size={18} />}</IconTile>}
           title={download.filename}
           detail={download.state === 'completed' ? `${siteLabel(download.url)} · ${ago(download.startedAt)}` : ({ progressing: 'Downloading…', paused: 'Paused', cancelled: 'Cancelled', interrupted: "Didn't finish" } as const)[download.state]}
           onOpen={() => void api().invoke('downloads:action', download.id, download.state === 'completed' ? 'open' : 'show')}
         />
       ))}
-    </ListCard>
+    </ListWidget>
   )
 }
 
@@ -585,11 +604,11 @@ function ReadingWidget() {
   const [items, setItems] = useState<ReadingItem[]>([])
   useEffect(() => void api().invoke('reading:list').then((all) => setItems(all.filter((item) => item.readAt === null).toSorted((a, b) => b.addedAt - a.addedAt))), [])
   return (
-    <ListCard title={items.length > 0 ? `Reading list · ${items.length} unread` : 'Reading list'} empty={items.length === 0 ? 'Nothing waiting. Right-click a page to save it for later.' : null} more={{ label: 'Open reading list', page: 'sc://reading' }}>
+    <ListWidget title="Reading list" count={items.length > 0 ? `${items.length} unread` : undefined} empty={items.length === 0 ? 'Nothing waiting. Right-click a page to save it for later.' : null} more={{ label: 'Open reading list', page: 'sc://reading' }}>
       {items.slice(0, 4).map((item) => (
-        <ListItem key={item.id} title={item.title || siteLabel(item.url)} detail={`${siteLabel(item.url)} · saved ${ago(item.addedAt)}`} onOpen={() => void api().invoke('reading:open', item.id)} />
+        <ListItem key={item.id} tile={<SiteTile name={item.title || siteLabel(item.url)} />} title={item.title || siteLabel(item.url)} detail={`${siteLabel(item.url)} · saved ${ago(item.addedAt)}`} onOpen={() => void api().invoke('reading:open', item.id)} />
       ))}
-    </ListCard>
+    </ListWidget>
   )
 }
 
@@ -599,11 +618,11 @@ function WatchingWidget() {
   const changed = watches.filter((watch) => watch.unseen).toSorted((a, b) => (b.changedAt ?? 0) - (a.changedAt ?? 0))
   const empty = watches.length === 0 ? 'Not watching any pages. Right-click a page to watch it for changes.' : changed.length === 0 ? `No changes on the ${watches.length === 1 ? 'page' : `${watches.length} pages`} you watch.` : null
   return (
-    <ListCard title={changed.length > 0 ? `Watched pages · ${changed.length} changed` : 'Watched pages'} empty={empty} more={{ label: changed.length > 0 ? 'See what changed' : 'Open watched pages', page: 'sc://watching' }}>
+    <ListWidget title="Watched pages" count={changed.length > 0 ? `${changed.length} changed` : undefined} empty={empty} more={{ label: changed.length > 0 ? 'See what changed' : 'Open watched pages', page: 'sc://watching' }}>
       {changed.slice(0, 4).map((watch) => (
-        <ListItem key={watch.id} title={watch.title || siteLabel(watch.url)} detail={`Changed ${ago(watch.changedAt ?? Date.now())}${watch.added[0] ? ` · ${watch.added[0]}` : ''}`} onOpen={() => openHere(watch.url)} />
+        <ListItem key={watch.id} tile={<SiteTile name={watch.title || siteLabel(watch.url)} />} title={watch.title || siteLabel(watch.url)} detail={`Changed ${ago(watch.changedAt ?? Date.now())}${watch.added[0] ? ` · ${watch.added[0]}` : ''}`} onOpen={() => openHere(watch.url)} />
       ))}
-    </ListCard>
+    </ListWidget>
   )
 }
 
@@ -614,32 +633,35 @@ function PrivacyWidget() {
   if (!week) return null
   const most = Math.max(1, ...week.daily.map((day) => day.blocked))
   const dayName = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })
+  // Nothing yet is a sentence, not a zero and an empty chart.
+  if (week.blocked === 0 && week.banners === 0)
+    return (
+      <Widget title="Privacy this week" flush>
+        <p className="text-ink-2">Nothing blocked yet this week.</p>
+      </Widget>
+    )
   return (
-    <Card title="Privacy this week">
-      <div className="flex items-end justify-between gap-4">
-        <div className="flex flex-col">
-          <span className="text-[24px] font-semibold tabular-nums">{week.blocked.toLocaleString()}</span>
-          <span className="text-xs text-text-muted">
+    <Widget title="Privacy this week">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-display leading-none font-semibold tracking-[-0.03em] tabular-nums">{week.blocked.toLocaleString()}</span>
+          <span className="text-sm text-ink-2">
             {week.blocked === 1 ? 'tracker or ad blocked' : 'trackers and ads blocked'}
-            {week.banners > 0 && ` · ${week.banners.toLocaleString()} cookie ${week.banners === 1 ? 'banner' : 'banners'} turned down`}
+            {week.banners > 0 && `, ${week.banners.toLocaleString()} cookie ${week.banners === 1 ? 'banner' : 'banners'} turned down`}
           </span>
         </div>
-        <div role="img" aria-label={`Blocked each day: ${week.daily.map((day) => `${dayName(day.day)} ${day.blocked}`).join(', ')}`} className="flex h-10 items-end gap-1">
+        <div role="img" aria-label={`Blocked each day: ${week.daily.map((day) => `${dayName(day.day)} ${day.blocked}`).join(', ')}`} className="flex h-14 items-end gap-1.5">
           {week.daily.map((day) => (
-            <span key={day.day} title={`${dayName(day.day)}: ${day.blocked.toLocaleString()}`} className="w-2 rounded-sm bg-accent" style={{ height: `${Math.max(6, Math.round((day.blocked / most) * 100))}%`, opacity: day.blocked === 0 ? 0.25 : 1 }} />
+            <span key={day.day} title={`${dayName(day.day)}: ${day.blocked.toLocaleString()}`} className={cx('w-3.5 rounded-xs', day.blocked > 0 ? 'bg-accent' : 'bg-track')} style={{ height: `${Math.max(12, Math.round((day.blocked / most) * 100))}%` }} />
           ))}
         </div>
       </div>
-      {week.topHosts.length > 0 ? (
-        <p className="truncate text-xs text-text-faint">Stopped most: {week.topHosts.slice(0, 3).map((host) => host.host).join(', ')}</p>
-      ) : (
-        <p className="text-xs text-text-faint">Nothing blocked yet this week.</p>
-      )}
-    </Card>
+      {week.topHosts.length > 0 && <p className="mt-3 text-sm text-ink-2 [overflow-wrap:anywhere]">Stopped most: {week.topHosts.slice(0, 3).map((host) => host.host).join(', ')}</p>}
+    </Widget>
   )
 }
 
-const STEP_ICONS: Record<GettingStartedId, LucideIcon> = { assistant: MessageCircle, brief: Newspaper, split: Columns2, palette: Command, customise: LayoutGrid }
+const STEP_ICONS: Record<GettingStartedId, ReactNode> = { assistant: <Icon name="assistant" />, brief: <Icon name="briefs" />, split: <Columns2 size={18} />, palette: <Command size={18} />, customise: <LayoutGrid size={18} /> }
 
 /**
  * For someone new: a few things worth trying, each with a button that shows it by doing it.
@@ -663,28 +685,33 @@ function GetStarted({ onCustomise }: { onCustomise: () => void }) {
   const all = count === GETTING_STARTED.length
   const hide = () => void api().invoke('onboarding:set-shown', false).then(load)
   return (
-    <section aria-label="Get started" className="bg-panel col-span-2 flex flex-col overflow-hidden rounded-lg text-text shadow-1">
-      {/* A card head, as scSpace's are: what it is, how far along, and a way to put it away. */}
-      <div className="flex items-center gap-3 px-4 pt-3.5 pb-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 className="font-semibold">{all ? 'You’re all set' : 'Get started with scTerra'}</h2>
-          <p className="text-xs text-text-muted">{all ? 'You’ve tried everything here. The command palette (Ctrl K) finds the rest.' : 'A few things worth a try. Each takes a moment.'}</p>
-        </div>
-        <div aria-hidden className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-surface-hover max-[480px]:hidden">
-          <div className="h-full rounded-full bg-accent transition-[width] duration-(--sc-duration-slow)" style={{ width: `${(count / GETTING_STARTED.length) * 100}%` }} />
-        </div>
-        <span className="shrink-0 text-xs text-text-faint tabular-nums">
-          {count} of {GETTING_STARTED.length}
+    <Card
+      className="col-span-2"
+      flush
+      label="Get started"
+      title={all ? 'You’re all set' : 'Get started with scTerra'}
+      description={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span aria-hidden className="sc-steps">
+            {GETTING_STARTED.map((step, index) => (
+              <span key={step.id} className={cx(index < count && 'is-done')} />
+            ))}
+          </span>
+          <span className="tabular-nums">
+            {count} of {GETTING_STARTED.length}
+          </span>
+          {all && <span>You’ve tried everything here. The command palette (Ctrl K) finds the rest.</span>}
         </span>
-        <IconButton size="sm" label={all ? 'Close' : 'Hide Get started'} onClick={hide}>
-          <X size={14} />
+      }
+      actions={
+        <IconButton label={all ? 'Close' : 'Hide Get started'} className="-mr-2" onClick={hide}>
+          <X size={18} />
         </IconButton>
-      </div>
-      {/* A short row a step, so the list stays short under the search box. */}
-      <ul className="flex flex-col border-t border-border">
+      }
+    >
+      <ul className="flex flex-col">
         {GETTING_STARTED.map((step) => {
           const done = state.done.includes(step.id)
-          const Icon = STEP_ICONS[step.id]
           const run = () => {
             if (step.id === 'customise') {
               onCustomise()
@@ -692,19 +719,23 @@ function GetStarted({ onCustomise }: { onCustomise: () => void }) {
             } else void api().invoke('onboarding:try', step.id).then(load)
           }
           return (
-            <li key={step.id} className="min-w-0 border-b border-border last:border-b-0">
-              <button type="button" onClick={run} title={step.detail} className="group flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-hover">
-                <span className={cx('grid size-6 shrink-0 place-items-center rounded-md', done ? 'bg-accent text-on-accent' : 'border border-border bg-surface text-text-muted')}>
-                  {done ? <Check aria-hidden size={16} /> : <Icon aria-hidden size={16} />}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className={cx('truncate font-medium', done && 'text-text-muted line-through decoration-text-faint')}>{step.title}</span>
-                  {!done && <span className="truncate text-xs text-text-muted">{step.detail}</span>}
+            <li key={step.id} className="flex flex-col">
+              <button type="button" onClick={run} title={step.detail} className={cx(CARD_ROW, 'text-left')}>
+                {done ? (
+                  <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-sm bg-accent text-on-accent">
+                    <Icon name="tick" size={16} />
+                  </span>
+                ) : (
+                  <IconTile>{STEP_ICONS[step.id]}</IconTile>
+                )}
+                <span className={ROW_TEXT}>
+                  <span className={cx(ROW_TITLE, done && 'text-ink-2 line-through')}>{step.title}</span>
+                  {!done && <span className="text-sm text-ink-2">{step.detail}</span>}
                 </span>
                 {!done && (
-                  <span className="shrink-0 text-xs font-medium text-link group-hover:text-link-hover">
+                  <span className="shrink-0 text-right text-sm font-semibold text-accent-ink max-[560px]:hidden">
                     {step.action}
-                    {step.shortcut && <span className="font-regular text-text-faint max-[560px]:hidden"> · {step.shortcut}</span>}
+                    {step.shortcut && <span className="block font-regular text-ink-2">{step.shortcut}</span>}
                   </span>
                 )}
               </button>
@@ -712,7 +743,7 @@ function GetStarted({ onCustomise }: { onCustomise: () => void }) {
           )
         })}
       </ul>
-    </section>
+    </Card>
   )
 }
 
@@ -742,15 +773,16 @@ function BriefsWidget() {
   const issues = useBriefs()
   const unseen = issues.filter((issue) => issue.unseen).length
   return (
-    <ListCard
-      title={unseen > 0 ? `Briefs · ${unseen} new` : 'Briefs'}
+    <ListWidget
+      title="Briefs"
+      count={unseen > 0 ? `${unseen} new` : undefined}
       empty={issues.length === 0 ? 'No briefs yet. Set one up and scAI researches it for you every day.' : null}
       more={{ label: issues.length === 0 ? 'Set up a brief' : 'All briefs', page: 'sc://briefs' }}
     >
       {issues.slice(0, 4).map((issue) => (
-        <ListItem key={issue.id} title={issue.title} detail={`${issue.unseen ? 'New · ' : ''}${ago(issue.createdAt)} · ${briefPreview(issue.text)}`} onOpen={() => openBrief(issue.id)} />
+        <ListItem key={issue.id} tile={<SiteTile name={issue.title} />} title={issue.title} mark={issue.unseen ? 'New' : undefined} detail={`${ago(issue.createdAt)} · ${briefPreview(issue.text)}`} onOpen={() => openBrief(issue.id)} />
       ))}
-    </ListCard>
+    </ListWidget>
   )
 }
 
@@ -762,103 +794,92 @@ function BriefBanner({ issues }: { issues: BriefIssue[] }) {
   const latest = waiting[0]
   if (!latest || hidden) return null
   return (
-    <section aria-label="New brief" className="bg-panel col-span-2 flex items-center gap-3 rounded-lg p-3 text-text shadow-1">
-      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface text-text-muted">
-        <Newspaper size={18} />
-      </span>
-      <button type="button" className="flex min-w-0 flex-1 flex-col text-left" onClick={() => openBrief(latest.id)}>
-        <span className="truncate font-medium">
+    <section aria-label="New brief" className="sc-panel col-span-2 flex flex-wrap items-center gap-x-2 gap-y-3 p-4">
+      <IconTile>
+        <Icon name="briefs" />
+      </IconTile>
+      <button type="button" className={cx(ROW_TEXT, 'basis-60 pl-1 text-left')} onClick={() => openBrief(latest.id)}>
+        <span className={ROW_TITLE}>
           {waiting.length > 1 ? `${waiting.length} new briefs · ` : 'New brief · '}
           {latest.title}
         </span>
-        <span className="truncate text-xs text-text-muted">{briefPreview(latest.text)}</span>
+        <span className={ROW_META}>{briefPreview(latest.text)}</span>
       </button>
-      <IconButton
-        size="sm"
-        label={speech.speaking ? 'Stop reading aloud' : (speech.problem ?? 'Listen to this brief')}
-        aria-pressed={speech.speaking}
-        onClick={() => {
-          if (speech.speaking) return speech.toggle('')
-          // The new tab only holds the opening lines, so the whole brief is fetched to be read out.
-          void api().invoke('briefs:issue', latest.id).then((issue) => issue && speech.toggle(`${issue.title}. ${speechText(issue.text)}`))
-        }}
-      >
-        {speech.speaking ? <Square size={14} /> : <Volume2 size={16} />}
-      </IconButton>
-      <Button variant="primary" className="shrink-0" onClick={() => openBrief(latest.id)}>
-        Read
-      </Button>
-      <IconButton
-        size="sm"
-        label="Dismiss"
-        onClick={() => {
-          setHidden(true)
-          void api().invoke('briefs:seen', null)
-        }}
-      >
-        <X size={14} />
-      </IconButton>
+      <div className="ml-auto flex items-center gap-1">
+        <IconButton
+          label={speech.speaking ? 'Stop reading aloud' : (speech.problem ?? 'Listen to this brief')}
+          aria-pressed={speech.speaking}
+          onClick={() => {
+            if (speech.speaking) return speech.toggle('')
+            // The new tab only holds the opening lines, so the whole brief is fetched to be read out.
+            void api().invoke('briefs:issue', latest.id).then((issue) => issue && speech.toggle(`${issue.title}. ${speechText(issue.text)}`))
+          }}
+        >
+          {speech.speaking ? <Square aria-hidden size={14} /> : <Volume2 aria-hidden size={18} />}
+        </IconButton>
+        <Button variant="primary" size="sm" onClick={() => openBrief(latest.id)}>
+          Read
+        </Button>
+        <IconButton
+          label="Dismiss"
+          onClick={() => {
+            setHidden(true)
+            void api().invoke('briefs:seen', null)
+          }}
+        >
+          <X aria-hidden size={18} />
+        </IconButton>
+      </div>
     </section>
   )
 }
 
 /** The briefs menu in the corner of the new tab: the newest few, and the way to set one up. */
 function BriefsMenu({ issues }: { issues: BriefIssue[] }) {
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [open])
   const unseen = issues.filter((issue) => issue.unseen).length
   return (
-    <div ref={root} className="relative">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        className="flex h-8 items-center gap-1.5 rounded-md bg-surface px-2.5 text-text-muted shadow-1 transition-colors hover:text-text"
-        onClick={() => setOpen(!open)}
-      >
-        <Newspaper aria-hidden size={16} />
-        Briefs
-        {unseen > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-2xs font-medium text-on-accent tabular-nums">{unseen}</span>}
-      </button>
-      {open && (
-        <div role="menu" onKeyDown={menuKeys} aria-label="Briefs" className="bg-panel absolute right-0 bottom-10 flex w-80 flex-col gap-0.5 rounded-lg p-1.5 text-text shadow-2">
-          <div className="px-2 pt-1 pb-1.5 text-xs font-medium text-text-muted">Briefs</div>
-          {issues.length === 0 && <p className="px-2 pb-2 text-xs text-text-muted">scAI can research a topic for you at a set time, like the latest AI news every morning.</p>}
+    <Menu
+      label="Briefs"
+      align="end"
+      placement="above"
+      width="w-88 max-w-[calc(100vw-2rem)]"
+      trigger={(props) => (
+        <Button size="sm" {...props}>
+          <Icon name="briefs" size={16} />
+          Briefs
+          {unseen > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-xs bg-accent px-1 text-xs text-on-accent tabular-nums">{unseen}</span>}
+        </Button>
+      )}
+    >
+      {(close) => (
+        <>
+          {issues.length === 0 && <p className="px-2.5 py-2 text-sm text-ink-2">scAI can research a topic for you at a set time, like the latest AI news every morning.</p>}
           {issues.slice(0, 6).map((issue) => (
-            <button key={issue.id} type="button" role="menuitem" className="flex min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-hover" onClick={() => openBrief(issue.id)}>
-              <span aria-label={issue.unseen ? 'New' : undefined} className={cx('mt-1.5 size-1.5 shrink-0 rounded-full', issue.unseen ? 'bg-accent' : 'bg-transparent')} />
-              <span className="flex min-w-0 flex-col">
-                <span className={cx('truncate', issue.unseen && 'font-medium')}>{issue.title}</span>
-                <span className="truncate text-xs text-text-faint">
+            <MenuItem
+              key={issue.id}
+              label={<span className={cx(issue.unseen && 'font-semibold')}>{issue.title}</span>}
+              hint={
+                <span className="block truncate">
                   {ago(issue.createdAt)} · {briefPreview(issue.text)}
                 </span>
-              </span>
-            </button>
+              }
+              trailing={issue.unseen && <span className="shrink-0 self-start text-sm font-semibold text-accent-ink">New</span>}
+              onClick={() => openBrief(issue.id)}
+            />
           ))}
-          <div className="mt-1 flex gap-1 border-t border-border pt-1.5">
-            <button type="button" role="menuitem" className="h-7 flex-1 rounded-md px-2 text-left text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text" onClick={() => openBrief(null)}>
-              All briefs
-            </button>
-            <button type="button" role="menuitem" className="flex h-7 items-center gap-1 rounded-md px-2 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text" onClick={() => openHere('sc://briefs/?new')}>
-              <Plus aria-hidden size={14} />
-              New brief
-            </button>
-          </div>
-        </div>
+          <MenuSeparator />
+          <MenuItem
+            icon={<Icon name="briefs" size={16} />}
+            label="All briefs"
+            onClick={() => {
+              close()
+              openBrief(null)
+            }}
+          />
+          <MenuItem icon={<Icon name="plus" size={14} />} label="New brief" onClick={() => openHere('sc://briefs/?new')} />
+        </>
       )}
-    </div>
+    </Menu>
   )
 }
 
@@ -886,38 +907,43 @@ function FocusWidget() {
   const goal = state.prefs.goalMinutes * 60_000
   const act = (call: Promise<StudyState>) => void call.then(setState).catch(() => load())
   return (
-    <Card title="Focus timer" more={{ label: 'Open the timer', page: 'sc://focus' }}>
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="text-[24px] leading-none font-[300] tracking-[-0.03em] tabular-nums">{stopwatch(today)}</span>
-          <span className="truncate text-xs text-text-muted">{goal > 0 ? `of ${state.prefs.goalMinutes / 60} h today` : 'today'}</span>
+    <Widget title="Focus timer">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span className="text-display leading-none font-semibold tracking-[-0.03em] tabular-nums">{stopwatch(today)}</span>
+            <span className="text-ink-2">{goal > 0 ? `of ${goalLabel(state.prefs.goalMinutes)} today` : 'today'}</span>
+          </div>
+          {goal > 0 && (
+            <div aria-hidden className="h-2.5 overflow-hidden rounded-xs bg-track">
+              <div className="h-full rounded-xs bg-accent" style={{ width: `${Math.min(100, (today / goal) * 100)}%` }} />
+            </div>
+          )}
         </div>
-        {goal > 0 && (
-          <div aria-hidden className="h-1 overflow-hidden rounded-full bg-surface-active">
-            <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (today / goal) * 100)}%` }} />
+        {state.subjects.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {state.subjects.slice(0, 6).map((subject) => {
+              const on = running?.subjectId === subject.id
+              return (
+                <Button
+                  key={subject.id}
+                  size="sm"
+                  variant={on ? 'primary' : 'secondary'}
+                  aria-pressed={on}
+                  aria-label={`${on ? (running?.endsAt ? 'Stop' : 'Pause') : 'Start'} ${subject.name}`}
+                  className="max-w-full"
+                  onClick={() => act(on ? api().invoke('study:stop') : api().invoke('study:start', subject.id))}
+                >
+                  <Icon name={on ? 'pause' : 'play'} size={14} />
+                  <span className="truncate">{subject.name}</span>
+                </Button>
+              )
+            })}
           </div>
         )}
+        <MoreLink label="Open the timer" page="sc://focus" />
       </div>
-      <div className="-mx-1 flex flex-wrap gap-1">
-        {state.subjects.slice(0, 6).map((subject) => {
-          const on = running?.subjectId === subject.id
-          return (
-            <button
-              key={subject.id}
-              type="button"
-              aria-pressed={on}
-              aria-label={`${on ? (running?.endsAt ? 'Stop' : 'Pause') : 'Start'} ${subject.name}`}
-              style={{ '--hue': subject.hue } as CSSProperties}
-              className={cx('sc-hued flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors', on ? 'bg-[var(--hued-soft)] text-[var(--hued)]' : 'text-text-muted hover:bg-surface-hover hover:text-text')}
-              onClick={() => act(on ? api().invoke('study:stop') : api().invoke('study:start', subject.id))}
-            >
-              {on ? <Pause aria-hidden size={14} /> : <Play aria-hidden size={14} className="text-[var(--hued)]" />}
-              {subject.name}
-            </button>
-          )
-        })}
-      </div>
-    </Card>
+    </Widget>
   )
 }
 
@@ -944,13 +970,12 @@ function NotesWidget({ notes, update }: { notes: string; update: Update }) {
     }
   }, [update])
   return (
-    <Card title="Notes">
-      <textarea
+    <Widget title="Notes">
+      <Textarea
         aria-label="Notes"
         placeholder="Write something down"
-        rows={5}
         maxLength={MAX_NOTES_LENGTH}
-        className="w-full resize-none rounded-lg border border-border bg-transparent p-2 outline-none placeholder:text-text-faint focus-visible:outline-2 focus-visible:outline-focus-ring"
+        className="h-38 resize-none"
         value={text}
         onChange={(e) => {
           const next = e.target.value
@@ -963,7 +988,7 @@ function NotesWidget({ notes, update }: { notes: string; update: Update }) {
           }, NOTES_SAVE_DELAY_MS)
         }}
       />
-    </Card>
+    </Widget>
   )
 }
 
@@ -974,10 +999,10 @@ function CalendarWidget() {
   const blanks = (new Date(year, month, 1).getDay() + 6) % 7
   const days = new Date(year, month + 1, 0).getDate()
   return (
-    <Card title={now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}>
-      <div className="grid grid-cols-7 gap-y-1 text-center text-xs tabular-nums">
+    <Widget title={now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}>
+      <div className="grid grid-cols-7 gap-1 text-center text-sm tabular-nums">
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, index) => (
-          <span key={index} aria-hidden className="text-text-faint">
+          <span key={index} aria-hidden className="text-ink-2">
             {day}
           </span>
         ))}
@@ -985,16 +1010,16 @@ function CalendarWidget() {
           <span key={`blank-${index}`} />
         ))}
         {Array.from({ length: days }, (_, index) => (
-          <span key={index} className={cx('rounded-sm py-0.5', index + 1 === now.getDate() && 'bg-accent font-medium text-on-accent')}>
+          <span key={index} aria-current={index + 1 === now.getDate() ? 'date' : undefined} className={cx('rounded-sm leading-7', index + 1 === now.getDate() && 'bg-accent font-semibold text-on-accent')}>
             {index + 1}
           </span>
         ))}
       </div>
-    </Card>
+    </Widget>
   )
 }
 
-function Widget({ id, config, update, keepChats, autofill }: { id: NewTabWidgetId; config: NewTabConfig; update: Update; keepChats: boolean; autofill: boolean }) {
+function WidgetById({ id, config, update, keepChats, autofill }: { id: NewTabWidgetId; config: NewTabConfig; update: Update; keepChats: boolean; autofill: boolean }) {
   switch (id) {
     case 'greeting':
       return <GreetingWidget name={config.name} />
@@ -1029,8 +1054,8 @@ function Widget({ id, config, update, keepChats, autofill }: { id: NewTabWidgetI
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-8 items-center justify-between gap-3">
-      <span className="min-w-0 truncate">{label}</span>
+    <div className="flex min-h-11 items-center justify-between gap-4">
+      <span className="min-w-0">{label}</span>
       {children}
     </div>
   )
@@ -1038,16 +1063,67 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2 border-b border-border pb-4 last:border-b-0">
-      <h3 className="text-xs font-medium text-text-muted">{title}</h3>
+    <section aria-label={title} className="flex flex-col gap-1">
+      <h3 className="text-md">{title}</h3>
       {children}
     </section>
   )
 }
 
+/** One widget on the page: its place in the order, and, once opened, when it shows and how wide it is. */
+function WidgetRow({ widget, index, last, onMove, onChange, onRemove }: { widget: NewTabWidget; index: number; last: boolean; onMove: (offset: number) => void; onChange: (patch: Partial<NewTabWidget>) => void; onRemove: () => void }) {
+  const [open, setOpen] = useState(false)
+  const { id, size, when = 'always' } = widget
+  const name = NEW_TAB_WIDGETS.find((one) => one.id === id)!.name
+  return (
+    <li className="flex flex-col">
+      <div className="-mx-2 flex min-h-14 items-center rounded-md px-2 hover:bg-hover">
+        <button type="button" aria-expanded={open} title="When it shows, and its width" className="flex min-w-0 flex-1 items-center gap-2 self-stretch text-left" onClick={() => setOpen(!open)}>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate font-medium">{name}</span>
+            <span className="truncate text-sm text-ink-2">
+              {WIDGET_TIME_LABELS[when]}, {size === 'full' ? 'full width' : 'half width'}
+            </span>
+          </span>
+          <ChevronDown aria-hidden size={16} className={cx('shrink-0 text-ink-2 transition-transform', open && 'rotate-180')} />
+        </button>
+        <IconButton size="sm" label={`Move ${name} up`} disabled={index === 0} onClick={() => onMove(-1)}>
+          <ArrowUp size={16} />
+        </IconButton>
+        <IconButton size="sm" label={`Move ${name} down`} disabled={last} onClick={() => onMove(1)}>
+          <ArrowDown size={16} />
+        </IconButton>
+        <IconButton size="sm" label={`Remove ${name}`} onClick={onRemove}>
+          <X size={16} />
+        </IconButton>
+      </div>
+      {open && (
+        <div className="flex flex-col gap-2 pt-1 pb-3">
+          <Select aria-label={`When to show ${name}`} title="Show it only at some times of day" className="w-full" value={when} onChange={(e) => onChange({ when: e.target.value as WidgetTime })}>
+            {WIDGET_TIMES.map((time) => (
+              <option key={time} value={time}>
+                {WIDGET_TIME_LABELS[time]}
+              </option>
+            ))}
+          </Select>
+          <Segmented
+            label={`${name} width`}
+            size="sm"
+            value={size}
+            options={[
+              ['full', 'Full width'],
+              ['half', 'Half width']
+            ]}
+            onChange={(next) => onChange({ size: next })}
+          />
+        </div>
+      )}
+    </li>
+  )
+}
+
 function WidgetList({ config, update }: { config: NewTabConfig; update: Update }) {
   const { widgets } = config
-  const name = (id: NewTabWidgetId) => NEW_TAB_WIDGETS.find((widget) => widget.id === id)!.name
   const off = NEW_TAB_WIDGETS.filter(({ id }) => !widgets.some((widget) => widget.id === id))
   const move = (index: number, offset: number) => {
     const next = [...widgets]
@@ -1056,65 +1132,30 @@ function WidgetList({ config, update }: { config: NewTabConfig; update: Update }
   }
   return (
     <Group title="Widgets">
-      {/* One list with hairlines between rows, as theme.html's rows, rather than a card for each. */}
       {widgets.length > 0 && (
-      <div className="flex flex-col divide-y divide-border rounded-lg border border-border">
-      {widgets.map(({ id, size, when }, index) => (
-        // The name gets a line of its own: beside two menus and three buttons it had room for one letter.
-        <div key={id} className="flex flex-col gap-1.5 px-2.5 py-2">
-          <div className="flex items-center gap-0.5">
-            <span className="min-w-0 flex-1 truncate font-medium">{name(id)}</span>
-            <IconButton size="sm" label={`Move ${name(id)} up`} disabled={index === 0} onClick={() => move(index, -1)}>
-              <ArrowUp size={16} />
-            </IconButton>
-            <IconButton size="sm" label={`Move ${name(id)} down`} disabled={index === widgets.length - 1} onClick={() => move(index, 1)}>
-              <ArrowDown size={16} />
-            </IconButton>
-            <IconButton size="sm" label={`Remove ${name(id)}`} onClick={() => update({ widgets: widgets.filter((w) => w.id !== id) })}>
-              <X size={16} />
-            </IconButton>
-          </div>
-          <div className="flex gap-1.5">
-            <Select
-              aria-label={`When to show ${name(id)}`}
-              title="Show it only at some times of day"
-              className="h-7 min-w-0 flex-1 text-xs"
-              value={when ?? 'always'}
-              onChange={(e) => update({ widgets: widgets.map((w) => (w.id === id ? { ...w, when: e.target.value as WidgetTime } : w)) })}
-            >
-              {WIDGET_TIMES.map((time) => (
-                <option key={time} value={time}>
-                  {WIDGET_TIME_LABELS[time]}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label={`${name(id)} width`}
-              className="h-7 w-28 shrink-0 text-xs"
-              value={size}
-              onChange={(e) => update({ widgets: widgets.map((w) => (w.id === id ? { ...w, size: e.target.value as 'full' | 'half' } : w)) })}
-            >
-              <option value="full">Full width</option>
-              <option value="half">Half width</option>
-            </Select>
-          </div>
-        </div>
-      ))}
-      </div>
+        <ul className="flex flex-col">
+          {widgets.map((widget, index) => (
+            <WidgetRow
+              key={widget.id}
+              widget={widget}
+              index={index}
+              last={index === widgets.length - 1}
+              onMove={(offset) => move(index, offset)}
+              onChange={(patch) => update({ widgets: widgets.map((one) => (one.id === widget.id ? { ...one, ...patch } : one)) })}
+              onRemove={() => update({ widgets: widgets.filter((one) => one.id !== widget.id) })}
+            />
+          ))}
+        </ul>
       )}
-      {off.length > 0 && <h4 className="mt-2 text-2xs font-medium text-text-faint">Add</h4>}
+      {off.length > 0 && <h4 className="mt-3 text-sm font-regular text-ink-2">Add a widget</h4>}
       {/* The whole row adds it, not only the small + at its end. */}
-      <div className="-mx-1 flex flex-col">
-        {off.map(({ id, name: label }) => (
-          <button
-            key={id}
-            type="button"
-            aria-label={`Add ${label}`}
-            onClick={() => update({ widgets: [...widgets, { id, size: 'full' }] })}
-            className="flex h-8 items-center justify-between gap-2 rounded-md px-1.5 text-left text-text-muted transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-focus-ring"
-          >
-            <span className="min-w-0 truncate">{label}</span>
-            <Plus aria-hidden size={16} className="shrink-0 text-text-faint" />
+      <div className="flex flex-col">
+        {off.map(({ id, name }) => (
+          <button key={id} type="button" aria-label={`Add ${name}`} onClick={() => update({ widgets: [...widgets, { id, size: 'full' }] })} className="-mx-2 flex min-h-10 items-center justify-between gap-2 rounded-md px-2 text-left hover:bg-hover">
+            <span className="min-w-0 truncate">{name}</span>
+            <span className="grid size-7 shrink-0 place-items-center text-ink-nav">
+              <Icon name="plus" size={14} />
+            </span>
           </button>
         ))}
       </div>
@@ -1134,21 +1175,23 @@ function BackgroundOptions({ config, update }: { config: NewTabConfig; update: U
   }
   return (
     <Group title="Background">
-      <Row label="Type">
-        <Select
-          aria-label="Background type"
+      <div className="py-1">
+        <Segmented
+          label="Background type"
+          size="sm"
           value={config.background}
-          onChange={(e) => update({ background: e.target.value as NewTabConfig['background'] })}
-        >
-          <option value="none">Plain</option>
-          <option value="color">Colour</option>
-          <option value="image">Picture</option>
-        </Select>
-      </Row>
+          options={[
+            ['none', 'Plain'],
+            ['color', 'Colour'],
+            ['image', 'Picture']
+          ]}
+          onChange={(background) => update({ background })}
+        />
+      </div>
       {config.background === 'color' && (
         <>
           <Row label="Colour">
-            <button type="button" aria-label="Background colour" aria-expanded={pickingColour} className="h-8 w-12 rounded-md shadow-1" style={{ background: config.color }} onClick={() => setPickingColour(!pickingColour)} />
+            <button type="button" aria-label="Background colour" aria-expanded={pickingColour} className="h-9 w-14 rounded-sm border border-outline" style={{ background: config.color }} onClick={() => setPickingColour(!pickingColour)} />
           </Row>
           {pickingColour && <ColorPicker value={config.color} onChange={(color) => update({ color })} />}
         </>
@@ -1157,25 +1200,27 @@ function BackgroundOptions({ config, update }: { config: NewTabConfig; update: U
         <>
           <Row label="Picture">
             <div className="flex gap-1">
-              <Button onClick={pick}>Choose</Button>
               {config.imageVersion > 0 && (
-                <Button variant="ghost" onClick={() => update({ background: 'none', imageVersion: 0 })}>
+                <Button variant="ghost" size="sm" onClick={() => update({ background: 'none', imageVersion: 0 })}>
                   Remove
                 </Button>
               )}
+              <Button size="sm" onClick={pick}>
+                Choose
+              </Button>
             </div>
           </Row>
-          <p className="text-xs text-text-faint">Stays on this device and is never uploaded or synced.</p>
+          <p className="text-sm text-ink-2">Stays on this device and is never uploaded or synced.</p>
           {error && (
-            <p role="alert" className="text-xs text-danger">
+            <p role="alert" className="sc-error mt-0">
               {error}
             </p>
           )}
           <Row label="Darken">
-            <input aria-label="Darken" type="range" min={0} max={80} value={config.dim} onChange={(e) => update({ dim: Number(e.target.value) })} />
+            <input aria-label="Darken" type="range" min={0} max={80} className="w-36" value={config.dim} onChange={(e) => update({ dim: Number(e.target.value) })} />
           </Row>
           <Row label="Blur">
-            <input aria-label="Blur" type="range" min={0} max={24} value={config.blur} onChange={(e) => update({ blur: Number(e.target.value) })} />
+            <input aria-label="Blur" type="range" min={0} max={24} className="w-36" value={config.blur} onChange={(e) => update({ blur: Number(e.target.value) })} />
           </Row>
         </>
       )}
@@ -1197,23 +1242,23 @@ function ShortcutOptions({ config, update }: { config: NewTabConfig; update: Upd
       <Row label="Include most visited sites">
         <Switch label="Include most visited sites" checked={config.topSites} onChange={(topSites) => update({ topSites })} />
       </Row>
-      <p className="text-2xs text-text-faint">Right-click a shortcut to pin it in place or remove it.</p>
+      <p className="text-sm text-ink-2">Right-click a shortcut to pin or remove it.</p>
       {(config.hiddenSites?.length ?? 0) > 0 && (
-        <button type="button" className="self-start text-xs text-link hover:text-link-hover" onClick={() => update({ hiddenSites: [] })}>
+        <button type="button" className="sc-link my-1 self-start text-left text-sm" onClick={() => update({ hiddenSites: [] })}>
           Show {config.hiddenSites!.length} removed {config.hiddenSites!.length === 1 ? 'site' : 'sites'} again
         </button>
       )}
       {config.links.map((link) => (
-        <div key={link.url} className="flex items-center justify-between gap-1">
+        <div key={link.url} className="flex min-h-11 items-center justify-between gap-1">
           <span className="min-w-0 truncate">{siteLabel(link.url)}</span>
-          <IconButton label={`Remove ${siteLabel(link.url)}`} onClick={() => update({ links: config.links.filter((l) => l.url !== link.url) })}>
+          <IconButton size="sm" label={`Remove ${siteLabel(link.url)}`} onClick={() => update({ links: config.links.filter((l) => l.url !== link.url) })}>
             <X size={16} />
           </IconButton>
         </div>
       ))}
       {config.links.length < MAX_NEW_TAB_LINKS && (
         <form
-          className="flex gap-1"
+          className="mt-2 flex gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             if (valid) add()
@@ -1231,14 +1276,14 @@ function ShortcutOptions({ config, update }: { config: NewTabConfig; update: Upd
 
 function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; update: Update; onClose: () => void }) {
   return (
-    <aside aria-label="Customise new tab" className="fixed inset-y-0 right-0 z-10 flex w-80 max-w-full flex-col overflow-hidden border-l border-border bg-surface text-text">
-      <header className="flex items-center justify-between p-3">
-        <h2 className="font-medium">Customise</h2>
+    <aside aria-label="Customise new tab" className="fixed inset-y-0 right-0 z-10 flex w-90 max-w-full flex-col bg-sidebar text-ink">
+      <header className="flex items-center justify-between py-4 pr-4 pl-6">
+        <h2>Customise</h2>
         <IconButton label="Close" onClick={onClose}>
           <X size={18} />
         </IconButton>
       </header>
-      <div className="sc-scroll-quiet flex flex-1 flex-col gap-4 overflow-y-auto px-3 pb-4">
+      <div className="sc-scroll-quiet flex flex-1 flex-col gap-8 overflow-y-auto px-6 pt-2 pb-6">
         <WidgetList config={config} update={update} />
         <BackgroundOptions config={config} update={update} />
         <Group title="Clock and greeting">
@@ -1249,25 +1294,39 @@ function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; upd
             <Switch label="Show seconds" checked={config.clockSeconds} onChange={(clockSeconds) => update({ clockSeconds })} />
           </Row>
           <Row label="Your name">
-            <Input aria-label="Your name" maxLength={40} className="w-36" value={config.name} onChange={(e) => update({ name: e.target.value })} />
+            <Input aria-label="Your name" maxLength={40} className="w-40" value={config.name} onChange={(e) => update({ name: e.target.value })} />
           </Row>
         </Group>
         <Group title="Layout">
           <Row label="Position">
-            <Select aria-label="Position" value={config.align} onChange={(e) => update({ align: e.target.value as NewTabConfig['align'] })}>
-              <option value="center">Centre</option>
-              <option value="top">Top</option>
-            </Select>
+            <Segmented
+              label="Position"
+              size="sm"
+              fill={false}
+              value={config.align}
+              options={[
+                ['center', 'Centre'],
+                ['top', 'Top']
+              ]}
+              onChange={(align) => update({ align })}
+            />
           </Row>
           <Row label="Width">
-            <Select aria-label="Width" value={config.width} onChange={(e) => update({ width: e.target.value as NewTabConfig['width'] })}>
-              <option value="narrow">Narrow</option>
-              <option value="wide">Wide</option>
-            </Select>
+            <Segmented
+              label="Width"
+              size="sm"
+              fill={false}
+              value={config.width}
+              options={[
+                ['narrow', 'Narrow'],
+                ['wide', 'Wide']
+              ]}
+              onChange={(width) => update({ width })}
+            />
           </Row>
         </Group>
         <ShortcutOptions config={config} update={update} />
-        <Button variant="ghost" onClick={() => update({ ...DEFAULT_NEW_TAB, notes: config.notes, links: config.links })}>
+        <Button variant="ghost" className="-ml-3 self-start" onClick={() => update({ ...DEFAULT_NEW_TAB, notes: config.notes, links: config.links })}>
           Reset layout and background
         </Button>
       </div>
@@ -1275,18 +1334,44 @@ function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; upd
   )
 }
 
-function useBackgroundImage(version: number, wanted: boolean): { url: string | null; missing: boolean } {
-  const [state, setState] = useState<{ url: string | null; missing: boolean }>({ url: null, missing: false })
+/** The average colour of a picture's upper middle, where the clock and greeting stand, as red, green and blue. */
+async function pictureColour(picture: Blob): Promise<number[]> {
+  const side = 16
+  const small = await createImageBitmap(picture, { resizeWidth: side, resizeHeight: side, resizeQuality: 'medium' })
+  const ink = new OffscreenCanvas(side, side).getContext('2d')!
+  // See-through parts of a picture show the page.
+  ink.fillStyle = getComputedStyle(document.body).backgroundColor
+  ink.fillRect(0, 0, side, side)
+  ink.drawImage(small, 0, 0)
+  const { data } = ink.getImageData(side / 4, 0, side / 2, side / 2)
+  return [0, 1, 2].map((channel) => data.filter((_, index) => index % 4 === channel).reduce((sum, value) => sum + value, 0) / (data.length / 4))
+}
+
+/** How dark the page's own dimming is, as a grey (`--sc-on-image-dark`). */
+const DIM_GREY = 22
+const isDarkPicture = (colour: number[], dim: number) => isDarkColor(`#${colour.map((value) => Math.round(value + (DIM_GREY - value) * (dim / 100)).toString(16).padStart(2, '0')).join('')}`)
+
+interface BackgroundPicture {
+  url: string | null
+  missing: boolean
+  /** Null when it couldn't be read; the words are light then. */
+  colour: number[] | null
+}
+
+function useBackgroundImage(version: number, wanted: boolean): BackgroundPicture {
+  const [state, setState] = useState<BackgroundPicture>({ url: null, missing: false, colour: null })
   useEffect(() => {
     if (!wanted || version === 0) return
     let url: string | null = null
     let stale = false
     void api()
       .invoke('newtab:background')
-      .then((image) => {
+      .then(async (image) => {
+        const picture = image && new Blob([image.bytes.slice()], { type: image.type })
+        const colour = picture && (await pictureColour(picture).catch(() => null))
         if (stale) return
-        url = image && URL.createObjectURL(new Blob([image.bytes.slice()], { type: image.type }))
-        setState({ url, missing: !image })
+        url = picture && URL.createObjectURL(picture)
+        setState({ url, missing: !image, colour })
       })
     return () => {
       stale = true
@@ -1374,16 +1459,20 @@ export function NewTabPage() {
 
   // A picture that synced from elsewhere exists only on that device, so it falls back to plain.
   const shown = picture.missing && config.background === 'image' ? { ...config, background: 'none' as const } : config
-  const tone = shown.background === 'image' ? 'light' : shown.background === 'color' ? (isDarkColor(shown.color) ? 'light' : 'dark') : undefined
-  const layout: CSSProperties = { maxWidth: config.width === 'wide' ? 'calc(var(--sc-space) * 225)' : 'calc(var(--sc-space) * 150)' }
+  // The tone of the words set straight on it. No picture picked yet draws the plain background, with the page's own colours.
+  const onPicture = shown.background === 'image' && picture.url !== null
+  const dark = onPicture ? !picture.colour || isDarkPicture(picture.colour, shown.dim) : shown.background === 'color' ? isDarkColor(shown.color) : undefined
+  const tone = dark === undefined ? undefined : dark ? 'light' : 'dark'
+  const layout: CSSProperties = { maxWidth: config.width === 'wide' ? 'var(--sc-newtab-wide)' : 'var(--sc-newtab-narrow)' }
 
   return (
-    <div className="sc-newtab relative isolate h-full overflow-y-auto" data-tone={tone}>
+    <div className="sc-newtab relative isolate h-full overflow-y-auto" data-tone={tone} data-picture={onPicture || undefined}>
       <Backdrop config={shown} image={picture.url} />
-      <main className={cx('flex min-h-full w-full flex-col p-8', config.align === 'center' ? 'justify-center' : 'justify-start', customising && 'pr-88')}>
+      {/* Half-width widgets are side by side only where there's room for two, which the page's own width can't say while Customise is open. */}
+      <main className={cx('@container flex min-h-full w-full flex-col px-8 pt-8 pb-20 max-[560px]:px-5', config.align === 'center' ? 'justify-center' : 'justify-start', customising && 'min-[900px]:pr-98')}>
         <div className="mx-auto grid w-full grid-cols-2 gap-4" style={layout}>
           {isPrivate && (
-            <p className="sc-newtab-text col-span-2 text-center text-xs opacity-75">
+            <p className="sc-newtab-text sc-newtab-quiet col-span-2 text-center text-sm text-balance">
               This window is private. When it closes, its history, cookies and site data are deleted. Downloads stay, and websites and your network can still see what you do.
             </p>
           )}
@@ -1391,8 +1480,8 @@ export function NewTabPage() {
           {config.widgets.filter((widget) => widgetShownAt(widget.when, new Date())).map(({ id, size }, index, shown) => (
             <Fragment key={id}>
               {/* A widget with nothing to show leaves no gap. */}
-              <div className={cx('min-w-0 empty:hidden', size === 'full' && 'col-span-2')}>
-                <Widget id={id} config={config} update={update} keepChats={settings.saveChats} autofill={settings.addressAutofill} />
+              <div className={cx('min-w-0 empty:hidden', size === 'full' ? 'col-span-2' : '@max-[540px]:col-span-2')}>
+                <WidgetById id={id} config={config} update={update} keepChats={settings.saveChats} autofill={settings.addressAutofill} />
               </div>
               {/* Someone new sees it under the search box, or after the first widget without one. */}
               {index === Math.max(0, shown.findIndex((widget) => widget.id === 'search')) && getStarted}
@@ -1404,16 +1493,12 @@ export function NewTabPage() {
       {customising ? (
         <CustomisePanel config={config} update={update} onClose={() => setCustomising(false)} />
       ) : (
-        <div className="fixed right-3 bottom-3 flex items-center gap-2">
+        <div className="fixed right-4 bottom-4 flex items-center gap-2">
           {!isPrivate && <BriefsMenu issues={briefs} />}
-          <button
-            type="button"
-            className="flex h-8 items-center gap-1.5 rounded-md bg-surface px-2.5 text-text-muted shadow-1 transition-colors hover:text-text"
-            onClick={() => setCustomising(true)}
-          >
+          <Button size="sm" onClick={() => setCustomising(true)}>
             <Settings2 aria-hidden size={16} />
             Customise
-          </button>
+          </Button>
         </div>
       )}
     </div>

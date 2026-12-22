@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
-import { dialog, type BaseWindow, type BrowserWindow, type Event, type Session, type WebFrameMain } from 'electron'
+import { dialog, nativeTheme, type BaseWindow, type BrowserWindow, type Event, type Session, type WebFrameMain } from 'electron'
 import { previewKind, safeFileName } from '@scbrowser/shared'
+import { themeValues } from '@scbrowser/ui/standalone'
 
 /**
  * Files the assistant wrote run here, only in a frame on sc://assistant, never as an sc:// page.
@@ -42,12 +43,14 @@ export function storePreview(name: string, content: string): string {
 
 const escapeScript = (code: string) => code.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')
 
-/** Runs a script on an empty page that shows what it logs. */
+/** Runs a script on an empty page that shows what it logs, in the browser's theme. scStudios has no colour for a warning, so that one is JSON pages' amber. */
 function scriptPage(code: string): string {
+  const dark = nativeTheme.shouldUseDarkColors
   return `<!doctype html><meta charset="utf-8"><style>
-body{margin:0;padding:12px;font:12px/1.6 ui-monospace,monospace;background:#fff;color:#111}
-.row{padding:3px 0;border-bottom:1px solid #eee;white-space:pre-wrap;overflow-wrap:anywhere}
-.error{color:#c8473b}.warn{color:#9a6700}.empty{color:#8a8a8a}
+:root{${themeValues('light')}${dark ? themeValues('dark') : ''}}
+body{margin:0;padding:16px;font:14px/1.6 ui-monospace,monospace;background:var(--sc-page);color:var(--sc-ink)}
+.row{padding:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.error{color:var(--sc-danger)}.warn{color:${dark ? '#f2c55f' : '#9a4a08'}}.empty{color:var(--sc-ink-2);font-family:system-ui,sans-serif}
 </style><div id="out"><div class="row empty">Nothing logged yet.</div></div><script>
 (() => {
   const out = document.getElementById('out')

@@ -27,20 +27,45 @@
   accent-color: var(--sc-accent);
 }
 
-/* Text set directly on the new tab background, rather than on a card. */
+/* New Tab: how wide its widgets run, by the person's choice of narrow or wide. */
+.sc-newtab {
+  --sc-newtab-narrow: 640px;
+  --sc-newtab-wide: 960px;
+}
+
+/* Words straight on the background, not in a widget's panel. Over a picture or colour of the person's they take its tone. */
 .sc-newtab[data-tone='light'] {
   --sc-newtab-text: var(--sc-on-image);
-  --sc-newtab-shadow: 0 1px 8px oklch(0 0 0 / 0.45);
+  --sc-newtab-quiet: var(--sc-on-image);
+  --sc-newtab-edge: var(--sc-on-image-dark);
 }
 
 .sc-newtab[data-tone='dark'] {
   --sc-newtab-text: var(--sc-on-image-dark);
-  --sc-newtab-shadow: none;
+  --sc-newtab-quiet: var(--sc-on-image-dark);
+  --sc-newtab-edge: var(--sc-on-image);
+}
+
+/* A picture is rarely one colour all over, so words on it keep a soft edge of the other tone. */
+.sc-newtab[data-picture] .sc-newtab-text {
+  text-shadow: 0 0 10px color-mix(in srgb, var(--sc-newtab-edge) 55%, transparent);
 }
 
 .sc-newtab-text {
-  color: var(--sc-newtab-text, var(--sc-text));
-  text-shadow: var(--sc-newtab-shadow, none);
+  color: var(--sc-newtab-text, var(--sc-ink));
+}
+
+.sc-newtab-quiet {
+  color: var(--sc-newtab-quiet, var(--sc-ink-2));
+}
+
+/* The time, as large as the focus timer's, or as large as a half-width clock has room for. */
+.sc-newtab-clock {
+  font-size: clamp(38px, 14cqi, 76px);
+  font-weight: var(--sc-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
 }
 
 /* Paper only, when printing a PDF. */
@@ -208,4 +233,52 @@
 
 html[data-flag-aurora] .sc-newtab-wash {
   display: none;
+}
+
+/* The welcome's sky as globe.ts draws it at the corners, day and night. INTRO_COLORS in main/window.ts are the same two, behind the window's own buttons. */
+.sc-welcome {
+  --sc-welcome-sky: #e6eaeb;
+}
+
+:root[data-theme='dark'] .sc-welcome {
+  --sc-welcome-sky: #020303;
+}
+
+/* An accent to pick in the welcome, in the colour the page would take. The hues are tokens.css's, which it gives to the whole page only. */
+.sc-accent-swatch {
+  background: oklch(0.505 var(--swatch-chroma) var(--swatch-hue));
+}
+
+:root[data-theme='dark'] .sc-accent-swatch {
+  background: oklch(0.775 calc(var(--swatch-chroma) * 0.9) var(--swatch-hue));
+}
+
+[data-swatch='teal'] {
+  --swatch-hue: 200;
+  --swatch-chroma: 0.079;
+}
+
+[data-swatch='ember'] {
+  --swatch-hue: 42;
+  --swatch-chroma: 0.11;
+}
+
+[data-swatch='ocean'] {
+  --swatch-hue: 250;
+  --swatch-chroma: 0.12;
+}
+
+[data-swatch='forest'] {
+  --swatch-hue: 152;
+  --swatch-chroma: 0.09;
+}
+
+[data-swatch='iris'] {
+  --swatch-hue: 288;
+  --swatch-chroma: 0.13;
+}
+
+[data-swatch='rose'] {
+  --swatch-hue: 6;
+  --swatch-chroma: 0.13;
 }

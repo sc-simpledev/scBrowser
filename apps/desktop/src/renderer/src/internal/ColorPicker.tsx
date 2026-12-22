@@ -49,7 +49,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (col
     set({ ...hsv, s: Math.min(1, Math.max(0, (x - box.left) / box.width)), v: Math.min(1, Math.max(0, 1 - (y - box.top) / box.height)) })
   }
   return (
-    <div role="group" aria-label="Colour picker" className="flex flex-col gap-3 rounded-md bg-panel p-3">
+    <div role="group" aria-label="Colour picker" className="flex flex-col gap-3 py-2">
       <div
         ref={square}
         role="slider"
@@ -74,7 +74,8 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (col
         }}
       >
         <span aria-hidden className="absolute inset-0 rounded-sm" style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), hsl(${hsv.h} 100% 50%)` }} />
-        <span aria-hidden className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-1" style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%`, background: value }} />
+        {/* A white edge and a dark one, so it shows on any colour. */}
+        <span aria-hidden className="absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-xs border-2 outline" style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%`, background: value, borderColor: '#fff', outlineColor: '#0008' }} />
       </div>
       <input
         type="range"
@@ -83,40 +84,37 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (col
         max={360}
         value={Math.round(hsv.h)}
         onChange={(e) => set({ ...hsv, h: Number(e.target.value) })}
-        className="sc-hue-slider h-3 w-full cursor-pointer appearance-none rounded-full"
+        className="sc-hue-slider h-3 w-full cursor-pointer appearance-none rounded-xs"
       />
-      <div className="flex items-center gap-2">
-        <Input
-          aria-label="Colour code"
-          spellCheck={false}
-          className="w-24 font-mono text-xs"
-          value={typed ?? value}
-          onChange={(e) => {
-            const text = e.target.value.trim()
-            setTyped(text)
-            if (!HEX.test(text)) return
-            setHsv(hexToHsv(text))
-            onChange(text.toLowerCase())
-          }}
-          onBlur={() => setTyped(null)}
-        />
-        <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-1">
-          {PRESETS.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              aria-label={`Use ${preset}`}
-              className={cx('size-6 rounded-xs outline-2 outline-offset-2', preset === value ? 'outline-accent' : 'outline-transparent')}
-              style={{ background: preset }}
-              onClick={() => {
-                setHsv(hexToHsv(preset))
-                setTyped(null)
-                onChange(preset)
-              }}
-            />
-          ))}
-        </div>
+      <div className="grid grid-cols-8 gap-2">
+        {PRESETS.map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            aria-label={`Use ${preset}`}
+            className={cx('aspect-square rounded-sm border border-outline outline-2 outline-offset-2', preset === value ? 'outline-accent' : 'outline-transparent')}
+            style={{ background: preset }}
+            onClick={() => {
+              setHsv(hexToHsv(preset))
+              setTyped(null)
+              onChange(preset)
+            }}
+          />
+        ))}
       </div>
+      <Input
+        aria-label="Colour code"
+        className="w-32 font-mono"
+        value={typed ?? value}
+        onChange={(e) => {
+          const text = e.target.value.trim()
+          setTyped(text)
+          if (!HEX.test(text)) return
+          setHsv(hexToHsv(text))
+          onChange(text.toLowerCase())
+        }}
+        onBlur={() => setTyped(null)}
+      />
     </div>
   )
 }

@@ -133,7 +133,8 @@ const WELCOME_KEY = 'welcome:done'
 const WELCOME_URL = 'sc://welcome'
 /** Where the default-browser bonus is offered (1.1.6). */
 const AI_BONUS_URL = 'sc://ai/#bonus'
-const INTRO_COLORS = { dark: { color: '#000000', symbolColor: '#ffffff' }, light: { color: '#f4f7f8', symbolColor: '#111111' } }
+/** The welcome's sky behind the window's own buttons, as its globe draws the corners (`--sc-welcome-sky` in internal.css), and scStudios' ink. */
+const INTRO_COLORS = { dark: { color: '#020303', symbolColor: '#eef5f4' }, light: { color: '#e6eaeb', symbolColor: '#14201f' } }
 /** How long a just-used login waits to be saved before it's forgotten. */
 const RECENT_NAME_MS = 10 * 60_000
 const LOGIN_PROMPT_MS = Number(process.env.SCB_E2E && process.env.SCB_LOGIN_HOLD_MS) || 60_000

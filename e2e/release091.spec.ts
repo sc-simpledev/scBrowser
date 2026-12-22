@@ -24,7 +24,8 @@ test('the new tab Customise panel shows each widget by its whole name', async ()
   await expect(clock).toBeVisible()
   // It was squeezed to a single letter beside two menus and three buttons.
   expect((await clock.boundingBox())!.width).toBeGreaterThan(30)
-  await expect(panel.getByRole('combobox', { name: 'Clock width' })).toHaveValue('full')
+  await clock.click()
+  await expect(panel.getByRole('radiogroup', { name: 'Clock width' }).getByRole('radio', { name: 'Full width' })).toBeChecked()
 })
 
 test('the error page says what went wrong in words, with the code underneath', async () => {

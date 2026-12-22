@@ -1,6 +1,7 @@
 import { app, dialog, type BaseWindow, type BrowserWindow } from 'electron'
 import { access, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { themeValues } from '@scbrowser/ui/standalone'
 import { chatFileName, chatMarkdown, noteFileName, type SavedTurn } from '@scbrowser/shared'
 import { renderPdf } from './reportExport'
 
@@ -42,19 +43,25 @@ export async function saveNote(window: BaseWindow, markdown: string, title: stri
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
-/** How a chat or artifact looks on paper: plain, readable type, code that wraps, tables with lines. */
+/**
+ * How a chat or artifact looks on paper: scStudios' light values whatever the theme, in the system's
+ * type (the page's policy lets no font in), with code that wraps and a line under each row of a table.
+ */
 const PRINT_CSS = `
   @page { size: A4; }
-  body { font: 11pt/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1c1c1c; margin: 0; }
-  h1 { font-size: 18pt; margin: 0 0 12pt; } h2 { font-size: 14pt; margin: 18pt 0 6pt; } h3 { font-size: 12pt; margin: 14pt 0 4pt; }
+  :root { ${themeValues('light')} --corner: 0 6pt 6pt 6pt; }
+  body { font: 11pt/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--sc-ink); margin: 0; }
+  h1, h2, h3 { font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; break-after: avoid; }
+  h1 { font-size: 20pt; margin: 0 0 12pt; } h2 { font-size: 14pt; margin: 18pt 0 6pt; } h3 { font-size: 12pt; margin: 14pt 0 4pt; }
   p, ul, ol, table, pre, blockquote { margin: 0 0 8pt; }
-  a { color: #0f6b63; }
-  code { font: 9.5pt/1.45 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; background: #f3f3f3; padding: 0 2pt; border-radius: 3pt; }
-  pre { background: #f6f6f6; border: 1px solid #e4e4e4; border-radius: 4pt; padding: 8pt; white-space: pre-wrap; word-break: break-word; }
+  a { color: var(--sc-accent-ink); }
+  code { font: 9.5pt/1.45 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; background: var(--sc-panel); padding: 0 2pt; border-radius: 0 3pt 3pt 3pt; }
+  pre { background: var(--sc-panel); border-radius: var(--corner); padding: 9pt; white-space: pre-wrap; word-break: break-word; }
   pre code { background: none; padding: 0; }
-  blockquote { border-left: 3px solid #d0d0d0; padding-left: 10pt; color: #4a4a4a; }
-  table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #d8d8d8; padding: 4pt 6pt; text-align: left; vertical-align: top; } th { background: #f4f4f4; }
-  hr { border: 0; border-top: 1px solid #e0e0e0; margin: 14pt 0; }
+  blockquote { background: var(--sc-panel); border-radius: var(--corner); padding: 8pt 10pt; color: var(--sc-ink-nav); }
+  blockquote > :last-child { margin-bottom: 0; }
+  table { border-collapse: collapse; width: 100%; } th, td { border-bottom: 1px solid var(--sc-track); padding: 4pt 6pt; text-align: left; vertical-align: top; } th { font-weight: 600; }
+  hr { border: 0; border-top: 1px solid var(--sc-track); margin: 14pt 0; }
   img { max-width: 100%; }
 `
 

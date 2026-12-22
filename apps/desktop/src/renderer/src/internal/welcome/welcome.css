@@ -1,22 +1,11 @@
-/* The intro has a night scene and a daytime one, following the system or the chosen theme. */
+/* The intro has a night scene and a daytime one, following the system or the chosen theme. The globe's own light is in globe.ts. */
 .sc-welcome {
-  --sc-welcome-ink: oklch(0.97 0 0);
-  --sc-welcome-soft: oklch(0.97 0 0 / 0.66);
-  --sc-welcome-faint: oklch(0.97 0 0 / 0.42);
-  --sc-welcome-line: oklch(0.97 0 0 / 0.14);
-  --sc-welcome-fill: oklch(0.97 0 0 / 0.07);
-  --sc-welcome-panel: oklch(0.14 0.01 240 / 0.62);
   --sc-welcome-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --sc-welcome-sky: radial-gradient(120% 90% at 50% 120%, color-mix(in oklab, var(--sc-accent) 22%, black), black 62%);
-  --sc-welcome-on-ink: black;
-  --sc-welcome-shadow: 0 0 60px oklch(0 0 0 / 0.5);
   position: fixed;
   inset: 0;
   overflow: hidden;
   background: var(--sc-welcome-sky);
-  color: var(--sc-welcome-ink);
-  font-family: var(--sc-font-sans);
-  font-size: var(--sc-text-sm);
+  color: var(--sc-ink);
   user-select: none;
   cursor: default;
 }
@@ -30,32 +19,6 @@
 
 .sc-welcome[data-fallback] .sc-welcome-scene {
   display: none;
-}
-
-:root[data-theme='light'] .sc-welcome {
-  --sc-welcome-ink: oklch(0.2 0.01 230);
-  --sc-welcome-soft: oklch(0.2 0.01 230 / 0.68);
-  --sc-welcome-faint: oklch(0.2 0.01 230 / 0.5);
-  --sc-welcome-line: oklch(0.2 0.01 230 / 0.14);
-  --sc-welcome-fill: oklch(0.2 0.01 230 / 0.06);
-  --sc-welcome-panel: oklch(0.99 0.002 220 / 0.72);
-  --sc-welcome-sky: radial-gradient(120% 90% at 50% 120%, color-mix(in oklab, var(--sc-accent) 18%, white), oklch(0.975 0.003 220) 62%);
-  --sc-welcome-on-ink: white;
-  --sc-welcome-shadow: 0 0 40px oklch(1 0 0 / 0.7);
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .sc-welcome {
-    --sc-welcome-ink: oklch(0.2 0.01 230);
-    --sc-welcome-soft: oklch(0.2 0.01 230 / 0.68);
-    --sc-welcome-faint: oklch(0.2 0.01 230 / 0.5);
-    --sc-welcome-line: oklch(0.2 0.01 230 / 0.14);
-    --sc-welcome-fill: oklch(0.2 0.01 230 / 0.06);
-    --sc-welcome-panel: oklch(0.99 0.002 220 / 0.72);
-    --sc-welcome-sky: radial-gradient(120% 90% at 50% 120%, color-mix(in oklab, var(--sc-accent) 18%, white), oklch(0.975 0.003 220) 62%);
-    --sc-welcome-on-ink: white;
-    --sc-welcome-shadow: 0 0 40px oklch(1 0 0 / 0.7);
-  }
 }
 
 /* The window can still be moved by its top edge. */
@@ -78,12 +41,9 @@
 }
 
 .sc-welcome-title h1 {
-  margin: 0;
   font-size: clamp(56px, 9vw, 112px);
-  font-weight: var(--sc-weight-medium);
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
   line-height: 1;
-  text-shadow: var(--sc-welcome-shadow);
 }
 
 .sc-welcome-title h1 span {
@@ -95,7 +55,7 @@
   display: flex;
   gap: 0.34em;
   margin: 20px 0 0;
-  color: var(--sc-welcome-soft);
+  color: var(--sc-ink-2);
   font-size: clamp(17px, 2.2vw, 26px);
   letter-spacing: -0.01em;
 }
@@ -105,18 +65,7 @@
 }
 
 .sc-welcome-begin {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  margin-top: 28px;
-  padding: 0 18px;
-  border: 1px solid var(--sc-welcome-line);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-welcome-fill);
-  color: var(--sc-welcome-ink);
-  font: inherit;
-  font-weight: var(--sc-weight-medium);
+  margin-top: 32px;
   opacity: 0;
   translate: 0 8px;
   transition: opacity 900ms var(--sc-welcome-ease), translate 900ms var(--sc-welcome-ease), background-color var(--sc-duration-fast);
@@ -128,285 +77,178 @@
   pointer-events: auto;
 }
 
-.sc-welcome-begin:hover {
-  background: var(--sc-welcome-line);
-}
-
 .sc-welcome-corner {
   position: absolute;
-  right: 20px;
-  bottom: 18px;
+  right: 16px;
+  bottom: 12px;
   display: flex;
-  align-items: center;
-  gap: 4px;
+  gap: 8px;
   animation: sc-welcome-word 1.2s 1s var(--sc-welcome-ease) both;
 }
 
-.sc-welcome-corner button {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: var(--sc-radius-control);
-  color: var(--sc-welcome-faint);
-  font: inherit;
-  font-size: var(--sc-text-xs);
-  transition: color var(--sc-duration-fast), background-color var(--sc-duration-fast);
-}
-
-.sc-welcome-corner button:hover {
-  background: var(--sc-welcome-fill);
-  color: var(--sc-welcome-ink);
-}
-
-.sc-welcome :focus-visible {
-  outline: 2px solid var(--sc-accent);
-  outline-offset: 2px;
-}
-
+/* The steps are a page on top of the scene, as tall for every step, so Continue stays where it was. */
 .sc-welcome-panel {
   position: absolute;
   top: 50%;
-  left: clamp(32px, 9vw, 140px);
+  left: clamp(24px, 6vw, 96px);
   display: flex;
   flex-direction: column;
-  width: min(420px, calc(100vw - 64px));
-  height: 540px;
-  max-height: calc(100vh - 96px);
-  padding: 28px;
-  border: 1px solid var(--sc-welcome-line);
+  box-sizing: border-box;
+  width: min(540px, calc(100vw - 48px));
+  height: 640px;
+  max-height: calc(100vh - 120px);
+  padding: 36px 40px;
   border-radius: var(--sc-radius-panel);
-  background: var(--sc-welcome-panel);
-  backdrop-filter: blur(28px) saturate(1.3);
+  background: var(--sc-page);
   translate: 0 -50%;
   animation: sc-welcome-panel 900ms var(--sc-welcome-ease) both;
 }
 
-.sc-welcome-steps {
+.sc-welcome-count {
   display: flex;
-  gap: 4px;
-  margin: 0 0 24px;
-  padding: 0;
-  list-style: none;
-}
-
-.sc-welcome-steps li {
-  flex: 1;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--sc-welcome-line);
-  transition: background-color var(--sc-duration-slow);
-}
-
-.sc-welcome-steps li[data-on] {
-  background: var(--sc-accent);
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  color: var(--sc-ink-2);
+  font-size: var(--sc-text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .sc-welcome-panel h2 {
-  margin: 0;
-  font-size: var(--sc-text-xl);
-  font-weight: var(--sc-weight-medium);
+  font-size: var(--sc-text-display);
   letter-spacing: -0.03em;
-  line-height: var(--sc-leading-tight);
+  line-height: 42px;
 }
 
 .sc-welcome-panel > p {
-  margin: 8px 0 0;
-  color: var(--sc-welcome-soft);
-  line-height: var(--sc-leading-normal);
+  margin-top: 8px;
+  color: var(--sc-ink-2);
 }
 
+/* Set out past the words on both sides, so a lit row and a focus ring aren't cut off where it scrolls. */
 .sc-welcome-body {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 16px;
   min-height: 0;
-  margin-top: 24px;
+  margin: 14px -12px 0;
+  padding: 4px 12px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
+.sc-welcome-body > * {
+  flex-shrink: 0;
+}
+
 .sc-welcome-note {
-  margin: 0;
-  color: var(--sc-welcome-faint);
-  line-height: var(--sc-leading-normal);
+  color: var(--sc-ink-2);
 }
 
 .sc-welcome-list {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--sc-welcome-line);
-  border-radius: var(--sc-radius-panel);
-  overflow: hidden;
+  gap: 4px;
+  margin: 0 -8px;
 }
 
-.sc-welcome-row,
-.sc-welcome-choice,
-.sc-welcome-toggle {
+.sc-welcome-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 100%;
-  min-height: 52px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--sc-welcome-line);
-  color: inherit;
-  font: inherit;
+  min-height: var(--sc-size-row);
+  padding: 6px 8px;
+  border-radius: var(--sc-radius-control);
   text-align: left;
-  transition: background-color var(--sc-duration-fast);
 }
 
-.sc-welcome-row:last-child,
-.sc-welcome-choice:last-child,
-.sc-welcome-toggle:last-child {
-  border-bottom: 0;
-}
-
-.sc-welcome-choice:hover,
-.sc-welcome-toggle:hover {
-  background: var(--sc-welcome-fill);
-}
-
-.sc-welcome-row > span,
-.sc-welcome-choice > span,
-.sc-welcome-toggle > span {
+.sc-welcome-row > span {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
   min-width: 0;
 }
 
-.sc-welcome strong {
+.sc-welcome-row strong {
+  font-size: var(--sc-text-md);
   font-weight: var(--sc-weight-medium);
 }
 
-.sc-welcome small {
-  color: var(--sc-welcome-faint);
-  font-size: var(--sc-text-xs);
+.sc-welcome-row small {
+  color: var(--sc-ink-2);
+  font-size: var(--sc-text-sm);
 }
 
-.sc-welcome-row button,
-.sc-welcome-text {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: var(--sc-radius-control);
-  background: var(--sc-welcome-fill);
-  color: inherit;
-  font: inherit;
-  transition: background-color var(--sc-duration-fast);
+.sc-welcome-row > svg {
+  flex-shrink: 0;
+  color: var(--sc-ink-nav);
 }
 
-.sc-welcome-row button:hover:enabled,
-.sc-welcome-text:hover {
-  background: var(--sc-welcome-line);
+.sc-welcome-choice:hover,
+.sc-welcome-toggle:not([data-disabled]):hover {
+  background: var(--sc-panel);
 }
 
-.sc-welcome-row button:disabled {
-  color: var(--sc-welcome-faint);
+.sc-welcome-choice[aria-checked='true'] {
+  background: var(--sc-accent-soft);
 }
 
-.sc-welcome-text {
-  align-self: flex-start;
+.sc-welcome-choice[aria-checked='true'] :is(strong, small, svg) {
+  color: var(--sc-on-accent-soft);
 }
 
-.sc-welcome-choice i {
+/* The mark of the one that's chosen, drawn as the other pages' radios are. */
+.sc-welcome-choice > i {
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--sc-welcome-line);
-  border-radius: 50%;
-  transition: background-color var(--sc-duration-fast), border-color var(--sc-duration-fast);
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--sc-outline);
+  border-radius: var(--sc-radius-small);
+  background: var(--sc-raised);
 }
 
-.sc-welcome-choice[aria-checked='true'] i {
+.sc-welcome-choice[aria-checked='true'] > i {
   border-color: var(--sc-accent);
+}
+
+.sc-welcome-choice[aria-checked='true'] > i::before {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--sc-radius-tiny);
   background: var(--sc-accent);
-  color: var(--sc-on-accent);
-}
-
-.sc-welcome-segments {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--sc-welcome-line);
-  border-radius: var(--sc-radius-panel);
-}
-
-.sc-welcome-segments[data-count='4'] {
-  grid-template-columns: repeat(4, 1fr);
+  content: '';
 }
 
 .sc-welcome-toggle[data-disabled] {
   opacity: 0.55;
-  cursor: default;
 }
 
-.sc-welcome-segments button {
-  height: 32px;
-  border-radius: var(--sc-radius-control);
-  color: var(--sc-welcome-soft);
-  font: inherit;
-  transition: background-color var(--sc-duration-fast), color var(--sc-duration-fast);
-}
-
-.sc-welcome-segments button[aria-checked='true'] {
-  background: var(--sc-welcome-line);
-  color: var(--sc-welcome-ink);
-}
-
-.sc-welcome-swatches {
-  display: flex;
-  gap: 12px;
-  padding: 4px;
-}
-
-.sc-welcome-swatches button {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  outline: 1px solid var(--sc-welcome-line);
-  outline-offset: 2px;
-  transition: outline-color var(--sc-duration-fast);
-}
-
-.sc-welcome-swatches button[aria-checked='true'] {
-  outline: 2px solid var(--sc-welcome-ink);
-}
-
-[data-swatch='teal'] { background: oklch(0.72 0.105 200); }
-[data-swatch='ember'] { background: oklch(0.72 0.17 38); }
-[data-swatch='ocean'] { background: oklch(0.72 0.17 240); }
-[data-swatch='forest'] { background: oklch(0.72 0.17 155); }
-[data-swatch='iris'] { background: oklch(0.72 0.17 285); }
-[data-swatch='rose'] { background: oklch(0.72 0.17 0); }
-
+/* A real checkbox, so the whole row switches it, drawn as the kit's switch. */
 .sc-welcome-toggle input {
   position: relative;
   flex-shrink: 0;
-  width: 30px;
-  height: 18px;
+  width: 46px;
+  height: 28px;
   margin: 0;
-  border-radius: 9px;
+  border-radius: var(--sc-round-small);
   appearance: none;
-  background: var(--sc-welcome-line);
-  transition: background-color var(--sc-duration-base);
+  background: var(--sc-outline);
 }
 
 .sc-welcome-toggle input::after {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: white;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: calc(var(--sc-round-small) - 3px);
+  background: var(--sc-page);
+  transition: left 0.12s;
   content: '';
-  transition: translate var(--sc-duration-base) var(--sc-ease-out);
 }
 
 .sc-welcome-toggle input:checked {
@@ -414,53 +256,41 @@
 }
 
 .sc-welcome-toggle input:checked::after {
-  translate: 12px 0;
+  left: 21px;
+  background: var(--sc-on-accent);
+}
+
+.sc-welcome-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 4px;
+}
+
+.sc-welcome-swatches button {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--sc-radius-small);
+}
+
+.sc-welcome-swatches button[aria-checked='true'] {
+  outline: 3px solid var(--sc-ink);
+  outline-offset: 3px;
 }
 
 .sc-welcome-panel footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 20px;
-}
-
-.sc-welcome-back {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--sc-radius-control);
-  color: var(--sc-welcome-soft);
-  transition: background-color var(--sc-duration-fast);
-}
-
-.sc-welcome-back:hover {
-  background: var(--sc-welcome-fill);
-}
-
-.sc-welcome-next {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: var(--sc-radius-control);
-  background: var(--sc-welcome-ink);
-  color: var(--sc-welcome-on-ink);
-  font: inherit;
-  font-weight: var(--sc-weight-medium);
-  transition: opacity var(--sc-duration-fast);
-}
-
-.sc-welcome-next:hover {
-  opacity: 0.88;
+  gap: 12px;
+  margin-top: 16px;
 }
 
 /* Everything washes out to the page as the camera reaches the ground. */
 .sc-welcome-flash {
   position: absolute;
   inset: 0;
-  background: var(--sc-surface);
+  background: var(--sc-page);
   opacity: 0;
   pointer-events: none;
 }
@@ -471,6 +301,12 @@
 
 .sc-welcome[data-stage='leaving'] .sc-welcome-corner {
   visibility: hidden;
+}
+
+@media (max-width: 560px) {
+  .sc-welcome-panel {
+    padding: 24px;
+  }
 }
 
 /* Reduced motion gets the finished picture and simple fades. */

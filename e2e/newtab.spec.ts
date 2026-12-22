@@ -46,7 +46,10 @@ test('widgets can be added, removed, moved and resized, and stay after a restart
   await panel.getByRole('button', { name: 'Add Notes' }).click()
   await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toBeVisible()
   await panel.getByRole('button', { name: 'Add Calendar' }).click()
-  await panel.getByRole('combobox', { name: 'Calendar width' }).selectOption('half')
+  // Its width and when it shows are under its name.
+  await panel.getByRole('button', { name: /^Calendar/ }).click()
+  await panel.getByRole('radiogroup', { name: 'Calendar width' }).getByRole('radio', { name: 'Half width' }).click()
+  await expect(panel.getByRole('button', { name: /^Calendar/ })).toContainText('half width')
   // The greeting isn't on the page until it's added (since 1.0.1).
   await panel.getByRole('button', { name: 'Add Greeting' }).click()
   await panel.getByRole('button', { name: 'Move Search up' }).click()
@@ -82,7 +85,7 @@ test('a chosen picture appears, and a fake one is refused', async () => {
   const page = await newTab()
   await page.getByRole('button', { name: 'Customise' }).click()
   const panel = page.getByRole('complementary', { name: 'Customise new tab' })
-  await panel.getByRole('combobox', { name: 'Background type' }).selectOption('image')
+  await panel.getByRole('radiogroup', { name: 'Background type' }).getByRole('radio', { name: 'Picture' }).click()
 
   await pickFile(fake)
   await panel.getByRole('button', { name: 'Choose' }).click()
@@ -93,8 +96,10 @@ test('a chosen picture appears, and a fake one is refused', async () => {
   const image = page.locator('img[src^="blob:"]')
   await expect(image).toBeVisible()
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1)
+  // The clock and greeting take the tone that reads on it: dark on this pale green, light once it's darkened.
+  await expect(page.locator('.sc-newtab')).toHaveAttribute('data-tone', 'dark')
+  await panel.getByRole('slider', { name: 'Darken' }).fill('80')
   await expect(page.locator('.sc-newtab')).toHaveAttribute('data-tone', 'light')
-
 })
 
 test('Quick AI answers on the page and carries on in the assistant', async () => {

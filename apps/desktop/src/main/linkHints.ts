@@ -24,6 +24,7 @@ export function hintLabels(count: number, letters = HINT_LETTERS): string[] {
  * clicks (or focuses) the one whose letters are typed. Escape, a click, a scroll or leaving the
  * page takes them away; running it again does too. The page's own scripts never see the hints.
  */
+// The letters are scStudios' by hand (ink, white, its smallest corner), with a pale edge so they show on a dark page too.
 const SCRIPT = `(() => {
   if (globalThis.__scHints) { globalThis.__scHints.stop(); return -1 }
   const SELECTOR = 'a[href],area[href],button,input:not([type=hidden]),select,textarea,summary,label[for],[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=radio],[role=switch],[role=option],[role=treeitem],[onclick],[contenteditable=""],[contenteditable=true],[tabindex]:not([tabindex="-1"])'
@@ -58,7 +59,7 @@ const SCRIPT = `(() => {
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none'
   const shadow = host.attachShadow({ mode: 'closed' })
   const style = document.createElement('style')
-  style.textContent = '.h{position:fixed;transform:translate(-2px,-2px);padding:1px 4px;border-radius:4px;background:#171717;color:#fafafa;font:600 11px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;text-transform:uppercase;box-shadow:0 1px 3px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.22)}.h b{color:#8a8a8a;font-weight:600}.h.x{display:none}'
+  style.textContent = '.h{position:fixed;transform:translate(-2px,-2px);padding:0 4px;border-radius:0 4px 4px 4px;background:#14201f;color:#fff;font:600 14px/18px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-transform:uppercase;border:1px solid rgba(255,255,255,.35)}.h b{color:#82948f;font-weight:600}.h.x{display:none}'
   shadow.append(style)
   const hints = found.map((target, index) => {
     const tag = document.createElement('span')

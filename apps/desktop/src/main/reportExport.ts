@@ -22,12 +22,13 @@ export async function renderPdf(html: string, title: string): Promise<Buffer> {
     const page = join(folder, 'report.html')
     await writeFile(page, html, { mode: 0o600 })
     await printer.loadFile(page)
-    const small = 'font: 8px sans-serif; color: #8a8a8a; width: 100%; padding: 0 16mm; display: flex; justify-content: space-between;'
+    // Drawn outside the page, so it can't use the page's values: scStudios' quieter ink, by hand.
+    const small = 'font: 9px system-ui, sans-serif; color: #56625f; box-sizing: border-box; width: 100%; padding: 0 0.75in; display: flex; justify-content: space-between; gap: 16px;'
     return await printer.webContents.printToPDF({
       printBackground: true,
       displayHeaderFooter: true,
       headerTemplate: '<span></span>',
-      footerTemplate: `<div style="${small}"><span>${escapeHtml(title)}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
+      footerTemplate: `<div style="${small}"><span style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">${escapeHtml(title)}</span><span style="flex: none;"><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
       margins: { top: 0.7, bottom: 0.7, left: 0.75, right: 0.75 }
     })
   } finally {

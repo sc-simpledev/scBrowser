@@ -2,8 +2,9 @@ import { spawn, type SpawnOptions } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
-import { BrowserWindow, desktopCapturer, globalShortcut, nativeImage, screen, shell, systemPreferences } from 'electron'
+import { BrowserWindow, desktopCapturer, globalShortcut, nativeImage, nativeTheme, screen, shell, systemPreferences } from 'electron'
 import { APPS_ESCAPE_KEY, APPS_STOP_KEY, APPS_STOP_KEY_LABEL, appsUnsupported } from '@scbrowser/shared'
+import { themeValues } from '@scbrowser/ui/standalone'
 import { execArgv, isStartAppId, listApps, type AppEntry } from './catalog'
 import { AppControl, type WindowPicture } from './control'
 import { MacDriver, WindowsDriver, X11Driver, type AppDriver, type AppWindow, type WindowBitmap } from './drivers'
@@ -71,16 +72,22 @@ async function chromiumCapture(window: AppWindow, driver: AppDriver): Promise<Wi
   return asPicture(fit < 1 ? cut.resize({ width: Math.round(width * fit), height: Math.round(height * fit), quality: 'good' }) : cut)
 }
 
-const BANNER_HTML = (app: string) => `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>
-html,body{margin:0;height:100%;background:transparent;font:13px system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
-.bar{box-sizing:border-box;height:100%;display:flex;align-items:center;gap:10px;padding:0 6px 0 14px;border-radius:10px;background:#1c1c1e;color:#f2f2f2;border:1px solid #3a3a3c}
-.dot{width:8px;height:8px;border-radius:50%;background:#ff9f0a;flex:none;animation:p 1.6s ease-in-out infinite}
+/** The bar's height, which its Stop fits with the same room around it on three sides. */
+const BANNER_HEIGHT = 52
+
+/** The bar over the app it's in, in the browser's theme as it opens. Its policy lets no font in, so the words are in the system's. */
+const bannerHtml = (app: string, dark: boolean) => `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>
+:root{${themeValues('light')}${dark ? themeValues('dark') : ''}}
+html,body{margin:0;height:100%;background:transparent;font:15px system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
+.bar{box-sizing:border-box;height:100%;display:flex;align-items:center;gap:12px;padding:0 7px 0 16px;border:1px solid var(--sc-outline);border-radius:0 var(--sc-round-control) var(--sc-round-control) var(--sc-round-control);background:var(--sc-page);color:var(--sc-ink)}
+.on{width:10px;height:10px;border-radius:0 3px 3px 3px;background:var(--sc-accent);flex:none;animation:p 1.6s ease-in-out infinite}
 @keyframes p{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.on{animation:none}}
 .text{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.key{color:#a1a1a6;font-size:12px}
-a{flex:none;display:flex;align-items:center;height:28px;padding:0 12px;border-radius:7px;background:#f2f2f2;color:#1c1c1e;font-weight:600;text-decoration:none}
-a:hover{background:#fff}
-</style></head><body><div class="bar" role="status"><span class="dot"></span><span class="text">The assistant is using ${app}</span><span class="key">Esc</span><a href="#stop">Stop</a></div></body></html>`
+.key{flex:none;padding:0 6px;border-radius:0 4px 4px 4px;background:var(--sc-soft);color:var(--sc-ink-nav);font-size:14px;line-height:22px}
+a{flex:none;display:flex;align-items:center;height:var(--sc-size-nav);padding:0 14px;border-radius:0 var(--sc-round-control) var(--sc-round-control) var(--sc-round-control);background:var(--sc-accent);color:var(--sc-on-accent);font-weight:600;text-decoration:none}
+a:hover{background:var(--sc-accent-hover)}
+</style></head><body><div class="bar" role="status"><span class="on"></span><span class="text">The assistant is using ${app}</span><span class="key">Esc</span><a href="#stop">Stop</a></div></body></html>`
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
@@ -196,10 +203,10 @@ function stopBanner() {
     escapeOnX.hold()
     if (bar && !bar.isDestroyed()) bar.destroy()
     const area = screen.getPrimaryDisplay().workArea
-    const width = 460
+    const width = 480
     bar = new BrowserWindow({
       width,
-      height: 44,
+      height: BANNER_HEIGHT,
       x: Math.round(area.x + (area.width - width) / 2),
       y: area.y + 8,
       frame: false,
@@ -225,7 +232,7 @@ function stopBanner() {
     })
     bar.webContents.on('will-navigate', (event) => event.preventDefault())
     bar.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-    void bar.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(BANNER_HTML(escapeHtml(app)))}`)
+    void bar.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(bannerHtml(escapeHtml(app), nativeTheme.shouldUseDarkColors))}`)
     bar.once('ready-to-show', () => bar?.showInactive())
   }
   return { show, hide, passEscape }

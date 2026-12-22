@@ -63,13 +63,14 @@ export async function pictureAt(contents: WebContents, src: string, x: number, y
 /**
  * Lets the person drag a box over the page, in its isolated world, for "Ask AI about part of the
  * page". The box's place in the page's own pixels, or null if they pressed Escape. The dimming
- * is gone again before this returns, so a capture right after shows the page as it is.
+ * is gone again before this returns, so a capture right after shows the page as it is. The tip's
+ * colours and corners are scStudios' by hand, as the picker's in siteTweaks.ts.
  */
 const PICK_SCRIPT = `new Promise((done) => {
   const host = document.createElement('div')
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;cursor:crosshair'
   const shadow = host.attachShadow({ mode: 'closed' })
-  shadow.innerHTML = '<style>.dim{position:fixed;inset:0;background:rgba(0,0,0,.28)}.box{position:fixed;display:none;border:1.5px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.38);border-radius:3px}.tip{position:fixed;left:50%;top:16px;transform:translateX(-50%);padding:6px 10px;border-radius:6px;background:#171717;color:#fafafa;font:500 12px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3)}</style><div class="dim"></div><div class="box"></div><div class="tip">Drag over what to ask about · Esc to cancel</div>'
+  shadow.innerHTML = '<style>.dim{position:fixed;inset:0;background:rgba(0,0,0,.28)}.box{position:fixed;display:none;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.38);border-radius:0 4px 4px 4px}.tip{position:fixed;left:50%;top:12px;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);padding:9px 14px;border:1px solid rgba(255,255,255,.25);border-radius:0 12px 12px 12px;background:#14201f;color:#fff;font:15px/20px system-ui,sans-serif}</style><div class="dim"></div><div class="box"></div><div class="tip">Drag over what to ask about. Esc cancels.</div>'
   const dim = shadow.querySelector('.dim'), box = shadow.querySelector('.box'), tip = shadow.querySelector('.tip')
   let start = null
   const rect = (event) => ({ x: Math.min(start.x, event.clientX), y: Math.min(start.y, event.clientY), width: Math.abs(event.clientX - start.x), height: Math.abs(event.clientY - start.y) })

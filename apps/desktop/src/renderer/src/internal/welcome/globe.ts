@@ -163,7 +163,7 @@ export interface Globe {
   destroy: () => void
 }
 
-/** Null where WebGL 2 isn't available; the page falls back to a plain dark gradient. */
+/** Null where WebGL 2 isn't available; the page falls back to a plain sky. */
 export function createGlobe(canvas: HTMLCanvasElement, trails: HTMLCanvasElement): Globe | null {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' })
   const ink = trails.getContext('2d')

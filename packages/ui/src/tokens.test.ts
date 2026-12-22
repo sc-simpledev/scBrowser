@@ -81,10 +81,10 @@ describe('scTerra on scStudios UI', () => {
   // Colours, sizes and corners live in scstudios.css and tokens.css. Folders join this list as they're moved over.
   it('writes no colour or corner of its own in the kit, the browser’s frame, its popups or its pages', () => {
     const app = join(root, 'apps/desktop/src/renderer/src')
-    // Still in the old look (the assistant's screens and the new tab page), or choosing colours is what they're for.
-    const waiting = /AssistantPanel|Assistant(Page|Parts)|Artifacts|Chat(Sidebar|Start)|Projects|NewTab|Terminal(Page)?\.tsx/
+    // Still in the old look (the assistant's screens), or choosing colours is what they're for.
+    const waiting = /AssistantPanel|Assistant(Page|Parts)|Artifacts|Chat(Sidebar|Start)|Projects|Terminal(Page)?\.tsx/
     const pickers = /ColorPicker|MarkupPage/
-    const files = [join(import.meta.dirname, 'components'), join(app, 'components'), join(app, 'overlay'), join(app, 'internal'), join(app, 'internal/pages')].flatMap((folder) =>
+    const files = [join(import.meta.dirname, 'components'), join(app, 'components'), join(app, 'overlay'), join(app, 'internal'), join(app, 'internal/pages'), join(app, 'internal/welcome'), join(app, 'installer')].flatMap((folder) =>
       readdirSync(folder)
         .map((name) => join(folder, name))
         .filter((path) => statSync(path).isFile() && /\.(tsx|css)$/.test(path) && !waiting.test(path) && !pickers.test(path) && !path.endsWith('internal.css'))

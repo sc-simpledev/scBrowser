@@ -33,18 +33,20 @@ async function applyNow(contents: WebContents, settings: Pick<Settings, 'hiddenE
  * A full-page shield in a closed shadow root, so the page never gets the clicks while picking.
  * It outlines what's under the pointer; the wheel or arrow keys pick a bigger or smaller part.
  * Settles with a selector for the part, or null if the person backed out.
+ * Its colours and corners are scStudios' by hand: teal and white for the outline, so it shows on
+ * any page, and the tip as the kit's tooltips are, in ink.
  */
 const PICKER = (tip: string) => String.raw`new Promise((resolve) => {
   if (window.__scterraPicking) return resolve(null)
   window.__scterraPicking = true
-  const ACCENT = 'oklch(0.65 0.105 200)'
+  const ACCENT = '#1b7479'
   const host = document.createElement('scterra-picker')
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; cursor: crosshair; display: block;'
   const root = host.attachShadow({ mode: 'closed' })
   root.innerHTML = '<style>' +
-    '.box { position: fixed; pointer-events: none; border: 2px solid ' + ACCENT + '; background: oklch(0.65 0.105 200 / 0.14); border-radius: 4px; display: none; }' +
-    '.tag { position: fixed; pointer-events: none; font: 500 11px/16px ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff; background: ' + ACCENT + '; padding: 0 6px; border-radius: 4px; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: none; }' +
-    '.tip { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); font: 12px/18px system-ui, sans-serif; color: #f4f4f5; background: rgb(24 24 27 / 0.94); border: 1px solid rgb(255 255 255 / 0.12); padding: 6px 10px; border-radius: 6px; pointer-events: none; white-space: nowrap; }' +
+    '.box { position: fixed; pointer-events: none; box-sizing: border-box; border: 2px solid ' + ACCENT + '; outline: 1px solid #fff; background: rgb(27 116 121 / 0.14); border-radius: 0 4px 4px 4px; display: none; }' +
+    '.tag { position: fixed; pointer-events: none; font: 500 14px/22px ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff; background: ' + ACCENT + '; padding: 0 7px; border-radius: 0 4px 4px 4px; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: none; }' +
+    '.tip { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); font: 15px/20px system-ui, sans-serif; color: #fff; background: #14201f; border: 1px solid rgb(255 255 255 / 0.25); padding: 9px 14px; border-radius: 0 12px 12px 12px; text-wrap: balance; pointer-events: none; }' +
     '</style><div class="box"></div><div class="tag"></div><div class="tip">' + ${JSON.stringify(tip)} + '</div>'
   const box = root.querySelector('.box')
   const tag = root.querySelector('.tag')
@@ -85,7 +87,7 @@ const PICKER = (tip: string) => String.raw`new Promise((resolve) => {
     const rect = el.getBoundingClientRect()
     Object.assign(box.style, { display: 'block', left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' })
     tag.textContent = el.localName + (el.id ? '#' + el.id : '') + [...el.classList].slice(0, 2).map((name) => '.' + name).join('') + '  ' + Math.round(rect.width) + ' × ' + Math.round(rect.height)
-    Object.assign(tag.style, { display: 'block', left: Math.max(4, rect.left) + 'px', top: (rect.top > 22 ? rect.top - 20 : rect.bottom + 4) + 'px' })
+    Object.assign(tag.style, { display: 'block', left: Math.max(4, rect.left) + 'px', top: (rect.top > 28 ? rect.top - 26 : rect.bottom + 4) + 'px' })
   }
   const pointAt = (x, y) => {
     const el = document.elementsFromPoint(x, y).find((candidate) => candidate !== host && candidate !== document.documentElement && candidate !== document.body)

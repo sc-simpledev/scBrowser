@@ -54,7 +54,7 @@ export async function offerInstall(kv: KeyValueRepo, argv: string[]): Promise<In
 
   const window = new BrowserWindow({
     width: 640,
-    height: 440,
+    height: 460,
     useContentSize: true,
     resizable: false,
     maximizable: false,
@@ -63,7 +63,8 @@ export async function offerInstall(kv: KeyValueRepo, argv: string[]): Promise<In
     show: false,
     title: 'Install scTerra',
     icon: iconPath,
-    backgroundColor: info.dark ? '#121212' : '#ffffff',
+    // scStudios' page, dark and light, until the window has drawn its own.
+    backgroundColor: info.dark ? '#101716' : '#ffffff',
     webPreferences: { preload: join(__dirname, '../preload/installer.js'), sandbox: true, contextIsolation: true }
   })
   window.once('ready-to-show', () => window.show())

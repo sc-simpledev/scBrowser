@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { safeStorage } from 'electron'
+import { themeValues } from '@scbrowser/ui/standalone'
 import type { KeyValueRepo } from '../storage/kv'
 
 const AUTH_KEY = 'coder:mcp-auth'
@@ -119,6 +120,16 @@ export class McpOAuth implements OAuthClientProvider {
   }
 }
 
+/** What the tab says once the service has sent the person back. Its policy lets nothing in but its own style, so the words are in the system's font. */
+const finishedPage = (title: string, next: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>scTerra</title><style>
+:root{${themeValues('light')}}
+@media (prefers-color-scheme:dark){:root{${themeValues('dark')}}}
+body{margin:0;min-height:100vh;display:grid;align-content:center;justify-content:center;background:var(--sc-page);color:var(--sc-ink);font:16px/1.4 system-ui,sans-serif}
+main{box-sizing:border-box;width:min(560px,100vw);padding:0 32px 16vh}
+h1{margin:0 0 12px;font-size:38px;line-height:42px;font-weight:600;letter-spacing:-.03em}
+p{margin:0;color:var(--sc-ink-2)}
+</style></head><body><main><h1>${title}</h1><p>${next}</p></main></body></html>`
+
 /**
  * Waits for the service to send the person back with a sign-in code, on the computer's own
  * address only. Gives up after five minutes.
@@ -131,7 +142,7 @@ export function waitForCode(port: number): Promise<string> {
       const code = url.searchParams.get('code')
       const problem = url.searchParams.get('error_description') ?? url.searchParams.get('error')
       response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" })
-      response.end(`<!doctype html><title>scTerra</title><body style="font:15px system-ui;margin:4rem;color:#222">${code ? 'Signed in. You can close this tab and go back to Terra Code.' : 'Sign-in didn’t finish. Go back to Terra Code and try again.'}</body>`)
+      response.end(code ? finishedPage('Signed in', 'You can close this tab and go back to Terra Code.') : finishedPage('Sign-in didn’t finish', 'Go back to Terra Code and try again.'))
       finish(code ? null : new Error(problem ? `Sign-in failed: ${problem.slice(0, 200)}` : 'Sign-in didn’t finish.'), code)
     })
     const timer = setTimeout(() => finish(new Error('Sign-in took too long. Try again.'), null), SIGN_IN_MS)

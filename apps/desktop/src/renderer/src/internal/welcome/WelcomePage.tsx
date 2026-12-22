@@ -1,5 +1,6 @@
-import { ArrowLeft, ArrowRight, Check, Columns2, PanelTop, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Columns2, PanelTop, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Button, cx, Segmented } from '@scbrowser/ui'
 import { ACCENTS, DEFAULT_BROWSER_BOOST, DEFAULT_NEW_TAB, timesLabel, type AccentId, type ImportResult, type ImportSource, type NewTabWidgetId, type Settings } from '@scbrowser/shared'
 import { api } from '../api'
 import { createGlobe, type Globe, type Shot } from './globe'
@@ -13,7 +14,7 @@ const OPENING: { at: number; shot: Shot }[] = [
   { at: 7, shot: { distance: 1.95, shift: [0, -0.86], sun: [0.3, 0.68, -0.66], lit: 0.35, stars: 0.9 } },
   { at: 12, shot: { distance: 2.5, shift: [0, -0.8], sun: [0.4, 0.72, 0.4], lit: 1, stars: 1 } }
 ]
-const SETUP_SHOT: Shot = { distance: 3.3, shift: [0.4, -0.02], sun: [-0.5, 0.45, 0.8], lit: 1, stars: 1 }
+const SETUP_SHOT: Shot = { distance: 3.3, shift: [0.44, -0.02], sun: [-0.5, 0.45, 0.8], lit: 1, stars: 1 }
 const DEPARTURE_SHOT: Shot = { distance: 1.03, shift: [0, 0], sun: [0, 0.3, 1], lit: 1.6, stars: 0 }
 const MOVE_SECONDS = 1.6
 const DEPARTURE_MS = 1500
@@ -181,28 +182,28 @@ export function WelcomePage() {
               </span>
             ))}
           </p>
-          <button type="button" className="sc-welcome-begin" data-show={settled || undefined} onClick={begin}>
+          <Button variant="primary" size="lg" className="sc-welcome-begin" data-show={settled || undefined} onClick={begin}>
             Begin
-            <ArrowRight aria-hidden size={15} strokeWidth={1.75} />
-          </button>
+            <ArrowRight aria-hidden size={18} />
+          </Button>
         </section>
       )}
 
       {stage === 'setup' && <Setup onFinish={finish} onAccent={() => (tint.current = readTint())} />}
 
       <div aria-hidden={stage === 'leaving'} className="sc-welcome-corner">
-        <button type="button" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={toggleSound}>
-          {sound ? <Volume2 size={15} strokeWidth={1.75} /> : <VolumeX size={15} strokeWidth={1.75} />}
-        </button>
+        <Button size="sm" className="px-2.5" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={toggleSound}>
+          {sound ? <Volume2 aria-hidden size={18} /> : <VolumeX aria-hidden size={18} />}
+        </Button>
         {stage === 'opening' && !settled && (
-          <button type="button" onClick={begin}>
+          <Button size="sm" onClick={begin}>
             Skip intro
-          </button>
+          </Button>
         )}
         {stage !== 'leaving' && (
-          <button type="button" onClick={() => finish()}>
+          <Button size="sm" onClick={() => finish()}>
             {stage === 'setup' ? 'Skip setup' : 'Go straight to browsing'}
-          </button>
+          </Button>
         )}
       </div>
       <div aria-hidden className="sc-welcome-flash" />
@@ -212,20 +213,20 @@ export function WelcomePage() {
 
 function Choice({ selected, onPick, title, hint, children }: { selected: boolean; onPick: () => void; title: string; hint?: string; children?: ReactNode }) {
   return (
-    <button type="button" role="radio" aria-checked={selected} className="sc-welcome-choice" onClick={onPick}>
+    <button type="button" role="radio" aria-checked={selected} className="sc-welcome-row sc-welcome-choice" onClick={onPick}>
       {children}
       <span>
         <strong>{title}</strong>
         {hint && <small>{hint}</small>}
       </span>
-      <i aria-hidden>{selected && <Check size={12} strokeWidth={2.5} />}</i>
+      <i aria-hidden />
     </button>
   )
 }
 
 function Toggle({ label, hint, checked, onChange, disabled = false }: { label: string; hint: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
   return (
-    <label className="sc-welcome-toggle" data-disabled={disabled || undefined}>
+    <label className="sc-welcome-row sc-welcome-toggle" data-disabled={disabled || undefined}>
       <span>
         <strong>{label}</strong>
         <small>{hint}</small>
@@ -236,12 +237,12 @@ function Toggle({ label, hint, checked, onChange, disabled = false }: { label: s
 }
 
 /** Search engines offered at setup. Google is the default; the rest are in Settings too. */
-const SETUP_ENGINES = [
+const SETUP_ENGINES: [Settings['searchEngine'], string][] = [
   ['google', 'Google'],
   ['duckduckgo', 'DuckDuckGo'],
   ['bing', 'Bing'],
   ['brave', 'Brave']
-] as const
+]
 
 function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAccent: () => void }) {
   const [step, setStep] = useState(0)
@@ -305,10 +306,13 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
                 <div key={source.id} className="sc-welcome-row">
                   <span>
                     <strong>{source.name}</strong>
-                    {done && <small>Added {done.bookmarks} bookmarks and {done.history} history entries</small>}
+                    {done && (
+                      <small>
+                        Added {done.bookmarks} {done.bookmarks === 1 ? 'bookmark' : 'bookmarks'} and {done.history} history {done.history === 1 ? 'entry' : 'entries'}
+                      </small>
+                    )}
                   </span>
-                  <button
-                    type="button"
+                  <Button
                     disabled={!!done || importing !== null}
                     onClick={() => {
                       setImporting(source.id)
@@ -319,7 +323,7 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
                     }}
                   >
                     {done ? 'Imported' : importing === source.id ? 'Importing…' : 'Import'}
-                  </button>
+                  </Button>
                 </div>
               )
             })}
@@ -331,31 +335,28 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
       lead: 'Everything here can be changed later.',
       body: (
         <>
-          <div role="radiogroup" aria-label="Theme" className="sc-welcome-segments">
-            {(['system', 'light', 'dark'] as const).map((theme) => (
-              <button key={theme} type="button" role="radio" aria-checked={settings.theme === theme} onClick={() => update({ theme })}>
-                {theme === 'system' ? 'Match system' : theme === 'light' ? 'Light' : 'Dark'}
-              </button>
-            ))}
-          </div>
-          <div role="radiogroup" aria-label="Search with" className="sc-welcome-segments" data-count={SETUP_ENGINES.length}>
-            {SETUP_ENGINES.map(([id, name]) => (
-              <button key={id} type="button" role="radio" aria-checked={settings.searchEngine === id} onClick={() => update({ searchEngine: id })}>
-                {name}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Theme"
+            value={settings.theme}
+            options={[
+              ['system', 'Match system'],
+              ['light', 'Light'],
+              ['dark', 'Dark']
+            ]}
+            onChange={(theme) => update({ theme })}
+          />
+          <Segmented label="Search with" value={settings.searchEngine} options={SETUP_ENGINES} onChange={(searchEngine) => update({ searchEngine })} />
           <div role="radiogroup" aria-label="Tab layout" className="sc-welcome-list">
             <Choice selected={settings.tabLayout === 'vertical'} onPick={() => update({ tabLayout: 'vertical' })} title="Tabs down the side" hint="More room for long titles">
-              <Columns2 aria-hidden size={18} strokeWidth={1.5} />
+              <Columns2 aria-hidden size={18} />
             </Choice>
             <Choice selected={settings.tabLayout === 'horizontal'} onPick={() => update({ tabLayout: 'horizontal' })} title="Tabs across the top" hint="The familiar layout">
-              <PanelTop aria-hidden size={18} strokeWidth={1.5} />
+              <PanelTop aria-hidden size={18} />
             </Choice>
           </div>
           <div role="radiogroup" aria-label="Accent colour" className="sc-welcome-swatches">
             {ACCENTS.map((accent) => (
-              <button key={accent.id} type="button" role="radio" aria-checked={settings.accent === accent.id} aria-label={accent.name} title={accent.name} data-swatch={accent.id} onClick={() => pickAccent(accent.id)} />
+              <button key={accent.id} type="button" role="radio" aria-checked={settings.accent === accent.id} aria-label={accent.name} title={accent.name} className="sc-accent-swatch" data-swatch={accent.id} onClick={() => pickAccent(accent.id)} />
             ))}
           </div>
         </>
@@ -401,13 +402,12 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
             <Toggle label="Send crash reports" hint="Off unless you turn it on. Never pages or addresses" checked={settings.crashReports} onChange={(crashReports) => update({ crashReports })} />
           </div>
           {!isDefault && (
-            <button
-              type="button"
-              className="sc-welcome-text"
+            <Button
+              className="h-auto min-h-11 max-w-full self-start py-2 text-left whitespace-normal"
               onClick={() => void api().invoke('browser:set-default').then(() => api().invoke('browser:is-default')).then(setIsDefault)}
             >
               Make scTerra my default browser, for {timesLabel(DEFAULT_BROWSER_BOOST)} scTerra AI
-            </button>
+            </Button>
           )}
         </>
       )
@@ -418,26 +418,30 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
 
   return (
     <section key={step} className="sc-welcome-panel" aria-label={`Setup step ${step + 1} of ${SETUP_STEPS}`}>
-      <ol aria-hidden className="sc-welcome-steps">
-        {pages.map((_, index) => (
-          <li key={index} data-on={index <= step || undefined} />
-        ))}
-      </ol>
+      <div aria-hidden className="sc-welcome-count">
+        <span className="sc-steps">
+          {pages.map((_, index) => (
+            <span key={index} className={cx(index <= step && 'is-done')} />
+          ))}
+        </span>
+        {step + 1} of {SETUP_STEPS}
+      </div>
       <h2>{page.title}</h2>
       <p>{page.lead}</p>
       <div className="sc-welcome-body">{page.body}</div>
       <footer>
         {step > 0 ? (
-          <button type="button" className="sc-welcome-back" aria-label="Back" onClick={() => setStep(step - 1)}>
-            <ArrowLeft size={15} strokeWidth={1.75} />
-          </button>
+          <Button variant="ghost" size="lg" className="-ml-3" onClick={() => setStep(step - 1)}>
+            <ArrowLeft aria-hidden size={18} />
+            Back
+          </Button>
         ) : (
           <span />
         )}
-        <button type="button" className="sc-welcome-next" onClick={() => (last ? leave() : setStep(step + 1))}>
+        <Button variant="primary" size="lg" onClick={() => (last ? leave() : setStep(step + 1))}>
           {last ? 'Browse the World' : 'Continue'}
-          <ArrowRight aria-hidden size={15} strokeWidth={1.75} />
-        </button>
+          <ArrowRight aria-hidden size={18} />
+        </Button>
       </footer>
     </section>
   )

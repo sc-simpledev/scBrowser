@@ -30,7 +30,7 @@ test('the new tab colour picker stays inside the window, and sets the colour', a
   h = await launch()
   await go(h, 'sc://newtab/?customise')
   const page = await h.page('sc://newtab')
-  await page.getByRole('combobox', { name: 'Background type' }).selectOption('color')
+  await page.getByRole('radiogroup', { name: 'Background type' }).getByRole('radio', { name: 'Colour' }).click()
   await page.getByRole('button', { name: 'Background colour' }).click()
   const picker = page.getByRole('group', { name: 'Colour picker' })
   await expect(picker).toBeVisible()
