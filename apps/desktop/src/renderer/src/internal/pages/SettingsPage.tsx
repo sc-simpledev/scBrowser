@@ -1499,30 +1499,32 @@ function WhatsNewSection() {
   }, [])
   const shown = all ? WHATS_NEW : WHATS_NEW.slice(0, 1)
   return (
-    <Section title="What’s new">
-      {shown.map((notes) => (
-        <Searchable key={notes.version} text={`what's new ${notes.version} ${notes.items.join(' ')}`}>
-          <div className="flex flex-col gap-2 py-3">
-            <div className="flex items-baseline gap-2">
-              <span className="font-medium">Version {notes.version}</span>
-              <span className="text-sm text-ink-2">{new Date(notes.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+    <div id="whats-new" className="scroll-mt-6 rounded-lg">
+      <Section title="What’s new">
+        {shown.map((notes) => (
+          <Searchable key={notes.version} text={`what's new ${notes.version} ${notes.items.join(' ')}`}>
+            <div className="flex flex-col gap-2 py-3">
+              <div className="flex items-baseline gap-2">
+                <span className="font-medium">Version {notes.version}</span>
+                <span className="text-sm text-ink-2">{new Date(notes.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+              </div>
+              <ul className="flex max-w-[72ch] list-disc flex-col gap-1.5 pl-5 text-ink-2">
+                {notes.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
             </div>
-            <ul className="flex max-w-[72ch] list-disc flex-col gap-1.5 pl-5 text-ink-2">
-              {notes.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
+          </Searchable>
+        ))}
+        {WHATS_NEW.length > 1 && (
+          <div className="-ml-3">
+            <Button variant="ghost" onClick={() => setAll(!all)}>
+              {all ? 'Show less' : 'Earlier versions'}
+            </Button>
           </div>
-        </Searchable>
-      ))}
-      {WHATS_NEW.length > 1 && (
-        <div className="-ml-3">
-          <Button variant="ghost" onClick={() => setAll(!all)}>
-            {all ? 'Show less' : 'Earlier versions'}
-          </Button>
-        </div>
-      )}
-    </Section>
+        )}
+      </Section>
+    </div>
   )
 }
 

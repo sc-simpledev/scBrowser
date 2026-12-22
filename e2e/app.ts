@@ -37,6 +37,10 @@ export async function launch(profile = newProfile(), switches: string[] = [], ex
       return 'outside a test'
     }
   })()
+  // A crash otherwise only shows as "browser has been closed" wherever the test had got to.
+  app.process().once('exit', (code, signal) => {
+    if (code || signal) console.error(`scTerra went away: exit code ${code}, signal ${signal} (${where})`)
+  })
   app.process().stderr?.on('data', (data: Buffer) => {
     if (String(data).includes('Uncaught exception')) console.error(String(data))
     // SCB_E2E_STDERR collects everything the app prints, with SCB_E2E_CONSOLE adding its pages' errors.

@@ -297,7 +297,7 @@ function UpdateButton() {
   if (!update.whatsNew) return null
   return (
     <span className={cx(chip, 'gap-0 bg-accent-soft text-on-accent-soft')}>
-      <button type="button" className="flex h-full items-center gap-1.5 pr-1 pl-3" onClick={() => void window.scb.invoke('tabs:create', 'sc://settings/#about')}>
+      <button type="button" className="flex h-full items-center gap-1.5 pr-1 pl-3" onClick={() => void window.scb.invoke('tabs:create', 'sc://settings/#about/whats-new')}>
         <Sparkles aria-hidden size={16} />
         What’s new in {update.whatsNew}
       </button>

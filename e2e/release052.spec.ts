@@ -169,6 +169,19 @@ test('pasted text is tidied, and the tab menu opens the assistant with tabs and 
   await shot(page, 'research')
 })
 
+test('after an update, the toolbar’s What’s new opens at the notes', async () => {
+  await h.app.evaluate(() => (globalThis as unknown as { scbCore: { services: { kv: { set: (key: string, value: unknown) => void } } } }).scbCore.services.kv.set('app:last-version', '1.0.0'))
+  await h.close()
+  h = await launch(h.profile)
+  const chip = h.chrome.getByRole('button', { name: /^What’s new in \d/ })
+  await chip.click()
+  const settings = await h.page('sc://settings')
+  await expect(settings.getByRole('heading', { name: 'What’s new' })).toBeInViewport()
+  await expect(settings.getByText(/^Version \d+\.\d+\.\d+/).first()).toBeInViewport()
+  // Seen now, so it's gone from the toolbar.
+  await expect(chip).toHaveCount(0)
+})
+
 test('settings show what is new and the wait-until-close choice', async () => {
   await go(h, 'sc://settings/#about')
   const settings = await h.page('sc://settings')
