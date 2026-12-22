@@ -50,7 +50,7 @@ export function WorkspaceEditor({ editor, x, y }: { editor: WorkspaceEditorState
         <Switch label="Focus Mode in this workspace" checked={focus} onChange={setFocus} />
       </div>
       {editor.vpnInstalled !== false && (
-        <div className={cx('flex items-center justify-between gap-3', !editor.vpnAvailable && 'opacity-50')}>
+        <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div>VPN</div>
             <div className="truncate text-xs text-ink-2">{editor.vpnAvailable ? 'On while this workspace is open' : 'Add a VPN connection first'}</div>

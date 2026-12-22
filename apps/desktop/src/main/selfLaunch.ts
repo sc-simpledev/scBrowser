@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { closeSync, existsSync, openSync, readdirSync, readFileSync } from 'node:fs'
 
 /**
  * Starting another copy of scTerra (another profile, a private window, an installed site's
@@ -23,4 +24,52 @@ export function selfLauncher(execPath = process.execPath, appImage = process.env
 /** A restart (app.relaunch) starts the new copy as the app exits, with the environment as it is then. */
 export function dropDesktopNameAtExit(on: (event: 'will-quit', listener: () => void) => void): void {
   if (process.platform === 'linux') on('will-quit', () => void delete process.env.CHROME_DESKTOP)
+}
+
+/** O_CLOEXEC on Linux, which Node has no name for: a file that isn't passed on to what's started. */
+const CLOSED_IN_CHILDREN = 0o2000000
+
+/** Waits for a process to end (30 seconds at most), then becomes the program after it. */
+const AFTER = 'n=0; while kill -0 "$1" 2>/dev/null && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done; shift; exec "$@"'
+
+/** How an AppImage is started once `pid` has ended: a shell of the system's own, as the image is gone by then. */
+export const startAfter = (pid: number, program: string, args: string[]): [string, string[]] => ['/bin/sh', ['-c', AFTER, 'sh', String(pid), program, ...args]]
+
+/**
+ * What a program started from here is given as its open files: nothing. Chromium leaves many of its own
+ * open to whatever is started (sockets, its storage's locks, an AppImage's disk image, which then stays
+ * mounted), so each of those is swapped for `nothing`, an open /dev/null.
+ */
+export function noHandles(nothing: number, self = '/proc/self'): ('ignore' | number)[] {
+  const stdio: ('ignore' | number)[] = ['ignore', 'ignore', 'ignore']
+  for (const fd of readdirSync(`${self}/fd`).map(Number)) {
+    if (fd < 3 || fd === nothing) continue
+    try {
+      const flags = parseInt(/^flags:\s*(\d+)/m.exec(readFileSync(`${self}/fdinfo/${fd}`, 'utf8'))![1]!, 8)
+      if (!(flags & CLOSED_IN_CHILDREN)) stdio[fd] = nothing
+    } catch {
+      // Closed since it was listed.
+    }
+  }
+  return Array.from(stdio, (one) => one ?? 'ignore')
+}
+
+interface Restartable {
+  relaunch(options?: { execPath?: string; args?: string[] }): void
+  once(event: 'quit', listener: () => void): unknown
+}
+
+/**
+ * Starts scTerra again as this copy closes, with the same arguments unless told otherwise.
+ * An AppImage runs from a disk image that goes away with it, and Electron's own relaunch is a program
+ * on that image, so nothing came back after a restart or an install.
+ */
+export function restartOnQuit(app: Restartable, { program, args = process.argv.slice(1) }: { program?: string; args?: string[] } = {}, appImage = process.env.APPIMAGE): void {
+  if (process.platform !== 'linux' || !appImage) return app.relaunch(program ? { execPath: program, args } : { args })
+  app.once('quit', () => {
+    const { APPIMAGE: _image, APPDIR: _folder, ARGV0: _name, OWD: _from, ...env } = selfEnv()
+    const nothing = openSync('/dev/null', 'r+')
+    spawn(...startAfter(process.pid, program ?? appImage, args), { detached: true, stdio: noHandles(nothing), cwd: '/', env }).unref()
+    closeSync(nothing)
+  })
 }

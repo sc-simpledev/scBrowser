@@ -74,6 +74,7 @@ import { useVpnForAi, xrayPath, type VpnService } from './vpn'
 import { checkLinks, MAX_LINKS_CHECKED } from './linkCheck'
 
 import { endTask, taskList } from './tasks'
+import { restartOnQuit } from './selfLaunch'
 
 const CHANNEL = 'internal:call'
 const ACTIONS: DownloadAction[] = ['pause', 'resume', 'cancel', 'open', 'show', 'remove', 'open-when-done', 'retry']
@@ -715,7 +716,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'flags:get': () => readFlags(),
     'flags:set': (id, enabled) => setFlag(text(id, 32), enabled === true),
     'browser:restart': () => {
-      app.relaunch()
+      restartOnQuit(app)
       app.quit()
     },
     'privacy:off-hosts': () => privacy.offHosts(),

@@ -223,7 +223,8 @@
   content: '';
 }
 
-.sc-welcome-toggle[data-disabled] {
+/* Only the switch fades: the words under the name say what it needs. */
+.sc-welcome-toggle[data-disabled] input {
   opacity: 0.55;
 }
 

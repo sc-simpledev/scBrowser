@@ -90,6 +90,13 @@ test('study notes quiz, editing in place, a remembered design and slides', async
   await pane.getByRole('button', { name: 'Quiz me' }).click()
   const quiz = page.getByRole('dialog', { name: 'Quiz' })
   await expect(quiz.getByText('What is a headway?')).toBeVisible()
+  // The space bar shows the answer, but types a space in the chat's box beside it.
+  const box = page.getByRole('textbox', { name: 'Message the assistant' })
+  await box.click()
+  await page.keyboard.type('two words')
+  await expect(box).toHaveValue('two words')
+  await expect(quiz.getByRole('button', { name: 'Show answer' })).toBeVisible()
+  await box.fill('')
   await quiz.getByRole('button', { name: 'Show answer' }).click()
   await shot(page, 'quiz')
   await page.emulateMedia({ colorScheme: 'dark' })

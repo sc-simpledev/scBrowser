@@ -5,6 +5,7 @@ import { app, BrowserWindow, ipcMain, nativeTheme, type IpcMainInvokeEvent } fro
 import iconPath from '../../build/icon.png?asset'
 import { homeRelative, INSTALLER_COMMAND_CHANNELS, type InstallerCommands, type InstallerInfo, type InstallerProgress } from '@scbrowser/shared'
 import { install, installError, installPaths, installTarget, isInstalled, type InstallPaths } from './installPlan'
+import { restartOnQuit } from './selfLaunch'
 import type { KeyValueRepo } from './storage/kv'
 
 /**
@@ -104,7 +105,7 @@ export async function offerInstall(kv: KeyValueRepo, argv: string[]): Promise<In
           }
           // Started again from its new home, which is also where updates now land.
           delete process.env.CHROME_DESKTOP
-          app.relaunch({ execPath: installed, args: process.argv.slice(1).filter((arg) => arg !== INSTALLER_FLAG) })
+          restartOnQuit(app, { program: installed, args: process.argv.slice(1).filter((arg) => arg !== INSTALLER_FLAG) })
           finish(true)
           app.exit(0)
         } catch (error) {

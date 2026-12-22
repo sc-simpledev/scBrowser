@@ -229,7 +229,8 @@ function QuizMode({ cards, memory, progress, onClose }: { cards: QuizCard[]; mem
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
-      else if (event.key === ' ' && card && !shown) {
+      // Not from somewhere the space bar has its own use, such as the chat's box beside the quiz.
+      else if (event.key === ' ' && card && !shown && !(event.target as Element | null)?.closest?.('input, textarea, select, button, a, [contenteditable]')) {
         event.preventDefault()
         setShown(true)
       }
