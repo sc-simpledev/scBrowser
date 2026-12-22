@@ -248,8 +248,8 @@ test('the focus timer has a chip of its own in the toolbar with tabs across the 
   await expect(start).toBeVisible()
   await expect(h.chrome.getByRole('button', { name: 'Focus timer menu' })).toBeVisible()
   await start.click()
-  await expect(h.chrome.getByRole('button', { name: /^Focus timer: Focus, .*\. Stop$/ })).toBeVisible()
-  await h.chrome.getByRole('button', { name: /\. Stop$/ }).click()
+  await expect(h.chrome.getByRole('button', { name: /^Focus timer: Focus, .*\. Pause$/ })).toBeVisible()
+  await h.chrome.getByRole('button', { name: /\. Pause$/ }).click()
   await expect(start).toBeVisible()
 })
 

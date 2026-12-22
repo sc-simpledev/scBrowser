@@ -49,7 +49,8 @@ test('Remove VPN turns it off and hides it everywhere, and Install VPN brings it
   await go(h, 'sc://vpn')
   const again = await h.page('sc://vpn')
   await again.reload()
-  await expect(again.getByText('Local', { exact: true })).toBeVisible()
+  // In its list again, ready to be used.
+  await expect(again.getByRole('radio', { name: 'Use Local' })).toBeVisible()
   await again.getByRole('switch', { name: 'VPN', exact: true }).click()
   await expect.poll(() => proxyFor('http://other.example.com/')).toContain('127.0.0.1')
 

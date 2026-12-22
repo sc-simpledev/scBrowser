@@ -25,12 +25,12 @@ test('the sidebar timer is off until turned on, then starts, stops and folds int
   await setSetting(h, { sidebarTimer: true })
   await expect(card).toBeVisible()
   await card.getByRole('button', { name: /^Focus timer: .*Start Focus$/ }).click()
-  await expect(card.getByRole('button', { name: /^Focus timer: Focus, .*Stop$/ })).toBeVisible()
+  await expect(card.getByRole('button', { name: /^Focus timer: Focus, .*Pause$/ })).toBeVisible()
   // The toolbar chip would only repeat it.
   await expect(h.chrome.getByRole('button', { name: /^Focus timer: Focus, .* today\. Open the timer$/ })).toHaveCount(0)
   await setSetting(h, { verticalTabsCollapsed: true })
-  await expect(h.chrome.getByRole('button', { name: /^Focus timer: Focus, .*Stop$/ })).toBeVisible()
-  await h.chrome.getByRole('button', { name: /^Focus timer: Focus, .*Stop$/ }).click()
+  await expect(h.chrome.getByRole('button', { name: /^Focus timer: Focus, .*Pause$/ })).toBeVisible()
+  await h.chrome.getByRole('button', { name: /^Focus timer: Focus, .*Pause$/ }).click()
   await expect.poll(() => main((g) => g.scbCore.study.running())).toBeNull()
 })
 

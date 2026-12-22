@@ -305,7 +305,7 @@ export function RetryMenu({ current, onRetry }: { current: string | null; onRetr
   )
 }
 
-/** The model chats use, picked from the box as in the Claude app. AI settings still has the rest. */
+/** The model chats use, picked from the box as in the Claude app. AI setup still has the rest. */
 export function ModelPicker({ model, onChanged }: { model: string | null | undefined; onChanged: () => void }) {
   const [state, setState] = useState<AiState | null>(null)
   const [lists, setLists] = useState<Record<string, string[]>>({})
@@ -362,7 +362,7 @@ export function ModelPicker({ model, onChanged }: { model: string | null | undef
           <MenuSeparator />
           <MenuItem
             icon={<Settings2 size={16} />}
-            label="AI settings"
+            label="AI setup"
             onClick={() => {
               close()
               void api().invoke('browser:open', 'sc://ai/')

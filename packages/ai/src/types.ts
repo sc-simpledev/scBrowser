@@ -122,10 +122,10 @@ export function serverReason(body: unknown): string {
 }
 
 export function errorForStatus(status: number, name: string, hosted = false, said = ''): AiError {
-  if (hosted && status === 429) return new AiError('rate-limit', `You've reached the free ${name} limit for now. Add your own API key in AI settings to keep going.`)
-  if (hosted && status === 503) return new AiError('server', `${name} has reached its limit for today. Add your own API key in AI settings to keep going.`)
-  if (status === 401 || status === 403) return new AiError('auth', `${name} rejected the API key. Check it in AI settings.`)
-  if (status === 404) return new AiError('not-found', `${name} couldn't find that model or address. Check AI settings.`)
+  if (hosted && status === 429) return new AiError('rate-limit', `You've reached the free ${name} limit for now. Add your own API key in AI setup to keep going.`)
+  if (hosted && status === 503) return new AiError('server', `${name} has reached its limit for today. Add your own API key in AI setup to keep going.`)
+  if (status === 401 || status === 403) return new AiError('auth', `${name} rejected the API key. Check it in AI setup.`)
+  if (status === 404) return new AiError('not-found', `${name} couldn't find that model or address. Check AI setup.`)
   if (status === 429) return new AiError('rate-limit', `${name} is rate limiting requests, or the account is out of credit.`)
   if (status >= 500) return new AiError('server', `${name} had a problem. Try again in a moment.`)
   // What the server said is kept, so "too long for this model" or "can't see pictures" isn't lost (1.1.6).

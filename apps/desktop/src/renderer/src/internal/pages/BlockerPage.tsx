@@ -1,35 +1,36 @@
 import { X } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Button, IconButton, Input, Select, Switch } from '@scbrowser/ui'
+import { useEffect, useState } from 'react'
+import { Button, Chip, cx, IconButton, Input, Notice, Select, Switch } from '@scbrowser/ui'
 import { DEFAULT_BLOCKER, toDomain, type BlockerConfig, type BlockRule, type Settings } from '@scbrowser/shared'
 import { api } from '../api'
 import { Card } from '../Card'
+import { CARD_ROW, LIST, ROW, ROW_TITLE } from '../lists'
+import { PageActions } from '../PageHeader'
+import { Row, RowSelect } from '../settingsParts'
+import { SiteTile } from '../SiteTile'
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const WORK_WEEK = [1, 2, 3, 4, 5]
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    <Card title={title} description={hint} bodyClassName="flex flex-col gap-2">
-      {children}
-    </Card>
-  )
-}
-
-/** A list of short text entries, with a box to add more. */
-function ListEditor({ label, placeholder, items, clean, onChange }: { label: string; placeholder: string; items: string[]; clean: (text: string) => string | null; onChange: (items: string[]) => void }) {
+/** A list of short text entries, with a box to add more. `sites` starts each with its tile. */
+function ListEditor({ label, placeholder, items, sites, clean, onChange }: { label: string; placeholder: string; items: string[]; sites?: boolean; clean: (text: string) => string | null; onChange: (items: string[]) => void }) {
   const [draft, setDraft] = useState('')
   const value = clean(draft)
   return (
-    <>
-      {items.map((item) => (
-        <div key={item} className="flex items-center justify-between gap-2">
-          <span className="min-w-0 truncate">{item}</span>
-          <IconButton size="sm" label={`Remove ${item}`} onClick={() => onChange(items.filter((other) => other !== item))}>
-            <X size={14} />
-          </IconButton>
-        </div>
-      ))}
+    <div className="flex flex-col gap-2">
+      {items.length > 0 && (
+        <ul className={cx(LIST, '-mx-2')}>
+          {items.map((item) => (
+            <li key={item} className={cx(ROW, 'min-h-11')}>
+              {sites && <SiteTile name={item} />}
+              <span className={cx('min-w-0 flex-1', sites ? ROW_TITLE : '[overflow-wrap:anywhere]')}>{item}</span>
+              <IconButton size="sm" label={`Remove ${item}`} onClick={() => onChange(items.filter((other) => other !== item))}>
+                <X size={16} />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -44,46 +45,48 @@ function ListEditor({ label, placeholder, items, clean, onChange }: { label: str
           Add
         </Button>
       </form>
-    </>
+    </div>
   )
 }
 
 function RuleRow({ rule, onChange, onRemove }: { rule: BlockRule; onChange: (rule: BlockRule) => void; onRemove: () => void }) {
   return (
-    <div className="flex flex-col gap-2 border-b border-border pb-2 last:border-b-0">
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-medium">{rule.domain}</span>
-        <Select aria-label={`When to block ${rule.domain}`} value={rule.when} onChange={(e) => onChange({ ...rule, when: e.target.value as BlockRule['when'] })}>
-          <option value="always">Always</option>
-          <option value="focus">In Focus Mode</option>
-          <option value="schedule">At set times</option>
-        </Select>
-        <IconButton size="sm" label={`Remove ${rule.domain}`} onClick={onRemove}>
-          <X size={14} />
-        </IconButton>
+    <li className="flex flex-col">
+      <div className={cx(CARD_ROW, 'max-[720px]:flex-wrap')}>
+        <SiteTile name={rule.domain} />
+        <span className={cx(ROW_TITLE, 'min-w-0 flex-1')}>{rule.domain}</span>
+        <span className="flex items-center gap-3 max-[720px]:w-full max-[720px]:pl-11">
+          <Select aria-label={`When to block ${rule.domain}`} className="max-[720px]:flex-1" value={rule.when} onChange={(e) => onChange({ ...rule, when: e.target.value as BlockRule['when'] })}>
+            <option value="always">Always</option>
+            <option value="focus">In Focus Mode</option>
+            <option value="schedule">At set times</option>
+          </Select>
+          <IconButton size="sm" label={`Remove ${rule.domain}`} onClick={onRemove}>
+            <X size={16} />
+          </IconButton>
+        </span>
       </div>
       {rule.when === 'schedule' && (
-        <div className="flex flex-wrap items-center gap-1">
-          {DAYS.map((day, index) => {
-            const on = rule.days.includes(index)
-            return (
-              <button
-                key={day}
-                type="button"
-                aria-pressed={on}
-                className={on ? 'h-7 rounded-sm bg-text px-2 text-xs text-surface' : 'h-7 rounded-sm px-2 text-xs text-text-muted shadow-1'}
-                onClick={() => onChange({ ...rule, days: on ? rule.days.filter((d) => d !== index) : [...rule.days, index] })}
-              >
-                {day}
-              </button>
-            )
-          })}
-          <Input type="time" aria-label="From" className="ml-2" value={rule.start} onChange={(e) => e.target.value && onChange({ ...rule, start: e.target.value })} />
-          <span className="text-text-muted">to</span>
-          <Input type="time" aria-label="Until" value={rule.end} onChange={(e) => e.target.value && onChange({ ...rule, end: e.target.value })} />
+        // Under its site's name, past the tile.
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-1 pb-3 pl-11 max-[720px]:pl-0">
+          <div role="group" aria-label="Days" className="flex flex-wrap gap-1">
+            {DAYS.map((day, index) => {
+              const on = rule.days.includes(index)
+              return (
+                <Chip key={day} on={on} className={cx(!on && 'bg-raised')} onClick={() => onChange({ ...rule, days: on ? rule.days.filter((d) => d !== index) : [...rule.days, index] })}>
+                  {day}
+                </Chip>
+              )
+            })}
+          </div>
+          <div className="flex items-center gap-2">
+            <Input type="time" aria-label="From" className="w-36" value={rule.start} onChange={(e) => e.target.value && onChange({ ...rule, start: e.target.value })} />
+            <span className="text-ink-2">to</span>
+            <Input type="time" aria-label="Until" className="w-36" value={rule.end} onChange={(e) => e.target.value && onChange({ ...rule, end: e.target.value })} />
+          </div>
         </div>
       )}
-    </div>
+    </li>
   )
 }
 
@@ -130,42 +133,24 @@ export function BlockerPage() {
 
   return (
     <>
-      {/* Rows with hairlines between them, as Settings has. */}
-      <Card label="Blocker" flush>
-          <div className="flex min-h-13 items-center justify-between gap-4 px-5 py-2.5">
-            <div className="min-w-0">
-              <div>Site blocker</div>
-              <div className="text-xs text-text-faint">Blocks the sites below, on the days and hours each one says.</div>
-            </div>
-            <Switch label="Site blocker" checked={config.enabled} onChange={(enabled) => setConfig({ enabled })} />
-          </div>
-          <div className="flex min-h-13 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-2.5">
-            <div className="min-w-0 flex-1 basis-48">
-              <div>Focus Mode</div>
-              <div className="text-xs text-text-faint">{minutesLeft > 0 ? `On, ending by itself in ${minutesLeft} min.` : 'Blocks the sites set to Focus Mode until you turn it off, or for a while.'}</div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div role="group" aria-label="Focus session" className="flex gap-1">
-                {[15, 25, 50].map((minutes) => (
-                  <Button key={minutes} size="sm" onClick={() => setFocus(true, minutes)}>
-                    {minutes} min
-                  </Button>
-                ))}
-              </div>
-              <Switch label="Focus Mode" checked={settings.focusMode} onChange={(on) => setFocus(on)} />
-            </div>
-          </div>
-      </Card>
+      <PageActions>
+        <Switch label="Site blocker" checked={config.enabled} onChange={(enabled) => setConfig({ enabled })} />
+      </PageActions>
+      {!config.enabled && <Notice>The site blocker is off, so nothing is blocked, in Focus Mode or at any time.</Notice>}
 
-      <Section title="Blocked sites" hint="Subdomains count too. Blocking reddit.com also covers old.reddit.com.">
-        {config.rules.map((rule) => (
-          <RuleRow
-            key={rule.id}
-            rule={rule}
-            onChange={(next) => setConfig({ rules: config.rules.map((r) => (r.id === rule.id ? next : r)) })}
-            onRemove={() => setConfig({ rules: config.rules.filter((r) => r.id !== rule.id) })}
-          />
-        ))}
+      <Card title="Blocked sites" description="Each is blocked on the days and hours it says. Subdomains count too: blocking reddit.com also covers old.reddit.com." bodyClassName="flex flex-col gap-3">
+        {config.rules.length > 0 && (
+          <ul className={LIST}>
+            {config.rules.map((rule) => (
+              <RuleRow
+                key={rule.id}
+                rule={rule}
+                onChange={(next) => setConfig({ rules: config.rules.map((r) => (r.id === rule.id ? next : r)) })}
+                onRemove={() => setConfig({ rules: config.rules.filter((r) => r.id !== rule.id) })}
+              />
+            ))}
+          </ul>
+        )}
         <form
           className="flex gap-2"
           onSubmit={(e) => {
@@ -174,31 +159,42 @@ export function BlockerPage() {
           }}
         >
           <Input aria-label="Site to block" placeholder="example.com" className="min-w-0 flex-1" value={domain} onChange={(e) => setDomain(e.target.value)} />
-          <Button type="submit" disabled={!toDomain(domain)}>
+          <Button type="submit" variant="primary" disabled={!toDomain(domain)}>
             Block
           </Button>
         </form>
-      </Section>
+      </Card>
 
-      <Section title="Messages" hint="Shown on the block page. With several, one is picked at random.">
-        <ListEditor label="New message" placeholder="Is this really what you meant to do?" items={config.messages} clean={(text) => text.trim().slice(0, 500) || null} onChange={(messages) => setConfig({ messages })} />
-      </Section>
+      <div className="flex flex-col gap-10 pt-4">
+        <Card plain title="Focus Mode" description={minutesLeft > 0 ? `On, ending by itself in ${minutesLeft} min.` : 'Blocks the sites set to Focus Mode until you turn it off, or for a while.'} actions={<Switch label="Focus Mode" checked={settings.focusMode} onChange={(on) => setFocus(on)} />}>
+          <div role="group" aria-label="Focus session" className="flex flex-wrap gap-2">
+            {[15, 25, 50].map((minutes) => (
+              <Button key={minutes} size="sm" onClick={() => setFocus(true, minutes)}>
+                {minutes} min
+              </Button>
+            ))}
+          </div>
+        </Card>
 
-      <Section title="Site categories" hint="The AI checks each new site or subdomain against these, once. This uses AI tokens, and sends only the site's name.">
-        <div className="flex items-center justify-between">
-          <span>Check categories</span>
-          <Select aria-label="Check categories" value={config.categoryMode} onChange={(e) => setConfig({ categoryMode: e.target.value as BlockerConfig['categoryMode'] })}>
-            <option value="off">Never</option>
-            <option value="focus">Only in Focus Mode</option>
-            <option value="always">Always</option>
-          </Select>
-        </div>
-        <ListEditor label="New category" placeholder="Social media" items={config.categories} clean={(text) => text.trim().slice(0, 80) || null} onChange={(categories) => setConfig({ categories })} />
-      </Section>
+        <Card plain title="Allowlist" description="These sites always open, whatever the rules, categories or Focus Mode say.">
+          <ListEditor sites label="Site to allow" placeholder="example.com" items={config.allowlist} clean={toDomain} onChange={(allowlist) => setConfig({ allowlist })} />
+        </Card>
 
-      <Section title="Allowlist" hint="These sites always open, whatever the rules, categories or Focus Mode say.">
-        <ListEditor label="Site to allow" placeholder="example.com" items={config.allowlist} clean={toDomain} onChange={(allowlist) => setConfig({ allowlist })} />
-      </Section>
+        <Card plain title="Site categories" description="The AI checks each new site or subdomain against these, once. This uses AI tokens, and sends only the site's name.">
+          <Row label="Check categories">
+            <RowSelect aria-label="Check categories" value={config.categoryMode} onChange={(e) => setConfig({ categoryMode: e.target.value as BlockerConfig['categoryMode'] })}>
+              <option value="off">Never</option>
+              <option value="focus">Only in Focus Mode</option>
+              <option value="always">Always</option>
+            </RowSelect>
+          </Row>
+          <ListEditor label="New category" placeholder="Social media" items={config.categories} clean={(text) => text.trim().slice(0, 80) || null} onChange={(categories) => setConfig({ categories })} />
+        </Card>
+
+        <Card plain title="Messages" description="Shown on the block page. With several, one is picked at random.">
+          <ListEditor label="New message" placeholder="Is this really what you meant to do?" items={config.messages} clean={(text) => text.trim().slice(0, 500) || null} onChange={(messages) => setConfig({ messages })} />
+        </Card>
+      </div>
     </>
   )
 }

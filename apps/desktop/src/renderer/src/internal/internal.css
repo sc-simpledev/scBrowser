@@ -81,122 +81,94 @@
   0%,
   35% {
     background: var(--sc-accent-soft);
-    box-shadow: inset 2px 0 0 var(--sc-accent);
   }
 }
 
-/* A key to press, in running text. */
+/* The sidebar's list of Settings pages, level with the words above it. */
+.sc-nav-item--sub {
+  height: 32px;
+  padding-right: 4px;
+  padding-left: 42px;
+  font-size: var(--sc-text-xs);
+}
+
+@layer components {
+  .sc-nav-item[aria-current='page'].sc-nav-item--sub {
+    height: 32px;
+  }
+}
+
+/* Settings open: one of the pages under it is the current one, unless they're hidden for want of room. */
+@media (min-width: 721px) {
+  .sc-nav-item[data-parent]:not(:hover) {
+    background: transparent;
+  }
+}
+
+/* A key to press, in running text. The same as `Keys` draws in a list. */
 .sc-kbd {
   display: inline-block;
-  min-width: 1.5em;
-  padding: 0 0.35em;
-  border: 1px solid var(--sc-border-strong);
-  border-bottom-width: 2px;
-  border-radius: var(--sc-radius-small);
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: var(--sc-radius-tiny);
+  background: var(--sc-press);
   font: inherit;
-  /* One size wherever a key is shown, whatever the text around it. */
-  font-size: 11px;
-  line-height: 1.6;
+  font-size: var(--sc-text-xs);
+  line-height: 22px;
   text-align: center;
-  color: var(--sc-text-muted);
+  color: var(--sc-ink-nav);
 }
-/* A lone mark such as ` or \ is hard to see at 11 px, so it's drawn a little bigger in mono. */
 .sc-kbd[data-mark] {
   font-family: var(--sc-font-mono);
-  font-size: 13px;
-  line-height: 1.35;
   font-weight: 600;
 }
 
 /* Study calendar: five steps from nothing to the day's goal. */
 .sc-heat {
-  background: var(--sc-surface-active);
+  background: var(--sc-track);
 }
 .sc-heat[data-level='1'] {
-  background: color-mix(in oklab, var(--sc-accent) 28%, var(--sc-surface-active));
+  background: color-mix(in oklab, var(--sc-accent) 28%, var(--sc-track));
 }
 .sc-heat[data-level='2'] {
-  background: color-mix(in oklab, var(--sc-accent) 52%, var(--sc-surface-active));
+  background: color-mix(in oklab, var(--sc-accent) 52%, var(--sc-track));
 }
 .sc-heat[data-level='3'] {
-  background: color-mix(in oklab, var(--sc-accent) 76%, var(--sc-surface-active));
+  background: color-mix(in oklab, var(--sc-accent) 76%, var(--sc-track));
 }
 .sc-heat[data-level='4'] {
   background: var(--sc-accent);
 }
 
-/* The timer's card: a plain surface, as scSpace's cards are. */
-.sc-focus-hero {
-  background: var(--sc-surface);
-}
-
-/* AI Briefs: briefs set larger and looser than chat replies, for reading rather than skimming. */
-.sc-brief-prose .sc-prose {
-  gap: calc(var(--sc-space) * 3);
-  font-size: var(--sc-text-md);
-  line-height: 1.7;
-  color: var(--sc-text);
-}
-
-.sc-brief-prose .sc-prose h1,
-.sc-brief-prose .sc-prose h2,
-.sc-brief-prose .sc-prose h3 {
-  margin-top: calc(var(--sc-space) * 3);
-  letter-spacing: -0.015em;
-}
-
-.sc-brief-prose .sc-prose h1,
-.sc-brief-prose .sc-prose h2 {
-  font-size: 17px;
-}
-
-.sc-brief-prose .sc-prose h3 {
+/* A brief on its own screen: set as an article to read, a comfortable line long, with headings that lead each part. */
+.sc-brief-reader {
+  max-width: calc(68ch + 64px);
   font-size: var(--sc-text-md);
 }
 
-.sc-brief-prose .sc-prose ul,
-.sc-brief-prose .sc-prose ol {
-  gap: calc(var(--sc-space) * 2);
-}
-
-.sc-brief-prose .sc-prose li::marker {
-  color: var(--sc-accent);
-}
-
-.sc-brief-prose .sc-prose strong {
-  color: var(--sc-text);
-}
-
-/* A brief on its own screen: set as an article, a size up again, with headings that lead each part. */
 .sc-brief-reader .sc-prose {
   gap: calc(var(--sc-space) * 4);
-  font-size: 16px;
-  line-height: 1.75;
+  line-height: 1.65;
 }
 
-.sc-brief-reader .sc-prose h1,
-.sc-brief-reader .sc-prose h2 {
-  margin-top: calc(var(--sc-space) * 3);
-  padding-top: calc(var(--sc-space) * 4);
-  border-top: 1px solid var(--sc-border);
-  font-size: 20px;
+.sc-brief-reader .sc-prose :is(h1, h2) {
+  margin-top: calc(var(--sc-space) * 5);
+  font-size: var(--sc-text-xl);
   letter-spacing: -0.02em;
-}
-
-.sc-brief-reader .sc-prose > :first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
 }
 
 .sc-brief-reader .sc-prose h3 {
   margin-top: calc(var(--sc-space) * 2);
-  font-size: 16px;
+  font-size: var(--sc-text-lg);
+  letter-spacing: -0.01em;
 }
 
-.sc-brief-reader .sc-prose ul,
-.sc-brief-reader .sc-prose ol {
-  gap: calc(var(--sc-space) * 3);
+.sc-brief-reader .sc-prose > :first-child {
+  margin-top: 0;
+}
+
+.sc-brief-reader .sc-prose :is(ul, ol) {
+  gap: calc(var(--sc-space) * 2);
 }
 
 /* Words a search found, marked for a moment where it lands (shared/markFound.ts). */
@@ -205,13 +177,17 @@
   color: inherit;
 }
 
-/* Inside a changed line on sc://watching: new words tinted, old ones struck through. */
+/* What changed on a watched page: new words tinted, old ones struck through. */
 .sc-diff-add {
+  padding-block: 1px;
+  border-radius: var(--sc-radius-tiny);
   background-color: color-mix(in oklch, var(--sc-success) 18%, transparent);
-  border-radius: 2px;
+  text-decoration: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .sc-diff-del {
-  color: var(--sc-text-faint);
+  color: var(--sc-ink-2);
   text-decoration: line-through;
 }
 

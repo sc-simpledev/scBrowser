@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Download, FileText, Maximize2, Minus, PanelLeft, Plus, Printer, RotateCw, ScanText } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Maximize2, Minus, PanelLeft, Plus, Printer, RotateCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import * as pdfjs from 'pdfjs-dist'
@@ -89,7 +89,7 @@ function Page({ doc, number, scale, rotation, size, renderAll, observer, words }
   const width = (turned ? size.height : size.width) * scale
   const height = (turned ? size.width : size.height) * scale
   return (
-    <div ref={holder} data-page={number} className="sc-pdf-page relative mx-auto bg-[white] shadow-1" style={{ width, height, marginBottom: PAGE_GAP }}>
+    <div ref={holder} data-page={number} className="sc-pdf-page relative mx-auto bg-[white]" style={{ width, height, marginBottom: PAGE_GAP }}>
       <canvas ref={canvas} aria-label={`Page ${number}`} className="block size-full" />
       <div ref={textLayer} className="textLayer" />
       {rotation === 0 &&
@@ -123,8 +123,8 @@ function Thumbnail({ doc, number, active, onPick }: { doc: PDFDocumentProxy; num
     }
   }, [doc, number])
   return (
-    <button type="button" aria-label={`Go to page ${number}`} aria-current={active ? 'page' : undefined} onClick={onPick} className="flex flex-col items-center gap-1 text-2xs text-text-muted">
-      <canvas ref={canvas} className={cx('rounded-sm bg-[white] shadow-1', active && 'outline-2 outline-accent')} style={{ width: THUMB_WIDTH }} />
+    <button type="button" aria-label={`Go to page ${number}`} aria-current={active ? 'page' : undefined} onClick={onPick} className="flex flex-col items-center gap-1 text-sm text-ink-2">
+      <canvas ref={canvas} className={cx('rounded-sm bg-[white]', active && 'outline-2 outline-accent')} style={{ width: THUMB_WIDTH }} />
       {number}
     </button>
   )
@@ -293,12 +293,11 @@ export function PdfPage() {
 
   if (failed) {
     return (
-      <main className="grid h-full place-items-center p-8">
-        <div className="flex max-w-100 flex-col items-center gap-3 text-center">
-          <FileText aria-hidden size={24} className="text-text-faint" />
-          <h1 className="text-lg font-semibold">{failed === 'locked' ? 'This PDF is password protected' : "This PDF couldn't be opened"}</h1>
-          <p className="text-text-muted">The basic viewer may still be able to show it.</p>
-          <Button onClick={() => void api().invoke('pdf:basic')}>Open in basic viewer</Button>
+      <main className="grid h-full place-items-center p-8 pb-[16vh]">
+        <div className="flex w-full max-w-130 flex-col items-start gap-4">
+          <h1>{failed === 'locked' ? 'This PDF is password protected' : "This PDF couldn't be opened"}</h1>
+          <p className="pb-2">The basic viewer may still be able to show it.</p>
+          <Button variant="primary" onClick={() => void api().invoke('pdf:basic')}>Open in basic viewer</Button>
         </div>
       </main>
     )
@@ -307,33 +306,33 @@ export function PdfPage() {
   return (
     <TooltipProvider>
       <div className="flex h-full flex-col">
-        <header role="toolbar" aria-label="PDF" className="sc-pdf-chrome flex h-11 shrink-0 items-center gap-1 border-b border-border bg-surface px-2">
+        <header role="toolbar" aria-label="PDF" className="sc-pdf-chrome flex h-13 shrink-0 items-center gap-1 bg-page px-3">
           <IconButton label="Pages" aria-pressed={thumbnails} onClick={() => setThumbnails(!thumbnails)}>
             <PanelLeft size={18} />
           </IconButton>
-          <span className="min-w-0 flex-1 truncate px-2 font-medium">{document.title}</span>
+          <span className="min-w-0 flex-1 truncate px-2 font-semibold">{document.title}</span>
           <IconButton label="Previous page" disabled={page <= 1} onClick={() => goTo(page - 1)}>
             <ChevronLeft size={18} />
           </IconButton>
           <form
-            className="flex items-center gap-1.5 text-text-muted tabular-nums"
+            className="flex items-center gap-2 text-ink-2 tabular-nums"
             onSubmit={(e) => {
               e.preventDefault()
               const number = Number(pageInput)
               if (doc && number >= 1 && number <= doc.numPages) goTo(number)
             }}
           >
-            <Input aria-label="Page number" className="h-7 w-11 px-1 text-center" value={pageInput} onChange={(e) => setPageInput(e.target.value)} />
+            <Input aria-label="Page number" className="h-9! w-13! rounded-sm! px-1! text-center" value={pageInput} onChange={(e) => setPageInput(e.target.value)} />
             of {doc?.numPages ?? '…'}
           </form>
           <IconButton label="Next page" disabled={!doc || page >= doc.numPages} onClick={() => goTo(page + 1)}>
             <ChevronRight size={18} />
           </IconButton>
-          <span aria-hidden className="mx-1 h-4 border-l border-border" />
+          <span aria-hidden className="w-3" />
           <IconButton label="Zoom out" onClick={() => zoom(1 / ZOOM_STEP)}>
             <Minus size={18} />
           </IconButton>
-          <span aria-label="Zoom" className="w-11 text-center text-xs text-text-muted tabular-nums">
+          <span aria-label="Zoom" className="w-12 text-center text-sm text-ink-2 tabular-nums">
             {Math.round(scale * 100)}%
           </span>
           <IconButton label="Zoom in" onClick={() => zoom(ZOOM_STEP)}>
@@ -345,7 +344,7 @@ export function PdfPage() {
           <IconButton label="Rotate" onClick={() => setRotation((rotation + 90) % 360)}>
             <RotateCw size={16} />
           </IconButton>
-          <span aria-hidden className="mx-1 h-4 border-l border-border" />
+          <span aria-hidden className="w-3" />
           <IconButton label="Download" onClick={() => void api().invoke('pdf:save')}>
             <Download size={18} />
           </IconButton>
@@ -354,22 +353,21 @@ export function PdfPage() {
           </IconButton>
         </header>
         {isScan && !scanWords && (
-          <div role="status" className="sc-pdf-chrome flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
-            <ScanText aria-hidden size={18} className="shrink-0 text-text-faint" />
-            <span className="min-w-0 flex-1 truncate text-text-muted">{scanProgress ?? 'This is a scan. Read its text to search and select it. It stays on this computer.'}</span>
-            {!scanProgress && <Button onClick={() => void startScan()}>Read text</Button>}
+          <div role="status" className="sc-pdf-chrome mx-3 mb-3 flex min-h-13 shrink-0 items-center gap-3 rounded-md bg-panel px-4 py-1.5">
+            <span className="min-w-0 flex-1">{scanProgress ?? 'This is a scan. Read its text to search and select it. It stays on this computer.'}</span>
+            {!scanProgress && <Button size="sm" className="bg-raised" onClick={() => void startScan()}>Read text</Button>}
           </div>
         )}
-        <div className="flex min-h-0 flex-1 bg-bg">
+        <div className="flex min-h-0 flex-1 bg-soft">
           {thumbnails && doc && (
-            <nav aria-label="Pages" className="sc-pdf-chrome flex w-44 shrink-0 flex-col items-center gap-3 overflow-y-auto border-r border-border p-3">
+            <nav aria-label="Pages" className="sc-pdf-chrome flex w-44 shrink-0 flex-col items-center gap-3 overflow-y-auto bg-sidebar p-3">
               {Array.from({ length: doc.numPages }, (_, index) => (
                 <Thumbnail key={index} doc={doc} number={index + 1} active={page === index + 1} onPick={() => goTo(index + 1)} />
               ))}
             </nav>
           )}
           <div ref={scroller} className="sc-pdf-scroll min-w-0 flex-1 overflow-auto p-6">
-            {!doc && <p className="text-center text-text-faint">Opening…</p>}
+            {!doc && <p className="text-center text-ink-2">Opening…</p>}
             {doc && Array.from({ length: doc.numPages }, (_, index) => (
               <Page key={index} doc={doc} number={index + 1} scale={scale} rotation={rotation} size={size} renderAll={printing} observer={observer} words={scanWords?.[index + 1] ?? NO_WORDS} />
             ))}

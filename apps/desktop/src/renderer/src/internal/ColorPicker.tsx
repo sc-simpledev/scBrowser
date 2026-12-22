@@ -8,6 +8,10 @@ interface Hsv {
 }
 
 const HEX = /^#[0-9a-f]{6}$/i
+/** Behind "Your own", beside a row of ready-made colours. */
+export const COLOUR_WHEEL = 'conic-gradient(from 90deg, #e0828f, #e3a052, #6fae7f, #4f9fbf, #7d86d9, #e0828f)'
+/** What the system's picker opens on before one is chosen. */
+export const FIRST_OWN_COLOUR = '#4f9fbf'
 const PRESETS = ['#111827', '#1f2937', '#334155', '#0f3d3e', '#3b1f47', '#7c2d12', '#e5e7eb', '#f5efe6']
 
 export function hexToHsv(hex: string): Hsv {
@@ -45,7 +49,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (col
     set({ ...hsv, s: Math.min(1, Math.max(0, (x - box.left) / box.width)), v: Math.min(1, Math.max(0, 1 - (y - box.top) / box.height)) })
   }
   return (
-    <div role="group" aria-label="Colour picker" className="flex flex-col gap-2 rounded-md border border-border p-2">
+    <div role="group" aria-label="Colour picker" className="flex flex-col gap-3 rounded-md bg-panel p-3">
       <div
         ref={square}
         role="slider"
@@ -102,7 +106,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (col
               key={preset}
               type="button"
               aria-label={`Use ${preset}`}
-              className={cx('size-5 rounded-sm border', preset === value ? 'border-text' : 'border-border')}
+              className={cx('size-6 rounded-xs outline-2 outline-offset-2', preset === value ? 'outline-accent' : 'outline-transparent')}
               style={{ background: preset }}
               onClick={() => {
                 setHsv(hexToHsv(preset))

@@ -85,7 +85,7 @@ test('a brief is set up, written from a web search, and shown on the toolbar, th
   const banner = newTab.getByRole('region', { name: 'New brief' })
   await expect(banner).toContainText('Latest AI news')
   await newTab.getByRole('button', { name: /^Briefs/ }).click()
-  await expect(newTab.getByRole('menu', { name: 'AI Briefs' })).toContainText('Latest AI news')
+  await expect(newTab.getByRole('menu', { name: 'Briefs' })).toContainText('Latest AI news')
 
   // Closed without reading it, scTerra opens it at the next start.
   await h.close()
@@ -140,7 +140,7 @@ test('a brief can be changed, paused and removed', async () => {
 
   // Without a model, running it says what's missing.
   await scheduled.getByRole('button', { name: 'Run now' }).click()
-  await expect(scheduled.getByRole('alert')).toContainText('Choose a model in AI settings first.')
+  await expect(scheduled.getByRole('alert')).toContainText('Choose a model in AI setup first.')
 
   await scheduled.getByRole('button', { name: 'Remove Rust' }).click()
   await scheduled.getByRole('button', { name: 'Remove?' }).click()

@@ -1,4 +1,4 @@
-import { FileDown, Printer, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { Button, cx, IconButton, Input, Select, Switch, Segmented } from '@scbrowser/ui'
@@ -28,20 +28,20 @@ function Sheet({ doc, number, landscape, color }: { doc: PDFDocumentProxy; numbe
   return (
     <figure className="flex flex-col items-center gap-1.5">
       <div
-        className={cx('grid place-items-center overflow-hidden rounded-sm bg-[white] p-2 shadow-1 transition-[width,height] duration-150')}
+        className={cx('grid place-items-center overflow-hidden rounded-xs bg-[white] p-2 transition-[width,height] duration-150')}
         style={landscape ? { width: PREVIEW_WIDTH * 1.29, height: PREVIEW_WIDTH } : { width: PREVIEW_WIDTH, height: PREVIEW_WIDTH * 1.29 }}
       >
         <canvas ref={canvas} className="max-h-full max-w-full object-contain" style={{ filter: color ? undefined : 'grayscale(1)' }} />
       </div>
-      <figcaption className="text-2xs text-text-muted tabular-nums">{number}</figcaption>
+      <figcaption className="text-sm text-ink-2 tabular-nums">{number}</figcaption>
     </figure>
   )
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-text-muted">{label}</span>
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium text-ink-nav">{label}</span>
       {children}
     </div>
   )
@@ -91,35 +91,35 @@ export function PrintDialog({ doc, onClose, onPrint, onSystem }: { doc: PDFDocum
 
   return (
     <div className="sc-pdf-chrome fixed inset-0 z-50 grid place-items-center bg-(--sc-scrim) p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Print" className="flex h-[min(640px,100%)] w-[min(880px,100%)] overflow-hidden rounded-lg border border-border bg-surface shadow-2">
-        <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-bg p-6">
+      <div role="dialog" aria-modal="true" aria-label="Print" className="sc-popup flex h-[min(700px,100%)] w-[min(920px,100%)] overflow-hidden rounded-lg">
+        <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-soft p-6">
           {pages.length === 0 ? (
-            <p className="grid h-full place-items-center text-text-muted">No pages chosen</p>
+            <p className="grid h-full place-items-center text-ink-2">No pages chosen</p>
           ) : (
             <div className="flex flex-wrap content-start justify-center gap-5">
               {pages.slice(0, MAX_PREVIEW).map((number) => (
                 <Sheet key={number} doc={doc} number={number} landscape={choice.landscape} color={choice.color || toPdf} />
               ))}
-              {pages.length > MAX_PREVIEW && <p className="w-full text-center text-xs text-text-muted">and {pages.length - MAX_PREVIEW} more</p>}
+              {pages.length > MAX_PREVIEW && <p className="w-full text-center text-sm text-ink-2">and {pages.length - MAX_PREVIEW} more</p>}
             </div>
           )}
         </section>
         <form
           aria-label="Print settings"
-          className="flex w-80 shrink-0 flex-col border-l border-border"
+          className="flex w-88 shrink-0 flex-col"
           onSubmit={(e) => {
             e.preventDefault()
             void submit()
           }}
         >
-          <header className="flex h-12 shrink-0 items-center justify-between border-b border-border pr-2 pl-4">
-            <h2 className="font-semibold">Print</h2>
-            <span className="ml-auto pr-2 text-xs text-text-muted tabular-nums">{toPdf ? `${pages.length} ${pages.length === 1 ? 'page' : 'pages'}` : `${sheets} ${sheets === 1 ? 'sheet' : 'sheets'} of paper`}</span>
+          <header className="flex shrink-0 items-center gap-3 pt-5 pr-3 pb-1 pl-6">
+            <h2 className="flex-1">Print</h2>
+            <span className="text-sm text-ink-2 tabular-nums">{toPdf ? `${pages.length} ${pages.length === 1 ? 'page' : 'pages'}` : `${sheets} ${sheets === 1 ? 'sheet' : 'sheets'} of paper`}</span>
             <IconButton size="sm" label="Close" onClick={onClose}>
               <X size={16} />
             </IconButton>
           </header>
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-4">
             <Field label="Destination">
               <Select aria-label="Destination" value={choice.destination} disabled={!printers} onChange={(e) => set({ destination: e.target.value })}>
                 {printers?.map((printer) => (
@@ -129,7 +129,7 @@ export function PrintDialog({ doc, onClose, onPrint, onSystem }: { doc: PDFDocum
                 ))}
                 <option value="pdf">Save as PDF</option>
               </Select>
-              {printers?.length === 0 && <span className="text-xs text-text-muted">No printers found. You can still save as PDF.</span>}
+              {printers?.length === 0 && <span className="text-sm text-ink-2">No printers found. You can still save as PDF.</span>}
             </Field>
             <Field label="Pages">
               <Segmented label="Pages" value={some} options={[[false, 'All'], [true, 'Custom']]} onChange={setSome} />
@@ -164,22 +164,21 @@ export function PrintDialog({ doc, onClose, onPrint, onSystem }: { doc: PDFDocum
               </>
             )}
             {problem && (
-              <p role="alert" className="text-xs text-danger">
+              <p role="alert" className="text-sm text-danger">
                 {problem}
               </p>
             )}
           </div>
-          <footer className="flex shrink-0 flex-col gap-2 border-t border-border p-4">
+          <footer className="flex shrink-0 flex-col gap-3 px-6 pt-2 pb-5">
             <div className="flex gap-2">
               <Button type="submit" variant="primary" className="flex-1" disabled={busy || !ranges || pages.length === 0 || !printers}>
-                {toPdf ? <FileDown aria-hidden size={16} /> : <Printer aria-hidden size={16} />}
                 {busy ? (toPdf ? 'Saving…' : 'Printing…') : toPdf ? 'Save' : 'Print'}
               </Button>
               <Button variant="ghost" onClick={onClose}>
                 Cancel
               </Button>
             </div>
-            <button type="button" className="self-start text-xs text-text-muted underline-offset-2 hover:text-text hover:underline" onClick={onSystem}>
+            <button type="button" className="sc-link self-start text-sm" onClick={onSystem}>
               Use the system print dialog…
             </button>
           </footer>

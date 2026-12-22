@@ -1,6 +1,6 @@
-import { BellPlus, Bot, CalendarClock, ChevronRight, Clock, Headphones, Newspaper, Pencil, Play, Plus, Square, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, cx, IconButton, Input, Notice, Segmented, Select, Spinner, Switch } from '@scbrowser/ui'
+import { Headphones, Pencil, Square, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Button, cx, Icon, IconButton, Input, Notice, Segmented, Select, Spinner, Switch, Textarea } from '@scbrowser/ui'
 import {
   BRIEF_FREQUENCIES,
   BRIEF_SOURCES,
@@ -27,27 +27,22 @@ import {
 } from '@scbrowser/shared'
 import { api } from '../api'
 import { Card } from '../Card'
-import { PageHeader } from '../PageHeader'
 import { EmptyState } from '../EmptyState'
+import { Field } from '../Field'
+import { CARD_ROW, LIST, LIST_LABEL, ON_HOVER, ROW, ROW_END, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
+import { PageHeader } from '../PageHeader'
+import { Row } from '../settingsParts'
+import { SiteTile } from '../SiteTile'
 import { useSpeak } from '../../shared/speak'
 import { siteLabel } from '../../shared/urls'
 import { BriefReader } from './BriefReader'
-import { cleanError, clock, dayLabel, fragmentId, listedSources, Monogram, readMinutes, whenLabel } from './briefParts'
+import { cleanError, clock, dayLabel, fragmentId, listedSources, readMinutes, whenLabel } from './briefParts'
 import { isComposing } from '../../shared/composing'
 
 const LENGTH_HINTS: Record<BriefLength, string> = {
   short: 'A few bullet points. About a minute to read.',
   medium: 'The main stories with a little detail. About two minutes.',
   long: 'Each story explained, with what to watch next. Five minutes or so.'
-}
-
-function Label({ text, children }: { text: string; children: ReactNode }) {
-  return (
-    <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-xs font-medium text-text-muted">{text}</span>
-      {children}
-    </label>
-  )
 }
 
 const blankInput = (topic = ''): BriefInput => ({ title: '', topic, time: '08:00', frequency: 'daily', weekday: new Date().getDay(), length: 'medium', sites: [], onlyNew: false })
@@ -67,7 +62,7 @@ function BriefForm({ initial, editing, onSave, onCancel }: { initial: BriefInput
   return (
     <form
       aria-label={editing ? 'Change brief' : 'New brief'}
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface px-5 py-4"
+      className="sc-panel flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault()
         if (!ready || busy) return
@@ -78,61 +73,62 @@ function BriefForm({ initial, editing, onSave, onCancel }: { initial: BriefInput
           .finally(() => setBusy(false))
       }}
     >
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-text-muted">Brief me from</span>
-        <div className="max-w-112">
-          <Segmented
-            label="Brief me from"
-            value={source}
-            options={BRIEF_SOURCES.map((option) => [option, SOURCE_LABELS[option]])}
-            onChange={(next) => set({ source: next, ...(next === 'focus' ? { frequency: 'weekly', weekday: 0, time: '18:00', length: 'short' } : {}) })}
-          />
-        </div>
+      <h2 className="text-lg leading-[1.3]">{editing ? 'Change brief' : 'New brief'}</h2>
+      {/* Three long names: one over the other where they don't fit side by side. */}
+      <div className="flex flex-col items-start max-[720px]:[&>.sc-seg]:flex-col max-[720px]:[&>.sc-seg]:self-stretch max-[720px]:[&>.sc-seg>button]:flex-none">
+        <span className="sc-label">Brief me from</span>
+        <Segmented
+          fill={false}
+          label="Brief me from"
+          value={source}
+          options={BRIEF_SOURCES.map((option) => [option, SOURCE_LABELS[option]])}
+          onChange={(next) => set({ source: next, ...(next === 'focus' ? { frequency: 'weekly', weekday: 0, time: '18:00', length: 'short' } : {}) })}
+        />
         {!web && (
-          <span className="text-xs text-text-faint">
+          <p className="mt-2 max-w-[68ch] text-sm text-ink-2">
             {source === 'reading'
               ? 'scAI reads a few of the pages waiting in your reading list and tells you what they say and which to read first.'
               : "scAI looks over your focus timer's week: where the time went, your best day and ideas for next week. Only the timer's totals are sent."}
-          </span>
+          </p>
         )}
       </div>
-      {web && <Label text="What should scAI research?">
-        <textarea
-          ref={topicRef}
-          aria-label="What should scAI research?"
-          rows={2}
-          maxLength={MAX_BRIEF_TOPIC}
-          placeholder="For example: the latest AI news, with anything about open models"
-          value={input.topic}
-          onChange={(e) => set({ topic: e.target.value })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !isComposing(e)) {
-              e.preventDefault()
-              e.currentTarget.form?.requestSubmit()
-            }
-          }}
-          className="resize-none rounded-md border border-border bg-field px-2.5 py-1.5 text-sm text-text outline-none placeholder:text-text-faint focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
-        />
-      </Label>}
-      {web && !editing && !input.topic && (
-        <div className="-mt-2 flex flex-wrap gap-1.5">
-          {BRIEF_IDEAS.map((idea) => (
-            <button key={idea} type="button" className="h-6 rounded-md border border-border px-2 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text" onClick={() => set({ topic: idea })}>
-              {idea}
-            </button>
-          ))}
+      {web && (
+        <div className="flex flex-col gap-3">
+          <Field label="What should scAI research?">
+            <Textarea
+              ref={topicRef}
+              aria-label="What should scAI research?"
+              rows={2}
+              maxLength={MAX_BRIEF_TOPIC}
+              placeholder="For example: the latest AI news, with anything about open models"
+              value={input.topic}
+              onChange={(e) => set({ topic: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !isComposing(e)) {
+                  e.preventDefault()
+                  e.currentTarget.form?.requestSubmit()
+                }
+              }}
+            />
+          </Field>
+          {!editing && !input.topic && (
+            <div className="flex flex-wrap gap-2">
+              {BRIEF_IDEAS.map((idea) => (
+                <Button key={idea} size="sm" onClick={() => set({ topic: idea })}>
+                  {idea}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 max-[560px]:grid-cols-2">
-        <Label text="Name">
-          <Input aria-label="Name" maxLength={MAX_BRIEF_TITLE} placeholder={!web ? SOURCE_TOPICS[source].title : input.topic.trim() ? briefTitle(input.topic) : 'Named after the topic'} value={input.title} onChange={(e) => set({ title: e.target.value })} />
-        </Label>
-        <Label text="Time">
-          <Input aria-label="Time" type="time" required className="w-28" value={input.time} onChange={(e) => e.target.value && set({ time: e.target.value })} />
-        </Label>
-        <Label text="Repeat">
-          <div className="flex gap-2">
-            <Select aria-label="Repeat" className="w-36" value={input.frequency} onChange={(e) => set({ frequency: e.target.value as BriefInput['frequency'] })}>
+      <Field label="Name">
+        <Input aria-label="Name" maxLength={MAX_BRIEF_TITLE} placeholder={!web ? SOURCE_TOPICS[source].title : input.topic.trim() ? briefTitle(input.topic) : 'Named after the topic'} value={input.title} onChange={(e) => set({ title: e.target.value })} />
+      </Field>
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-5">
+        <Field label="Repeat">
+          <span className="flex flex-wrap gap-2">
+            <Select aria-label="Repeat" value={input.frequency} onChange={(e) => set({ frequency: e.target.value as BriefInput['frequency'] })}>
               {BRIEF_FREQUENCIES.map((frequency) => (
                 <option key={frequency} value={frequency}>
                   {FREQUENCY_LABELS[frequency]}
@@ -140,7 +136,7 @@ function BriefForm({ initial, editing, onSave, onCancel }: { initial: BriefInput
               ))}
             </Select>
             {input.frequency === 'weekly' && (
-              <Select aria-label="Day" className="w-32" value={input.weekday} onChange={(e) => set({ weekday: Number(e.target.value) })}>
+              <Select aria-label="Day" value={input.weekday} onChange={(e) => set({ weekday: Number(e.target.value) })}>
                 {WEEKDAYS.map((day, index) => (
                   <option key={day} value={index}>
                     on {day}
@@ -148,30 +144,33 @@ function BriefForm({ initial, editing, onSave, onCancel }: { initial: BriefInput
                 ))}
               </Select>
             )}
-          </div>
-        </Label>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-text-muted">Length</span>
-        <div className="max-w-80">
-          <Segmented label="Length" value={input.length} options={BRIEF_LENGTHS.map((length) => [length, LENGTH_LABELS[length]])} onChange={(length) => set({ length })} />
+          </span>
+        </Field>
+        <Field label="Time">
+          <Input aria-label="Time" type="time" required className="w-36" value={input.time} onChange={(e) => e.target.value && set({ time: e.target.value })} />
+        </Field>
+        <div className="flex flex-col items-start">
+          <span className="sc-label">Length</span>
+          <Segmented fill={false} label="Length" value={input.length} options={BRIEF_LENGTHS.map((length) => [length, LENGTH_LABELS[length]])} onChange={(length) => set({ length })} />
+          <span className="mt-1.5 text-sm text-ink-2">{LENGTH_HINTS[input.length]}</span>
         </div>
-        <span className="text-xs text-text-faint">{LENGTH_HINTS[input.length]}</span>
       </div>
-      {web && <>
-      <Label text="Always include these sites (optional)">
-        <Input aria-label="Always include these sites" placeholder="theverge.com, arstechnica.com" value={sites} onChange={(e) => setSites(e.target.value)} onBlur={() => setSites(briefSites(sites).join(', '))} />
-      </Label>
-      <label className="flex items-center justify-between gap-4">
-        <span className="flex flex-col">
-          <span>Only what's new</span>
-          <span className="text-xs text-text-faint">Leaves out what the last brief already told you.</span>
-        </span>
-        <Switch label="Only what's new" checked={input.onlyNew ?? false} onChange={(onlyNew) => set({ onlyNew })} />
-      </label>
-      </>}
+      {web && (
+        <>
+          <Field label="Always include these sites (optional)">
+            <Input aria-label="Always include these sites" placeholder="theverge.com, arstechnica.com" value={sites} onChange={(e) => setSites(e.target.value)} onBlur={() => setSites(briefSites(sites).join(', '))} />
+          </Field>
+          <label className="flex items-center justify-between gap-6">
+            <span className="flex min-w-0 flex-col">
+              <span>Only what's new</span>
+              <span className="text-sm text-ink-2">Leaves out what the last brief already told you.</span>
+            </span>
+            <Switch label="Only what's new" checked={input.onlyNew ?? false} onChange={(onlyNew) => set({ onlyNew })} />
+          </label>
+        </>
+      )}
       {problem && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="sc-error mt-0">
           {problem}
         </p>
       )}
@@ -187,7 +186,8 @@ function BriefForm({ initial, editing, onSave, onCancel }: { initial: BriefInput
   )
 }
 
-function ScheduleCard({ schedule, running, onEdit, update, onStarted }: { schedule: BriefSchedule; running: boolean; onEdit: () => void; update: (call: Promise<BriefState>) => Promise<void>; onStarted: () => void }) {
+/** One brief that's written by itself: when, what it covers, and what can be done with it. */
+function ScheduleRow({ schedule, running, onEdit, update, onStarted }: { schedule: BriefSchedule; running: boolean; onEdit: () => void; update: (call: Promise<BriefState>) => Promise<void>; onStarted: () => void }) {
   const [removing, setRemoving] = useState(false)
   useEffect(() => {
     if (!removing) return
@@ -196,66 +196,66 @@ function ScheduleCard({ schedule, running, onEdit, update, onStarted }: { schedu
   }, [removing])
   const [problem, setProblem] = useState<string | null>(null)
   const source = schedule.source ?? 'web'
-  const detail = [scheduleLabel(schedule), LENGTH_LABELS[schedule.length], ...(source !== 'web' ? [`From ${SOURCE_LABELS[source].replace(/^My /, 'your ')}`] : []), ...(schedule.sites?.length ? [`Always ${schedule.sites.join(', ')}`] : []), ...(schedule.onlyNew ? ["Only what's new"] : [])]
+  const next = whenLabel(schedule.nextRunAt).replace(/^(Today|Tomorrow|Yesterday)/, (day) => day.toLowerCase())
+  const detail = [scheduleLabel(schedule), LENGTH_LABELS[schedule.length], schedule.paused ? 'Paused' : `Next ${next}`, ...(source !== 'web' ? [`From ${SOURCE_LABELS[source].replace(/^My /, 'your ')}`] : []), ...(schedule.sites?.length ? [`Always ${schedule.sites.join(', ')}`] : []), ...(schedule.onlyNew ? ["Only what's new"] : [])]
+  const follows = schedule.follows ?? []
   return (
-    <li className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-3.5">
-      <div className={cx('flex items-start gap-3', schedule.paused && 'opacity-60')}>
-        <Monogram name={schedule.title} size="sm" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="truncate font-medium">{schedule.title}</div>
-          <div className="truncate text-xs text-text-faint" title={detail.join(' · ')}>
-            {detail.join(' · ')}
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-text-muted">
-            <CalendarClock aria-hidden size={14} className="shrink-0 text-text-faint" />
-            <span className="truncate">{schedule.paused ? 'Paused' : `Next ${whenLabel(schedule.nextRunAt).replace(/^(Today|Tomorrow|Yesterday)/, (c) => c.toLowerCase())}`}</span>
-          </div>
-        </div>
-        <Switch label={schedule.paused ? `Resume ${schedule.title}` : `Pause ${schedule.title}`} checked={!schedule.paused} onChange={(on) => void update(api().invoke('briefs:pause', schedule.id, !on))} />
-      </div>
-      {(schedule.follows?.length ?? 0) > 0 && (
-        <ul aria-label="Stories followed" className="flex flex-wrap gap-1.5">
-          {schedule.follows!.map((story) => (
-            <li key={story} className="flex h-6 max-w-full items-center gap-1 rounded-md bg-surface-hover pr-0.5 pl-2 text-xs">
-              <BellPlus aria-hidden size={14} className="shrink-0 text-text-faint" />
-              <span className="truncate">{story}</span>
-              <button type="button" aria-label={`Stop following ${story}`} className="grid size-5 shrink-0 place-items-center rounded-sm text-text-faint hover:bg-surface-active hover:text-text" onClick={() => void update(api().invoke('briefs:unfollow', schedule.id, story))}>
-                <X aria-hidden size={12} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex items-center gap-1 border-t border-border pt-2.5">
-        <Button
-          variant="ghost" size="sm" className="shrink-0"
-          disabled={running}
-          onClick={() => {
-            setProblem(null)
-            void update(api().invoke('briefs:run', schedule.id)).catch((error: unknown) => setProblem(cleanError(error)))
-            // The call only answers once the brief is written, so the card is told it has started.
-            setTimeout(onStarted, 150)
-          }}
-        >
-          {running ? <Spinner inverse label="Writing" /> : <Play aria-hidden size={14} />}
-          {running ? 'Writing…' : 'Run now'}
-        </Button>
-        <span className="flex-1" />
-        <IconButton size="sm" label={`Change ${schedule.title}`} onClick={onEdit}>
-          <Pencil size={14} />
-        </IconButton>
-        {removing ? (
-          <Button variant="ghost" size="sm" className="shrink-0 text-danger" onClick={() => void update(api().invoke('briefs:remove', schedule.id))}>
-            Remove?
+    <li className="flex min-w-0 flex-col">
+      <div className={cx(ROW, 'flex-wrap')}>
+        <SiteTile name={schedule.title} />
+        <span className={cx(ROW_TEXT, 'min-w-40')}>
+          <span className={cx(ROW_TITLE, schedule.paused && 'text-ink-2')}>{schedule.title}</span>
+          <span className="text-sm text-ink-2 [overflow-wrap:anywhere]">{detail.join(' · ')}</span>
+        </span>
+        <span className="ml-auto flex shrink-0 items-center gap-3">
+          <span className={cx(ON_HOVER, removing && 'opacity-100')}>
+            <IconButton size="sm" label={`Change ${schedule.title}`} onClick={onEdit}>
+              <Pencil size={16} />
+            </IconButton>
+            {removing ? (
+              <Button variant="danger" size="sm" onClick={() => void update(api().invoke('briefs:remove', schedule.id))}>
+                Remove?
+              </Button>
+            ) : (
+              <IconButton size="sm" label={`Remove ${schedule.title}`} onClick={() => setRemoving(true)}>
+                <X size={16} />
+              </IconButton>
+            )}
+          </span>
+          <Button
+            size="sm"
+            disabled={running}
+            onClick={() => {
+              setProblem(null)
+              void update(api().invoke('briefs:run', schedule.id)).catch((error: unknown) => setProblem(cleanError(error)))
+              // The call only answers once the brief is written, so the row is told it has started.
+              setTimeout(onStarted, 150)
+            }}
+          >
+            {running && <Spinner inverse label="Writing" />}
+            {running ? 'Writing…' : 'Run now'}
           </Button>
-        ) : (
-          <IconButton size="sm" label={`Remove ${schedule.title}`} onClick={() => setRemoving(true)}>
-            <X size={14} />
-          </IconButton>
-        )}
+          <Switch label={schedule.paused ? `Resume ${schedule.title}` : `Pause ${schedule.title}`} checked={!schedule.paused} onChange={(on) => void update(api().invoke('briefs:pause', schedule.id, !on))} />
+        </span>
       </div>
+      {/* Under its name, past the tile. */}
+      {follows.length > 0 && (
+        <div className="flex gap-3 py-1 pr-2 pl-13 text-sm">
+          <span className="shrink-0 leading-8 text-ink-2">Following</span>
+          <ul aria-label="Stories followed" className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+            {follows.map((story) => (
+              <li key={story} className="flex h-8 max-w-full items-center gap-1 rounded-sm bg-panel pr-0.5 pl-2.5">
+                <span className="truncate">{story}</span>
+                <IconButton size="sm" label={`Stop following ${story}`} onClick={() => void update(api().invoke('briefs:unfollow', schedule.id, story))}>
+                  <X size={14} />
+                </IconButton>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {(problem ?? schedule.error) && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="pb-2 pl-13 text-sm text-danger">
           {problem ?? schedule.error}
         </p>
       )}
@@ -263,34 +263,30 @@ function ScheduleCard({ schedule, running, onEdit, update, onStarted }: { schedu
   )
 }
 
-/** A brief in the list: its name, when, and the start of it. Pressed, it opens on a screen of its own. */
-function IssueCard({ issue, onOpen }: { issue: BriefIssue; onOpen: () => void }) {
-  const sources = listedSources(issue.sources)
-  const meta = [clock(issue.createdAt), LENGTH_LABELS[issue.length], `${readMinutes(issue.text)} min read`, ...(sources.length ? [`${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`] : [])]
-  // Briefs already read fold to their title line, so today's unread ones stand out.
-  const folded = !issue.unseen
+/** A brief in the list. Pressed, it opens on a screen of its own. Older ones already read fold to their name, so the unread stand out. */
+function IssueRow({ issue, onOpen, inPanel }: { issue: BriefIssue; onOpen: () => void; inPanel?: boolean }) {
+  const sources = listedSources(issue.sources).length
+  const full = issue.unseen || inPanel
+  const meta = [LENGTH_LABELS[issue.length], `${readMinutes(issue.text)} min read`, ...(sources ? [`${sources} ${sources === 1 ? 'source' : 'sources'}`] : [])]
   return (
-    <button
-      type="button"
-      id={issue.id}
-      onClick={onOpen}
-      className={cx('group flex w-full scroll-mt-6 gap-3.5 rounded-lg border border-border bg-surface text-left transition-colors hover:border-border-strong hover:bg-surface-hover', folded ? 'items-center px-5 py-2.5' : 'items-start px-5 py-4')}
-    >
-      <Monogram name={issue.title} size={folded ? 'sm' : 'md'} />
-      <span className={cx('flex min-w-0 flex-1', folded ? 'items-baseline gap-2.5' : 'flex-col gap-0.5')}>
-        <span className="flex min-w-0 items-center gap-2">
-          <span className={cx('truncate tracking-[-0.01em]', folded ? 'text-sm font-medium text-text-muted group-hover:text-text' : 'text-md font-semibold')}>{issue.title}</span>
-          {issue.unseen && (
-            <span aria-label="New" className="shrink-0 rounded-sm bg-accent-soft px-1.5 py-px text-2xs font-medium text-link">
-              New
-            </span>
+    <li>
+      <button type="button" id={issue.id} onClick={onOpen} className={cx(inPanel ? CARD_ROW : ROW, 'scroll-my-16 text-left', inPanel ? 'w-[calc(100%+--spacing(4))]' : 'w-full')}>
+        <SiteTile name={issue.title} className={cx(full && 'self-start')} />
+        <span className={ROW_TEXT}>
+          <span className="flex min-w-0 items-baseline gap-3">
+            <span className={cx(ROW_TITLE, issue.unseen ? 'font-semibold' : 'text-ink-2')}>{issue.title}</span>
+            {issue.unseen && <span className="shrink-0 text-sm font-semibold text-accent-ink">New</span>}
+          </span>
+          {full && (
+            <>
+              <span className={ROW_META}>{meta.join(' · ')}</span>
+              <span className="mt-1 line-clamp-2 [overflow-wrap:anywhere]">{briefPreview(issue.text)}</span>
+            </>
           )}
         </span>
-        <span className={cx('text-xs text-text-faint', folded && 'shrink-0')}>{folded ? clock(issue.createdAt) : meta.join(' · ')}</span>
-        {!folded && <span className="mt-1.5 line-clamp-2 text-text-muted">{briefPreview(issue.text)}</span>}
-      </span>
-      <ChevronRight aria-hidden size={18} className={cx('shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5', !folded && 'mt-1')} />
-    </button>
+        <span className={cx(ROW_END, full && 'self-start leading-6')}>{clock(issue.createdAt)}</span>
+      </button>
+    </li>
   )
 }
 
@@ -303,8 +299,8 @@ function Edition({ issues, onOpen }: { issues: BriefIssue[]; onOpen: (id: string
   return (
     <Card
       title="Today's edition"
-      description={`${issues.length} briefs · about ${minutes} min to read`}
-      bodyClassName="flex flex-col gap-3"
+      description={`${issues.length} briefs, about ${minutes} min to read`}
+      flush
       actions={
         <Button size="sm" aria-pressed={speech.speaking} onClick={() => speech.toggle(queue.map((issue, index) => `${index === 0 ? '' : 'Next. '}${issue.title}. ${speechText(issue.text)}`).join(' '))}>
           {speech.speaking ? <Square aria-hidden size={14} /> : <Headphones aria-hidden size={16} />}
@@ -313,22 +309,13 @@ function Edition({ issues, onOpen }: { issues: BriefIssue[]; onOpen: (id: string
       }
     >
       {speech.problem && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="sc-error mt-0">
           {speech.problem}
         </p>
       )}
-      <ol className="grid grid-cols-2 gap-x-6 gap-y-4 max-[640px]:grid-cols-1">
+      <ol className={LIST}>
         {issues.map((issue) => (
-          <li key={issue.id} className="min-w-0">
-            <button type="button" className="group flex w-full min-w-0 flex-col gap-0.5 text-left" onClick={() => onOpen(issue.id)}>
-              <span className="flex items-center gap-1.5 text-2xs font-medium text-text-faint">
-                {issue.unseen && <span aria-label="New" className="size-1.5 rounded-full bg-accent" />}
-                {clock(issue.createdAt)}
-              </span>
-              <span className="truncate font-semibold group-hover:text-link">{issue.title}</span>
-              <span className="line-clamp-2 text-xs text-text-muted">{briefPreview(issue.text, 160)}</span>
-            </button>
-          </li>
+          <IssueRow key={issue.id} issue={issue} inPanel onOpen={() => onOpen(issue.id)} />
         ))}
       </ol>
     </Card>
@@ -346,7 +333,7 @@ function byDay(issues: BriefIssue[]): [string, BriefIssue[]][] {
 }
 
 /**
- * AI Briefs: research the person sets up once and gets at a time of their choosing, every day,
+ * Briefs: research the person sets up once and gets at a time of their choosing, every day,
  * every other day or every week, from a web search and their chat model.
  */
 export function BriefsPage() {
@@ -398,7 +385,7 @@ export function BriefsPage() {
     pushed.current = false
     setReading(null)
     // Back where it was in the list.
-    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'center' }))
+    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'nearest' }))
   }, [reading])
 
   // Opens the brief named in the address, or else the newest unread one, as a morning paper does.
@@ -448,13 +435,6 @@ export function BriefsPage() {
     setForm(null)
   }
 
-  const nextUp = state.schedules.filter((schedule) => !schedule.paused).toSorted((a, b) => a.nextRunAt - b.nextRunAt)[0]
-  const line = [
-    new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }),
-    unseen > 0 ? `${unseen} new ${unseen === 1 ? 'brief' : 'briefs'}` : state.issues.length > 0 ? "You're all caught up" : null,
-    nextUp ? `Next: ${nextUp.title}, ${whenLabel(nextUp.nextRunAt).replace(/^(Today|Tomorrow|Yesterday)/, (c) => c.toLowerCase())}` : null
-  ].filter(Boolean)
-
   const open = reading ? state.issues.find((issue) => issue.id === reading) : undefined
   if (open) {
     const schedule = state.schedules.find((candidate) => candidate.id === open.scheduleId)
@@ -477,121 +457,92 @@ export function BriefsPage() {
     )
   }
 
+  const nothing = state.issues.length === 0 && state.schedules.length === 0
+  const setUp = !form && (
+    <Button variant="primary" onClick={() => setForm({ id: null, input: blankInput() })}>
+      <Icon name="plus" size={14} />
+      New brief
+    </Button>
+  )
   return (
     <>
-      <header className="flex flex-col gap-3">
-        <PageHeader
-          section="AI"
-          title="AI Briefs"
-          summary={line.join(' · ')}
-          actions={
-            !form && (
-              <Button variant="primary" className="h-9 shrink-0" onClick={() => setForm({ id: null, input: blankInput() })}>
-                <Plus aria-hidden size={16} />
-                New brief
-              </Button>
-            )
+      <PageHeader
+        title="Briefs"
+        summary={state.hosted === true && `On scTerra AI, you get ${state.hostedPerDay ?? HOSTED_BRIEFS_PER_DAY} briefs a day (${state.hostedLeft} left today). Briefs on your own API key have no limit.`}
+        // With nothing here yet, the button is under the words that say so.
+        actions={!nothing && setUp}
+      />
+      {state.hosted === null && (
+        <Notice
+          action={
+            <a href="sc://ai/" className="sc-link">
+              Choose one in AI setup
+            </a>
           }
-        />
-        <p className="max-w-[60ch] text-sm text-text-muted">
-          Tell scAI what to keep you up to date on, and when. At that time it searches the web and writes you a brief, which waits here, on the new tab page and in the toolbar. If scTerra is closed then, it writes it as soon as scTerra opens.
-        </p>
-        {state.hosted === null && (
-          <Notice
-            icon={<Bot size={16} />}
-            action={
-              <a href="sc://ai/" className="text-link hover:text-link-hover">
-                Choose one in AI settings
-              </a>
-            }
-          >
-            Briefs need an AI model.
-          </Notice>
-        )}
-        {state.hosted === true && (
-          <p className="text-xs text-text-faint">
-            On scTerra AI, you get {state.hostedPerDay ?? HOSTED_BRIEFS_PER_DAY} briefs a day ({state.hostedLeft} left today). Briefs on your own API key have no limit.
-          </p>
-        )}
-      </header>
+        >
+          Briefs need an AI model.
+        </Notice>
+      )}
 
       {form && <BriefForm key={form.id ?? 'new'} initial={form.input} editing={form.id !== null} onSave={save} onCancel={() => setForm(null)} />}
 
-      {todays.length >= 2 && <Edition issues={todays} onOpen={read} />}
-
-      <section aria-label="Your briefs" className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold">{unseen > 0 ? `Your briefs · ${unseen} new` : 'Your briefs'}</h2>
-          {unseen > 0 && (
-            <Button variant="ghost" onClick={() => void api().invoke('briefs:seen', null).then(load)}>
-              Mark all as read
-            </Button>
-          )}
-        </div>
-        {state.issues.length === 0 ? (
-          state.schedules.length === 0 ? (
-            <EmptyState icon={Newspaper} title="No briefs yet">
-              Set one up, like “Latest AI news” every day at 8:00, and it will appear here.
-            </EmptyState>
-          ) : (
-            <EmptyState icon={Clock} title={busy ? 'Writing your first brief…' : 'Your first brief is on its way'}>
-              {busy ? 'scAI is reading around. It takes a minute or two.' : 'It appears here at its time. Press Run now to see one straight away.'}
-            </EmptyState>
-          )
-        ) : (
-          byDay(state.issues).map(([day, issues]) => (
-            <div key={day} className="flex flex-col gap-2.5">
-              <h3 className="pt-1 text-xs font-medium text-text-faint">{day}</h3>
-              {issues.map((issue) => (
-                <IssueCard key={issue.id} issue={issue} onOpen={() => read(issue.id)} />
-              ))}
-            </div>
-          ))
+      {/* Everything briefs have to say, or with nothing yet, what they are. */}
+      <section aria-label="Your briefs" className="flex flex-col gap-4">
+        {state.issues.length > 0 && (
+          <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg leading-[1.3]">{unseen > 0 ? `Your briefs · ${unseen} new` : 'Your briefs'}</h2>
+            {unseen > 0 && (
+              <Button variant="ghost" size="sm" onClick={() => void api().invoke('briefs:seen', null).then(load)}>
+                Mark all as read
+              </Button>
+            )}
+          </div>
         )}
+        {nothing && !form && <EmptyState action={setUp}>No briefs yet: tell scAI what to keep you up to date on and when, and at that time it searches the web and writes you a brief.</EmptyState>}
+        {state.issues.length === 0 && !nothing && <EmptyState>{busy ? 'Writing your first brief: scAI is reading around, and it takes a minute or two.' : 'Your first brief appears here at its time. Press Run now to see one straight away.'}</EmptyState>}
+        {todays.length >= 2 && <Edition issues={todays} onOpen={read} />}
+        {byDay(todays.length >= 2 ? state.issues.filter((issue) => !todays.includes(issue)) : state.issues).map(([day, issues]) => (
+          <div key={day}>
+            <h3 className={cx(LIST_LABEL, 'py-1.5')}>{day}</h3>
+            <ul className={LIST}>
+              {issues.map((issue) => (
+                <IssueRow key={issue.id} issue={issue} onOpen={() => read(issue.id)} />
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
 
-      {state.schedules.length > 0 && (
-        <section aria-label="Scheduled briefs" className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold">Scheduled</h2>
-          <ul className="grid grid-cols-2 gap-3 max-[640px]:grid-cols-1">
-            {state.schedules.map((schedule) => (
-              <ScheduleCard
-                key={schedule.id}
-                schedule={schedule}
-                running={state.running.includes(schedule.id)}
-                update={update}
-                onStarted={load}
-                onEdit={() => setForm({ id: schedule.id, input: { title: schedule.title, topic: schedule.topic, time: schedule.time, frequency: schedule.frequency, weekday: schedule.weekday, length: schedule.length, sites: schedule.sites ?? [], onlyNew: schedule.onlyNew ?? false, source: schedule.source ?? 'web' } })}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
+      <div className="flex flex-col gap-10 pt-4">
+        {state.schedules.length > 0 && (
+          <Card plain title="Scheduled" label="Scheduled briefs" description="Each brief waits here, on the new tab page and in the toolbar. If scTerra is closed at its time, it’s written as soon as scTerra opens." flush>
+            <ul className={cx(LIST, '-mx-2')}>
+              {state.schedules.map((schedule) => (
+                <ScheduleRow
+                  key={schedule.id}
+                  schedule={schedule}
+                  running={state.running.includes(schedule.id)}
+                  update={update}
+                  onStarted={load}
+                  onEdit={() => setForm({ id: schedule.id, input: { title: schedule.title, topic: schedule.topic, time: schedule.time, frequency: schedule.frequency, weekday: schedule.weekday, length: schedule.length, sites: schedule.sites ?? [], onlyNew: schedule.onlyNew ?? false, source: schedule.source ?? 'web' } })}
+                />
+              ))}
+            </ul>
+          </Card>
+        )}
 
-      {/* As Settings' rows are: one card, a hairline between each. */}
-      <Card title="Options" label="Brief options" flush>
-        <label className="flex min-h-13 items-center justify-between gap-6 px-5 py-2.5">
-          <span className="flex flex-col">
-            <span>Open new briefs when scTerra starts</span>
-            <span className="text-xs text-text-muted">The first time you open scTerra after a brief is written, it opens in a tab.</span>
-          </span>
-          <Switch label="Open new briefs when scTerra starts" checked={state.prefs.openOnStart} onChange={(openOnStart) => void update(api().invoke('briefs:prefs', { openOnStart }))} />
-        </label>
-        <label className="flex min-h-13 items-center justify-between gap-6 px-5 py-2.5">
-          <span className="flex flex-col">
-            <span>Notify me when a brief is ready</span>
-            <span className="text-xs text-text-muted">A system notification while scTerra is open.</span>
-          </span>
-          <Switch label="Notify me when a brief is ready" checked={state.prefs.notify} onChange={(notify) => void update(api().invoke('briefs:prefs', { notify }))} />
-        </label>
-        <label className="flex min-h-13 items-center justify-between gap-6 px-5 py-2.5">
-          <span className="flex flex-col">
-            <span>Keep my questions</span>
-            <span className="text-xs text-text-muted">Follow-up questions and their answers stay with each brief, on this computer. Turning this off forgets them.</span>
-          </span>
-          <Switch label="Keep my questions" checked={state.prefs.keepQuestions} onChange={(keepQuestions) => void update(api().invoke('briefs:prefs', { keepQuestions }))} />
-        </label>
-      </Card>
+        <Card plain title="Options" label="Brief options" flush>
+          <Row label="Open new briefs when scTerra starts" hint="The first time you open scTerra after a brief is written, it opens in a tab.">
+            <Switch label="Open new briefs when scTerra starts" checked={state.prefs.openOnStart} onChange={(openOnStart) => void update(api().invoke('briefs:prefs', { openOnStart }))} />
+          </Row>
+          <Row label="Notify me when a brief is ready" hint="A system notification while scTerra is open.">
+            <Switch label="Notify me when a brief is ready" checked={state.prefs.notify} onChange={(notify) => void update(api().invoke('briefs:prefs', { notify }))} />
+          </Row>
+          <Row label="Keep my questions" hint="Follow-up questions and their answers stay with each brief, on this computer. Turning this off forgets them.">
+            <Switch label="Keep my questions" checked={state.prefs.keepQuestions} onChange={(keepQuestions) => void update(api().invoke('briefs:prefs', { keepQuestions }))} />
+          </Row>
+        </Card>
+      </div>
     </>
   )
 }

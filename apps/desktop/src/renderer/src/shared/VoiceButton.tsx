@@ -115,7 +115,7 @@ export function VoiceButton({ onText, onError }: { onText: (text: string) => voi
     if (recorder.current?.state === 'recording') recorder.current.stop()
   }
   const label = !voice.available
-    ? 'Speak instead of typing: add an OpenAI, Gemini or Groq key, or a local Whisper server, in AI settings'
+    ? 'Speak instead of typing: add an OpenAI, Gemini or Groq key, or a local Whisper server, in AI setup'
     : state === 'recording'
       ? 'Stop and turn it into text'
       : state === 'working'

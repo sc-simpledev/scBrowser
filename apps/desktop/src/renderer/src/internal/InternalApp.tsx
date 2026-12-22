@@ -1,6 +1,5 @@
-import { Activity, AlarmClock, Archive, Bookmark, BookMarked, Bot, Download, Eye, FlaskConical, Globe, Highlighter, History, KeyRound, MessageCircle, Newspaper, Settings, ShieldBan, SquareTerminal, type LucideIcon } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react'
-import { cx, TooltipProvider } from '@scbrowser/ui'
+import { cx, Icon, TooltipProvider, type IconName } from '@scbrowser/ui'
 import type { InternalPage } from '@scbrowser/shared'
 import { applyPerformance, applyTint } from './api'
 import { PageActionsSlot, PageHeader } from './PageHeader'
@@ -10,6 +9,7 @@ const AiPage = lazy(() => import('./pages/AiPage').then((m) => ({ default: m.AiP
 const AssistantPage = lazy(() => import('./pages/AssistantPage').then((m) => ({ default: m.AssistantPage })))
 const BookmarksPage = lazy(() => import('./pages/BookmarksPage').then((m) => ({ default: m.BookmarksPage })))
 const DownloadsPage = lazy(() => import('./pages/DownloadsPage').then((m) => ({ default: m.DownloadsPage })))
+const FocusStatsPage = lazy(() => import('./pages/FocusStatsPage').then((m) => ({ default: m.FocusStatsPage })))
 const FlagsPage = lazy(() => import('./pages/FlagsPage').then((m) => ({ default: m.FlagsPage })))
 const HistoryPage = lazy(() => import('./pages/HistoryPage').then((m) => ({ default: m.HistoryPage })))
 const BlockedPage = lazy(() => import('./pages/BlockedPage').then((m) => ({ default: m.BlockedPage })))
@@ -30,46 +30,45 @@ const WelcomePage = lazy(() => import('./welcome/WelcomePage').then((m) => ({ de
 const MarkupPage = lazy(() => import('./pages/MarkupPage').then((m) => ({ default: m.MarkupPage })))
 const TerminalPage = lazy(() => import('./pages/TerminalPage').then((m) => ({ default: m.TerminalPage })))
 
-/** `bare` pages draw their own heading; `wide` ones use more of the window. `summary` is the line under the heading. */
-const pages: Record<InternalPage, { title: string; icon: LucideIcon; component: ComponentType; bare?: boolean; wide?: boolean; summary?: string }> = {
-  settings: { title: 'Settings', icon: Settings, component: SettingsPage, bare: true },
-  ai: { title: 'AI', icon: Bot, component: AiPage, summary: 'Use your own key, a model running on this computer, or scTerra AI where it’s offered. Page text is only sent when you ask the assistant something with the page attached.' },
-  assistant: { title: 'Assistant', icon: MessageCircle, component: AssistantPage },
-  history: { title: 'History', icon: History, component: HistoryPage, summary: 'Every page you’ve visited, kept on this device.' },
-  bookmarks: { title: 'Bookmarks', icon: Bookmark, component: BookmarksPage, summary: 'Pages you’ve saved, in folders of your own.' },
-  passwords: { title: 'Passwords', icon: KeyRound, component: PasswordsPage, summary: 'Logins, two-step codes and addresses, sealed on this computer and filled only where they belong.' },
-  downloads: { title: 'Downloads', icon: Download, component: DownloadsPage, summary: 'Files you’ve downloaded, newest first.' },
-  blocker: { title: 'Site blocker', icon: ShieldBan, component: BlockerPage, summary: 'Keep distracting sites closed, all day or at the hours you choose.' },
-  vpn: { title: 'VPN', icon: Globe, component: VpnPage, summary: 'Send scTerra’s traffic, or the whole computer’s, through a connection you add.' },
-  tasks: { title: 'Task Manager', icon: Activity, component: TasksPage, summary: 'What each part of scTerra is using. End a tab that’s stuck.' },
-  reading: { title: 'Reading list', icon: BookMarked, component: ReadingPage, summary: 'Pages saved to read later. Opening one marks it read.' },
-  highlights: { title: 'Highlights', icon: Highlighter, component: HighlightsPage, summary: 'Words you’ve highlighted on pages, with your notes on them.' },
-  watching: { title: 'Watched pages', icon: Eye, component: WatchingPage, summary: 'Pages scTerra checks for changes, and what changed on them.' },
-  archive: { title: 'Archived tabs', icon: Archive, component: ArchivePage, summary: 'Saved tab sets, and tabs put away or snoozed, ready to open again.' },
-  briefs: { title: 'AI Briefs', icon: Newspaper, component: BriefsPage, bare: true },
-  focus: { title: 'Focus timer', icon: AlarmClock, component: FocusPage, bare: true, wide: true },
-  flags: { title: 'Flags', icon: FlaskConical, component: FlagsPage, summary: 'Experimental switches and a few for fun. They may cause problems, and take effect after a restart.' },
+/**
+ * `bare` pages draw their own heading; `wide` ones use more of the window. `summary` is the line under
+ * the heading, only for what someone needs to know first: where things are kept, and what is sent.
+ */
+const pages: Record<InternalPage, { title: string; icon: IconName; component: ComponentType; bare?: boolean; wide?: boolean; summary?: string }> = {
+  settings: { title: 'Settings', icon: 'settings', component: SettingsPage, bare: true },
+  ai: { title: 'AI setup', icon: 'ai', component: AiPage, summary: 'Page text is only sent when you ask the assistant something with the page attached.' },
+  assistant: { title: 'Assistant', icon: 'assistant', component: AssistantPage },
+  history: { title: 'History', icon: 'history', component: HistoryPage },
+  bookmarks: { title: 'Bookmarks', icon: 'bookmarks', component: BookmarksPage },
+  passwords: { title: 'Passwords', icon: 'passwords', component: PasswordsPage, summary: 'Sealed on this computer, and filled only on the site each one belongs to.' },
+  downloads: { title: 'Downloads', icon: 'downloads', component: DownloadsPage },
+  blocker: { title: 'Site blocker', icon: 'blocker', component: BlockerPage },
+  vpn: { title: 'VPN', icon: 'vpn', component: VpnPage },
+  tasks: { title: 'Task Manager', icon: 'processes', component: TasksPage },
+  reading: { title: 'Reading list', icon: 'reading', component: ReadingPage },
+  highlights: { title: 'Highlights', icon: 'highlights', component: HighlightsPage },
+  watching: { title: 'Watched pages', icon: 'watching', component: WatchingPage },
+  archive: { title: 'Archived tabs', icon: 'archive', component: ArchivePage },
+  briefs: { title: 'Briefs', icon: 'briefs', component: BriefsPage, bare: true },
+  focus: { title: 'Focus timer', icon: 'timer', component: FocusPage, bare: true, wide: true },
+  stats: { title: 'Focus stats', icon: 'stats', component: FocusStatsPage, wide: true },
+  flags: { title: 'Flags', icon: 'flags', component: FlagsPage, summary: 'Experiments, and a few for fun. They may cause problems, and take effect after a restart.' },
   // Drawn by itself, the whole tab (see InternalPage); listed here for the sidebar.
-  terminal: { title: 'scTerminal', icon: SquareTerminal, component: TerminalPage, bare: true }
+  terminal: { title: 'scTerminal', icon: 'terminal', component: TerminalPage, bare: true }
 }
 
-/** The sidebar in quiet labelled sections. The rarely needed ones sit apart at the bottom. */
+/** The sidebar in quiet labelled sections. scTerra's own tools sit apart at the bottom. */
 const NAV: { label: string | null; pages: InternalPage[] }[] = [
   { label: null, pages: ['settings'] },
   { label: 'Library', pages: ['history', 'bookmarks', 'downloads', 'reading', 'highlights', 'watching', 'archive'] },
   { label: 'AI', pages: ['assistant', 'briefs', 'ai'] },
-  { label: 'Focus', pages: ['focus', 'blocker'] },
+  { label: 'Focus', pages: ['focus', 'stats', 'blocker'] },
   { label: 'Privacy', pages: ['passwords', 'vpn'] }
 ]
-const NAV_ADVANCED: InternalPage[] = ['terminal', 'tasks', 'flags']
-
-/** The sidebar section a page sits in, shown above its heading. */
-function pageSection(page: InternalPage): string | null {
-  return NAV.find(({ pages: section }) => section.includes(page))?.label ?? (NAV_ADVANCED.includes(page) ? 'Advanced' : null)
-}
+const NAV_TOOLS: InternalPage[] = ['terminal', 'tasks', 'flags']
 
 function NavLink({ page, current }: { page: InternalPage; current: InternalPage }) {
-  const { title, icon: Icon } = pages[page]
+  const { title, icon } = pages[page]
   return (
     <>
       <a
@@ -77,11 +76,11 @@ function NavLink({ page, current }: { page: InternalPage; current: InternalPage 
         aria-label={title}
         title={title}
         aria-current={page === current ? 'page' : undefined}
-        // Settings open shows its pages under it; the page picked there is the one marked, not Settings too.
-        // The open page is in the accent, as theme.html marks it. Narrow, Settings' own pages are hidden, so it is marked itself.
-        className={cx('flex h-8 shrink-0 items-center gap-2.5 rounded-md px-2.5 transition-colors', page === current ? (page === 'settings' ? 'font-medium text-text hover:bg-surface-hover max-[720px]:bg-surface-active max-[720px]:text-link' : 'bg-surface-active font-medium text-link') : 'text-text-muted hover:bg-surface-hover hover:text-text')}
+        // Settings open shows its pages under it, and the page picked there is the one filled in (`data-parent`, internal.css).
+        data-parent={(page === 'settings' && page === current) || undefined}
+        className="sc-nav-item shrink-0 max-[720px]:justify-center max-[720px]:px-0"
       >
-        <Icon aria-hidden size={18} className="shrink-0" />
+        <Icon name={icon} />
         <span className="truncate max-[720px]:sr-only">{title}</span>
       </a>
       {page === 'settings' && current === 'settings' && <SettingsSections />}
@@ -147,19 +146,19 @@ function SettingsSections() {
   // While searching, results come from every page, so none of them is the current one.
   const current = useSettingsSearching() ? null : group
   return (
-    <div className="mb-1 ml-[1.1rem] flex flex-col gap-px border-l border-border pl-1.5 max-[720px]:hidden">
-      {SETTINGS_GROUPS.map(({ id, title, icon: Icon }) => (
+    <div className="flex flex-col pb-1 max-[720px]:hidden">
+      {SETTINGS_GROUPS.map(({ id, title }) => (
         <a
           key={id}
           href={`#${id}`}
           aria-current={id === current ? 'page' : undefined}
-          className={cx('flex h-7 items-center gap-2 rounded-md px-2 text-left text-xs transition-colors hover:bg-surface-hover hover:text-text', id === current ? 'bg-surface-active font-medium text-link hover:text-link' : 'text-text-muted')}
+          // Level with the word Settings, so the list reads as its own.
+          className="sc-nav-item sc-nav-item--sub"
           onClick={(event) => {
             event.preventDefault()
             openSettingsGroup(id)
           }}
         >
-          <Icon aria-hidden size={16} className="shrink-0 opacity-75" />
           <span className="truncate">{title}</span>
         </a>
       ))}
@@ -192,30 +191,33 @@ function PageFrame() {
     <TooltipProvider>
       <div className="flex h-full">
         {/* The assistant wants the width, and has its own way back to Settings. */}
-        {current !== 'assistant' && <nav aria-label="Browser pages" className="sc-scroll-quiet flex w-56 shrink-0 flex-col overflow-y-auto border-r border-border bg-surface px-2.5 py-3 text-sm [scrollbar-width:thin] max-[720px]:w-14 max-[720px]:px-2">
-          {NAV.map(({ label, pages: section }) => (
-            <div key={section[0]} className="flex shrink-0 flex-col gap-px">
-              {label && <h2 className="px-2.5 pt-4 pb-1.5 text-xs font-medium text-text-faint max-[720px]:sr-only">{label}</h2>}
-              {section.filter(shown).map((page) => (
+        {current !== 'assistant' && (
+          <nav aria-label="Browser pages" className="sc-sidebar sc-scroll-quiet shrink-0 overflow-y-auto max-[720px]:w-14 max-[720px]:px-2">
+            {NAV.map(({ label, pages: section }) => (
+              <div key={section[0]} className="flex shrink-0 flex-col">
+                {/* Narrow, where only icons fit, the gap alone parts the groups. */}
+                {label && <p className="sc-nav-label max-[720px]:h-4 max-[720px]:p-0 max-[720px]:text-transparent max-[720px]:select-none">{label}</p>}
+                {section.filter(shown).map((page) => (
+                  <NavLink key={page} page={page} current={current} />
+                ))}
+              </div>
+            ))}
+            <div className="mt-auto flex shrink-0 flex-col pt-6">
+              {NAV_TOOLS.map((page) => (
                 <NavLink key={page} page={page} current={current} />
               ))}
             </div>
-          ))}
-          <div className="mt-auto flex shrink-0 flex-col gap-px pt-3.5">
-            {NAV_ADVANCED.map((page) => (
-              <NavLink key={page} page={page} current={current} />
-            ))}
-          </div>
-        </nav>}
+          </nav>
+        )}
         {current === 'assistant' ? (
           <main className="min-w-0 flex-1">
             <Page />
           </main>
         ) : (
           // A steady gutter, so a page doesn't shift sideways when it's long enough to scroll.
-          <main className="sc-scroll-quiet min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] [scrollbar-width:thin]">
-            <div className={cx('mx-auto flex flex-col gap-6 px-12 pt-9 pb-14 max-[720px]:px-5 max-[720px]:py-6', wide ? 'max-w-280' : 'max-w-200')}>
-              {!bare && <PageHeader section={pageSection(current) === title ? null : pageSection(current)} title={title} summary={summary} actions={<div ref={setActions} className="flex shrink-0 flex-wrap items-center gap-2 empty:hidden" />} />}
+          <main className="sc-scroll-quiet relative min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] [scrollbar-width:thin]">
+            <div className={cx('mx-auto flex flex-col gap-6 px-8 pt-8 pb-14 max-[720px]:px-5 max-[720px]:pt-6', wide ? 'max-w-300' : 'max-w-240')}>
+              {!bare && <PageHeader title={title} summary={summary} actions={<div ref={setActions} className="flex flex-wrap items-center gap-2 empty:hidden" />} />}
               <PageActionsSlot.Provider value={actions}>
                 <Page />
               </PageActionsSlot.Provider>

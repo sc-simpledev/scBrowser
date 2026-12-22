@@ -1,39 +1,56 @@
-import { Copy, Download, Ellipsis, FileText, FolderPlus, Highlighter, X, Newspaper, StickyNote } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
+import { Copy, Download, Ellipsis, FolderPlus, MessageSquarePlus, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSlashSearch } from '../useSlashSearch'
-import { Button, IconButton, Input, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
+import { Button, cx, IconButton, Input, Menu, MenuItem, MenuLabel, MenuSeparator, Textarea } from '@scbrowser/ui'
 import { highlightsMarkdown, MAX_NOTE_CHARS, type Highlight, type ProjectSummary } from '@scbrowser/shared'
 import { api } from '../api'
 import { EmptyState, NoMatches } from '../EmptyState'
+import { ON_HOVER, ROW, ROW_LINK, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
+import { PageActions } from '../PageHeader'
+import { RowButtons } from '../RowButtons'
+import { SiteTile } from '../SiteTile'
 import { siteLabel } from '../../shared/urls'
 
-
-/** A note saves when the box loses focus, so typing doesn't write on every key. */
-function NoteField({ highlight, onSaved }: { highlight: Highlight; onSaved: () => void }) {
+/** Some marked words, with their note under them once there is one. */
+function MarkRow({ highlight, reload }: { highlight: Highlight; reload: () => void }) {
   const [note, setNote] = useState(highlight.note)
-  const [open, setOpen] = useState(!!highlight.note)
-  if (!open) {
-    return (
-      <button type="button" className="self-start text-xs text-text-faint hover:text-text" onClick={() => setOpen(true)}>
-        Add a note
-      </button>
-    )
-  }
+  const [noting, setNoting] = useState(!!highlight.note)
   return (
-    <textarea
-      aria-label="Note"
-      rows={2}
-      maxLength={MAX_NOTE_CHARS}
-      placeholder="Your note"
-      value={note}
-      autoFocus={!highlight.note}
-      onChange={(e) => setNote(e.target.value)}
-      onBlur={() => {
-        if (note !== highlight.note) void api().invoke('highlights:note', highlight.id, note).then(onSaved)
-        if (!note) setOpen(false)
-      }}
-      className="w-full resize-y rounded-md border border-border bg-field px-2 py-1.5 text-xs outline-none placeholder:text-text-faint focus-visible:outline-2 focus-visible:outline-focus-ring"
-    />
+    // In under the page's name, past its tile.
+    <li className="group relative ml-11 flex items-start gap-3 rounded-md px-2 py-2 hover:bg-panel focus-within:bg-panel">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <button type="button" title="Show it on the page" className="max-w-[68ch] text-left [overflow-wrap:anywhere] select-text" onClick={() => void api().invoke('highlights:open', highlight.id)}>
+          {highlight.text}
+        </button>
+        {noting && (
+          // Saved when the box loses focus, so typing doesn't write on every key.
+          <Textarea
+            aria-label="Note"
+            rows={1}
+            maxLength={MAX_NOTE_CHARS}
+            placeholder="Your note"
+            value={note}
+            autoFocus={!highlight.note}
+            onChange={(e) => setNote(e.target.value)}
+            onBlur={() => {
+              if (note !== highlight.note) void api().invoke('highlights:note', highlight.id, note).then(reload)
+              if (!note) setNoting(false)
+            }}
+            className="field-sizing-content h-auto max-w-[68ch]"
+          />
+        )}
+      </div>
+      <div className={ON_HOVER}>
+        {!noting && (
+          <IconButton size="sm" label="Add a note" onClick={() => setNoting(true)}>
+            <MessageSquarePlus size={16} />
+          </IconButton>
+        )}
+        <IconButton size="sm" label="Remove highlight" onClick={() => void api().invoke('highlights:remove', highlight.id).then(reload)}>
+          <X size={14} />
+        </IconButton>
+      </div>
+    </li>
   )
 }
 
@@ -120,83 +137,73 @@ export function HighlightsPage() {
   const pages = Map.groupBy(shown, (highlight) => highlight.url)
   const report = (ids: string[]) => void api().invoke('highlights:report', ids)
 
+  if (highlights.length === 0) return <EmptyState>Select some words on a page, right-click and pick Highlight. They’ll be marked whenever you come back.</EmptyState>
+  const ids = shown.map((highlight) => highlight.id)
   return (
     <>
-      {/* Searching and the AI's tools only once there's something to use them on. */}
-      {highlights.length > 0 && (
-        <>
-      <div className="flex gap-2">
-        <Input ref={searchBox} aria-label="Search highlights" placeholder="Search highlights and notes" className="flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <Button disabled={shown.length === 0} onClick={() => report(shown.map((highlight) => highlight.id))}>
-          <FileText aria-hidden size={16} />
+      <PageActions>
+        <Button variant="primary" disabled={shown.length === 0} onClick={() => report(ids)}>
           Write a report from {query ? 'these' : 'all'}
         </Button>
-        <Button variant="ghost" title={query ? 'Save these highlights and notes as a Markdown file' : 'Save all highlights and notes as a Markdown file'} disabled={shown.length === 0} onClick={() => void api().invoke('highlights:export', query ? shown.map((highlight) => highlight.id) : undefined)}>
-          Export
-        </Button>
+      </PageActions>
+      <div className="flex flex-col gap-3">
+        <Input ref={searchBox} aria-label="Search highlights" placeholder="Search highlights and notes" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" disabled={shown.length === 0} onClick={() => void api().invoke('highlights:to-notes', ids).then(setStatus)}>
+            Add {query ? 'these' : 'all'} to new tab notes
+          </Button>
+          <Button
+            size="sm"
+            disabled={shown.length === 0}
+            title="A weekly brief on what's new about the things you highlighted. Only their words go into the search."
+            onClick={() =>
+              void api()
+                .invoke('highlights:brief', ids)
+                .then(() => (location.href = 'sc://briefs/'))
+                .catch((error: unknown) => setStatus(error instanceof Error ? error.message.replace(/^.*Error: /, '') : "Couldn't set up the brief"))
+            }
+          >
+            Brief me on what's new about {query ? 'these' : 'them'}
+          </Button>
+          <Button size="sm" title={query ? 'Save these highlights and notes as a Markdown file' : 'Save all highlights and notes as a Markdown file'} disabled={shown.length === 0} onClick={() => void api().invoke('highlights:export', query ? ids : undefined)}>
+            Export
+          </Button>
+          {status && (
+            <span role="status" className="px-1 text-sm text-ink-2">
+              {status}
+            </span>
+          )}
+        </div>
+        <p className="max-w-[68ch] text-sm text-ink-2">Only your highlighted words and notes go to the AI for a report, not the rest of the pages.</p>
       </div>
-      <div className="-mt-3 flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" disabled={shown.length === 0} onClick={() => void api().invoke('highlights:to-notes', shown.map((highlight) => highlight.id)).then(setStatus)}>
-          <StickyNote aria-hidden size={16} />
-          Add {query ? 'these' : 'all'} to new tab notes
-        </Button>
-        <Button
-          variant="ghost" size="sm"
-          disabled={shown.length === 0}
-          title="A weekly brief on what's new about the things you highlighted. Only their words go into the search."
-          onClick={() =>
-            void api()
-              .invoke('highlights:brief', shown.map((highlight) => highlight.id))
-              .then(() => (location.href = 'sc://briefs/'))
-              .catch((error: unknown) => setStatus(error instanceof Error ? error.message.replace(/^.*Error: /, '') : "Couldn't set up the brief"))
-          }
-        >
-          <Newspaper aria-hidden size={16} />
-          Brief me on what's new about {query ? 'these' : 'them'}
-        </Button>
-        {status && (
-          <span role="status" className="text-xs text-text-muted">
-            {status}
-          </span>
-        )}
-      </div>
-      <p className="text-xs text-text-faint">Only your highlighted words and notes go to the AI for a report, not the rest of the pages.</p>
-        </>
-      )}
-      {highlights.length === 0 && <EmptyState icon={Highlighter} title="Nothing highlighted yet">Select some words on a page, right-click and pick Highlight. They’ll be marked whenever you come back.</EmptyState>}
-      {highlights.length > 0 && shown.length === 0 && <NoMatches />}
-      {[...pages].map(([url, marks]) => (
-        <section key={url} aria-label={marks[0]?.title || url} className="flex flex-col gap-2 rounded-lg bg-surface p-3 shadow-1">
-          <header className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <a href={url} className="block truncate font-medium">
-                {marks[0]?.title || url}
-              </a>
-              <div className="truncate text-xs text-text-faint">{siteLabel(url)}</div>
-            </div>
-            <Button variant="ghost" size="sm" className="shrink-0" onClick={() => report(marks.map((mark) => mark.id))}>
-              Report from this page
-            </Button>
-            <PageMenu marks={marks} projects={projects} onStatus={setStatus} />
-          </header>
-          <ul className="flex flex-col gap-2">
-            {marks.map((highlight) => (
-              <li key={highlight.id} className="group flex gap-2">
-                <span aria-hidden className="w-0.5 shrink-0 rounded-full bg-accent" />
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <button type="button" title="Show it on the page" className="text-left select-text" onClick={() => void api().invoke('highlights:open', highlight.id)}>
-                    {highlight.text}
-                  </button>
-                  <NoteField highlight={highlight} onSaved={load} />
-                </div>
-                <IconButton size="sm" label="Remove highlight" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => void api().invoke('highlights:remove', highlight.id).then(load)}>
-                  <X size={14} />
-                </IconButton>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {shown.length === 0 && <NoMatches />}
+      {[...pages].map(([url, marks]) => {
+        const name = marks[0]?.title || url
+        return (
+          <section key={url} aria-label={name} className="flex flex-col">
+            <header className={ROW}>
+              <SiteTile name={name} />
+              <span className={ROW_TEXT}>
+                <a href={url} className={cx(ROW_LINK, ROW_TITLE)}>
+                  {name}
+                </a>
+                <span className={ROW_META}>{siteLabel(url)}</span>
+              </span>
+              <RowButtons>
+                <Button size="sm" onClick={() => report(marks.map((mark) => mark.id))}>
+                  Report from this page
+                </Button>
+                <PageMenu marks={marks} projects={projects} onStatus={setStatus} />
+              </RowButtons>
+            </header>
+            <ul className="flex flex-col">
+              {marks.map((highlight) => (
+                <MarkRow key={highlight.id} highlight={highlight} reload={load} />
+              ))}
+            </ul>
+          </section>
+        )
+      })}
     </>
   )
 }

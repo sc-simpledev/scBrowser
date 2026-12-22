@@ -460,7 +460,7 @@ export function SettingsTab({ prefs, onPrefs, sandboxAvailable, devContainer, fo
                 onChange={(coderAgentModel) => onPrefs({ coderAgentModel })}
                 options={[
                   { id: 'session', label: 'The session’s model' },
-                  { id: 'quick', label: 'The quick model', hint: 'From AI settings: cheaper and faster' }
+                  { id: 'quick', label: 'The quick model', hint: 'From AI setup: cheaper and faster' }
                 ]}
               />
             </SettingRow>

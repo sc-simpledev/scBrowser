@@ -243,7 +243,7 @@ test('websites cannot reach privileged pages', async () => {
 test('shows an error page that keeps the failed address', async () => {
   const dead = 'http://127.0.0.1:9/nowhere'
   await go(h, dead)
-  await expect(activeTab(h)).toHaveText("This page didn't load")
+  await expect(activeTab(h)).toHaveText('This page didn’t load')
   await expect(omnibox(h)).toHaveValue(dead)
 })
 
@@ -253,6 +253,6 @@ test('recovers a crashed page', async () => {
   await h.app.evaluate(({ webContents }) => {
     webContents.getAllWebContents().find((c) => c.getURL().includes('/alpha'))?.forcefullyCrashRenderer()
   })
-  await expect(activeTab(h)).toHaveText("This page didn't load")
+  await expect(activeTab(h)).toHaveText('This page didn’t load')
   await expect(omnibox(h)).toHaveValue(site.url('/alpha'))
 })

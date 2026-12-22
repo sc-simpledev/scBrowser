@@ -1129,7 +1129,7 @@ export class Coder {
         nudges = 0
         const usable = steps.filter((one) => one.call).length
         badReplies = usable === 0 ? badReplies + 1 : 0
-        if (badReplies >= MAX_BAD_REPLIES) throw new ToolError('The model keeps sending tool requests that can\'t be read. Try again, or choose a stronger coding model in AI settings.')
+        if (badReplies >= MAX_BAD_REPLIES) throw new ToolError('The model keeps sending tool requests that can\'t be read. Try again, or choose a stronger coding model in AI setup.')
         const results: ToolOutput[] = []
         const answerStep = (one: Step, tool: string, outcome: Pick<Outcome, 'output' | 'images'>) => results.push({ id: one.use?.id ?? '', tool, output: outcome.output, ...(outcome.images?.length ? { images: outcome.images } : {}) })
         let declined = false

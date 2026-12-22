@@ -130,3 +130,30 @@ test('Terra Code says what a run changed even when the model ends without a word
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+test('Focus stats with nothing timed yet is one sentence and one button, to the timer', async () => {
+  h = await launch()
+  await go(h, 'sc://stats')
+  const page = await h.page('sc://stats')
+  await expect(page.getByRole('heading', { name: 'Focus stats' })).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('once you’ve timed something')
+  await expect(page.locator('main').getByRole('button')).toHaveCount(1)
+  await expect(page.getByText('Last 7 days')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Open the timer' }).click()
+  await expect((await h.page('sc://focus')).getByRole('heading', { name: 'Focus timer' })).toBeVisible()
+})
+
+test('a button that asks first turns red while it asks, in a panel and on the page', async () => {
+  h = await launch()
+  for (const [address, name, question] of [['sc://settings/#ai', 'Delete all', 'Are you sure?'], ['sc://vpn', 'Remove VPN', 'Remove the VPN?']] as const) {
+    await go(h, address)
+    const page = await h.page(address.split('/#')[0]!)
+    await page.getByRole('button', { name, exact: true }).click()
+    const asking = page.getByRole('button', { name: question })
+    const [red, green] = await asking.evaluate((element) => [...getComputedStyle(element).backgroundColor.matchAll(/[\d.]+/g)].map(([part]) => Number(part)))
+    expect(red!, address).toBeGreaterThan(green! * 2)
+    expect(await asking.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(255, 255, 255)')
+    // It forgets by itself.
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible({ timeout: 8000 })
+  }
+})

@@ -297,7 +297,7 @@ test.describe('AI', () => {
     const asked = mock!.requests.length
     await main((g) => g.scbTabs.create('sc://reading'))
     const page = await h.page('sc://reading')
-    await page.getByRole('button', { name: 'All 1' }).click()
+    await page.getByRole('radio', { name: 'All 1' }).click()
     expect(mock!.requests.length).toBe(asked)
     mock!.queue.push('- It is about cardamom.')
     await page.getByRole('button', { name: 'Summarise', exact: true }).click()

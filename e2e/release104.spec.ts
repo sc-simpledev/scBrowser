@@ -278,6 +278,11 @@ test('Settings lists what was changed lately, newest first, each with Reset', as
   await expect(lately.getByRole('listitem')).toHaveCount(2)
   await expect(lately.getByRole('listitem').first()).toContainText('Offer to reopen closed tabs')
   await expect(lately.getByRole('listitem').nth(1)).toContainText('Always show full addresses')
+  // Only what's changed: groups that keep a list, not a row, count too. And one scrollbar, the page's own.
+  await expect(page.getByRole('switch', { name: 'Offer to reopen closed tabs' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Download rules' })).toBeHidden()
+  await expect(page.getByRole('region', { name: 'What’s new' })).toBeHidden()
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0)
   await lately.getByRole('button', { name: 'Reset Always show full addresses to default' }).click()
   await expect(lately.getByRole('listitem')).toHaveCount(1)
   await expect.poll(() => h.chrome.evaluate(() => window.scb.invoke('settings:get').then((s: any) => s.fullAddresses))).toBe(false)

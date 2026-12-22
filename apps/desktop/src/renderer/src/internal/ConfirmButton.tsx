@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentProps } from 'react'
-import { Button, cx } from '@scbrowser/ui'
+import { Button } from '@scbrowser/ui'
 
 const CONFIRM_MS = 4000
 
@@ -14,10 +14,10 @@ export function ConfirmButton({ onConfirm, confirmLabel = 'Are you sure?', class
   return (
     <Button
       {...rest}
+      variant={asking ? 'danger-fill' : rest.variant}
       aria-live="polite"
       data-asking={asking ? '' : undefined}
-      // The caller's own classes (its size, its colour) stay, and while it asks it is red over any colour of theirs.
-      className={cx(className, 'data-asking:text-danger!')}
+      className={className}
       onBlur={(event) => {
         // A tooltip around it hides on blur too.
         rest.onBlur?.(event)

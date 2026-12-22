@@ -20,6 +20,8 @@ describe('how a download reads', () => {
     expect(downloadLine({ state: 'paused', receivedBytes: 1024, totalBytes: 4096 })).toBe('1.0 KB of 4.0 KB · Paused')
     expect(downloadLine({ state: 'completed', receivedBytes: 240_000, totalBytes: 240_000 })).toBe('234 KB · Done')
     expect(downloadLine({ state: 'cancelled', receivedBytes: 0, totalBytes: 0 })).toBe('Cancelled')
+    expect(downloadLine({ state: 'interrupted', receivedBytes: 0, totalBytes: 0, url: 'https://example.com/a.zip' })).toBe('Failed')
+    expect(downloadLine({ state: 'interrupted', receivedBytes: 0, totalBytes: 0, url: 'blob:https://example.com/1' })).toBe('Failed. Try again from the page.')
     expect(downloadLine({ state: 'progressing', receivedBytes: 0, totalBytes: 3600 * 1024 * 10, speed: 10 })).toContain('h left')
   })
 })

@@ -52,7 +52,7 @@ test('moves http pages to https, and offers plain http when that fails', async (
   h = await launch(undefined, ['--host-resolver-rules=MAP scb.test 127.0.0.1'])
   const address = site.url('/story').replace('127.0.0.1', 'scb.test')
   await go(h, address)
-  await expect(activeTab(h)).toHaveText("This page didn't load")
+  await expect(activeTab(h)).toHaveText('This page didn’t load')
   await expect(omnibox(h)).toHaveValue(address.replace('http:', 'https:'))
 
   const error = await h.page('sc://error')

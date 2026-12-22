@@ -243,7 +243,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
       )}
       {streaming && !turn.content && !waiting && <Thinking />}
       {offered?.remember && !turn.remembered && <RememberOffer text={offered.remember} onAnswer={(keep) => useAssistant.getState().settleRemember(index, keep, offered.remember!)} />}
-      {offered?.remember && turn.remembered === 'kept' && <p className="text-2xs text-text-faint">Remembered. Change it in AI settings, under Memory.</p>}
+      {offered?.remember && turn.remembered === 'kept' && <p className="text-2xs text-text-faint">Remembered. Change it in AI setup, under Memory.</p>}
       {!streaming && turn.content && (
         <div className="-ml-1 flex h-6 opacity-0 transition-opacity group-focus-within/reply:opacity-100 group-hover/reply:opacity-100">
           <CopyReply text={answer} />
@@ -418,7 +418,7 @@ export function AssistantPanel() {
                 <span className="truncate">Temporary</span>
               </span>
             ) : status.model && (
-              <button type="button" title="The model it uses. Change it in AI settings." onClick={() => void window.scb.invoke('ai:open-settings')} className="min-w-0 truncate text-xs text-text-faint transition-colors hover:text-text-muted">
+              <button type="button" title="The model it uses. Change it in AI setup." onClick={() => void window.scb.invoke('ai:open-settings')} className="min-w-0 truncate text-xs text-text-faint transition-colors hover:text-text-muted">
                 {status.model}
               </button>
             )}

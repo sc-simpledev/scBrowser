@@ -379,7 +379,7 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
         <div className="sc-welcome-list">
           <Toggle
             label="A morning AI brief"
-            hint={ai === 'hosted' ? 'scAI searches the latest AI news and writes you a short brief at 8:00' : ai === 'own' ? 'Set one up in AI Briefs once your key is in, as it uses your credit' : 'Needs an AI model, from the step before'}
+            hint={ai === 'hosted' ? 'scAI searches the latest AI news and writes you a short brief at 8:00' : ai === 'own' ? 'Set one up in Briefs once your key is in, as it uses your credit' : 'Needs an AI model, from the step before'}
             checked={extras.brief && ai === 'hosted'}
             disabled={ai !== 'hosted'}
             onChange={(brief) => setExtras({ ...extras, brief })}

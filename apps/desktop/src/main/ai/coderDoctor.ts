@@ -26,7 +26,7 @@ const exists = (path: string) => access(path).then(() => true, () => false)
 export async function runDoctor({ settings, status, github, mcp, server }: DoctorDeps): Promise<CoderDoctorItem[]> {
   const items: CoderDoctorItem[] = []
   const folder = status.folder
-  items.push(status.ready ? { label: 'Model', state: 'ok', detail: `${status.model ?? 'Chosen'}${status.providerName ? ` from ${status.providerName}` : ''}${status.hosted ? ', with scTerra AI’s shared daily limits. Your own key in AI settings has none' : ''}.` } : { label: 'Model', state: 'warn', detail: 'No model is set up. Choose one in AI settings.' })
+  items.push(status.ready ? { label: 'Model', state: 'ok', detail: `${status.model ?? 'Chosen'}${status.providerName ? ` from ${status.providerName}` : ''}${status.hosted ? ', with scTerra AI’s shared daily limits. Your own key in AI setup has none' : ''}.` } : { label: 'Model', state: 'warn', detail: 'No model is set up. Choose one in AI setup.' })
 
   const gitVersion = await version('git', ['--version'])
   if (!gitVersion) items.push({ label: 'git', state: 'warn', detail: 'git isn’t installed, so there’s no undoing by commit, no branches and no review of changes. Install git.' })

@@ -181,13 +181,13 @@ export function MarkupPage() {
 
   if (missing)
     return (
-      <main className="grid min-h-screen place-items-center bg-bg p-6 text-sm text-text-muted">
+      <main className="grid min-h-screen place-items-center bg-page p-8 text-ink">
         <p>There’s no screenshot to mark up. Use “Screenshot and mark up” in the More menu, or Ctrl K.</p>
       </main>
     )
   return (
-    <main className="flex h-screen flex-col bg-bg text-text">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
+    <main className="flex h-screen flex-col bg-page text-ink">
+      <header className="flex min-h-15 shrink-0 flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2">
         <div role="toolbar" aria-label="Drawing tools" className="flex items-center gap-0.5">
           {TOOLS.map(({ id, label, icon: Icon, key }) => (
             <button
@@ -196,42 +196,40 @@ export function MarkupPage() {
               aria-pressed={tool === id}
               title={`${label} (${key.toUpperCase()})`}
               onClick={() => setTool(id)}
-              className={cx('flex h-8 items-center gap-1.5 rounded-md px-2 text-xs transition-colors', tool === id ? 'bg-accent-soft text-link' : 'text-text-muted hover:bg-surface-hover hover:text-text')}
+              className={cx('flex h-9 items-center gap-2 rounded-md px-3 text-sm transition-colors', tool === id ? 'bg-accent-soft font-semibold text-on-accent-soft' : 'text-ink-nav hover:bg-hover')}
             >
               <Icon aria-hidden size={16} />
               <span className="max-[720px]:sr-only">{label}</span>
             </button>
           ))}
         </div>
-        <span aria-hidden className="h-5 w-px bg-border" />
-        <div role="radiogroup" aria-label="Colour" className="flex items-center gap-1">
+        <div role="radiogroup" aria-label="Colour" className="flex items-center gap-2">
           {COLOURS.map((one) => (
-            <button key={one} type="button" role="radio" aria-checked={colour === one} aria-label={`Colour ${one}`} onClick={() => setColour(one)} className={cx('size-5 rounded-full border-2 transition-transform', colour === one ? 'scale-110 border-text' : 'border-transparent')} style={{ background: one }} />
+            <button key={one} type="button" role="radio" aria-checked={colour === one} aria-label={`Colour ${one}`} onClick={() => setColour(one)} className={cx('size-6 rounded-xs border border-outline outline-2 outline-offset-2', colour === one ? 'outline-accent' : 'outline-transparent')} style={{ background: one }} />
           ))}
         </div>
-        <span aria-hidden className="h-5 w-px bg-border" />
-        <Button variant="ghost" disabled={marks.length === 0} onClick={() => setMarks((current) => current.slice(0, -1))} title="Undo (Ctrl Z)">
+        <Button variant="ghost" size="sm" disabled={marks.length === 0} onClick={() => setMarks((current) => current.slice(0, -1))} title="Undo (Ctrl Z)">
           <Undo2 aria-hidden size={16} />
           Undo
         </Button>
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-2">
           {said && (
-            <span role="status" className="flex items-center gap-1 text-xs text-text-muted">
+            <span role="status" className="flex items-center gap-1.5 text-sm text-ink-2">
               <Check aria-hidden size={14} />
               {said}
             </span>
           )}
-          <Button onClick={copy} disabled={!picture}>
+          <Button size="sm" onClick={copy} disabled={!picture}>
             <Copy aria-hidden size={16} />
             Copy
           </Button>
-          <Button variant="primary" onClick={save} disabled={!picture}>
+          <Button variant="primary" size="sm" onClick={save} disabled={!picture}>
             <Download aria-hidden size={16} />
             Save
           </Button>
         </div>
       </header>
-      <div className="grid min-h-0 flex-1 place-items-center overflow-auto bg-surface-hover p-4">
+      <div className="grid min-h-0 flex-1 place-items-center overflow-auto bg-soft p-6">
         <canvas
           ref={canvas}
           aria-label="Screenshot to draw on"
@@ -239,7 +237,7 @@ export function MarkupPage() {
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={up}
-          className="max-h-full max-w-full cursor-crosshair rounded-md shadow-3"
+          className="max-h-full max-w-full cursor-crosshair"
         />
       </div>
     </main>

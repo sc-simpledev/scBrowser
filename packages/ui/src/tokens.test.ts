@@ -79,14 +79,17 @@ describe('scTerra on scStudios UI', () => {
   })
 
   // Colours, sizes and corners live in scstudios.css and tokens.css. Folders join this list as they're moved over.
-  it('writes no colour or corner of its own in the kit, the browser’s frame or its popups', () => {
+  it('writes no colour or corner of its own in the kit, the browser’s frame, its popups or its pages', () => {
     const app = join(root, 'apps/desktop/src/renderer/src')
-    const files = [join(import.meta.dirname, 'components'), join(app, 'components'), join(app, 'overlay')].flatMap((folder) =>
+    // Still in the old look (the assistant's screens and the new tab page), or choosing colours is what they're for.
+    const waiting = /AssistantPanel|Assistant(Page|Parts)|Artifacts|Chat(Sidebar|Start)|Projects|NewTab|Terminal(Page)?\.tsx/
+    const pickers = /ColorPicker|MarkupPage/
+    const files = [join(import.meta.dirname, 'components'), join(app, 'components'), join(app, 'overlay'), join(app, 'internal'), join(app, 'internal/pages')].flatMap((folder) =>
       readdirSync(folder)
         .map((name) => join(folder, name))
-        .filter((path) => statSync(path).isFile() && /\.(tsx|css)$/.test(path) && !path.endsWith('AssistantPanel.tsx'))
+        .filter((path) => statSync(path).isFile() && /\.(tsx|css)$/.test(path) && !waiting.test(path) && !pickers.test(path) && !path.endsWith('internal.css'))
     )
-    expect(files.length).toBeGreaterThan(45)
+    expect(files.length).toBeGreaterThan(70)
     for (const path of files) {
       const text = readFileSync(path, 'utf8')
       const found = [...text.matchAll(/#[0-9a-f]{6}\b|\boklch\(|\brgba?\(|border-radius:\s*\d|\brounded-(?:\[\d|t-|b-|l-|r-|xl|2xl)/gi)].map(([match]) => match)

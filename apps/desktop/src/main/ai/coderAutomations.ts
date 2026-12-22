@@ -70,7 +70,7 @@ export async function installAutomations(github: CoderGithub, repo: string, auto
   const info = await github.call<{ default_branch: string }>('GET', `/repos/${repo}`)
   const base = info.default_branch
   if (model.model.needsKey) {
-    if (!model.secret) throw new Error('This model needs a key, and none is saved for it. Add one in AI settings.')
+    if (!model.secret) throw new Error('This model needs a key, and none is saved for it. Add one in AI setup.')
     const key = await github.call<{ key_id: string; key: string }>('GET', `/repos/${repo}/actions/secrets/public-key`)
     await github.call('PUT', `/repos/${repo}/actions/secrets/${CLOUD_SECRET}`, { encrypted_value: sealForGithub(key.key, model.secret), key_id: key.key_id })
   }

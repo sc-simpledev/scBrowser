@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, cx, Input } from '@scbrowser/ui'
+import { Button, cx, Icon, Input } from '@scbrowser/ui'
 import { runsThroughHelper, TERMINAL_SUDO_LEVELS, TERMINAL_SUDO_TEXT, type TerminalSudo, type TerminalSudoState } from '@scbrowser/shared'
 import { api } from '../api'
 
@@ -74,16 +74,16 @@ export function SudoLevels({ state, onChange, compact = false }: { state: Termin
                 if (level === 'password') return setAsking(true)
                 if (!checked) void choose(level)
               }}
-              className={cx('flex items-start gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors enabled:hover:bg-surface-hover disabled:opacity-60', checked && 'bg-surface-active')}
+              className={cx('flex items-start gap-3 rounded-md px-3 text-left transition-colors disabled:opacity-60', compact ? 'py-1 text-sm' : 'py-2.5', checked ? 'bg-accent-soft' : 'enabled:hover:bg-hover')}
             >
-              <span aria-hidden className={cx('mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-full border', checked ? 'border-accent' : 'border-border-strong')}>
-                {checked && <span className="size-1.5 rounded-full bg-accent" />}
+              <span aria-hidden className={cx('mt-0.5 grid size-5 shrink-0 place-items-center rounded-xs', checked ? 'bg-accent text-on-accent' : 'border-2 border-outline bg-raised')}>
+                {checked && <Icon name="tick" size={14} />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm">{label}</span>
-                {!compact && <span className="block text-xs text-text-faint">{hint}</span>}
-                {risk && (checked || !compact) && <span className="block text-xs text-danger">{risk}</span>}
-                {needsRights && <span className="block text-xs text-text-faint">Needs Remember admin rights, in Settings › About.</span>}
+                <span className="block">{label}</span>
+                {!compact && <span className="block text-sm text-ink-2">{hint}</span>}
+                {risk && (checked || !compact) && <span className="block text-sm text-danger">{risk}</span>}
+                {needsRights && <span className="block text-sm text-ink-2">Needs Remember admin rights, in Settings › About.</span>}
               </span>
             </button>
           )
@@ -91,16 +91,16 @@ export function SudoLevels({ state, onChange, compact = false }: { state: Termin
       </div>
       {asking && (
         <form
-          className="flex flex-col gap-2 rounded-md border border-border p-3"
+          className="flex flex-col gap-3 px-3 py-2"
           onSubmit={(event) => {
             event.preventDefault()
             if (password && !mismatch) void choose('password', password)
           }}
         >
-          <p className="text-xs text-text-muted">A password for scTerminal’s sudo, apart from your Linux one. It’s kept by root, hashed, and asked for in the terminal.</p>
+          <p className="text-sm text-ink-2">A password for scTerminal’s sudo, apart from your Linux one. It’s kept by root, hashed, and asked for in the terminal.</p>
           <Input type="password" autoFocus aria-label="scTerminal password" placeholder="scTerminal password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value.replace(/[\r\n]/g, ''))} maxLength={200} />
           <Input type="password" aria-label="The same password again" placeholder="The same again" autoComplete="new-password" value={again} onChange={(event) => setAgain(event.target.value.replace(/[\r\n]/g, ''))} maxLength={200} />
-          {mismatch && <p className="text-xs text-danger">These aren’t the same.</p>}
+          {mismatch && <p className="sc-error mt-0">These aren’t the same.</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setAsking(false)}>
               Cancel
@@ -112,7 +112,7 @@ export function SudoLevels({ state, onChange, compact = false }: { state: Termin
         </form>
       )}
       {note && (
-        <p role="status" className="px-2.5 text-xs text-text-muted">
+        <p role="status" className="px-3 text-sm text-ink-2">
           {note}
         </p>
       )}

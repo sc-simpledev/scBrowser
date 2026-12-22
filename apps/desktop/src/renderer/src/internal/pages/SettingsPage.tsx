@@ -1,6 +1,6 @@
-import { Search, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, Chip, cx, Input, Select, Switch } from '@scbrowser/ui'
+import { Button, Chip, cx, Icon, Input, Select, Switch } from '@scbrowser/ui'
 import {
   ACCENTS,
   ARCHIVE_CHOICES,
@@ -36,6 +36,7 @@ import {
 import { APPS_CONTROLS, APPS_DISCLAIMER, DEFAULT_BROWSER_BOOST, timesLabel, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
 import { PageHeader } from '../PageHeader'
 import { api, applyPerformance, applyTint } from '../api'
+import { COLOUR_WHEEL, FIRST_OWN_COLOUR } from '../ColorPicker'
 import { ConfirmButton } from '../ConfirmButton'
 import { VPN_INSTALLED_EVENT } from '../VpnInstall'
 import { announceSearching, openSettingsGroup, SETTINGS_GROUPS, useSettingsGroup, type SettingsGroupId } from '../settingsGroups'
@@ -125,7 +126,7 @@ function UpdatesSection({ settings, update }: { settings: Settings; update: Upda
           </Row>
         </>
       ) : (
-        <Row label="Updates" hint="This copy can't update itself. Install a release to get updates." />
+        <Row label="This copy can’t update itself" hint="Install a release to get updates." />
       )}
     </Section>
   )
@@ -192,11 +193,11 @@ function TerminalSection() {
       >
         <LinkRow label="Open scTerminal" hint="In your home folder. Ctrl Shift ` opens it too." address="sc://terminal" keywords="new terminal" />
         {sudo?.supported && (
-          <Searchable text="sudo in scTerminal root administrator password ask allow off">
-            <div className="flex flex-col gap-2 px-5 py-3">
+          <Searchable settings={['terminalSudo']} text="sudo in scTerminal root administrator password ask allow off">
+            <div className="flex flex-col gap-2 py-3">
               <div>
                 <div>sudo in scTerminal</div>
-                <div className="text-xs text-text-faint">
+                <div className="max-w-[60ch] text-sm text-ink-2">
                   Other terminals keep your computer’s own sudo. Through scTerra, commands run as root in the folder you typed them in, with your home as HOME.
                 </div>
               </div>
@@ -214,13 +215,12 @@ function SearchBox({ query, setQuery }: { query: string; setQuery: (query: strin
   useSlashSearch(input)
   return (
     <div role="search" className="relative">
-      <Search aria-hidden size={16} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-text-faint" />
       <Input
         ref={input}
         type="search"
         aria-label="Search settings"
         placeholder="Search settings"
-        className="h-9 w-full pr-8 pl-8 [&::-webkit-search-cancel-button]:hidden"
+        className="pr-11 [&::-webkit-search-cancel-button]:hidden"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
@@ -238,7 +238,7 @@ function SearchBox({ query, setQuery }: { query: string; setQuery: (query: strin
             setQuery('')
             input.current?.focus()
           }}
-          className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-text-faint hover:bg-surface-hover hover:text-text"
+          className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-sm text-ink-2 hover:bg-hover hover:text-ink"
         >
           <X aria-hidden size={16} />
         </button>
@@ -346,21 +346,19 @@ export function SettingsPage() {
   const shown = SETTINGS_GROUPS.find(({ id }) => id === group)!
   return (
     <div className="flex flex-col gap-8">
-      {/* Settings, then the page: where you are, its name, a line on what's here, and the search to the right. */}
       <PageHeader
-        section="Settings"
         title={filtering ? (changedOnly && words.length === 0 ? 'Changed settings' : 'Search results') : shown.title}
-        summary={filtering ? (changedOnly && words.length === 0 ? 'Every setting you’ve changed, from all the pages.' : 'Matches from every page.') : shown.description}
         actions={
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <div className="w-64 max-[720px]:w-full">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 max-[720px]:w-full">
+            <div className="w-52 max-[720px]:w-full">
               <SearchBox query={query} setQuery={setQuery} />
             </div>
-            <Button aria-pressed={changedOnly} className={changedOnly ? 'h-9 shrink-0 border border-border-strong bg-surface-active text-text shadow-none' : 'h-9 shrink-0'} onClick={() => setChangedOnly(!changedOnly)}>
+            <Button aria-pressed={changedOnly} className="aria-pressed:bg-accent-soft" onClick={() => setChangedOnly(!changedOnly)}>
+              {changedOnly && <Icon name="tick" size={14} />}
               Changed only
             </Button>
             {/* The sidebar shows only icons in a narrow window, without the pages of Settings. */}
-            <Select aria-label="Settings page" className="h-9 shrink-0 min-[721px]:hidden" value={group} onChange={(e) => openSettingsGroup(e.target.value as SettingsGroupId)}>
+            <Select aria-label="Settings page" className="min-[721px]:hidden" value={group} onChange={(e) => openSettingsGroup(e.target.value as SettingsGroupId)}>
               {SETTINGS_GROUPS.map(({ id, title }) => (
                 <option key={id} value={id}>
                   {title}
@@ -384,7 +382,7 @@ export function SettingsPage() {
         </div>
       </SearchProvider>
       {nothingFound && (
-        <p role="status" className="text-text-muted">
+        <p role="status" className="text-ink-2">
           {words.length > 0 ? `No ${changedOnly ? 'changed ' : ''}settings match “${query.trim()}”.` : 'Everything is as scTerra comes. Settings you change show up here, each with a button to put it back.'}
         </p>
       )}
@@ -475,7 +473,7 @@ function AppearancePage({ settings, update }: { settings: Settings; update: Upda
         </Row>
       </Section>
       <Section title="Page tweaks" description="Parts of sites you've hidden, and your own CSS for them." keywords="hide element css style">
-        <Searchable text={`hidden parts own css ${Object.keys(settings.hiddenElements).join(' ')} ${Object.keys(settings.siteCss).join(' ')}`}>
+        <Searchable settings={['hiddenElements', 'siteCss']} text={`hidden parts own css ${Object.keys(settings.hiddenElements).join(' ')} ${Object.keys(settings.siteCss).join(' ')}`}>
           <PageTweaks settings={settings} update={update} />
         </Searchable>
       </Section>
@@ -630,7 +628,7 @@ function SearchPage({ settings, update }: { settings: Settings; update: Update }
         </Row>
       </Section>
       <Section title="Search keywords" description="Type a keyword, a space and your search in the address bar to search that site, like yt cats. Tab after the keyword adds the space." keywords="site search shortcut keyword youtube wikipedia github">
-        <Searchable text={`keywords ${settings.searchKeywords.map((entry) => `${entry.keyword} ${entry.name}`).join(' ')}`}>
+        <Searchable settings={['searchKeywords']} text={`keywords ${settings.searchKeywords.map((entry) => `${entry.keyword} ${entry.name}`).join(' ')}`}>
           <KeywordsEditor settings={settings} update={update} />
         </Searchable>
       </Section>
@@ -647,15 +645,15 @@ function KeywordsEditor({ settings, update }: { settings: Settings; update: Upda
   const keywords = settings.searchKeywords
   const changed = JSON.stringify(keywords) !== JSON.stringify(DEFAULT_SETTINGS.searchKeywords)
   return (
-    <div className="flex flex-col divide-y divide-border">
+    <div className="flex flex-col">
       {keywords.map((entry) => (
-        <div key={entry.keyword} className="flex min-h-11 items-center gap-3 px-3 py-2">
+        <div key={entry.keyword} className="flex min-h-14 items-center gap-3 py-1.5">
           <span className="w-14 shrink-0">
             <kbd className="sc-kbd max-w-full truncate">{entry.keyword}</kbd>
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate">{entry.name}</div>
-            <div className="truncate text-xs text-text-faint">{entry.template.replace(/^https?:\/\/(www\.)?/, '')}</div>
+            <div className="truncate text-sm text-ink-2">{entry.template.replace(/^https?:\/\/(www\.)?/, '')}</div>
           </div>
           <Button variant="ghost" onClick={() => update({ searchKeywords: keywords.filter((other) => other.keyword !== entry.keyword) })}>
             Remove
@@ -663,7 +661,7 @@ function KeywordsEditor({ settings, update }: { settings: Settings; update: Upda
         </div>
       ))}
       <form
-        className="flex flex-wrap items-center gap-2 px-3 py-2"
+        className="flex flex-wrap items-center gap-2 py-3"
         onSubmit={(e) => {
           e.preventDefault()
           const entry = { keyword: keyword.trim().toLowerCase(), name: name.trim(), template: address.trim() }
@@ -677,8 +675,8 @@ function KeywordsEditor({ settings, update }: { settings: Settings; update: Upda
           setAddress('')
         }}
       >
-        <Input aria-label="Keyword" placeholder="yt" className="w-20 shrink-0" value={keyword} onChange={(e) => setKeyword(e.target.value)} aria-invalid={!!problem} />
-        <Input aria-label="Site name" placeholder="YouTube" className="w-36 min-w-0" value={name} onChange={(e) => setName(e.target.value)} />
+        <Input aria-label="Keyword" placeholder="yt" className="w-20! shrink-0" value={keyword} onChange={(e) => setKeyword(e.target.value)} aria-invalid={!!problem} />
+        <Input aria-label="Site name" placeholder="YouTube" className="w-36! min-w-0" value={name} onChange={(e) => setName(e.target.value)} />
         <Input aria-label="Search address" placeholder="https://example.com/search?q=%s" className="min-w-0 flex-1 basis-56" value={address} onChange={(e) => setAddress(e.target.value)} />
         <Button type="submit" disabled={!keyword.trim() || !address.trim()}>
           Add
@@ -689,7 +687,7 @@ function KeywordsEditor({ settings, update }: { settings: Settings; update: Upda
           </Button>
         )}
         {problem && (
-          <span role="alert" className="w-full text-xs text-danger">
+          <span role="alert" className="sc-error mt-0 w-full">
             {problem}
           </span>
         )}
@@ -707,12 +705,12 @@ function DownloadRulesEditor({ settings, update }: { settings: Settings; update:
   const [problem, setProblem] = useState<string | null>(null)
   const rules = settings.downloadRules
   return (
-    <div className="flex flex-col divide-y divide-border">
+    <div className="flex flex-col">
       {rules.map((rule, index) => (
-        <div key={`${rule.kind}:${rule.match}`} className="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-1 px-3 py-2">
+        <div key={`${rule.kind}:${rule.match}`} className="flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-1 py-1.5">
           <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
             <div>{rule.kind === 'type' ? `.${rule.match} ${RULE_KIND_WORDS.type}` : `${RULE_KIND_WORDS.site} ${rule.match}`}</div>
-            <div className="text-xs text-text-faint">{rule.folder}</div>
+            <div className="text-sm text-ink-2">{rule.folder}</div>
           </div>
           <Button variant="ghost" onClick={() => update({ downloadRules: rules.filter((_, other) => other !== index) })}>
             Remove
@@ -720,7 +718,7 @@ function DownloadRulesEditor({ settings, update }: { settings: Settings; update:
         </div>
       ))}
       <form
-        className="flex flex-wrap items-center gap-2 px-3 py-2"
+        className="flex flex-wrap items-center gap-2 py-3"
         onSubmit={(e) => {
           e.preventDefault()
           const clean = cleanRuleMatch(kind, match)
@@ -735,7 +733,7 @@ function DownloadRulesEditor({ settings, update }: { settings: Settings; update:
             })
         }}
       >
-        <Select aria-label="Rule for" className="w-32 shrink-0" value={kind} onChange={(e) => setKind(e.target.value as DownloadRule['kind'])}>
+        <Select aria-label="Rule for" className="shrink-0" value={kind} onChange={(e) => setKind(e.target.value as DownloadRule['kind'])}>
           <option value="type">File type</option>
           <option value="site">Site</option>
         </Select>
@@ -744,7 +742,7 @@ function DownloadRulesEditor({ settings, update }: { settings: Settings; update:
           Choose folder
         </Button>
         {problem && (
-          <span role="alert" className="w-full text-xs text-danger">
+          <span role="alert" className="sc-error mt-0 w-full">
             {problem}
           </span>
         )}
@@ -767,7 +765,7 @@ function BrowsingPage({ settings, update }: { settings: Settings; update: Update
           </RowSelect>
         </Row>
         {settings.startup === 'pages' && (
-          <Searchable text={`startup pages ${settings.startupPages.join(' ')}`}>
+          <Searchable settings={['startupPages']} text={`startup pages ${settings.startupPages.join(' ')}`}>
             <StartupPages settings={settings} update={update} />
           </Searchable>
         )}
@@ -814,7 +812,7 @@ function BrowsingPage({ settings, update }: { settings: Settings; update: Update
         </Row>
       </Section>
       <Section title="Download rules" description="Send some downloads to a folder of their own, by kind of file or by the site they come from." keywords="downloads folder sort organise pdf">
-        <Searchable text={`rules folder ${settings.downloadRules.map((rule) => `${rule.match} ${rule.folder}`).join(' ')}`}>
+        <Searchable settings={['downloadRules']} text={`rules folder ${settings.downloadRules.map((rule) => `${rule.match} ${rule.folder}`).join(' ')}`}>
           <DownloadRulesEditor settings={settings} update={update} />
         </Searchable>
       </Section>
@@ -842,7 +840,7 @@ function BrowsingPage({ settings, update }: { settings: Settings; update: Update
 function PerformancePage({ settings, update }: { settings: Settings; update: Update }) {
   return (
     <>
-      <Section title="Performance Mode">
+      <Section title="Speed">
         <Row setting="performanceMode" label="Performance Mode" hint={`Background tabs sleep after ${PERFORMANCE_SLEEP_MINUTES} minutes, newly opened pages wait for a press before playing sound or video, and scTerra drops its animations and blur.`} keywords="speed fast slow battery animations">
           <Switch
             label="Performance Mode"
@@ -918,13 +916,13 @@ function PrivacyPage({ settings, update }: { settings: Settings; update: Update 
           <Switch label="Clean links" checked={settings.cleanLinks} onChange={(cleanLinks) => update({ cleanLinks })} />
         </Row>
         <Row setting="secureDns" label="Encrypted DNS" hint="Hides which sites you look up from your network. If you pick a service and it can't be reached, pages won't load." keywords="doh dns over https cloudflare quad9 google">
-          <Select aria-label="Encrypted DNS" className="w-40" value={settings.secureDns} onChange={(e) => update({ secureDns: e.target.value as Settings['secureDns'] })}>
+          <RowSelect aria-label="Encrypted DNS" value={settings.secureDns} onChange={(e) => update({ secureDns: e.target.value as Settings['secureDns'] })}>
             {Object.entries(SECURE_DNS).map(([id, { name }]) => (
               <option key={id} value={id}>
                 {name}
               </option>
             ))}
-          </Select>
+          </RowSelect>
         </Row>
         <Row setting="globalPrivacyControl" label="Global Privacy Control" hint="Tells every site you don’t want your data sold or shared. Some places, such as California, make sites honour it." keywords="gpc do not track dnt sell share">
           <Switch label="Global Privacy Control" checked={settings.globalPrivacyControl} onChange={(globalPrivacyControl) => update({ globalPrivacyControl })} />
@@ -959,12 +957,12 @@ function PrivacyPage({ settings, update }: { settings: Settings; update: Update 
         </Row>
       </Section>
       <Section title="Forget when scTerra closes" description="Their cookies, site data and history are cleared each time scTerra closes." keywords="cookies clear data">
-        <Searchable text={`sites cookies ${settings.forgetOnClose.join(' ')}`}>
+        <Searchable settings={['forgetOnClose']} text={`sites cookies ${settings.forgetOnClose.join(' ')}`}>
           <ForgetOnClose settings={settings} update={update} />
         </Searchable>
       </Section>
       <Section title="Forget when its last tab closes" description="Cookies and site data are cleared once no tab is left on the site, so you're signed out until you go back. History is kept." keywords="cookies clear data cookie autodelete tabs">
-        <Searchable text={`sites cookies tabs ${settings.forgetOnTabsClose.join(' ')}`}>
+        <Searchable settings={['forgetOnTabsClose']} text={`sites cookies tabs ${settings.forgetOnTabsClose.join(' ')}`}>
           <ForgetOnClose settings={settings} update={update} when="tabs" />
         </Searchable>
       </Section>
@@ -1324,7 +1322,7 @@ function AppsRow({ on, update }: { on: boolean; update: Update }) {
       hint={
         <>
           When you ask, the assistant can open an app on this computer and click and type in it, with your yes for each app. {APPS_CONTROLS} Stop key: {APPS_STOP_KEY_LABEL}.
-          <span className="mt-1.5 block font-medium text-text">{APPS_DISCLAIMER}</span>
+          <span className="mt-1.5 block font-medium text-ink">{APPS_DISCLAIMER}</span>
           {unsupported && <span className="mt-1.5 block">{unsupported}</span>}
         </>
       }
@@ -1503,12 +1501,12 @@ function WhatsNewSection() {
     <Section title="What’s new">
       {shown.map((notes) => (
         <Searchable key={notes.version} text={`what's new ${notes.version} ${notes.items.join(' ')}`}>
-          <div className="flex flex-col gap-2 px-4 py-3">
+          <div className="flex flex-col gap-2 py-3">
             <div className="flex items-baseline gap-2">
               <span className="font-medium">Version {notes.version}</span>
-              <span className="text-xs text-text-faint">{new Date(notes.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+              <span className="text-sm text-ink-2">{new Date(notes.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
             </div>
-            <ul className="flex list-disc flex-col gap-1 pl-5 text-text-muted marker:text-text-faint">
+            <ul className="flex max-w-[72ch] list-disc flex-col gap-1.5 pl-5 text-ink-2">
               {notes.items.map((item) => (
                 <li key={item}>{item}</li>
               ))}
@@ -1517,7 +1515,7 @@ function WhatsNewSection() {
         </Searchable>
       ))}
       {WHATS_NEW.length > 1 && (
-        <div className="px-4 pb-3">
+        <div className="-ml-3">
           <Button variant="ghost" onClick={() => setAll(!all)}>
             {all ? 'Show less' : 'Earlier versions'}
           </Button>
@@ -1555,7 +1553,7 @@ function AboutPage({ settings, update }: { settings: Settings; update: Update })
           </Button>
         </Row>
         <Row label="Copyright" hint="All Rights Reserved. Bundled open source parts keep their own licences." keywords="licence license">
-          <span className="text-xs text-text-muted">© 2026 sc-simpledev</span>
+          <span className="text-ink-2">© 2026 sc-simpledev</span>
         </Row>
       </Section>
     </>
@@ -1577,6 +1575,8 @@ const GROUP_PAGES: Record<SettingsGroupId, (props: { settings: Settings; update:
   about: AboutPage
 }
 
+const SWATCH = 'grid size-8 place-items-center rounded-sm outline-2 outline-offset-2 transition-[outline-color]'
+
 /** The sidebar's colour: a row of swatches, then one of the person's own. */
 function SidebarColors({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const custom = value !== 'default' && !SIDEBAR_COLORS.some((color) => color.id === value)
@@ -1591,15 +1591,15 @@ function SidebarColors({ value, onChange }: { value: string; onChange: (value: s
           aria-label={color.name}
           title={color.name}
           onClick={() => onChange(color.id)}
-          className={cx('grid size-6 place-items-center rounded-full border transition-shadow', value === color.id ? 'border-text ring-2 ring-focus-ring/40' : 'border-border-strong hover:border-text-muted')}
-          style={{ background: color.id === 'default' ? 'var(--color-bg)' : sidebarBackground(color.id) }}
+          className={cx(SWATCH, value === color.id ? 'outline-accent' : 'outline-transparent')}
+          style={{ background: sidebarBackground(color.id) ?? 'var(--sc-frame)' }}
         >
-          {color.id === 'default' && <span aria-hidden className="h-px w-3 rotate-45 bg-text-faint" />}
+          {value === color.id && <Icon name="tick" size={14} />}
         </button>
       ))}
-      <label title="Your own" className={cx('relative grid size-6 cursor-pointer place-items-center overflow-hidden rounded-full border', custom ? 'border-text ring-2 ring-focus-ring/40' : 'border-border-strong hover:border-text-muted')} style={{ background: 'conic-gradient(from 90deg, #e0828f, #e3a052, #6fae7f, #4f9fbf, #7d86d9, #e0828f)' }}>
+      <label title="Your own" className={cx(SWATCH, 'relative cursor-pointer overflow-hidden', custom ? 'outline-accent' : 'outline-transparent')} style={{ background: COLOUR_WHEEL }}>
         <span className="sr-only">Your own colour</span>
-        <input type="color" aria-label="Your own colour" value={custom ? value : '#4f9fbf'} onChange={(event) => onChange(event.target.value.toLowerCase())} className="absolute inset-0 cursor-pointer opacity-0" />
+        <input type="color" aria-label="Your own colour" value={custom ? value : FIRST_OWN_COLOUR} onChange={(event) => onChange(event.target.value.toLowerCase())} className="absolute inset-0 cursor-pointer opacity-0" />
       </label>
     </div>
   )
@@ -1625,8 +1625,8 @@ function ZoomedSites() {
               }}
             >
               <span className="max-w-40 truncate">{site}</span>
-              <span className="text-text-faint tabular-nums">{percent}%</span>
-              <X aria-hidden size={14} className="text-text-faint" />
+              <span className="text-ink-2 tabular-nums">{percent}%</span>
+              <X aria-hidden size={14} className="text-ink-2" />
             </Chip>
           </li>
         ))}

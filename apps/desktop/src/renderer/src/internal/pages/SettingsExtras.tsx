@@ -1,6 +1,6 @@
 import { Plus, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Button, cx, Input, Select } from '@scbrowser/ui'
+import { Button, Checkbox, cx, Input, Keys, Select } from '@scbrowser/ui'
 import {
   CLEAR_KINDS,
   CLEAR_RANGES,
@@ -62,7 +62,7 @@ export function ClearDataPanel() {
       <Row label="Time range" keywords="clear delete erase history cookies cache">
         <Select
           aria-label="Time range"
-          className="w-44"
+          className="w-64 max-w-full"
           value={range}
           onChange={(e) => {
             setRange(e.target.value as ClearRange)
@@ -77,42 +77,38 @@ export function ClearDataPanel() {
         </Select>
       </Row>
       <Searchable text="clear delete history downloads cookies site data cache">
-        <fieldset className="flex flex-col gap-0.5 px-3 py-2">
+        <fieldset className="flex flex-col gap-4 py-3">
           <legend className="sr-only">What to clear</legend>
           {CLEAR_KINDS.map((kind) => (
-            <label key={kind.id} className="flex cursor-pointer items-start gap-2.5 rounded-md px-1 py-1.5 hover:bg-surface-hover">
-              <input
-                type="checkbox"
-                className="mt-0.5 size-4 shrink-0 accent-(--sc-accent)"
-                checked={kinds.includes(kind.id)}
-                onChange={(e) => {
-                  setKinds((current) => (e.target.checked ? [...current, kind.id] : current.filter((other) => other !== kind.id)))
-                  setState('idle')
-                }}
-              />
-              <span className="min-w-0">
-                <span className="block text-sm">{kind.label}</span>
-                <span className="block text-xs text-text-faint">{kind.hint}</span>
-              </span>
-            </label>
+            <Checkbox
+              key={kind.id}
+              checked={kinds.includes(kind.id)}
+              hint={kind.hint}
+              onChange={(on) => {
+                setKinds((current) => (on ? [...current, kind.id] : current.filter((other) => other !== kind.id)))
+                setState('idle')
+              }}
+            >
+              {kind.label}
+            </Checkbox>
           ))}
         </fieldset>
       </Searchable>
       <Searchable text="clear data now">
-        <div className="flex flex-wrap items-center justify-end gap-3 px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-4 pt-3">
+          <Button variant="primary" disabled={kinds.length === 0 || state === 'clearing'} onClick={clear}>
+            {state === 'clearing' ? 'Clearing…' : 'Clear data'}
+          </Button>
           {error && (
-            <span role="alert" className="mr-auto text-xs text-danger">
+            <span role="alert" className="text-sm text-danger">
               {error}
             </span>
           )}
           {state === 'done' && (
-            <span role="status" className="mr-auto text-xs text-text-muted">
+            <span role="status" className="text-ink-2">
               Cleared.
             </span>
           )}
-          <Button variant="primary" disabled={kinds.length === 0 || state === 'clearing'} onClick={clear}>
-            {state === 'clearing' ? 'Clearing…' : 'Clear data'}
-          </Button>
         </div>
       </Searchable>
     </>
@@ -132,16 +128,16 @@ export function StartupPages({ settings, update }: { settings: Settings; update:
     setProblem(null)
   }
   return (
-    <div className="flex flex-col gap-2 px-3 py-2.5">
-      {pages.length === 0 && <p className="text-xs text-text-faint">No pages yet. Until you add one, a new tab opens.</p>}
+    <div className="flex flex-col gap-3 py-2">
+      {pages.length === 0 && <p className="text-sm text-ink-2">No pages yet. Until you add one, a new tab opens.</p>}
       {pages.length > 0 && (
-        <ul className="flex flex-col gap-1">
+        <ul className="flex flex-col">
           {pages.map((page) => (
-            <li key={page} className="flex h-8 items-center gap-2 rounded-md border border-border px-2 text-sm">
+            <li key={page} className="flex min-h-11 items-center gap-2">
               <span className="min-w-0 flex-1 truncate" title={page}>
                 {page.replace(/^https?:\/\//, '')}
               </span>
-              <button type="button" aria-label={`Remove ${page}`} className="grid size-6 shrink-0 place-items-center rounded-sm text-text-muted hover:bg-surface-hover hover:text-text" onClick={() => update({ startupPages: pages.filter((other) => other !== page) })}>
+              <button type="button" aria-label={`Remove ${page}`} className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-nav hover:bg-hover" onClick={() => update({ startupPages: pages.filter((other) => other !== page) })}>
                 <X size={16} />
               </button>
             </li>
@@ -164,7 +160,7 @@ export function StartupPages({ settings, update }: { settings: Settings; update:
         </Button>
       </form>
       {problem && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="sc-error mt-0">
           {problem}
         </p>
       )}
@@ -191,7 +187,7 @@ export function HomePageRow({ settings, update }: { settings: Settings; update: 
       <Input
         aria-label="Home page"
         placeholder="New tab page"
-        className="w-56"
+        className="w-64! max-w-full"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={save}
@@ -208,7 +204,7 @@ export function SiteList({ sites, empty, onRemove, removeLabel = 'Remove' }: { s
   if (sites.length === 0)
     return (
       <Searchable text={empty}>
-        <p className="px-3 py-3 text-xs text-text-faint">{empty}</p>
+        <p className="py-2 text-ink-2">{empty}</p>
       </Searchable>
     )
   return (
@@ -228,10 +224,10 @@ export function SiteList({ sites, empty, onRemove, removeLabel = 'Remove' }: { s
 export function GestureList() {
   return (
     <Searchable text={`gestures ${GESTURE_ACTIONS.map((gesture) => gesture.label).join(' ')}`}>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 px-3 py-2.5 text-sm sm:grid-cols-[auto_1fr_auto_1fr]">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 py-2 min-[720px]:grid-cols-[auto_1fr_auto_1fr]">
         {GESTURE_ACTIONS.map((gesture) => (
           <Fragment key={gesture.id}>
-            <dt className="font-mono text-text-muted" aria-label={gesture.path}>
+            <dt className="font-mono text-ink-2" aria-label={gesture.path}>
               {gestureArrows(gesture.path)}
             </dt>
             <dd>{gesture.label}</dd>
@@ -246,10 +242,10 @@ export function GestureList() {
 function KeyCap({ combo, onRemove }: { combo: string; onRemove?: () => void }) {
   const label = comboLabel(combo, platform())
   return (
-    <span className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-bg pr-1 pl-2 font-sans text-xs font-medium text-text shadow-[0_1px_0_var(--sc-border)]">
+    <span className={cx('inline-flex h-8 items-center gap-1 rounded-xs bg-press text-sm text-ink-nav', onRemove ? 'pr-1 pl-2.5' : 'px-2.5')}>
       <kbd className="font-sans">{label}</kbd>
       {onRemove && (
-        <button type="button" aria-label={`Remove ${label}`} className="grid size-5 place-items-center rounded-sm text-text-faint hover:bg-surface-hover hover:text-text" onClick={onRemove}>
+        <button type="button" aria-label={`Remove ${label}`} className="grid size-6 place-items-center rounded-xs hover:bg-hover" onClick={onRemove}>
           <X size={14} />
         </button>
       )}
@@ -297,7 +293,7 @@ function ShortcutRow({ id, label, settings, update, recording, setRecording }: {
   return (
     <Row label={label} hint={note ?? undefined} keywords={`shortcut key ${keys.map((key) => comboLabel(key, platform())).join(' ')}`}>
       <div className="flex flex-wrap items-center justify-end gap-1.5">
-        {keys.length === 0 && !listening && <span className="text-xs text-text-faint">None</span>}
+        {keys.length === 0 && !listening && <span className="text-ink-2">None</span>}
         {keys.map((key) => (
           <KeyCap key={key} combo={key} onRemove={() => setKeys(keys.filter((other) => other !== key))} />
         ))}
@@ -310,8 +306,8 @@ function ShortcutRow({ id, label, settings, update, recording, setRecording }: {
           onClick={() => setRecording(listening ? null : id)}
           onBlur={() => listening && setRecording(null)}
           className={cx(
-            'inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs transition-[background-color,color,opacity] duration-(--sc-duration-fast) disabled:hidden',
-            listening ? 'border-accent bg-accent-soft text-text' : 'border-dashed border-border-strong text-text-muted hover:bg-surface-hover hover:text-text',
+            'inline-flex h-8 items-center gap-1 rounded-sm px-2.5 text-sm font-semibold transition-[background-color,color,opacity] duration-(--sc-duration-fast) disabled:hidden',
+            listening ? 'bg-accent text-on-accent' : 'text-accent-ink hover:bg-hover',
             // Quiet until the row is pointed at or reached with the keyboard, so the keys stand out.
             !listening && keys.length > 0 && 'opacity-0 focus-visible:opacity-100 [[data-setting]:focus-within_&]:opacity-100 [[data-setting]:hover_&]:opacity-100'
           )}
@@ -357,14 +353,14 @@ export function KeyboardPage({ settings, update }: { settings: Settings; update:
       <Section title="In the assistant" description="In its box and its replies. These can’t be changed." keywords="keyboard shortcuts assistant chat">
         {ASSISTANT_SHORTCUTS.map((key) => (
           <Row key={key.label} label={key.label}>
-            <span className="text-xs text-text-muted">{key.keys}</span>
+            <Keys label={key.keys} />
           </Row>
         ))}
       </Section>
       <Section title="Fixed keys" description="These can’t be changed." keywords="keyboard shortcuts">
         {FIXED_SHORTCUTS.map((fixed) => (
           <Row key={fixed.label} label={fixed.label}>
-            <span className="text-xs text-text-muted">{platform() === 'darwin' ? fixed.keys.replace(/\bCtrl\b/g, '⌘').replace(/\bAlt\b/g, '⌥') : fixed.keys}</span>
+            <Keys label={platform() === 'darwin' ? fixed.keys.replace(/\bCtrl\b/g, '⌘').replace(/\bAlt\b/g, '⌥') : fixed.keys} />
           </Row>
         ))}
         <Row label="Reset every shortcut" hint="Puts back the keys scTerra comes with.">

@@ -1,31 +1,21 @@
-import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { cx } from '@scbrowser/ui'
+import { cx, Tick } from '@scbrowser/ui'
 
-/**
- * A set of choices drawn one way everywhere, as theme.html draws lists: rows in one hairline box,
- * the chosen row on `surface-active` with a teal mark. Radios by default; `multiple` makes ticks.
- */
+/** A set of choices drawn one way everywhere: a mark, then the words, with the chosen row filled. Radios by default; `multiple` makes ticks. */
 export function ChoiceList({ label, multiple = false, className, children }: { label: string; multiple?: boolean; className?: string; children: ReactNode }) {
   return (
-    <div role={multiple ? 'group' : 'radiogroup'} aria-label={label} className={cx('flex flex-col divide-y divide-border rounded-lg border border-border bg-surface', className)}>
+    <div role={multiple ? 'group' : 'radiogroup'} aria-label={label} className={cx('flex flex-col gap-1', className)}>
       {children}
     </div>
   )
 }
 
-/** The mark at a choice's start: a ring with a dot for one of several, a box with a tick for any of several. */
+/** The mark at a choice's start: a filled middle for one of several, a tick for any of several. */
 export function ChoiceMark({ on, multiple = false }: { on: boolean; multiple?: boolean }) {
+  if (multiple) return <Tick checked={on} />
   return (
-    <span
-      aria-hidden
-      className={cx(
-        'grid size-3.5 shrink-0 place-items-center border transition-colors',
-        multiple ? 'rounded-[4px]' : 'rounded-full',
-        on ? (multiple ? 'border-accent bg-accent text-on-accent' : 'border-accent') : 'border-border-strong bg-field'
-      )}
-    >
-      {on && (multiple ? <Check size={12} /> : <span className="size-1.5 rounded-full bg-accent" />)}
+    <span aria-hidden className={cx('grid size-5.5 shrink-0 place-items-center rounded-sm border-2 bg-raised', on ? 'border-accent' : 'border-outline')}>
+      {on && <span className="size-2.5 rounded-xs bg-accent" />}
     </span>
   )
 }
@@ -55,18 +45,12 @@ export function Choice({
       aria-checked={checked}
       disabled={disabled}
       onClick={onSelect}
-      className={cx(
-        'flex w-full min-w-0 items-start gap-3 px-3 py-2.5 text-left transition-colors first:rounded-t-[inherit] last:rounded-b-[inherit]',
-        'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-55',
-        checked ? 'bg-surface-active' : 'enabled:hover:bg-surface-hover'
-      )}
+      className={cx('flex w-full min-w-0 items-start gap-3 rounded-md px-3 py-2.5 text-left transition-colors disabled:opacity-55', checked ? 'bg-accent-soft text-on-accent-soft' : 'enabled:hover:bg-hover')}
     >
-      <span className="pt-[3px]">
-        <ChoiceMark on={checked} multiple={multiple} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={cx('text-sm', checked && 'font-medium')}>{label}</span>
-        {note && <span className="text-xs text-text-muted">{note}</span>}
+      <ChoiceMark on={checked} multiple={multiple} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium">{label}</span>
+        {note && <span className={cx('text-sm', !checked && 'text-ink-2')}>{note}</span>}
       </span>
       {trailing}
     </button>

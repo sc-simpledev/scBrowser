@@ -74,7 +74,7 @@ describe('reader view styles', () => {
 
   it('sets paper colours, a serif and the width asked for', () => {
     const css = readerStyleCss({ font: 'serif', size: 'larger', width: 'wide', theme: 'sepia' })
-    expect(css).toContain('--sc-surface: #f6efdf')
+    expect(css).toContain('--sc-page: #f6efdf')
     expect(css).toContain('Georgia')
     expect(css).toContain('font-size: 24px')
     expect(css).toContain('max-width: 840px')

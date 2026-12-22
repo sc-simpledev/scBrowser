@@ -1,17 +1,22 @@
-import { AlarmClock, Archive, CalendarClock, Layers, RotateCcw, X, Columns2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
+import { CalendarClock, Columns2, Layers, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSlashSearch } from '../useSlashSearch'
-import { Button, cx, IconButton, Input, Select } from '@scbrowser/ui'
+import { Button, Chip, cx, IconButton, Input, Select } from '@scbrowser/ui'
 import { ARCHIVE_CHOICES, MAX_ROUTINES, routineLabel, type ArchivedTab, type ClosedGroup, type Routine, type Settings, type SnoozedTab } from '@scbrowser/shared'
 import { api } from '../api'
 import { Card } from '../Card'
 import { EmptyState, NoMatches } from '../EmptyState'
 import { ConfirmButton } from '../ConfirmButton'
-import { LIST, LIST_LABEL, ON_HOVER, ROW } from '../lists'
+import { IconTile } from '../IconTile'
+import { CARD_ROW, LIST, LIST_LABEL, ROW, ROW_LINK, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
+import { ON_LIT_ROW, RowButtons } from '../RowButtons'
+import { SiteTile } from '../SiteTile'
 import { siteLabel } from '../../shared/urls'
 
 const dayLabel = (time: number) => new Date(time).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 const choiceLabel = (days: number) => (days === 0 ? 'Never' : days === 1 ? 'After a day unused' : `After ${days} days unused`)
+
+const tabCount = (count: number) => `${count} ${count === 1 ? 'tab' : 'tabs'}`
 
 const DAYS = [
   { day: 1, label: 'M', name: 'Monday' },
@@ -29,31 +34,24 @@ function RoutineEditor({ routine, workspaces, onSave, onRemove, onClose }: { rou
   const [time, setTime] = useState(routine?.time ?? '09:00')
   const [workspace, setWorkspace] = useState<string | null>(routine?.workspace ?? null)
   return (
-    <div className="ml-6 flex flex-col gap-2.5 rounded-md border border-border p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    // Under the set's name, past its tile.
+    <div className="flex flex-col gap-3 pt-1 pb-4 pl-11">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div role="group" aria-label="Days" className="flex gap-1">
           {DAYS.map(({ day, label, name }) => (
-            <button
-              key={day}
-              type="button"
-              aria-pressed={days.includes(day)}
-              aria-label={name}
-              title={name}
-              onClick={() => setDays(days.includes(day) ? days.filter((one) => one !== day) : [...days, day])}
-              className={days.includes(day) ? 'grid size-7 place-items-center rounded-md bg-text text-xs font-medium text-surface' : 'grid size-7 place-items-center rounded-md border border-border text-xs text-text-muted hover:text-text'}
-            >
+            <Chip key={day} on={days.includes(day)} aria-label={name} title={name} className={cx('w-9 justify-center', !days.includes(day) && 'bg-raised')} onClick={() => setDays(days.includes(day) ? days.filter((one) => one !== day) : [...days, day])}>
               {label}
-            </button>
+            </Chip>
           ))}
         </div>
-        <label className="flex items-center gap-1.5 text-text-muted">
+        <label className="flex items-center gap-2">
           at
-          <Input type="time" aria-label="Time" className="w-28" value={time} onChange={(e) => setTime(e.target.value)} />
+          <Input type="time" aria-label="Time" className="w-auto!" value={time} onChange={(e) => setTime(e.target.value)} />
         </label>
         {workspaces.length > 1 && (
-          <label className="flex items-center gap-1.5 text-text-muted">
+          <label className="flex min-w-0 items-center gap-2">
             in
-            <Select aria-label="Workspace" className="w-36" value={workspace ?? ''} onChange={(e) => setWorkspace(e.target.value || null)}>
+            <Select aria-label="Workspace" className="max-w-56 min-w-0" value={workspace ?? ''} onChange={(e) => setWorkspace(e.target.value || null)}>
               <option value="">Whichever is open</option>
               {workspaces.map((one) => (
                 <option key={one.id} value={one.id}>
@@ -64,19 +62,19 @@ function RoutineEditor({ routine, workspaces, onSave, onRemove, onClose }: { rou
           </label>
         )}
       </div>
-      <p className="text-xs text-text-faint">It opens once a day at that time while scTerra is open, or when you open scTerra within three hours of it.</p>
-      <div className="flex justify-end gap-2">
+      <p className="max-w-[60ch] text-sm text-ink-2">It opens once a day at that time while scTerra is open, or when you open scTerra within three hours of it.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={days.length === 0 || !/^\d\d:\d\d$/.test(time)} onClick={() => onSave({ days: [...days].sort(), time, workspace })}>
+          Save
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onClose}>
+          Cancel
+        </Button>
         {routine && (
-          <Button variant="ghost" className="mr-auto" onClick={onRemove}>
+          <Button variant="ghost" size="sm" onClick={onRemove}>
             Stop opening it
           </Button>
         )}
-        <Button variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button variant="primary" disabled={days.length === 0 || !/^\d\d:\d\d$/.test(time)} onClick={() => onSave({ days: [...days].sort(), time, workspace })}>
-          Save
-        </Button>
       </div>
     </div>
   )
@@ -122,33 +120,44 @@ function SavedTabSets() {
         </Button>
       </form>
       {sets.length > 0 && (
-        <ul className="-mx-1.5 flex flex-col">
+        <ul className="flex flex-col">
           {sets.map((set) => {
             const routine = routines.find((one) => one.setId === set.id) ?? null
             const where = routine?.workspace ? workspaces.find((one) => one.id === routine.workspace)?.name : null
             return (
-              <li key={set.id} className="flex flex-col gap-1.5">
-                <div className={cx('flex items-center gap-2 rounded-md px-1.5 hover:bg-surface-hover', routine ? 'min-h-11 py-1' : 'h-9')}>
-                  {set.split ? <Columns2 aria-hidden size={16} className="shrink-0 text-text-faint" /> : <Layers aria-hidden size={16} className="shrink-0 text-text-faint" />}
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate">{set.name}</span>
-                    {routine && (
-                      <span className="truncate text-xs text-text-faint">
-                        Opens {routineLabel(routine).replace(/^(Every day|Weekends)/, (words) => words.toLowerCase())}
-                        {where ? ` in ${where}` : ''}
-                      </span>
-                    )}
+              <li key={set.id} className="flex flex-col">
+                <div className={CARD_ROW}>
+                  <IconTile>{set.split ? <Columns2 size={18} /> : <Layers size={18} />}</IconTile>
+                  <span className={ROW_TEXT}>
+                    <span className={ROW_TITLE}>{set.name}</span>
+                    <span className={ROW_META}>
+                      {set.split ? 'Split view' : tabCount(set.tabs.length)}
+                      {routine && (
+                        <>
+                          {' · '}
+                          <span>
+                            Opens {routineLabel(routine).replace(/^(Every day|Weekends)/, (words) => words.toLowerCase())}
+                            {where ? ` in ${where}` : ''}
+                          </span>
+                        </>
+                      )}
+                    </span>
                   </span>
-                  <span className="shrink-0 text-xs text-text-faint">{set.split ? 'Split view' : `${set.tabs.length} ${set.tabs.length === 1 ? 'tab' : 'tabs'}`}</span>
-                  <IconButton size="sm" label={routine ? `Change when ${set.name} opens` : `Set a timetable for ${set.name}`} className={routine ? 'text-accent' : undefined} onClick={() => setEditing(editing === set.id ? null : set.id)}>
-                    <CalendarClock size={16} />
-                  </IconButton>
-                  <Button variant="ghost" onClick={() => void api().invoke('tabsets:open', set.id)}>
-                    Open
-                  </Button>
-                  <IconButton size="sm" label={`Remove ${set.name}`} onClick={() => void api().invoke('tabsets:remove', set.id).then(load)}>
-                    <X size={16} />
-                  </IconButton>
+                  <RowButtons
+                    panel
+                    kept={
+                      <Button size="sm" className={ON_LIT_ROW} onClick={() => void api().invoke('tabsets:open', set.id)}>
+                        Open
+                      </Button>
+                    }
+                  >
+                    <IconButton size="sm" aria-expanded={editing === set.id} label={routine ? `Change when ${set.name} opens` : `Set a timetable for ${set.name}`} onClick={() => setEditing(editing === set.id ? null : set.id)}>
+                      <CalendarClock size={16} />
+                    </IconButton>
+                    <IconButton size="sm" label={`Remove ${set.name}`} onClick={() => void api().invoke('tabsets:remove', set.id).then(load)}>
+                      <X size={14} />
+                    </IconButton>
+                  </RowButtons>
                 </div>
                 {editing === set.id && (
                   <RoutineEditor
@@ -206,114 +215,126 @@ export function ArchivePage() {
   return (
     <>
       <SavedTabSets />
-      <Card label="Archive options" flush>
-        <div className="flex min-h-13 items-center justify-between gap-6 px-5 py-2.5">
-          <div className="min-w-0 flex-1">
-            <div>Archive unused tabs</div>
-            <div className="text-xs text-text-muted">Closes tabs you haven't looked at in a while and keeps them here. Pinned tabs, tabs playing sound and scTerra's own pages always stay.</div>
-          </div>
-          {after !== null && (
-            <Select
-              aria-label="Archive unused tabs"
-              className="w-48 shrink-0"
-              value={after}
-              onChange={(e) => {
-                const archiveAfterDays = Number(e.target.value) as Settings['archiveAfterDays']
-                setAfter(archiveAfterDays)
-                void api().invoke('settings:set', { archiveAfterDays })
-              }}
-            >
-              {ARCHIVE_CHOICES.map((days) => (
-                <option key={days} value={days}>
-                  {choiceLabel(days)}
-                </option>
-              ))}
-            </Select>
-          )}
-        </div>
-      </Card>
       {snoozed.length > 0 && (
-        <section aria-label="Snoozed tabs" className="flex flex-col gap-2">
-          <h2 className={LIST_LABEL}>Snoozed tabs</h2>
+        <Card plain title="Snoozed tabs" flush>
           <ul className={LIST}>
-            {snoozed.map((tab) => (
-              <li key={tab.id} className={ROW}>
-                <AlarmClock aria-hidden size={16} className="shrink-0 text-text-muted" />
-                <button type="button" className="min-w-0 flex-1 truncate text-left" title={tab.url} onClick={() => void api().invoke('snooze:wake', tab.id).then(load)}>
-                  {tab.title || siteLabel(tab.url)}
-                </button>
-                <span className="shrink-0 text-xs text-text-faint">{tab.wakeHost ? `Back when you open ${tab.wakeHost}` : `Back ${new Date(tab.wakeAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}{tab.group ? ` · into ${tab.group}` : ''}</span>
-                <div className={ON_HOVER}>
-                  <Button variant="ghost" onClick={() => void api().invoke('snooze:wake', tab.id).then(load)}>
-                    Open now
-                  </Button>
-                  <IconButton size="sm" label={`Forget ${tab.title || siteLabel(tab.url)}`} onClick={() => void api().invoke('snooze:remove', tab.id).then(load)}>
-                    <X size={14} />
-                  </IconButton>
-                </div>
-              </li>
-            ))}
+            {snoozed.map((tab) => {
+              const name = tab.title || siteLabel(tab.url)
+              return (
+                <li key={tab.id} className={ROW}>
+                  <SiteTile name={name} />
+                  <span className={ROW_TEXT}>
+                    <button type="button" className={cx(ROW_LINK, ROW_TITLE, 'max-w-full text-left')} title={tab.url} onClick={() => void api().invoke('snooze:wake', tab.id).then(load)}>
+                      {name}
+                    </button>
+                    <span className={ROW_META}>
+                      {tab.wakeHost ? `Back when you open ${tab.wakeHost}` : `Back ${new Date(tab.wakeAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}
+                      {tab.group ? ` · into ${tab.group}` : ''}
+                    </span>
+                  </span>
+                  <RowButtons>
+                    <Button size="sm" onClick={() => void api().invoke('snooze:wake', tab.id).then(load)}>
+                      Open now
+                    </Button>
+                    <IconButton size="sm" label={`Forget ${name}`} onClick={() => void api().invoke('snooze:remove', tab.id).then(load)}>
+                      <X size={14} />
+                    </IconButton>
+                  </RowButtons>
+                </li>
+              )
+            })}
           </ul>
-        </section>
+        </Card>
       )}
       {groups.length > 0 && (
-        <section aria-label="Closed tab groups" className="flex flex-col gap-2">
-          <h2 className={LIST_LABEL}>Closed tab groups</h2>
+        <Card plain title="Closed tab groups" flush>
           <ul className={LIST}>
             {groups.map((group) => (
               <li key={group.id} className={ROW}>
-                <Layers aria-hidden size={16} className="shrink-0 text-text-muted" />
-                <button type="button" className="min-w-0 flex-1 truncate text-left" title={group.tabs.map((tab) => tab.title || tab.url).join('\n')} onClick={() => void api().invoke('groups:reopen', group.id).then(load)}>
-                  {group.name}
-                </button>
-                <span className="shrink-0 text-xs text-text-faint">
-                  {group.tabs.length} {group.tabs.length === 1 ? 'tab' : 'tabs'} · {new Date(group.closedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                <IconTile>
+                  <Layers size={18} />
+                </IconTile>
+                <span className={ROW_TEXT}>
+                  <button type="button" className={cx(ROW_LINK, ROW_TITLE, 'max-w-full text-left')} title={group.tabs.map((tab) => tab.title || tab.url).join('\n')} onClick={() => void api().invoke('groups:reopen', group.id).then(load)}>
+                    {group.name}
+                  </button>
+                  <span className={ROW_META}>
+                    {tabCount(group.tabs.length)} · {new Date(group.closedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                  </span>
                 </span>
-                <div className={ON_HOVER}>
-                  <Button variant="ghost" onClick={() => void api().invoke('groups:reopen', group.id).then(load)}>
-                    <RotateCcw aria-hidden size={14} />
+                <RowButtons>
+                  <Button size="sm" onClick={() => void api().invoke('groups:reopen', group.id).then(load)}>
                     Reopen
                   </Button>
                   <IconButton size="sm" label="Forget this group" onClick={() => void api().invoke('groups:forget', group.id).then(load)}>
                     <X size={14} />
                   </IconButton>
-                </div>
+                </RowButtons>
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
+      {/* The setting that fills the list, over the list. */}
+      <section aria-label="Archive options" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-2">
+        <div className="min-w-0 flex-1 basis-72">
+          <h2 className="text-lg leading-[1.3] tracking-[-0.01em]">Archive unused tabs</h2>
+          <p className="max-w-[60ch] pt-1 text-sm text-ink-2">Closes tabs you haven't looked at in a while and keeps them here. Pinned tabs, tabs playing sound and scTerra's own pages always stay.</p>
+        </div>
+        {after !== null && (
+          <Select
+            aria-label="Archive unused tabs"
+            value={after}
+            onChange={(e) => {
+              const archiveAfterDays = Number(e.target.value) as Settings['archiveAfterDays']
+              setAfter(archiveAfterDays)
+              void api().invoke('settings:set', { archiveAfterDays })
+            }}
+          >
+            {ARCHIVE_CHOICES.map((days) => (
+              <option key={days} value={days}>
+                {choiceLabel(days)}
+              </option>
+            ))}
+          </Select>
+        )}
+      </section>
       {tabs.length > 0 && (
         <div className="flex gap-2">
-          <Input ref={searchBox} aria-label="Search archived tabs" placeholder="Search archived tabs" className="flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <Input ref={searchBox} aria-label="Search archived tabs" placeholder="Search archived tabs" className="min-w-0 flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
           <ConfirmButton confirmLabel="Clear the archive?" onConfirm={() => void api().invoke('archive:clear').then(load)}>
             Clear all
           </ConfirmButton>
         </div>
       )}
-      {tabs.length === 0 && <EmptyState icon={Archive} title="Nothing archived yet">Right-click a tab and pick Archive tab, or choose above when unused tabs archive themselves.</EmptyState>}
+      {tabs.length === 0 && <EmptyState>Right-click a tab and pick Archive tab, or choose above when unused tabs archive themselves.</EmptyState>}
       {tabs.length > 0 && shown.length === 0 && <NoMatches />}
       {[...days].map(([day, entries]) => (
-        <section key={day} aria-label={day} className="flex flex-col gap-2">
-          <h2 className={LIST_LABEL}>{day}</h2>
+        <section key={day} aria-label={day} className="flex flex-col">
+          <h2 className={cx(LIST_LABEL, 'sticky top-0 z-10 bg-page py-1.5')}>{day}</h2>
           <ul className={LIST}>
-            {entries.map((tab) => (
-              <li key={tab.id} className={ROW}>
-                <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => void api().invoke('archive:restore', tab.id).then(load)}>
-                  {tab.title || tab.url}
-                </button>
-                <span className="min-w-0 max-w-60 truncate text-xs text-text-faint">{siteLabel(tab.url)}</span>
-                <div className={ON_HOVER}>
-                  <Button variant="ghost" onClick={() => void api().invoke('archive:restore', tab.id).then(load)}>
-                    <RotateCcw aria-hidden size={14} />
-                    Reopen
-                  </Button>
-                  <IconButton size="sm" label="Remove from archive" onClick={() => void api().invoke('archive:remove', tab.id).then(load)}>
-                    <X size={14} />
-                  </IconButton>
-                </div>
-              </li>
-            ))}
+            {entries.map((tab) => {
+              const name = tab.title || tab.url
+              return (
+                <li key={tab.id} className={ROW}>
+                  <SiteTile name={name} />
+                  <span className={ROW_TEXT}>
+                    <button type="button" className={cx(ROW_LINK, ROW_TITLE, 'max-w-full text-left')} onClick={() => void api().invoke('archive:restore', tab.id).then(load)}>
+                      {name}
+                    </button>
+                    <span className={ROW_META}>{siteLabel(tab.url)}</span>
+                  </span>
+                  <RowButtons>
+                    <Button size="sm" onClick={() => void api().invoke('archive:restore', tab.id).then(load)}>
+                      Reopen
+                    </Button>
+                    <IconButton size="sm" label="Remove from archive" onClick={() => void api().invoke('archive:remove', tab.id).then(load)}>
+                      <X size={14} />
+                    </IconButton>
+                  </RowButtons>
+                </li>
+              )
+            })}
           </ul>
         </section>
       ))}

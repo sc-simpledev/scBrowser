@@ -95,7 +95,7 @@ export class AiStore {
   ) {
     this.hosted = new HostedFeatures(fetchJson, () => this.notify())
     // Without a keyring Linux would refuse to store keys at all. Allow it, and let the
-    // AI settings page warn that they're only obfuscated (see `keysProtected`).
+    // AI setup page warn that they're only obfuscated (see `keysProtected`).
     if (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text') {
       safeStorage.setUsePlainTextEncryption(true)
     }

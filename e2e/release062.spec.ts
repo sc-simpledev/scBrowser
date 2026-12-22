@@ -23,33 +23,38 @@ test('the focus timer times an activity, counts down in rounds, and shows on the
   await activities.getByRole('button', { name: 'Start Writing' }).click()
   const chip = h.chrome.getByRole('button', { name: /^Focus timer: Writing/ })
   await expect(chip).toBeVisible()
-  await activities.getByRole('button', { name: 'Stop Writing' }).click()
+  await activities.getByRole('button', { name: 'Pause Writing' }).click()
   await expect(chip).toBeHidden()
 
   // A countdown runs in rounds, and the toolbar shows which one.
   await page.getByRole('radio', { name: 'Countdown' }).click()
   await page.getByRole('combobox', { name: 'Rounds' }).selectOption('2')
-  await page.getByRole('region', { name: 'Today' }).getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('region', { name: 'Timer', exact: true }).getByRole('button', { name: 'Start' }).click()
   await expect(h.chrome.getByRole('button', { name: /round 1 of 2, 2\d:\d\d left/ })).toBeVisible()
   await expect(page.getByRole('timer', { name: 'Left in this round' })).toContainText(/2[45]:\d\d/)
-  await page.getByRole('region', { name: 'Today' }).getByRole('button', { name: 'Stop' }).click()
+  await page.getByRole('region', { name: 'Timer', exact: true }).getByRole('button', { name: 'Stop' }).click()
 
   // Blocked sites tried while it runs are counted.
   await main((g) => {
     g.scbCore.study.start(g.scbCore.study.lastSubject().id)
     g.scbCore.study.noteDistraction('https://www.youtube.com/watch')
   })
-  await page.reload()
-  await expect(page.getByRole('region', { name: 'Distractions today' })).toContainText('1 time')
-  await expect(page.getByRole('region', { name: 'Distractions today' })).toContainText('youtube.com')
+  // What it adds up to has a page of its own.
+  await page.getByRole('navigation', { name: 'Browser pages' }).getByRole('link', { name: 'Focus stats' }).click()
+  const stats = await h.page('sc://stats')
+  await expect(stats.getByRole('region', { name: 'Distractions today' })).toContainText('1 time')
+  await expect(stats.getByRole('region', { name: 'Distractions today' })).toContainText('youtube.com')
+  await expect(stats.getByRole('region', { name: 'Last 7 days' })).toBeVisible()
+  await expect(stats.getByText('Last 7 days')).toHaveCount(1)
+  await expect(stats.getByText('Days focused')).toBeVisible()
 
   // The new tab widget starts and stops it too.
   await setSetting(h, { newTab: { ...(await main((g) => g.scbCore.services.settings.get().newTab)), widgets: [{ id: 'focus', size: 'full' }] } })
   await go(h, 'sc://newtab')
   const newtab = await h.page('sc://newtab')
   const card = newtab.getByRole('region', { name: 'Focus timer' })
-  await expect(card.getByRole('button', { name: /^Stop / })).toBeVisible()
-  await card.getByRole('button', { name: /^Stop / }).click()
+  await expect(card.getByRole('button', { name: /^(Pause|Stop) / })).toBeVisible()
+  await card.getByRole('button', { name: /^(Pause|Stop) / }).click()
   await expect(card.getByRole('button', { name: 'Start Writing' })).toBeVisible()
   await expect(chip).toBeHidden()
 })

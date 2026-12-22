@@ -268,7 +268,7 @@ export class BriefService {
     const asked = question.trim().slice(0, MAX_BRIEF_QUESTION)
     if (!issue) throw new Error('That brief no longer exists.')
     if (!asked) throw new Error('Ask a question first.')
-    if (this.deps.hosted() === null) throw new Error('Choose a model in AI settings first.')
+    if (this.deps.hosted() === null) throw new Error('Choose a model in AI setup first.')
     let numbered: (PageContext & { id: number })[] = []
     if (options.web) {
       // Numbered after the brief's own sources, so its citations still mean what they did.
@@ -341,7 +341,7 @@ export class BriefService {
     const now = this.now()
     try {
       const hosted = this.deps.hosted()
-      if (hosted === null) throw new Error('Choose a model in AI settings first.')
+      if (hosted === null) throw new Error('Choose a model in AI setup first.')
       if (hosted && this.hostedUsed() >= this.hostedPerDay()) {
         throw new BriefLimitError(`You've had today's ${this.hostedPerDay()} briefs on scTerra AI. Briefs on your own API key have no limit.`)
       }

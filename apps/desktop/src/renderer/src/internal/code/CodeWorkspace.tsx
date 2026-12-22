@@ -2541,7 +2541,7 @@ export function CodeWorkspace({ chat = null, onChat, initialTask = null, seedOnl
                       <p className="text-sm text-text-muted">
                         It needs a model first.{' '}
                         <a href="sc://ai/" className="text-link hover:text-link-hover">
-                          Open AI settings
+                          Open AI setup
                         </a>
                       </p>
                     )}

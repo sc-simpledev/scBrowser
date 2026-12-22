@@ -17,12 +17,12 @@ export function FlagsPage() {
   }
 
   const list = (flagsToShow: typeof BROWSER_FLAGS) => (
-    <ul className="flex flex-col divide-y divide-border">
+    <ul className="flex flex-col">
       {flagsToShow.map((flag) => (
-        <li key={flag.id} className="flex min-h-13 items-center justify-between gap-6 px-5 py-2.5">
+        <li key={flag.id} className="flex min-h-14 items-center justify-between gap-6 py-2">
           <div className="min-w-0">
             <div>{flag.name}</div>
-            <div className="text-xs text-text-muted">{flag.description}</div>
+            <div className="max-w-[60ch] text-sm text-ink-2">{flag.description}</div>
           </div>
           <Switch label={flag.name} checked={flags.includes(flag.id)} onChange={(enabled) => toggle(flag.id, enabled)} />
         </li>
@@ -32,14 +32,15 @@ export function FlagsPage() {
 
   return (
     <>
-      <Card title="Experimental" description="Still being tried. Turn one off again if something goes wrong." flush>
+      <Card plain title="Experimental" description="Turn one off again if something goes wrong." flush>
         {list(BROWSER_FLAGS.filter((flag) => !flag.fun))}
       </Card>
-      <Card title="Just for fun" description="Changes to how scTerra looks and moves, nothing more." flush>
+      <Card plain title="Just for fun" description="Changes to how scTerra looks and moves, nothing more." flush className="pt-4">
         {list(BROWSER_FLAGS.filter((flag) => flag.fun))}
       </Card>
       {changed && (
-        <div className="sticky bottom-4">
+        // On a strip of the page's own white, so rows pass under it as they scroll.
+        <div className="sticky bottom-0 -mb-4 bg-page py-4">
           <Button variant="primary" onClick={() => void api().invoke('browser:restart')}>
             Restart now
           </Button>

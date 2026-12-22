@@ -160,13 +160,15 @@
     background: var(--sc-hover);
   }
 
-  /* The one button that does something that can't be taken back, in a box that asks first. */
-  .sc-btn--danger-fill {
+  /* The one button that does something that can't be taken back, once it has been asked about. A panel repaints its buttons, so it's named there too. */
+  .sc-btn--danger-fill,
+  .sc-panel .sc-btn.sc-btn--danger-fill {
     background: var(--sc-danger);
     color: var(--sc-on-danger) !important;
   }
 
-  .sc-btn--danger-fill:hover {
+  .sc-btn--danger-fill:hover,
+  .sc-panel .sc-btn.sc-btn--danger-fill:hover {
     background: color-mix(in srgb, var(--sc-danger) 86%, var(--sc-ink));
   }
 

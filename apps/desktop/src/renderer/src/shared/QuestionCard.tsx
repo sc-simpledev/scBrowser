@@ -96,13 +96,12 @@ export function QuestionCard({ questions, answers, onAnswer, asker = 'A question
         </div>
       )}
       <p className="px-0.5 text-sm font-medium text-text">{question.question}</p>
-      {/* Drawn as every choice in scTerra is: rows in one box, the picked one marked. */}
       <ChoiceList label={question.question} multiple={kind === 'checkbox'}>
         {question.options.map((option) => (
           <Choice key={option.label} multiple={kind === 'checkbox'} checked={picked[tab]?.includes(option.label) ?? false} label={option.label} note={option.description} onSelect={() => choose(option.label)} />
         ))}
-        <div className={cx('flex min-w-0 items-center gap-3 px-3 py-1.5 transition-colors first:rounded-t-[inherit] last:rounded-b-[inherit]', otherOn[tab] && 'bg-surface-active')}>
-          <button type="button" role={kind} aria-checked={otherOn[tab] ?? false} aria-label="Something else" onClick={chooseOther} className="flex shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-focus-ring">
+        <div className={cx('flex min-w-0 items-center gap-3 rounded-md px-3 py-2 transition-colors', otherOn[tab] && 'bg-accent-soft text-on-accent-soft')}>
+          <button type="button" role={kind} aria-checked={otherOn[tab] ?? false} aria-label="Something else" onClick={chooseOther} className="flex shrink-0 rounded-sm">
             <ChoiceMark multiple={kind === 'checkbox'} on={otherOn[tab] ?? false} />
           </button>
           <input

@@ -25,6 +25,7 @@ const OWN_ICONS: Record<string, IconName | LucideIcon> = {
   blocker: 'blocker',
   blocked: 'blocker',
   focus: 'timer',
+  stats: 'stats',
   reader: BookOpen,
   error: TriangleAlert,
   welcome: Sparkles,

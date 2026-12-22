@@ -1,7 +1,7 @@
 import { CITATION_INSTRUCTIONS, type CitationSource } from './citations'
 
 /**
- * AI Briefs: research the person sets up once ("Latest AI news, every day at 8:00"), which the
+ * Briefs: research the person sets up once ("Latest AI news, every day at 8:00"), which the
  * browser runs by itself at that time with a web search, and keeps to read later.
  */
 

@@ -194,9 +194,9 @@ test('the reading list summarises everything unread in one go', async () => {
   await h.app.evaluate(() => (globalThis as unknown as { scbTabs: { create(url: string): number } }).scbTabs.create('sc://reading'))
   const reading = await h.page('sc://reading')
   // Visiting a saved page counts as reading it, so both are put back to unread first.
-  await reading.getByRole('button', { name: 'All 2' }).click()
+  await reading.getByRole('radio', { name: 'All 2' }).click()
   for (const button of await reading.getByRole('button', { name: 'Mark as unread' }).all()) await button.click()
-  await reading.getByRole('button', { name: /^Unread 2/ }).click()
+  await reading.getByRole('radio', { name: /^Unread 2/ }).click()
   mock.queue = ['- About buses.', '- About trains.']
   await reading.getByRole('button', { name: 'Summarise unread (2)' }).click()
   await expect(reading.getByRole('status').filter({ hasText: 'Summarised 2 of 2.' })).toBeVisible()

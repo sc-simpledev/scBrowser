@@ -114,7 +114,7 @@ function watchErrors(page: Page): string[] {
   return errors
 }
 
-const PAGES = ['settings', 'ai', 'history', 'bookmarks', 'downloads', 'reading', 'highlights', 'watching', 'archive', 'briefs', 'focus', 'blocker', 'passwords', 'vpn', 'tasks', 'flags', 'newtab', 'assistant', 'extensions']
+const PAGES = ['settings', 'ai', 'history', 'bookmarks', 'downloads', 'reading', 'highlights', 'watching', 'archive', 'briefs', 'focus', 'stats', 'blocker', 'passwords', 'vpn', 'tasks', 'flags', 'newtab', 'assistant', 'extensions']
 
 for (const half of [0, 1, 2]) {
   test(`sc:// pages, part ${half + 1}`, async () => {

@@ -220,7 +220,7 @@ export class CoderCloud {
 
     const { model, secret } = await this.deps.model(ref)
     if (model.needsKey) {
-      if (!secret) throw new Error('This model needs a key, and none is saved for it. Add one in AI settings.')
+      if (!secret) throw new Error('This model needs a key, and none is saved for it. Add one in AI setup.')
       const key = await github.call<{ key_id: string; key: string }>('GET', `/repos/${repo}/actions/secrets/public-key`)
       await github.call('PUT', `/repos/${repo}/actions/secrets/${CLOUD_SECRET}`, { encrypted_value: sealForGithub(key.key, secret), key_id: key.key_id })
     }
@@ -264,7 +264,7 @@ export class CoderCloud {
     const pushTo = settings.push && remote ? shownRemote(remote) : null
     const github = githubRepoOf(remote)
     const { model, secret } = await this.deps.model(ref, 'server')
-    if (model.needsKey && !secret) throw new Error('This model needs a key, and none is saved for it. Add one in AI settings.')
+    if (model.needsKey && !secret) throw new Error('This model needs a key, and none is saved for it. Add one in AI setup.')
     const local = await git(folder, ['rev-parse', '--abbrev-ref', 'HEAD'])
     const base = local && local !== 'HEAD' ? local : ((await git(folder, ['rev-parse', '--short', 'HEAD'])) ?? 'HEAD')
     const id = randomBytes(4).toString('hex')

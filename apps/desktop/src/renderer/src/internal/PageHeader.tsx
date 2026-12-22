@@ -3,19 +3,18 @@ import { createPortal } from 'react-dom'
 import { cx } from '@scbrowser/ui'
 
 /**
- * The top of every sc:// page, as theme.html lays it out: where it sits in small capitals, the
- * page's name large, one line on what it's for, and the page's own buttons to the right.
+ * The top of every sc:// page: its name, and the page's own buttons to the right. `summary` is only
+ * for what a person needs before using the page (what's sent, what's kept), never to say what it's for.
  */
-export function PageHeader({ section, title, summary, actions, className, children }: { section?: string | null; title: ReactNode; summary?: ReactNode; actions?: ReactNode; className?: string; children?: ReactNode }) {
+export function PageHeader({ title, summary, actions, className }: { title: ReactNode; summary?: ReactNode; actions?: ReactNode; className?: string }) {
   return (
-    <header className={cx('flex items-end justify-between gap-x-6 gap-y-3 max-[720px]:flex-col max-[720px]:items-start', className)}>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {section && <p className="text-sm text-text-muted">{section}</p>}
-        <h1 className="text-display leading-[1.15] font-semibold tracking-[-0.025em]">{title}</h1>
-        {summary && <p className="max-w-[68ch] text-sm text-text-muted">{summary}</p>}
-        {children}
+    <header className={cx('flex flex-col gap-2', className)}>
+      {/* As high as the buttons, so a page with none doesn't sit higher than its neighbours. */}
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h1 className="min-w-0 [overflow-wrap:anywhere]">{title}</h1>
+        {actions}
       </div>
-      {actions}
+      {summary && <p className="max-w-[68ch] text-ink-2">{summary}</p>}
     </header>
   )
 }

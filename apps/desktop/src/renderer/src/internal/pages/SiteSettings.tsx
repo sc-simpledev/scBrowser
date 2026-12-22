@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, Input } from '@scbrowser/ui'
+import { Button, Input, Textarea } from '@scbrowser/ui'
 import { isSiteHost, MAX_SITE_CSS, siteBase, type Settings } from '@scbrowser/shared'
 import { api } from '../api'
 import { Searchable, Section } from '../settingsParts'
@@ -18,14 +18,12 @@ async function updateFresh(change: (current: Settings) => Partial<Settings>, app
   apply(change(await api().invoke('settings:get')))
 }
 
-const FIELD = 'w-full resize-y rounded-md border border-border bg-field p-2 font-mono text-xs outline-none placeholder:text-text-faint focus-visible:outline-2 focus-visible:outline-focus-ring'
-
 function SiteRow({ site, hint, children }: { site: string; hint: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-2 px-3 py-2">
+    <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2">
       <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
         <div>{site}</div>
-        <div className="text-xs text-text-faint">{hint}</div>
+        <div className="text-sm text-ink-2">{hint}</div>
       </div>
       <div className="flex shrink-0 gap-1">{children}</div>
     </div>
@@ -37,7 +35,7 @@ function AddSite({ label, placeholder, onAdd }: { label: string; placeholder: st
   const [problem, setProblem] = useState(false)
   return (
     <form
-      className="flex items-center gap-2 px-3 py-2"
+      className="flex flex-wrap items-center gap-2 py-2"
       onSubmit={(e) => {
         e.preventDefault()
         const site = typedSite(text)
@@ -51,22 +49,22 @@ function AddSite({ label, placeholder, onAdd }: { label: string; placeholder: st
       <Button type="submit" disabled={!text.trim()}>
         Add
       </Button>
-      {problem && <span role="alert" className="text-xs text-danger">Enter a site, like example.com</span>}
+      {problem && <span role="alert" className="sc-error mt-0 w-full">Enter a site, like example.com</span>}
     </form>
   )
 }
 
 function CssEditor({ editing, onChange, onSave }: { editing: { site: string; css: string }; onChange: (next: { site: string; css: string } | null) => void; onSave: () => void }) {
   return (
-    <div className="flex flex-col gap-2 px-3 py-2.5">
+    <div className="flex flex-col gap-2 py-3">
       <div>{editing.site}</div>
-      <textarea
+      <Textarea
         aria-label={`CSS for ${editing.site}`}
         rows={6}
         spellCheck={false}
         autoFocus
         placeholder={'.newsletter-popup { display: none !important; }'}
-        className={FIELD}
+        className="h-auto! font-mono text-sm"
         value={editing.css}
         maxLength={MAX_SITE_CSS}
         onChange={(e) => onChange({ ...editing, css: e.target.value })}
@@ -101,7 +99,7 @@ export function PageTweaks({ settings, update }: { settings: Settings; update: (
   return (
     <>
       {sites.length === 0 && !editing && (
-        <div className="px-3 py-2.5 text-xs text-text-faint">
+        <div className="max-w-[68ch] py-2 text-ink-2">
           Nothing yet. Right-click a page and pick Hide part of this page to remove something you never want to see, like a sticky banner or a sidebar.
         </div>
       )}
@@ -137,7 +135,6 @@ export function PageTweaks({ settings, update }: { settings: Settings; update: (
   )
 }
 
-/** Sites cleared each time scTerra closes. */
 /** Sites forgotten each time scTerra closes, or (`when="tabs"`) each time their last tab closes. */
 export function ForgetOnClose({ settings, update, when = 'quit' }: { settings: Settings; update: (patch: Partial<Settings>) => void; when?: 'quit' | 'tabs' }) {
   const key = when === 'tabs' ? 'forgetOnTabsClose' : 'forgetOnClose'
@@ -146,7 +143,7 @@ export function ForgetOnClose({ settings, update, when = 'quit' }: { settings: S
   return (
     <>
       {sites.length === 0 && (
-        <div className="px-3 py-2.5 text-xs text-text-faint">
+        <div className="max-w-[68ch] py-2 text-ink-2">
           {when === 'tabs'
             ? 'No sites yet. Pick “When its tabs close” under Forget this site in the padlock, or add one here.'
             : "No sites yet. You'll be signed out of them each time. To forget a site just once, right-click its page and pick Forget this site."}

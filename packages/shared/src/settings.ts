@@ -307,7 +307,7 @@ export interface Settings {
   coderShowReasoning: boolean
   /** How hard Terra Code's model thinks, unless a session picks otherwise. Null: the model's own default. */
   coderEffort: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null
-  /** Which model Terra Code's helpers (explore and agents) use: the session's, or the quick model from AI settings. */
+  /** Which model Terra Code's helpers (explore and agents) use: the session's, or the quick model from AI setup. */
   coderAgentModel: 'session' | 'quick'
   /** The session panel beside Terra Code's conversation: context, usage, checklist, helpers and changes. */
   coderPanel: boolean

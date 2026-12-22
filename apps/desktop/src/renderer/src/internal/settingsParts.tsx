@@ -1,9 +1,10 @@
 import { RotateCcw } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useState, type ComponentProps, type ReactNode } from 'react'
-import { cx, IconButton, Select } from '@scbrowser/ui'
+import { cx, Icon, IconButton, Select } from '@scbrowser/ui'
 import { isChangedSetting, type Settings } from '@scbrowser/shared'
 import { Card } from './Card'
 import { ConfirmButton } from './ConfirmButton'
+import { CARD_ROW, ROW_END } from './lists'
 
 /** Fired when a search result's name is clicked: Settings leaves the search and shows it on its page. */
 export const JUMP_TO_SETTING = 'sc-settings-jump'
@@ -70,15 +71,15 @@ export function Group({ id, title, titled = true, children }: { id: string; titl
   return (
     <GroupScope.Provider value={{ id, register }}>
       <div data-settings-group={id} className="flex flex-col gap-6">
-        {titled && <h2 className="text-md font-semibold tracking-[-0.01em]">{title}</h2>}
+        {titled && <h2>{title}</h2>}
         <Around text={title}>{children}</Around>
         {/* A quiet way back to how scTerra comes, for this page only, asking first. */}
         {words.length === 0 && !changedOnly && changed.length > 0 && (
-          <div className="flex items-center justify-end gap-2 border-t border-border pt-3 text-xs text-text-faint">
+          <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-sm text-ink-2">
             <span>
               {changed.length} {changed.length === 1 ? 'setting' : 'settings'} on this page {changed.length === 1 ? 'differs' : 'differ'} from the defaults.
             </span>
-            <ConfirmButton variant="ghost" confirmLabel={`Reset ${changed.length === 1 ? 'it' : `all ${changed.length}`}?`} onConfirm={() => changed.forEach(reset)}>
+            <ConfirmButton variant="ghost" size="sm" confirmLabel={`Reset ${changed.length === 1 ? 'it' : `all ${changed.length}`}?`} onConfirm={() => changed.forEach(reset)}>
               Reset this page to defaults
             </ConfirmButton>
           </div>
@@ -117,22 +118,22 @@ export function Row({ label, hint, keywords = '', tone, setting, children }: { l
   const jumps = !!scope && (words.length > 0 || changedOnly)
   return (
     // Wraps rather than squeezing the words, so a wide control drops under them in a narrow window.
-    <div id={setting ? `set-${setting}` : undefined} data-setting data-setting-label={label} className="flex min-h-13 flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-2.5 first:rounded-t-[inherit] last:rounded-b-[inherit] [&>*:last-child:not(:first-child)]:shrink-0">
+    <div id={setting ? `set-${setting}` : undefined} data-setting data-setting-label={label} className="-mx-2 flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-md px-2 py-2 [&>*:last-child:not(:first-child)]:shrink-0">
       <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
         <div className={cx(tone === 'danger' && 'text-danger')} role={tone === 'danger' ? 'alert' : undefined}>
           {jumps ? (
-            <button type="button" title="Show it on its page" className="text-left decoration-text-faint underline-offset-2 hover:underline" onClick={() => dispatchEvent(new CustomEvent<SettingJump>(JUMP_TO_SETTING, { detail: { group: scope!.id, label } }))}>
+            <button type="button" title="Show it on its page" className="sc-link text-left" onClick={() => dispatchEvent(new CustomEvent<SettingJump>(JUMP_TO_SETTING, { detail: { group: scope!.id, label } }))}>
               {label}
             </button>
           ) : (
             label
           )}
         </div>
-        {hint && <div className="text-xs text-text-faint">{hint}</div>}
+        {hint && <div className="max-w-[60ch] text-sm text-ink-2">{hint}</div>}
       </div>
       {changed ? (
         <div className="flex items-center gap-1">
-          <IconButton size="sm" label={`Reset ${label} to default`} className="text-text-faint" onClick={() => reset(setting!)}>
+          <IconButton size="sm" label={`Reset ${label} to default`} onClick={() => reset(setting!)}>
             <RotateCcw aria-hidden size={14} />
           </IconButton>
           {children}
@@ -145,10 +146,12 @@ export function Row({ label, hint, keywords = '', tone, setting, children }: { l
 }
 
 /** Anything in a section that isn't a plain row, shown while its words hold for the search. */
-export function Searchable({ text, children }: { text: string; children: ReactNode }) {
-  if (!useShown(text)) return null
+export function Searchable({ text, settings = [], children }: { text: string; /** What it holds, so "Changed only" can tell whether to show it. */ settings?: (keyof Settings)[]; children: ReactNode }) {
+  const shown = useShown(text)
+  const { values, changedOnly } = useContext(Values)
+  if (!shown || (changedOnly && !settings.some((key) => values && isChangedSetting(key, values[key])))) return null
   return (
-    <div data-setting className="flex flex-col divide-y divide-border">
+    <div data-setting className="flex flex-col">
       {children}
     </div>
   )
@@ -156,7 +159,7 @@ export function Searchable({ text, children }: { text: string; children: ReactNo
 
 /** The same width everywhere, so the choices line up in a column down the page. */
 export function RowSelect(props: ComponentProps<typeof Select>) {
-  return <Select {...props} className="w-60 max-w-full shrink-0" />
+  return <Select {...props} className="w-64 max-w-full shrink-0" />
 }
 
 /** A set of on-or-off choices in one row, instead of a row and a switch for each. */
@@ -171,13 +174,9 @@ export function ChipToggles<T extends string>({ label, options, isOn, onToggle }
             type="button"
             aria-pressed={on}
             onClick={() => onToggle(option.id, !on)}
-            className={cx(
-              'flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors',
-              'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring',
-              on ? 'border-border-strong bg-surface-active text-text' : 'border-border text-text-muted hover:bg-surface-hover hover:text-text'
-            )}
+            className={cx('flex h-9 items-center gap-1.5 rounded-sm px-3 text-sm transition-colors', on ? 'bg-accent-soft font-semibold text-on-accent-soft hover:bg-soft-hover' : 'bg-raised text-ink-nav hover:bg-soft-hover')}
           >
-            <span aria-hidden className={cx('size-1.5 rounded-full', on ? 'bg-accent' : 'bg-border-strong')} />
+            {on && <Icon name="tick" size={14} />}
             {option.name}
           </button>
         )
@@ -215,26 +214,25 @@ export function ChangedLately({ values, reset }: { values: Settings; reset: (key
     .slice(0, 5)
   if (recent.length === 0) return null
   return (
-    <section aria-label="Changed lately" className="flex flex-col gap-1.5">
-      <div className="px-1 pb-0.5">
-        <h3 className="text-sm font-medium">Changed lately</h3>
-      </div>
-      <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
+    <Card title="Changed lately" flush>
+      <ul className="flex flex-col">
         {recent.map(([key, at]) => {
           const { label, group } = SETTING_LABELS.get(key as keyof Settings)!
           return (
-            <li key={key} className="flex min-h-11 items-center gap-3 px-3 py-1.5">
-              <button type="button" title="Show it on its page" className="min-w-0 flex-1 truncate text-left decoration-text-faint underline-offset-2 hover:underline" onClick={() => dispatchEvent(new CustomEvent<SettingJump>(JUMP_TO_SETTING, { detail: { group, label } }))}>
-                {label}
-              </button>
-              <span className="shrink-0 text-xs text-text-faint tabular-nums">{ago(at)}</span>
-              <IconButton size="sm" label={`Reset ${label} to default`} className="text-text-faint" onClick={() => reset(key as keyof Settings)}>
+            <li key={key} className={CARD_ROW}>
+              <span className="min-w-0 flex-1 truncate">
+                <button type="button" title="Show it on its page" className="sc-link" onClick={() => dispatchEvent(new CustomEvent<SettingJump>(JUMP_TO_SETTING, { detail: { group, label } }))}>
+                  {label}
+                </button>
+              </span>
+              <span className={ROW_END}>{ago(at)}</span>
+              <IconButton size="sm" label={`Reset ${label} to default`} onClick={() => reset(key as keyof Settings)}>
                 <RotateCcw aria-hidden size={14} />
               </IconButton>
             </li>
           )
         })}
       </ul>
-    </section>
+    </Card>
   )
 }

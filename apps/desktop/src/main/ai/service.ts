@@ -242,7 +242,7 @@ export class AiService {
   /** A recording (WAV, base64) as text, through the provider `voiceStatus` named. */
   async transcribe(wavBase64: string): Promise<string> {
     const route = voiceRoute(this.store)
-    if (!route) throw new Error('Speech needs an OpenAI, Gemini or Groq key, or a local Whisper server, in AI settings.')
+    if (!route) throw new Error('Speech needs an OpenAI, Gemini or Groq key, or a local Whisper server, in AI setup.')
     return transcribe(route, wavBase64, await this.store.secret(route.provider.id), aiFetch as typeof fetch)
   }
 
@@ -259,7 +259,7 @@ export class AiService {
 
   private chatRef(): ModelRef {
     const chat = this.store.roles().chat
-    if (!chat) throw new AiError('not-found', 'Choose a model in AI settings first.')
+    if (!chat) throw new AiError('not-found', 'Choose a model in AI setup first.')
     return chat
   }
 
@@ -322,7 +322,7 @@ export class AiService {
       if (text.trim()) return text
       if (signal?.aborted) break
     }
-    throw new AiError('server', stop === 'length' || stop === 'max_tokens' ? 'The model ran out of room while thinking and wrote nothing. Try again, or choose another model in AI settings.' : 'The AI sent back nothing. Try again in a moment.')
+    throw new AiError('server', stop === 'length' || stop === 'max_tokens' ? 'The model ran out of room while thinking and wrote nothing. Try again, or choose another model in AI setup.' : 'The AI sent back nothing. Try again in a moment.')
   }
 
   /** Only the search itself goes to the AI, never the person's history. */
@@ -394,7 +394,7 @@ export class AiService {
       if (controller.signal.aborted) return emit({ streamId, type: 'done', stopReason: 'cancelled' })
       // Retry with another model names one for this reply; it must be a provider that's set up (1.1.7).
       const chat = (request.model && this.store.provider(request.model.providerId) ? request.model : null) ?? this.store.roles().chat
-      if (!chat) throw new AiError('not-found', 'Choose a model in AI settings first.')
+      if (!chat) throw new AiError('not-found', 'Choose a model in AI setup first.')
       const provider = await this.provider(chat.providerId)
       const pages = await this.readPages(request, streamId, emit).catch((error: unknown) => {
         if (error instanceof UnreadablePdfError) throw new AiError('bad-request', error.message)

@@ -14,6 +14,10 @@ function blocks(css: string, selector: string): string[] {
 }
 
 const sharedDark = '[data-theme="dark"]'
+
+/** One theme's own values, for a page the person has set to it whatever the browser's theme is. */
+export const themeValues = (theme: 'light' | 'dark', sharedCss: string = shared): string => blocks(sharedCss, theme === 'dark' ? sharedDark : ':root')[0] ?? ''
+
 const ownDark = ":root[data-theme='dark']"
 
 export function standaloneTokens(sharedCss: string = shared, tokensCss: string = tokens): string {

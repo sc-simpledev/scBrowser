@@ -167,7 +167,7 @@ test('the side assistant: a status line, /compact, saving a note and an offer to
   await expect(offer).toContainText('Prefers metric units.')
   expect(JSON.stringify(mock!.requests.at(-1)!.body.messages)).toContain('scterra-remember')
   await offer.getByRole('button', { name: 'Remember' }).click()
-  await expect(panel.getByText('Remembered. Change it in AI settings, under Memory.')).toBeVisible()
+  await expect(panel.getByText('Remembered. Change it in AI setup, under Memory.')).toBeVisible()
   await expect.poll(() => h.chrome.evaluate(() => window.scb.invoke('ai:status').then(() => true))).toBe(true)
   // The status line: the model, this chat's tokens and how full its context is.
   const status = panel.locator('[title*="tokens in"]')

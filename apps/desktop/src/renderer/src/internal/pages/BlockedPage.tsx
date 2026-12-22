@@ -21,11 +21,7 @@ function OneMoreMinute({ url }: { url: string }) {
         Wait {left} s…
       </Button>
     )
-  return (
-    <Button variant="primary" onClick={() => void api().invoke('blocker:grace', url)}>
-      Open for one minute
-    </Button>
-  )
+  return <Button onClick={() => void api().invoke('blocker:grace', url)}>Open for one minute</Button>
 }
 
 /** Shown instead of a blocked site. Leaving or continuing is always the person's choice. */
@@ -47,12 +43,13 @@ export function BlockedPage() {
   }, [])
 
   return (
-    <main className="grid h-full place-items-center p-8">
-      <div className="flex max-w-120 flex-col gap-4 text-center">
-        <p className="text-xs font-medium text-text-muted">{host}</p>
-        <h1 className="text-xl font-semibold tracking-[-0.03em]">{message}</h1>
-        <p className="text-text-muted">{reason}</p>
-        <div className="mt-2 flex justify-center gap-2">
+    <main className="grid h-full place-items-center p-8 pb-[16vh]">
+      <div className="flex w-full max-w-130 flex-col gap-4">
+        <h1>{message}</h1>
+        <p>
+          <span className="font-semibold [overflow-wrap:anywhere]">{host}</span>. {reason}
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
           <Button variant="primary" onClick={() => void api().invoke('blocker:leave')}>
             Go to a new tab
           </Button>

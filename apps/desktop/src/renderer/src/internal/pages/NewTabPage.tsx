@@ -743,7 +743,7 @@ function BriefsWidget() {
   const unseen = issues.filter((issue) => issue.unseen).length
   return (
     <ListCard
-      title={unseen > 0 ? `AI Briefs · ${unseen} new` : 'AI Briefs'}
+      title={unseen > 0 ? `Briefs · ${unseen} new` : 'Briefs'}
       empty={issues.length === 0 ? 'No briefs yet. Set one up and scAI researches it for you every day.' : null}
       more={{ label: issues.length === 0 ? 'Set up a brief' : 'All briefs', page: 'sc://briefs' }}
     >
@@ -833,8 +833,8 @@ function BriefsMenu({ issues }: { issues: BriefIssue[] }) {
         {unseen > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-2xs font-medium text-on-accent tabular-nums">{unseen}</span>}
       </button>
       {open && (
-        <div role="menu" onKeyDown={menuKeys} aria-label="AI Briefs" className="bg-panel absolute right-0 bottom-10 flex w-80 flex-col gap-0.5 rounded-lg p-1.5 text-text shadow-2">
-          <div className="px-2 pt-1 pb-1.5 text-xs font-medium text-text-muted">AI Briefs</div>
+        <div role="menu" onKeyDown={menuKeys} aria-label="Briefs" className="bg-panel absolute right-0 bottom-10 flex w-80 flex-col gap-0.5 rounded-lg p-1.5 text-text shadow-2">
+          <div className="px-2 pt-1 pb-1.5 text-xs font-medium text-text-muted">Briefs</div>
           {issues.length === 0 && <p className="px-2 pb-2 text-xs text-text-muted">scAI can research a topic for you at a set time, like the latest AI news every morning.</p>}
           {issues.slice(0, 6).map((issue) => (
             <button key={issue.id} type="button" role="menuitem" className="flex min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-hover" onClick={() => openBrief(issue.id)}>
@@ -906,7 +906,7 @@ function FocusWidget() {
               key={subject.id}
               type="button"
               aria-pressed={on}
-              aria-label={on ? `Stop ${subject.name}` : `Start ${subject.name}`}
+              aria-label={`${on ? (running?.endsAt ? 'Stop' : 'Pause') : 'Start'} ${subject.name}`}
               style={{ '--hue': subject.hue } as CSSProperties}
               className={cx('sc-hued flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors', on ? 'bg-[var(--hued-soft)] text-[var(--hued)]' : 'text-text-muted hover:bg-surface-hover hover:text-text')}
               onClick={() => act(on ? api().invoke('study:stop') : api().invoke('study:start', subject.id))}

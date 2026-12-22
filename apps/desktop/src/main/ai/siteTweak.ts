@@ -63,7 +63,7 @@ export async function tweakSite(contents: WebContents | undefined, request: stri
     save(withoutLastAiTweak(existing))
     return `Took back “${made.at(-1)}” on ${site}.`
   }
-  if (!deps.ready()) return 'Choose a model in AI settings first.'
+  if (!deps.ready()) return 'Choose a model in AI setup first.'
   if (deps.isSiteOff(new URL(url).host)) return 'AI is off for this site.'
   const outline = String((await contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: OUTLINE }]).catch(() => '')) ?? '').slice(0, 12_000)
   if (!outline) return "This page can't be read, so nothing was changed."

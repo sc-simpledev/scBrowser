@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { DEFAULT_READER_STYLE, READER_PAGE_URL, type ReaderStyle } from '@scbrowser/shared'
+import { themeValues } from '@scbrowser/ui/standalone'
 import { pageShell } from './shell'
 
 export interface ReaderArticle {
@@ -27,16 +28,20 @@ export const READER_CSP =
   "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 const css = `
-body { display: block; font-size: var(--sc-text-md); line-height: 1.7; }
-main { display: block; justify-items: normal; translate: none; max-width: 680px; margin: 0 auto; padding: calc(var(--sc-space) * 12) calc(var(--sc-space) * 6); }
-main > h1:first-child { margin-bottom: calc(var(--sc-space) * 2); text-align: left; font-size: var(--sc-text-xl); letter-spacing: -0.025em; }
-h1, h2, h3 { line-height: var(--sc-leading-tight); }
-p { color: inherit; margin: 0 0 calc(var(--sc-space) * 4); }
-.byline { color: var(--sc-text-muted); font-size: var(--sc-text-sm); margin-bottom: calc(var(--sc-space) * 8); }
-a { color: var(--sc-accent); }
+body { display: block; line-height: 1.7; }
+main { display: block; max-width: 680px; margin: 0 auto; padding: var(--sc-space-12) var(--sc-space-6); translate: none; }
+main > h1:first-child { margin-bottom: var(--sc-space-3); }
+h2, h3 { margin: 1.6em 0 0.5em; font-weight: var(--sc-weight-semibold); letter-spacing: -0.015em; line-height: 1.25; }
+h2 { font-size: 1.35em; }
+h3 { font-size: 1.15em; }
+p { margin: 0 0 1em; }
+.byline { margin-bottom: var(--sc-space-8); color: var(--sc-ink-2); font-size: var(--sc-text-sm); }
+a { color: var(--sc-accent-ink); text-underline-offset: 0.13em; }
 img, video { max-width: 100%; height: auto; border-radius: var(--sc-radius-control); }
-pre { overflow-x: auto; padding: calc(var(--sc-space) * 3); border-radius: var(--sc-radius-control); background: var(--sc-field); }
-blockquote { margin-left: 0; padding-left: calc(var(--sc-space) * 4); border-left: 2px solid var(--sc-border-strong); color: var(--sc-text-muted); }`
+figcaption { color: var(--sc-ink-2); font-size: 0.85em; }
+pre { overflow-x: auto; padding: var(--sc-space-4); border-radius: var(--sc-radius-control); background: var(--sc-panel); font-size: 0.85em; }
+blockquote { margin: 0 0 1em; padding: var(--sc-space-4) var(--sc-space-6); border-radius: var(--sc-radius-control); background: var(--sc-panel); }
+blockquote > :last-child { margin-bottom: 0; }`
 
 const plain = (html: string) =>
   html
@@ -64,16 +69,14 @@ export function setReaderStyle(next: ReaderStyle): void {
 const SIZES: Record<ReaderStyle['size'], number> = { small: 16, medium: 18, large: 21, larger: 24 }
 const WIDTHS: Record<ReaderStyle['width'], number> = { narrow: 580, medium: 680, wide: 840 }
 const SERIF = "'Iowan Old Style', Charter, 'Source Serif 4', 'Source Serif Pro', Georgia, 'Times New Roman', serif"
-const LIGHT = '--sc-surface: #ffffff; --sc-text: #111111; --sc-text-muted: #555555; --sc-border-strong: #cfcfcf; --sc-field: #f3f3f3; color-scheme: light;'
-const DARK = '--sc-surface: #141414; --sc-text: #ededed; --sc-text-muted: #b0b0b0; --sc-border-strong: #404040; --sc-field: #1f1f1f; color-scheme: dark;'
-/** Warm paper, with text dark enough to stay well past AA on it. */
-const SEPIA = '--sc-surface: #f6efdf; --sc-text: #3b2f22; --sc-text-muted: #6b5843; --sc-border-strong: #d9c9a6; --sc-field: #ede2c8; --sc-accent: #8a5524; color-scheme: light;'
+/** Warm paper, with text dark enough to stay well past AA on it. Not a scStudios theme, so its colours live here. */
+const SEPIA = '--sc-page: #f6efdf; --sc-ink: #3b2f22; --sc-ink-2: #6b5843; --sc-panel: #ede2c8; --sc-accent-ink: #8a5524;'
 
 /** The reader's own CSS for a style, after the page's usual rules. */
 export function readerStyleCss({ font, size, width, theme }: ReaderStyle): string {
-  const colours = theme === 'light' ? LIGHT : theme === 'dark' ? DARK : theme === 'sepia' ? SEPIA : ''
   return [
-    colours && `:root { ${colours} }`,
+    // Said three times over to win against the browser's own theme, which the page is given as it opens.
+    theme !== 'auto' && `:root:root:root { ${themeValues(theme === 'dark' ? 'dark' : 'light')} ${theme === 'sepia' ? SEPIA : ''} }`,
     `body { font-size: ${SIZES[size]}px; }`,
     `main { max-width: ${WIDTHS[width]}px; }`,
     font === 'serif' ? `main { font-family: ${SERIF}; } main > h1:first-child, .byline { font-family: var(--sc-font-sans); }` : ''

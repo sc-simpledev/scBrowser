@@ -1,9 +1,15 @@
-import { Check, Globe, LayoutGrid, MessagesSquare, Plus, TriangleAlert, X } from 'lucide-react'
+import { ChevronDown, TriangleAlert, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, IconButton, Input, Notice, Select, Switch } from '@scbrowser/ui'
+import { Button, cx, Icon, IconButton, Input, Notice, Select, Switch, Textarea } from '@scbrowser/ui'
 import { DEFAULT_BROWSER_BOOST, DISCORD_BOOST, DISCORD_INVITE_ENDS, timesLabel, type AiBonusState, HOSTED_PROVIDER_ID, MAX_MEMORY_CHARS, SKILL_GALLERY, type MemoryNote, isInsecureEndpoint, PROVIDER_PRESETS, type AiState, type ProviderProtocol, type Skill } from '@scbrowser/shared'
 import { api } from '../api'
 import { Card } from '../Card'
+import { EmptyState } from '../EmptyState'
+import { Field, FIELD_PAIR } from '../Field'
+import { LIST, ROW, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
+import { RowButtons } from '../RowButtons'
+import { Row } from '../settingsParts'
+import { SiteTile } from '../SiteTile'
 
 const CUSTOM = 'custom'
 const numberFormat = new Intl.NumberFormat()
@@ -11,28 +17,14 @@ const numberFormat = new Intl.NumberFormat()
 const formatUsd = (amount: number) =>
   amount > 0 && amount < 0.01 ? 'under $0.01' : amount.toLocaleString(undefined, { style: 'currency', currency: 'USD' })
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs font-medium text-text-muted">{label}</span>
-      {children}
-      {hint && <span className="text-xs text-text-faint">{hint}</span>}
-    </label>
-  )
-}
-
 /** Whether a chat reply that's ready, or waiting for a yes, tells you while you're elsewhere (1.1.7). */
 function NotifyCard() {
   const [on, setOn] = useState<boolean | null>(null)
   useEffect(() => void api().invoke('settings:get').then((settings) => setOn(settings.assistantNotify)), [])
   if (on === null) return null
   return (
-    <Card title="Notifications" bodyClassName="flex flex-col gap-3">
-      <label className="flex items-center justify-between gap-4 text-sm">
-        <span className="min-w-0">
-          Tell me when a reply is ready
-          <span className="block text-xs text-text-faint">A desktop notification when a chat finishes, or waits for your yes, while you’re in another tab or app.</span>
-        </span>
+    <Card plain title="Notifications" flush>
+      <Row label="Tell me when a reply is ready" hint="A desktop notification when a chat finishes, or waits for your yes, while you’re in another tab or app.">
         <Switch
           label="Tell me when a reply is ready"
           checked={on}
@@ -41,7 +33,7 @@ function NotifyCard() {
             void api().invoke('settings:set', { assistantNotify })
           }}
         />
-      </label>
+      </Row>
     </Card>
   )
 }
@@ -66,13 +58,8 @@ function MemoryEditor() {
     setDraft('')
   }
   return (
-    <Card title="Memory" description="Notes the assistant is told with every message. Type /remember in the assistant to add one. It never keeps anything without your click." bodyClassName="flex flex-col gap-3">
-      {/* The switch sits in its box, like every other setting, rather than beside the heading. */}
-      <label className="flex items-center justify-between gap-4 text-sm">
-        <span className="min-w-0">
-          Use memory
-          <span className="block text-xs text-text-faint">Off, the notes stay here but aren’t sent.</span>
-        </span>
+    <Card plain title="Memory" description="Notes the assistant is told with every message. Type /remember in the assistant to add one. It never keeps anything without your click." flush>
+      <Row label="Use memory" hint="Off, the notes stay here but aren’t sent.">
         <Switch
           label="Use memory"
           checked={on}
@@ -81,13 +68,9 @@ function MemoryEditor() {
             void api().invoke('settings:set', { aiMemory })
           }}
         />
-      </label>
+      </Row>
       {on && (
-        <label className="flex items-center justify-between gap-4 text-sm">
-          <span className="min-w-0">
-            Suggest things to remember
-            <span className="block text-xs text-text-faint">When you mention a lasting preference, a reply may offer to remember it, with a Remember button.</span>
-          </span>
+        <Row label="Suggest things to remember" hint="When you mention a lasting preference, a reply may offer to remember it, with a Remember button.">
           <Switch
             label="Suggest things to remember"
             checked={suggest}
@@ -96,10 +79,10 @@ function MemoryEditor() {
               void api().invoke('settings:set', { memorySuggestions })
             }}
           />
-        </label>
+        </Row>
       )}
       <form
-        className="flex gap-2"
+        className="flex gap-2 pt-2"
         onSubmit={(e) => {
           e.preventDefault()
           add()
@@ -111,11 +94,18 @@ function MemoryEditor() {
         </Button>
       </form>
       {notes.length > 0 && (
-        <ul aria-label="Notes" className="flex flex-col">
+        <ul aria-label="Notes" className={cx(LIST, 'gap-1 pt-2')}>
           {notes.map((note) => (
-            <li key={note.id} className="flex items-center gap-1">
-              <Input aria-label="Note" className="min-w-0 flex-1 border-transparent bg-transparent" maxLength={MAX_MEMORY_CHARS} defaultValue={note.text} onBlur={(e) => e.target.value.trim() && e.target.value !== note.text && void api().invoke('memory:update', note.id, e.target.value).then(load)} />
-              <IconButton size="sm" label="Remove note" onClick={() => void api().invoke('memory:remove', note.id).then(load)}>
+            <li key={note.id} className="group flex items-center gap-2">
+              {/* Changed in place, so it's only drawn as a box while it's pointed at or typed in. */}
+              <Input
+                aria-label="Note"
+                className="min-w-0 flex-1 border-transparent bg-transparent text-ellipsis group-hover:border-outline focus:border-outline"
+                maxLength={MAX_MEMORY_CHARS}
+                defaultValue={note.text}
+                onBlur={(e) => e.target.value.trim() && e.target.value !== note.text && void api().invoke('memory:update', note.id, e.target.value).then(load)}
+              />
+              <IconButton size="sm" label="Remove note" className="mr-2" onClick={() => void api().invoke('memory:remove', note.id).then(load)}>
                 <X size={16} />
               </IconButton>
             </li>
@@ -126,7 +116,8 @@ function MemoryEditor() {
   )
 }
 
-function AddProvider({ onSaved }: { onSaved: () => void }) {
+/** `main`: adding one is what the page is for right now, so its button is the teal one. */
+function AddProvider({ onSaved, main }: { onSaved: () => void; main: boolean }) {
   const [preset, setPreset] = useState(PROVIDER_PRESETS[0]!.id)
   const [name, setName] = useState('')
   const [baseUrl, setBaseUrl] = useState('')
@@ -166,77 +157,72 @@ function AddProvider({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
-    <Card title="Add a provider" description="Any OpenAI- or Anthropic-compatible service, or one on this computer." bodyClassName="flex flex-col gap-3">
-      {/* A form, so Enter in any field adds the provider. */}
-      <form
-        className="contents"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (ready) void save()
-        }}
-      >
-      <Field label="Provider">
-        <Select aria-label="Provider" value={preset} onChange={(e) => setPreset(e.target.value)}>
-          {PROVIDER_PRESETS.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name}
-            </option>
-          ))}
-          <option value={CUSTOM}>Custom endpoint</option>
-        </Select>
-      </Field>
-      {!chosen && (
-        <>
-          <Field label="Name">
-            <Input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
-          <Field label="Base URL" hint="For example https://gateway.example.com/v1">
-            <Input aria-label="Base URL" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
-          </Field>
-          <Field label="API format">
-            <Select aria-label="API format" value={protocol} onChange={(e) => setProtocol(e.target.value as ProviderProtocol)}>
-              <option value="openai">OpenAI-compatible</option>
-              <option value="anthropic">Anthropic-compatible</option>
-            </Select>
-          </Field>
-          <Field label="Extra headers" hint="One per line, as Name: value. Stored encrypted.">
-            <textarea
-              aria-label="Extra headers"
-              rows={2}
-              spellCheck={false}
-              value={headers}
-              onChange={(e) => setHeaders(e.target.value)}
-              className="rounded-md bg-field px-2.5 py-1.5 font-mono text-xs text-text outline-none focus-visible:outline-2 focus-visible:outline-focus-ring"
-            />
-          </Field>
-          <Field label="Models" hint="Only needed if the endpoint can't list its models. Separate with spaces.">
-            <Input aria-label="Models" value={models} onChange={(e) => setModels(e.target.value)} />
-          </Field>
-        </>
-      )}
-      {(!chosen || chosen.needsKey) && (
-        <Field label="API key" hint="Encrypted on this device and sent only to this provider.">
-          <Input aria-label="API key" type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+    // A form, so Enter in any field adds the provider.
+    <form
+      aria-label="Add a provider"
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (ready) void save()
+      }}
+    >
+      <div className={FIELD_PAIR}>
+        <Field label="Provider">
+          <Select aria-label="Provider" className="w-full" value={preset} onChange={(e) => setPreset(e.target.value)}>
+            {PROVIDER_PRESETS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name}
+              </option>
+            ))}
+            <option value={CUSTOM}>Custom endpoint</option>
+          </Select>
         </Field>
-      )}
+        {!chosen && (
+          <>
+            <Field label="Name">
+              <Input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
+            <Field label="Base URL" hint="For example https://gateway.example.com/v1">
+              <Input aria-label="Base URL" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
+            </Field>
+            <Field label="API format">
+              <Select aria-label="API format" className="w-full" value={protocol} onChange={(e) => setProtocol(e.target.value as ProviderProtocol)}>
+                <option value="openai">OpenAI-compatible</option>
+                <option value="anthropic">Anthropic-compatible</option>
+              </Select>
+            </Field>
+          </>
+        )}
+        {(!chosen || chosen.needsKey) && (
+          <Field label="API key" hint="Encrypted on this device and sent only to this provider.">
+            <Input aria-label="API key" type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+          </Field>
+        )}
+        {!chosen && (
+          <>
+            <Field label="Models" hint="Only needed if the endpoint can't list its models. Separate with spaces.">
+              <Input aria-label="Models" value={models} onChange={(e) => setModels(e.target.value)} />
+            </Field>
+            <Field label="Extra headers" hint="One per line, as Name: value. Stored encrypted." className="col-span-full">
+              <Textarea aria-label="Extra headers" rows={2} spellCheck={false} value={headers} onChange={(e) => setHeaders(e.target.value)} className="font-mono text-sm" />
+            </Field>
+          </>
+        )}
+      </div>
       {isInsecureEndpoint(address) && (
-        <p role="alert" className="flex items-center gap-1.5 text-xs text-danger">
-          <TriangleAlert aria-hidden size={14} />
+        <Notice tone="problem" icon={<TriangleAlert size={16} />}>
           This address isn't encrypted, so your key and pages can be read on the network.
-        </p>
+        </Notice>
       )}
       {error && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="sc-error mt-0">
           {error}
         </p>
       )}
-      <div>
-        <Button type="submit" variant="primary" disabled={!ready}>
-          Add provider
-        </Button>
-      </div>
-      </form>
-    </Card>
+      <Button type="submit" variant={main ? 'primary' : 'secondary'} className="self-start" disabled={!ready}>
+        Add provider
+      </Button>
+    </form>
   )
 }
 
@@ -260,70 +246,69 @@ function ProviderRow({ provider, state, onChange }: { provider: AiState['provide
   const options = selected && !models.includes(selected) ? [selected, ...models] : models
 
   return (
-    <li className="flex flex-col gap-2 px-5 py-3.5">
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-medium">{provider.name}</div>
-          <div className="truncate text-xs text-text-faint">{provider.baseUrl}</div>
+    <li className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <SiteTile name={provider.name} />
+        <div className={cx(ROW_TEXT, 'min-w-40')}>
+          <span className={ROW_TITLE}>{provider.name}</span>
+          <span className={ROW_META}>{provider.baseUrl}</span>
         </div>
-        <Button size="sm" onClick={() => void load()}>
-          Test connection
-        </Button>
-        <IconButton
-          label={`Remove ${provider.name}`}
-          onClick={() => void api().invoke('ai:remove-provider', provider.id).then(onChange)}
-        >
-          <X size={16} />
-        </IconButton>
+        <span className="flex items-center gap-1">
+          <Button size="sm" onClick={() => void load()}>
+            Test connection
+          </Button>
+          <IconButton label={`Remove ${provider.name}`} onClick={() => void api().invoke('ai:remove-provider', provider.id).then(onChange)}>
+            <X size={16} />
+          </IconButton>
+        </span>
       </div>
-      {error ? (
-        <p role="alert" className="text-xs text-danger">
-          {error}
-        </p>
-      ) : (
-        checked && <p className="text-xs text-text-faint">Connected, {models.length} {models.length === 1 ? 'model' : 'models'} available</p>
-      )}
-      <div className="flex items-center justify-between gap-4">
-        <span className="text-xs text-text-muted">Model for chat</span>
-        <Select
-          aria-label={`Chat model for ${provider.name}`}
-          className="w-52"
-          value={selected}
-          onChange={(e) =>
-            void api().invoke('ai:set-role', 'chat', { providerId: provider.id, model: e.target.value }).then(onChange)
-          }
-        >
-          <option value="">Not used for chat</option>
-          {options.map((model) => (
-            <option key={model} value={model}>
-              {model}
-            </option>
-          ))}
-        </Select>
+      <div className={FIELD_PAIR}>
+        <Field label="Model for chat">
+          <Select aria-label={`Chat model for ${provider.name}`} className="w-full" value={selected} onChange={(e) => void api().invoke('ai:set-role', 'chat', { providerId: provider.id, model: e.target.value }).then(onChange)}>
+            <option value="">Not used for chat</option>
+            {options.map((model) => (
+              <option key={model} value={model}>
+                {model}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Model for quick tasks">
+          <Select
+            aria-label={`Quick model for ${provider.name}`}
+            className="w-full"
+            value={state.roles.fast?.providerId === provider.id ? state.roles.fast.model : ''}
+            onChange={(e) => void api().invoke('ai:set-role', 'fast', { providerId: provider.id, model: e.target.value }).then(onChange)}
+          >
+            <option value="">Same as chat</option>
+            {options.map((model) => (
+              <option key={model} value={model}>
+                {model}
+              </option>
+            ))}
+          </Select>
+        </Field>
       </div>
-      <div className="flex items-center justify-between gap-4">
-        <span className="text-xs text-text-muted">Model for quick tasks</span>
-        <Select
-          aria-label={`Quick model for ${provider.name}`}
-          className="w-52"
-          value={state.roles.fast?.providerId === provider.id ? state.roles.fast.model : ''}
-          onChange={(e) =>
-            void api().invoke('ai:set-role', 'fast', { providerId: provider.id, model: e.target.value }).then(onChange)
-          }
-        >
-          <option value="">Same as chat</option>
-          {options.map((model) => (
-            <option key={model} value={model}>
-              {model}
-            </option>
-          ))}
-        </Select>
-      </div>
-      {usage && (
-        <p className="text-xs text-text-faint">
-          Used {numberFormat.format(usage.inputTokens)} input and {numberFormat.format(usage.outputTokens)} output tokens
-          {usage.estimatedUsd !== null && provider.firstParty && `, about ${formatUsd(usage.estimatedUsd)} at list prices`}
-        </p>
+      {(error || checked || usage) && (
+        <div className="text-sm text-ink-2">
+          {error ? (
+            <p role="alert" className="text-danger">
+              {error}
+            </p>
+          ) : (
+            checked && (
+              <p>
+                Connected, {models.length} {models.length === 1 ? 'model' : 'models'} available
+              </p>
+            )
+          )}
+          {usage && (
+            <p>
+              Used {numberFormat.format(usage.inputTokens)} input and {numberFormat.format(usage.outputTokens)} output tokens
+              {usage.estimatedUsd !== null && provider.firstParty && `, about ${formatUsd(usage.estimatedUsd)} at list prices`}
+            </p>
+          )}
+        </div>
       )}
     </li>
   )
@@ -331,15 +316,11 @@ function ProviderRow({ provider, state, onChange }: { provider: AiState['provide
 
 function HostedCard({ onChange }: { onChange: () => void }) {
   return (
-    <Card
-      title="scTerra AI"
-      description="No key needed, with daily limits. Messages and pages you share go to our server and its AI provider, and we don't store them."
-      actions={
-        <Button variant="primary" className="mt-1 mr-1.5" onClick={() => void api().invoke('ai:enable-hosted').then(onChange)}>
-          Use scTerra AI
-        </Button>
-      }
-    />
+    <Card title="scTerra AI" description="No key needed, with daily limits. Messages and pages you share go to our server and its AI provider, and we don't store them.">
+      <Button variant="primary" onClick={() => void api().invoke('ai:enable-hosted').then(onChange)}>
+        Use scTerra AI
+      </Button>
+    </Card>
   )
 }
 
@@ -347,19 +328,16 @@ const inviteEnds = new Date(DISCORD_INVITE_ENDS.year, DISCORD_INVITE_ENDS.month 
 const onWindows = navigator.userAgent.includes('Windows')
 
 /** One way to earn more, with its button or a tick once it's done. */
-function BonusRow({ icon, title, hint, done, doneLabel, action }: { icon: ReactNode; title: string; hint: ReactNode; done: boolean; doneLabel: string; action: ReactNode }) {
+function BonusRow({ title, hint, done, doneLabel, action }: { title: string; hint: ReactNode; done: boolean; doneLabel: string; action: ReactNode }) {
   return (
-    <li className="flex items-center gap-3 px-5 py-3.5">
-      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-hover text-text-muted">
-        {icon}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="font-medium">{title}</div>
-        <div className="text-xs text-text-muted">{hint}</div>
+    <li className="flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2">
+      <div className="min-w-0 flex-1 basis-48">
+        <div>{title}</div>
+        <div className="max-w-[60ch] text-sm text-ink-2">{hint}</div>
       </div>
       {done ? (
-        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-link">
-          <Check aria-hidden size={16} />
+        <span className="flex shrink-0 items-center gap-2 font-medium">
+          <Icon name="tick" size={16} className="text-accent" />
           {doneLabel}
         </span>
       ) : (
@@ -400,13 +378,13 @@ function BonusCard() {
   return (
     <Card
       id="bonus"
+      plain
       title="More scTerra AI"
       description={`Make scTerra your default browser for ${timesLabel(DEFAULT_BROWSER_BOOST)} scTerra AI’s daily limits${showDiscord ? `, then join the scSpace Discord for ${timesLabel(most)}` : ''}. Your own API keys have no limits of ours.`}
       flush
     >
-      <ul aria-label="Ways to get more scTerra AI" className="flex flex-col divide-y divide-border">
+      <ul aria-label="Ways to get more scTerra AI" className="flex flex-col">
         <BonusRow
-          icon={<Globe size={18} />}
           title="Make scTerra your default browser"
           hint={
             asked && !bonus.isDefault && onWindows
@@ -418,7 +396,6 @@ function BonusCard() {
           action={
             <Button
               size="sm"
-              variant="primary"
               disabled={!bonus.canSetDefault}
               title={bonus.canSetDefault ? undefined : 'Only an installed scTerra can be the default browser.'}
               onClick={() => {
@@ -432,7 +409,6 @@ function BonusCard() {
         />
         {showDiscord && (
           <BonusRow
-            icon={<MessagesSquare size={18} />}
             title="Join the scSpace Discord"
             hint={bonus.isDefault ? `Twice that again: ${timesLabel(most)} the daily limits. The invitation works until ${inviteEnds}.` : `Twice the default browser’s, so ${timesLabel(most)}, once scTerra is your default. The invitation works until ${inviteEnds}.`}
             done={bonus.discord}
@@ -445,7 +421,7 @@ function BonusCard() {
           />
         )}
       </ul>
-      <p role="status" className="border-t border-border px-5 py-3 text-xs text-text-muted">
+      <p role="status" className="text-sm text-ink-2">
         {bonus.multiplier > 1 ? `scTerra AI now gives you ${timesLabel(bonus.multiplier)} its usual daily limits.` : 'scTerra AI gives you its usual daily limits.'}
       </p>
     </Card>
@@ -456,23 +432,17 @@ function BonusCard() {
 function SkillGallery({ skills, onAdd }: { skills: Skill[]; onAdd: (skill: (typeof SKILL_GALLERY)[number]) => void }) {
   const have = new Set(skills.map((skill) => skill.name.toLowerCase()))
   const left = SKILL_GALLERY.filter((skill) => !have.has(skill.name.toLowerCase()))
-  if (left.length === 0) return <p className="px-1 text-xs text-text-faint">You've added every skill in the gallery.</p>
+  if (left.length === 0) return <EmptyState>You've added every skill in the gallery.</EmptyState>
   return (
-    <ul aria-label="Skill gallery" className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-1.5">
+    <ul aria-label="Skill gallery" className="-mx-2 grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-x-2">
       {left.map((skill) => (
         <li key={skill.name}>
-          <button
-            type="button"
-            title={skill.prompt}
-            aria-label={`Add ${skill.name}: ${skill.description}`}
-            onClick={() => onAdd(skill)}
-            className="group flex w-full items-center gap-2 rounded-md border border-border px-2.5 py-2 text-left transition-colors hover:border-border-strong hover:bg-surface-hover"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate">{skill.name}</span>
-              <span className="block truncate text-xs text-text-faint">{skill.description}</span>
+          <button type="button" title={skill.prompt} aria-label={`Add ${skill.name}: ${skill.description}`} onClick={() => onAdd(skill)} className={cx(ROW, 'w-full text-left')}>
+            <span className={ROW_TEXT}>
+              <span className={ROW_TITLE}>{skill.name}</span>
+              <span className={ROW_META}>{skill.description}</span>
             </span>
-            <Plus aria-hidden size={16} className="shrink-0 text-text-faint group-hover:text-text" />
+            <Icon name="plus" size={16} className="text-accent-ink" />
           </button>
         </li>
       ))}
@@ -495,49 +465,51 @@ function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: () => v
 
   return (
     <Card
+      plain
       title="Skills"
       description="Saved prompts. Type / in the assistant to run one."
-      flush
+      bodyClassName="flex flex-col gap-4"
       actions={
         !adding && (
           <>
-            <Button size="sm" variant="ghost" aria-pressed={browsing} onClick={() => setBrowsing(!browsing)}>
-              <LayoutGrid aria-hidden size={16} />
+            <Button size="sm" variant="ghost" aria-pressed={browsing} className="aria-pressed:bg-accent-soft" onClick={() => setBrowsing(!browsing)}>
               Gallery
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
-              <Plus aria-hidden size={16} />
+            <Button size="sm" onClick={() => setAdding(true)}>
               New skill
             </Button>
           </>
         )
       }
     >
-      {skills.length === 0 && !browsing && !adding && <p className="px-5 py-4 text-xs text-text-faint">No skills yet. Add one of your own, or pick some from the gallery.</p>}
+      {skills.length === 0 && !browsing && !adding && <EmptyState>No skills yet: add one of your own, or pick some from the gallery.</EmptyState>}
       {skills.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border">
+        <ul className={cx(LIST, '-mx-2')}>
           {skills.map((skill) => (
-            <li key={skill.id} className="group flex min-h-12 items-center gap-2 px-5 py-2 hover:bg-surface-hover">
-              <div className="min-w-0 flex-1">
-                <div className="truncate">{skill.name}</div>
-                <div className="truncate text-xs text-text-faint">{skill.prompt}</div>
-              </div>
-              <IconButton label={`Delete ${skill.name}`} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => save(skills.filter((s) => s.id !== skill.id))}>
-                <X size={16} />
-              </IconButton>
+            <li key={skill.id} className={ROW}>
+              <span className={ROW_TEXT}>
+                <span className={ROW_TITLE}>{skill.name}</span>
+                <span className={ROW_META}>{skill.prompt}</span>
+              </span>
+              <RowButtons>
+                <IconButton size="sm" label={`Delete ${skill.name}`} onClick={() => save(skills.filter((s) => s.id !== skill.id))}>
+                  <X size={16} />
+                </IconButton>
+              </RowButtons>
             </li>
           ))}
         </ul>
       )}
       {browsing && !adding && (
-        <div className="flex flex-col gap-2 px-5 py-4">
-          <p className="text-xs font-medium text-text-muted">Add from the gallery</p>
+        <div className="flex flex-col gap-1">
+          <h3 className="text-sm font-medium tracking-normal text-ink-nav">Add from the gallery</h3>
           <SkillGallery skills={skills} onAdd={(skill) => save([...skills, { id: crypto.randomUUID(), name: skill.name, prompt: skill.prompt }])} />
         </div>
       )}
       {adding && (
         <form
-          className="flex flex-col gap-2 px-5 py-4"
+          aria-label="New skill"
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault()
             if (!name.trim() || !prompt.trim()) return
@@ -545,14 +517,18 @@ function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: () => v
             close()
           }}
         >
-          <Input aria-label="Skill name" placeholder="Name, such as Key points" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
-          <Input aria-label="Skill prompt" placeholder="What it asks, such as List the key points of this page" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-          <div className="flex justify-end gap-1.5">
+          <Field label="Name">
+            <Input aria-label="Skill name" placeholder="Such as Key points" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label="What it asks">
+            <Input aria-label="Skill prompt" placeholder="Such as List the key points of this page" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+          </Field>
+          <div className="flex gap-2">
+            <Button type="submit" disabled={!name.trim() || !prompt.trim()}>
+              Add skill
+            </Button>
             <Button variant="ghost" onClick={close}>
               Cancel
-            </Button>
-            <Button type="submit" variant="primary" disabled={!name.trim() || !prompt.trim()}>
-              Add skill
             </Button>
           </div>
         </form>
@@ -563,10 +539,13 @@ function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: () => v
 
 export function AiPage() {
   const [state, setState] = useState<AiState | null>(null)
+  const [adding, setAdding] = useState(false)
   const load = useCallback(() => void api().invoke('ai:state').then(setState), [])
   useEffect(load, [load])
 
   if (!state) return null
+  const offerHosted = state.hostedAvailable && !state.providers.some((p) => p.id === HOSTED_PROVIDER_ID)
+  const none = state.providers.length === 0
   return (
     <>
       {!state.keysProtected && (
@@ -574,47 +553,61 @@ export function AiPage() {
           No system keyring was found, so saved keys are only lightly protected on this device.
         </Notice>
       )}
-      {state.hostedAvailable && !state.providers.some((p) => p.id === HOSTED_PROVIDER_ID) && <HostedCard onChange={load} />}
-      {state.hostedAvailable && <BonusCard />}
-      {state.providers.length > 0 && (
-        <Card title="Providers" description="Where the assistant’s models come from. Pick a model for chat from one of them." flush>
-          <ul aria-label="Providers" className="flex flex-col divide-y divide-border">
-            {state.providers.map((provider) => (
-              <ProviderRow key={provider.id} provider={provider} state={state} onChange={load} />
-            ))}
-          </ul>
-        </Card>
-      )}
-      {state.providers.length === 0 ? (
-        <AddProvider onSaved={load} />
-      ) : (
-        <details>
-          <summary className="flex h-8 cursor-default list-none items-center gap-1.5 text-text-muted hover:text-text [&::-webkit-details-marker]:hidden">
-            <Plus aria-hidden size={16} />
-            Add another provider
-          </summary>
-          <div className="pt-2">
-            <AddProvider onSaved={load} />
-          </div>
-        </details>
-      )}
-      <SkillsEditor skills={state.skills} onChange={load} />
-      <MemoryEditor />
-      <NotifyCard />
-      {state.disabledHosts.length > 0 && (
-        <Card title="AI is off for these sites" label="Sites with AI off" description="The assistant can’t read these pages until you allow them again." flush>
-          <ul className="flex flex-col divide-y divide-border">
-            {state.disabledHosts.map((host) => (
-              <li key={host} className="flex min-h-11 items-center justify-between gap-2 px-5 py-1.5 last:rounded-b-[inherit] hover:bg-surface-hover">
-                <span className="min-w-0 truncate">{host}</span>
-                <Button size="sm" variant="ghost" onClick={() => void api().invoke('ai:set-site', host, false).then(load)}>
-                  Allow
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <div className="flex flex-col gap-4">
+        {offerHosted && <HostedCard onChange={load} />}
+        {none ? (
+          <Card title="Add a provider" description="Any OpenAI- or Anthropic-compatible service, or one on this computer.">
+            <AddProvider main={!offerHosted} onSaved={load} />
+          </Card>
+        ) : (
+          <Card title="Providers" description="Where the assistant’s models come from. Pick a model for chat from one of them." bodyClassName="flex flex-col gap-10">
+            <ul aria-label="Providers" className="flex flex-col gap-10">
+              {state.providers.map((provider) => (
+                <ProviderRow key={provider.id} provider={provider} state={state} onChange={load} />
+              ))}
+            </ul>
+            <div className="flex flex-col gap-4">
+              <Button variant="ghost" className="-ml-3 self-start" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+                Add another provider
+                <ChevronDown aria-hidden size={16} className={cx('transition-transform', adding && 'rotate-180')} />
+              </Button>
+              {adding && (
+                <>
+                  <p className="-mt-2 text-sm text-ink-2">Any OpenAI- or Anthropic-compatible service, or one on this computer.</p>
+                  <AddProvider
+                    main={!offerHosted}
+                    onSaved={() => {
+                      setAdding(false)
+                      load()
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          </Card>
+        )}
+      </div>
+      <div className="flex flex-col gap-10 pt-4">
+        {state.hostedAvailable && <BonusCard />}
+        <SkillsEditor skills={state.skills} onChange={load} />
+        <MemoryEditor />
+        <NotifyCard />
+        {state.disabledHosts.length > 0 && (
+          <Card plain title="AI is off for these sites" label="Sites with AI off" description="The assistant can’t read these pages until you allow them again." flush>
+            <ul className={cx(LIST, '-mx-2')}>
+              {state.disabledHosts.map((host) => (
+                <li key={host} className={ROW}>
+                  <SiteTile name={host} />
+                  <span className={cx(ROW_TITLE, 'min-w-0 flex-1')}>{host}</span>
+                  <Button size="sm" onClick={() => void api().invoke('ai:set-site', host, false).then(load)}>
+                    Allow
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </div>
     </>
   )
 }

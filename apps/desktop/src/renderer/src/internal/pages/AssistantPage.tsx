@@ -657,7 +657,7 @@ export function AssistantPage() {
     const id = crypto.randomUUID()
     await api().invoke('chats:save', id, kept)
     // With Keep chats off nothing is saved, so there'd be nothing to open.
-    if (!(await api().invoke('chats:get', id))) return setNotice('Chats aren’t kept, so there’s nowhere to branch to. Turn on Keep chats in AI settings.')
+    if (!(await api().invoke('chats:get', id))) return setNotice('Chats aren’t kept, so there’s nowhere to branch to. Turn on Keep chats in AI setup.')
     const title = chats.find((chat) => chat.id === chatId.current)?.name || chatTitle(kept)
     await api().invoke('chats:flag', id, { name: `${title} · branch`, ...(projectRef.current ? { project: projectRef.current } : {}) })
     if (folderRef.current) await api().invoke('cowork:remember', id, folderRef.current.id)
@@ -714,7 +714,7 @@ export function AssistantPage() {
     const note = rememberCommand(draft)
     if (note !== null) {
       setDraft('')
-      void api().invoke('memory:add', note).then((saved) => setNotice(saved ? 'Remembered. You can see and edit notes in AI settings.' : 'Your notes are full. Remove some in AI settings.'))
+      void api().invoke('memory:add', note).then((saved) => setNotice(saved ? 'Remembered. You can see and edit notes in AI setup.' : 'Your notes are full. Remove some in AI setup.'))
       return
     }
     const task = codeCommand(draft)
@@ -1335,7 +1335,7 @@ export function AssistantPage() {
                                 }}
                               />
                             )}
-                            {offered.remember && remembered[index] === 'kept' && <p className="text-2xs text-text-faint">Remembered. Change it in AI settings, under Memory.</p>}
+                            {offered.remember && remembered[index] === 'kept' && <p className="text-2xs text-text-faint">Remembered. Change it in AI setup, under Memory.</p>}
                             <div className={cx('-ml-1 flex h-6 transition-opacity', newest ? 'opacity-100' : 'opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100 [@media(hover:none)]:opacity-100')}>
                               <CopyReply text={offered.text} />
                               <SaveNoteReply onSave={() => api().invoke('notes:save', noteMarkdown(offered.text, { question, page: null, date: new Date() }), question ?? turn.pageTitle ?? 'Answer')} />

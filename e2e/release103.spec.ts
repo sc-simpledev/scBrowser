@@ -350,12 +350,11 @@ test('a site set to be forgotten loses its cookies once its last tab closes, and
   await expect(settings.getByRole('region', { name: 'Forget when its last tab closes' })).toContainText('127.0.0.1')
 })
 
-test('Settings has a page for site permissions and one for extensions, each saying what it holds', async () => {
+test('Settings has a page for site permissions and one for extensions, each with its own groups', async () => {
   h = await launch()
   await go(h, 'sc://settings/#sites')
   const page = await h.page('sc://settings')
   await expect(page.getByRole('heading', { name: 'Site permissions', level: 1 })).toBeVisible()
-  await expect(page.getByText('What sites may do')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Pop-ups' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Protection' })).toHaveCount(0)
   await page.getByRole('navigation', { name: 'Browser pages' }).getByRole('link', { name: 'Extensions and apps' }).click()

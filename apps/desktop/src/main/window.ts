@@ -1768,14 +1768,14 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     'tweak-site': () => actions.tweakSiteHelp(),
     recap: () => {
       if (isPrivate) return notify('Private windows keep no history to recap')
-      if (!aiStore.status().ready) return notify('Choose a model in AI settings first')
+      if (!aiStore.status().ready) return notify('Choose a model in AI setup first')
       const ready = prepareRecap({ history, unread: () => (core.readingList?.list() ?? []).filter((item) => item.readAt === null), disabledHosts: () => aiStore.disabledHosts(), setPendingPrompt: (text) => ai.setPendingPrompt(text) })
       if (!ready) return notify('Nothing in your history from yesterday')
       tabs.create('sc://assistant')
     },
     'recap-week': () => {
       if (isPrivate) return notify('Private windows keep no history to recap')
-      if (!aiStore.status().ready) return notify('Choose a model in AI settings first')
+      if (!aiStore.status().ready) return notify('Choose a model in AI setup first')
       const ready = prepareRecap({ history, unread: () => (core.readingList?.list() ?? []).filter((item) => item.readAt === null), disabledHosts: () => aiStore.disabledHosts(), setPendingPrompt: (text) => ai.setPendingPrompt(text) }, Date.now(), 'week')
       if (!ready) return notify('Nothing in your history from the past week')
       tabs.create('sc://assistant')
@@ -2181,7 +2181,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
    */
   const runTabCommand = (request: string) =>
     void runTask('Working on it…', async () => {
-      if (!aiStore.status().ready) return 'Choose a model in AI settings first'
+      if (!aiStore.status().ready) return 'Choose a model in AI setup first'
       const off = aiStore.disabledHosts()
       const candidates = tabs.snapshot().tabs.filter((tab) => /^https?:/.test(tab.url) && !off.includes(new URL(tab.url).host))
       if (candidates.length === 0) return 'No web pages are open to work on'

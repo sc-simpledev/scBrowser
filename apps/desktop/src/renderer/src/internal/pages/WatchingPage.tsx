@@ -1,10 +1,12 @@
-import { Eye, RefreshCw, X } from 'lucide-react'
+import { ChevronDown, RefreshCw, X } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Button, cx, IconButton, Input, Select } from '@scbrowser/ui'
 import { intervalLabel, wordChanges, WATCH_INTERVALS, type PageWatch, type WatchInterval, type WordChange } from '@scbrowser/shared'
 import { api } from '../api'
-import { PageActions } from '../PageHeader'
 import { EmptyState } from '../EmptyState'
+import { LIST, ON_HOVER, ROW, ROW_LINK, ROW_TEXT, ROW_TITLE } from '../lists'
+import { PageActions } from '../PageHeader'
+import { SiteTile } from '../SiteTile'
 import { siteLabel } from '../../shared/urls'
 import { isComposing } from '../../shared/composing'
 
@@ -33,17 +35,17 @@ function History({ watch }: { watch: Watch }) {
   const targetY = target && target.value >= low && target.value <= high ? 36 - ((target.value - low) / span) * 32 : null
   const date = (time: number) => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
   return (
-    <div className="flex items-center gap-4 text-xs text-text-muted">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-2">
       <svg role="img" aria-label={`From ${points[0]!.value} on ${date(first)} to ${points.at(-1)!.value} now, lowest ${low}, highest ${high}`} viewBox="0 0 240 40" className="h-10 w-60 shrink-0 overflow-visible">
-        {targetY !== null && <line x1="0" x2="240" y1={targetY} y2={targetY} strokeDasharray="3 3" className="stroke-border-strong" />}
+        {targetY !== null && <line x1="0" x2="240" y1={targetY} y2={targetY} strokeDasharray="3 3" className="stroke-outline" />}
         <path d={path} fill="none" strokeWidth="1.75" strokeLinejoin="round" className="stroke-accent" />
         <circle cx={(((points.at(-1)!.at - first) / width) * 240).toFixed(1)} cy={(36 - ((points.at(-1)!.value - low) / span) * 32).toFixed(1)} r="2.5" className="fill-accent" />
       </svg>
       <div className="flex flex-col tabular-nums">
         <span>
-          Lowest <span className="font-medium text-text">{low}</span> · highest <span className="font-medium text-text">{high}</span>
+          Lowest <span className="font-medium text-ink">{low}</span> · highest <span className="font-medium text-ink">{high}</span>
         </span>
-        <span className="text-text-faint">
+        <span>
           {points.length} readings since {date(first)}
         </span>
       </div>
@@ -61,13 +63,12 @@ function NumberAlert({ watch, reload }: { watch: Watch; reload: () => void }) {
     void api().invoke('watch:set-target', watch.id, target).then(reload)
   }
   return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+    <div className="flex flex-wrap items-center gap-2">
       <span>
-        Number on the page: <span className="font-medium text-text tabular-nums">{watch.value}</span>. Only tell me when it goes
+        Number on the page: <span className="font-medium tabular-nums">{watch.value}</span>. Only tell me when it goes
       </span>
       <Select
         aria-label="Above or below"
-        className="w-24"
         value={direction}
         onChange={(e) => {
           const next = e.target.value as 'below' | 'above'
@@ -78,7 +79,7 @@ function NumberAlert({ watch, reload }: { watch: Watch; reload: () => void }) {
         <option value="below">below</option>
         <option value="above">above</option>
       </Select>
-      <Input aria-label="Target number" className="w-28" inputMode="decimal" placeholder="any change" value={figure} onChange={(e) => setFigure(e.target.value.replace(/[^\d.-]/g, ''))} onBlur={() => save(direction, figure)} onKeyDown={(e) => e.key === 'Enter' && !isComposing(e) && e.currentTarget.blur()} />
+      <Input aria-label="Target number" className="w-32" inputMode="decimal" placeholder="any change" value={figure} onChange={(e) => setFigure(e.target.value.replace(/[^\d.-]/g, ''))} onBlur={() => save(direction, figure)} onKeyDown={(e) => e.key === 'Enter' && !isComposing(e) && e.currentTarget.blur()} />
       {watch.target && watch.hit && <span className="font-medium text-success">Reached</span>}
     </div>
   )
@@ -98,14 +99,14 @@ function ChangedLines({ added, removed }: { added: string[]; removed: string[] }
     else pairs.push({ before: line, after: fresh[at]!, words: wordChanges(line, fresh.splice(at, 1)[0]!)! })
   }
   return (
-    <div aria-label="What changed" className="flex max-h-72 flex-col overflow-y-auto rounded-md border border-border text-xs leading-[1.6] select-text">
+    <div role="group" aria-label="What changed" className="flex max-h-72 max-w-[68ch] flex-col gap-1 overflow-y-auto text-sm leading-[1.6] [overflow-wrap:anywhere] select-text">
       {pairs.map(({ words }, i) => (
-        <div key={`p${i}`} className="border-l-2 border-border-strong px-2 py-1 text-text">
+        <p key={`p${i}`}>
           {words.map((part, k) =>
             part.kind === 'same' ? (
               <span key={k}>{part.text}</span>
             ) : part.kind === 'added' ? (
-              <ins key={k} className="sc-diff-add no-underline">
+              <ins key={k} className="sc-diff-add">
                 {part.text}
               </ins>
             ) : (
@@ -116,101 +117,114 @@ function ChangedLines({ added, removed }: { added: string[]; removed: string[] }
               </Fragment>
             )
           )}
-        </div>
+        </p>
       ))}
       {gone.map((line, i) => (
-        <div key={`r${i}`} className="border-l-2 border-danger px-2 py-1 text-text-muted line-through decoration-text-faint">
-          {line}
-        </div>
+        <p key={`r${i}`}>
+          <span className="sc-diff-del">{line}</span>
+        </p>
       ))}
       {fresh.map((line, i) => (
-        <div key={`a${i}`} className="border-l-2 border-success px-2 py-1 text-text">
-          {line}
-        </div>
+        <p key={`a${i}`}>
+          <span className="sc-diff-add">{line}</span>
+        </p>
       ))}
     </div>
   )
 }
 
-function WatchCard({ watch, reload, focused = false }: { watch: Watch; reload: () => void; focused?: boolean }) {
+function WatchRow({ watch, reload, focused = false }: { watch: Watch; reload: () => void; focused?: boolean }) {
   const [checking, setChecking] = useState(false)
   const [open, setOpen] = useState(watch.unseen || focused)
-  const card = useRef<HTMLLIElement>(null)
+  const row = useRef<HTMLLIElement>(null)
   // From its notification: in view, opened, and seen.
   useEffect(() => {
     if (!focused) return
-    card.current?.scrollIntoView({ block: 'center' })
+    row.current?.scrollIntoView({ block: 'center' })
     if (watch.unseen) void api().invoke('watch:seen', watch.id).then(reload)
   }, [focused]) // eslint-disable-line react-hooks/exhaustive-deps
   const changed = watch.added.length + watch.removed.length > 0
+  const numbers = watch.selector && (typeof watch.value === 'number' || (watch.history ?? []).length > 1)
+  const name = watch.title || siteLabel(watch.url)
   return (
-    <li ref={card} data-focused={focused || undefined} className={cx('flex flex-col gap-2 rounded-lg bg-surface p-3 shadow-1', focused && 'outline-2 outline-focus-ring')}>
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1 basis-56">
-          <div className="flex items-center gap-2">
-            {watch.unseen && <span aria-label="Changed" className="size-1.5 shrink-0 rounded-full bg-accent" />}
-            <a href={watch.url} className="truncate font-medium" onClick={() => void api().invoke('watch:seen', watch.id)}>
-              {watch.title || siteLabel(watch.url)}
+    <li ref={row} data-focused={focused || undefined} className={cx('flex flex-col', focused && 'rounded-md bg-panel')}>
+      <div className={cx(ROW, 'max-[720px]:flex-wrap')}>
+        <SiteTile name={name} />
+        <div className={ROW_TEXT}>
+          <span className="flex min-w-0 items-center gap-2">
+            {watch.unseen && <span role="img" aria-label="Changed" className="size-2.5 shrink-0 rounded-xs bg-accent" />}
+            <a href={watch.url} className={cx(ROW_LINK, ROW_TITLE, watch.unseen && 'font-semibold')} onClick={() => void api().invoke('watch:seen', watch.id)}>
+              {name}
             </a>
-          </div>
-          <div className="truncate text-xs text-text-faint">
+          </span>
+          {/* Wraps rather than cutting off when it was last checked. */}
+          <span className="text-sm text-ink-2 [overflow-wrap:anywhere]">
             {siteLabel(watch.url)}
             {watch.selector && ' · one part of the page'}
             {' · '}
             {watch.changedAt ? `Changed ${when(watch.changedAt)}` : 'No changes yet'}
             {watch.lastCheckedAt && ` · Checked ${when(watch.lastCheckedAt)}`}
-          </div>
-          {watch.error && <div role="alert" className="text-xs text-danger">{watch.error}</div>}
+          </span>
         </div>
-        <Select
-          aria-label="How often to check"
-          className="w-36 shrink-0"
-          value={watch.everyMinutes}
-          onChange={(e) => void api().invoke('watch:set-interval', watch.id, Number(e.target.value) as WatchInterval).then(reload)}
-        >
-          {WATCH_INTERVALS.map((minutes) => (
-            <option key={minutes} value={minutes}>
-              {intervalLabel(minutes)}
-            </option>
-          ))}
-        </Select>
-        <IconButton
-          size="sm"
-          label={checking ? 'Checking…' : 'Check now'}
-          disabled={checking}
-          onClick={() => {
-            setChecking(true)
-            void api()
-              .invoke('watch:check', watch.id)
-              .finally(() => {
-                setChecking(false)
-                reload()
-              })
-          }}
-        >
-          <RefreshCw size={14} className={checking ? 'animate-spin' : undefined} />
-        </IconButton>
-        <IconButton size="sm" label="Stop watching" onClick={() => void api().invoke('watch:remove', watch.id).then(reload)}>
-          <X size={14} />
-        </IconButton>
-      </div>
-      {watch.selector && typeof watch.value === 'number' && <NumberAlert watch={watch} reload={reload} />}
-      {watch.selector && <History watch={watch} />}
-      {watch.summary && <p className="text-text-muted select-text">{watch.summary}</p>}
-      {changed && (
-        <div className="flex flex-col gap-1">
-          <button
-            type="button"
-            aria-expanded={open}
-            className="self-start text-xs text-text-muted hover:text-text"
+        <div className={cx(ON_HOVER, checking && 'opacity-100')}>
+          <IconButton
+            size="sm"
+            label={checking ? 'Checking…' : 'Check now'}
+            disabled={checking}
             onClick={() => {
-              setOpen(!open)
-              if (watch.unseen) void api().invoke('watch:seen', watch.id).then(reload)
+              setChecking(true)
+              void api()
+                .invoke('watch:check', watch.id)
+                .finally(() => {
+                  setChecking(false)
+                  reload()
+                })
             }}
           >
-            {open ? 'Hide what changed' : 'Show what changed'}
-          </button>
-          {open && <ChangedLines added={watch.added} removed={watch.removed} />}
+            <RefreshCw size={14} className={checking ? 'animate-spin' : undefined} />
+          </IconButton>
+          <IconButton size="sm" label="Stop watching" onClick={() => void api().invoke('watch:remove', watch.id).then(reload)}>
+            <X size={14} />
+          </IconButton>
+        </div>
+        {/* On a line of its own where there's no room beside the name. */}
+        <span className="relative shrink-0 max-[720px]:basis-full max-[720px]:pl-11">
+          <Select aria-label="How often to check" value={watch.everyMinutes} onChange={(e) => void api().invoke('watch:set-interval', watch.id, Number(e.target.value) as WatchInterval).then(reload)}>
+            {WATCH_INTERVALS.map((minutes) => (
+              <option key={minutes} value={minutes}>
+                {intervalLabel(minutes)}
+              </option>
+            ))}
+          </Select>
+        </span>
+      </div>
+      {/* The rest, under the row's words and past its tile. */}
+      {(watch.error || numbers || watch.summary || changed) && (
+        <div className="flex flex-col gap-2 pt-1 pr-2 pb-4 pl-13">
+          {watch.error && (
+            <p role="alert" className="text-sm text-danger">
+              {watch.error}
+            </p>
+          )}
+          {watch.selector && typeof watch.value === 'number' && <NumberAlert watch={watch} reload={reload} />}
+          {watch.selector && <History watch={watch} />}
+          {watch.summary && <p className="max-w-[68ch] select-text">{watch.summary}</p>}
+          {changed && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={open}
+              className="-ml-2.5 self-start"
+              onClick={() => {
+                setOpen(!open)
+                if (watch.unseen) void api().invoke('watch:seen', watch.id).then(reload)
+              }}
+            >
+              {open ? 'Hide what changed' : 'Show what changed'}
+              <ChevronDown aria-hidden size={16} className={cx('transition-transform', open && 'rotate-180')} />
+            </Button>
+          )}
+          {changed && open && <ChangedLines added={watch.added} removed={watch.removed} />}
         </div>
       )}
     </li>
@@ -238,22 +252,18 @@ export function WatchingPage() {
     <>
       {unseen > 0 && (
         <PageActions>
-          <Button className="h-9 shrink-0" onClick={() => void api().invoke('watch:seen', null).then(load)}>
-            Mark all as seen
-          </Button>
+          <Button onClick={() => void api().invoke('watch:seen', null).then(load)}>Mark all as seen</Button>
         </PageActions>
       )}
       {/* How to add one lives in the empty state only, so a list of watches has no paragraph above it (1.1.7). */}
       {watches.length === 0 && (
-        <EmptyState icon={Eye} title="Not watching anything yet">
-          Right-click a page and pick Watch for changes. scTerra checks it out of sight now and then and tells you when its words change. Handy for prices, stock, results and changelogs.
-        </EmptyState>
+        <EmptyState>Right-click a page and pick Watch for changes. scTerra checks it out of sight now and then and tells you when its words change. Handy for prices, stock, results and changelogs.</EmptyState>
       )}
-      <ul className="flex flex-col gap-2">
+      <ul className={LIST}>
         {[...watches]
           .sort((a, b) => Number(b.unseen) - Number(a.unseen) || (b.changedAt ?? 0) - (a.changedAt ?? 0))
           .map((watch) => (
-            <WatchCard key={watch.id} watch={watch} reload={load} focused={watch.id === focusedId} />
+            <WatchRow key={watch.id} watch={watch} reload={load} focused={watch.id === focusedId} />
           ))}
       </ul>
     </>

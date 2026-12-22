@@ -1,4 +1,4 @@
-import type { WebContents } from 'electron'
+import { nativeTheme, type WebContents } from 'electron'
 
 const WORLD = 1023
 /** Bigger documents stay as Chromium shows them: drawing a tree of them would hang the tab. */
@@ -12,28 +12,27 @@ export const MAX_JSON_CHARS = 8_000_000
 const CSS = `
     :host { all: initial; display: block; }
     * { box-sizing: border-box; }
-    .page { --bg: #ffffff; --bar: #f6f7f9; --text: #1b1d21; --muted: #6b7280; --line: #e4e6eb; --key: #7c3aed; --string: #0f7b46; --number: #1d4ed8; --literal: #b45309; --hover: #eef0f3; --accent: #0f766e;
-      background: var(--bg); color: var(--text); min-height: 100vh; font: 13px/1.6 ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, Consolas, monospace; }
-    @media (prefers-color-scheme: dark) {
-      .page { --bg: #16181c; --bar: #1d2025; --text: #e6e8eb; --muted: #9aa1ab; --line: #2b2f36; --key: #c4b5fd; --string: #6ee7b7; --number: #93c5fd; --literal: #fcd34d; --hover: #23272d; --accent: #5eead4; }
-    }
-    .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 4px; padding: 6px 12px; background: var(--bar); border-bottom: 1px solid var(--line); font-family: system-ui, sans-serif; font-size: 12px; }
+    /* scStudios' own values (scstudios.css), which a page's tab can't load, and four inks for what a value is. */
+    .page { --bg: #ffffff; --bar: #f0f7f6; --text: #14201f; --muted: #56625f; --key: #6b3fc0; --string: #12693f; --number: #1f56b8; --literal: #9a4a08; --hover: #f0f7f6; --press: #d3e8e8; --on-press: #0d4548; --accent: #12656a;
+      background: var(--bg); color: var(--text); min-height: 100vh; font: 14px/1.6 ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, Consolas, monospace; }
+    .page.dark { --bg: #101716; --bar: #1a2625; --text: #eef5f4; --muted: #a9b8b5; --key: #c4b5fd; --string: #7fdcb0; --number: #9cc5fb; --literal: #f2c55f; --hover: #1a2625; --press: #1f4547; --on-press: #cdeeee; --accent: #86d3d5; }
+    .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 4px; padding: 8px 16px; background: var(--bar); font-family: 'Familjen Grotesk', system-ui, sans-serif; font-size: 15px; }
     .title { font-weight: 600; margin-right: 8px; }
     .size { color: var(--muted); margin-right: auto; }
-    button { font: inherit; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
-    button:hover { background: var(--hover); }
-    button[aria-pressed="true"] { background: var(--bg); border-color: var(--line); font-weight: 500; }
-    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-    .sep { width: 1px; height: 16px; background: var(--line); margin: 0 4px; }
+    button { height: 36px; padding: 0 12px; border: 0; border-radius: 0 12px 12px 12px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+    button:hover { background: var(--press); }
+    button[aria-pressed="true"] { background: var(--press); color: var(--on-press); font-weight: 600; }
+    button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .sep { width: 12px; }
     .tree { padding: 10px 16px 32px; }
     .raw { margin: 0; padding: 10px 16px 32px; white-space: pre-wrap; word-break: break-word; }
     details { padding-left: 16px; }
-    details > summary { margin-left: -16px; list-style: none; cursor: pointer; border-radius: 4px; padding-left: 16px; position: relative; }
+    details > summary { margin-left: -16px; list-style: none; cursor: pointer; border-radius: 0 4px 4px 4px; padding-left: 16px; position: relative; }
     details > summary::-webkit-details-marker { display: none; }
     details > summary::before { content: ''; position: absolute; left: 4px; top: 0.6em; border: 4px solid transparent; border-left: 5px solid var(--muted); border-right: 0; transition: transform 120ms ease; }
     details[open] > summary::before { transform: rotate(90deg); transform-origin: 2px 4px; }
     details > summary:hover { background: var(--hover); }
-    .row { padding-left: 16px; border-radius: 4px; }
+    .row { padding-left: 16px; border-radius: 0 4px 4px 4px; }
     .row:hover { background: var(--hover); }
     .key { color: var(--key); }
     .string { color: var(--string); word-break: break-word; }
@@ -43,7 +42,7 @@ const CSS = `
     a { color: inherit; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 2px; }
 `
 
-const SCRIPT = String.raw`(() => {
+const SCRIPT = String.raw`((dark) => {
   if (globalThis.__scJson) return 'shown'
   const type = (document.contentType || '').toLowerCase()
   if (!/^(application|text)\/([\w.+-]*\+)?json$/.test(type) && type !== 'application/json') return 'not json'
@@ -62,7 +61,9 @@ const SCRIPT = String.raw`(() => {
   style.textContent = ${JSON.stringify(CSS)}
 
   const page = document.createElement('div')
-  page.className = 'page'
+  page.className = dark ? 'page dark' : 'page'
+  const scheme = matchMedia('(prefers-color-scheme: dark)')
+  scheme.onchange = () => page.classList.toggle('dark', scheme.matches)
   const make = (tag, className, text) => {
     const element = document.createElement(tag)
     if (className) element.className = className
@@ -165,11 +166,11 @@ const SCRIPT = String.raw`(() => {
   document.body.style.margin = '0'
   document.body.append(host)
   return 'shown'
-})()`
+})`
 
-/** Draws the viewer if the page is JSON. Resolves to what it did, for tests. */
+/** Draws the viewer if the page is JSON, in the browser's own theme: on Linux a page can't tell it by itself (see preload/theme.ts). Resolves to what it did, for tests. */
 export async function showJsonViewer(contents: WebContents): Promise<string> {
   const url = contents.getURL()
   if (!/^(https?|file):/i.test(url)) return 'not a web page'
-  return String(await contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: SCRIPT }]).catch(() => 'failed'))
+  return String(await contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: `${SCRIPT}(${nativeTheme.shouldUseDarkColors})` }]).catch(() => 'failed'))
 }

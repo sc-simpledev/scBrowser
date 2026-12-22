@@ -1,37 +1,15 @@
 import { pageShell } from './shell'
 
-const css = `
-main { max-width: 480px; padding: 0 calc(var(--sc-space) * 6); text-align: center; }
-h1 { font-size: var(--sc-text-lg); }
-#url { overflow-wrap: anywhere; color: var(--sc-text-faint); font-size: var(--sc-text-xs); }
-#code { color: var(--sc-text-faint); font-family: var(--sc-font-mono); font-size: var(--sc-text-2xs); }
-#code:empty { display: none; }
-.actions { display: flex; flex-wrap: wrap; gap: calc(var(--sc-space) * 2); justify-content: center; }
-button {
-  height: calc(var(--sc-space) * 8);
-  padding: 0 calc(var(--sc-space) * 3);
-  border: 1px solid transparent;
-  border-radius: var(--sc-radius-control);
-  background: var(--sc-text);
-  color: var(--sc-surface);
-  font: inherit;
-  font-weight: var(--sc-weight-medium);
-}
-button:hover { opacity: 0.85; }
-button.secondary { background: var(--sc-surface); border-color: var(--sc-border); color: var(--sc-text); }
-button.secondary:hover { opacity: 1; background: var(--sc-surface-hover); }
-button[hidden] { display: none; }`
-
 // The URL and reason come from the query string, so they're only ever set as text.
 const body = `<main>
-  <h1>This page didn't load</h1>
+  <h1>This page didn’t load</h1>
   <p id="reason"></p>
-  <p id="url"></p>
+  <p id="url" class="quiet"></p>
   <div class="actions">
-    <button id="retry" type="button">Try again</button>
-    <button id="http" type="button" class="secondary" hidden>Continue without HTTPS</button>
+    <button id="retry" type="button" class="btn primary">Try again</button>
+    <button id="http" type="button" class="btn" hidden>Continue without HTTPS</button>
   </div>
-  <p id="code"></p>
+  <p id="code" class="quiet"></p>
 </main>
 <script>
   // What Chromium's error names mean, in words. The name itself stays below, small, for searching.
@@ -77,4 +55,4 @@ const body = `<main>
   }
 </script>`
 
-export const errorPage = () => pageShell("This page didn't load", css, body)
+export const errorPage = () => pageShell('This page didn’t load', '', body)
