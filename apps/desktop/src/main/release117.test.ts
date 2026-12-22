@@ -98,7 +98,7 @@ describe('1.1.7: What’s New', () => {
   const at = WHATS_NEW.findIndex((notes) => notes.version === '1.1.7')
 
   it('comes after 1.1.8 and before 1.1.6, and says what Full auto does and what it never does', () => {
-    expect(WHATS_NEW[at - 1]!.version).toBe('1.1.8')
+    expect(WHATS_NEW[at - 1]!.version).toBe('1.2.0')
     expect(WHATS_NEW[at + 1]!.version).toBe('1.1.6')
     const all = WHATS_NEW[at]!.items.join(' ')
     for (const said of ['Full auto', 'doesn’t ask first', 'risky ones included', 'still asks before anything with a password, code or card number', 'password manager', 'sudo', 'red warning', 'goes back to Auto when scTerra closes', 'password and card fields']) expect(all).toContain(said)

@@ -28,6 +28,17 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 
 ## Any machine, new in this round
 
+**The new look and the fixes with it (1.2.0)**
+- [ ] Update a copy of 1.1.7: it restarts into 1.2.0 and the What's New chip shows these notes once
+- [ ] Windows and the Mac at 100%, 125%, 150% and 175%: the strip behind the window buttons matches the toolbar in light, dark and with another accent, nothing in the toolbar is cut, and the Snap Layouts menu still opens
+- [ ] Settings › Appearance: each accent, light and dark, with tint on and off. Words stay readable, and "on" and the main button take the accent
+- [ ] A long working session: Settings, History, the assistant and Terra Code in a narrow window and in split view, with nothing cut off or squeezed
+- [ ] Linux AppImage: Install on its first window, and Restart on sc://flags, both bring scTerra back by themselves
+- [ ] VPN: deleting a subscription's group says it takes its connections; deleting one made by hand says only the group goes
+- [ ] Change a password on a real site for a login with a note, press Update: the note is still there
+- [ ] Terra Code with a real model: attach a picture while it's working, and it's used; `git mv` a file, then commit from the bar
+- [ ] The assistant with a document attached and web search on: the sources are about the question, not the document's words
+
 **Full auto and the assistant (1.1.7)** (a real model costs credit: ask the owner first)
 - [ ] Pick Full auto under the box: the red warning comes up with Cancel focused; Esc, Cancel and a click outside all leave the mode as it was
 - [ ] Agree: the button under the box turns red, the red bar shows above it, and Back to Auto puts it back

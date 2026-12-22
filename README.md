@@ -27,12 +27,14 @@ pnpm dist         # build installers into apps/desktop/release
 | `packages/ai` | AI providers, streaming and prompt context; pure TypeScript with no Electron |
 | `packages/shared` | Typed IPC contract, tab types, omnibox URL/search resolution |
 | `packages/ui` | Design system: tokens, Tailwind theme, base components |
+| `scstudios-ui` | The stylesheet, icons and guide shared by the scStudios apps, which the look is built on. Read, never edited here |
 
 ## Design rules
 
-- Colours, type, spacing, radii, shadows and motion come from `packages/ui/src/tokens.css`.
+- Colours, type, spacing, radii, shadows and motion come from `scstudios-ui/scstudios.css` and `packages/ui/src/tokens.css`, which builds on it.
   The Tailwind theme (`theme.css`) removes all Tailwind defaults, so only token-based utilities exist.
-- One icon set (Lucide, 1.5–1.75 stroke), one accent colour, three elevation levels.
+- The look is scStudios UI ([its guide](scstudios-ui/SCSTUDIOS-UI.md)): one square corner, top left, on every shape; panels a shade off the page rather than bordered cards; the accent
+  only for "on" and "do this"; a shadow only under what floats. Icons are its own, with Lucide at stroke 2 for what it lacks.
 - Web pages run sandboxed. A preload exists in every tab but exposes nothing except on `sc://` pages, which websites can't open or frame, and the main process re-checks the calling frame. The chrome UI only talks to the main process
   through the channels declared in `packages/shared/src/ipc.ts`, and every argument is validated.
 

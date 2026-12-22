@@ -42,16 +42,20 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
-    version: '1.1.8',
-    date: '2026-12-15',
+    version: '1.2.0',
+    date: '2026-12-23',
     items: [
-      'A new look: the page sits as a rounded card on a soft grey frame, and tabs, sidebars and side panels sit on the frame with no lines between them. The tab you’re on is a light card of its own.',
-      'The assistant page has a header like the rest of scTerra: the date, a greeting, and Temporary beside them. Under the box, one card to start from: your open tabs, Get it done, Files, Write, Learn, Plan and Code, with Make a report at its end. Send and Stop are buttons with words, and each reply is headed scAI with the model that wrote it.',
-      'Act on page clicks with a real mouse and types with a real keyboard, so buttons that ignore pretend clicks now work, as do ones inside web components and frames from the same site. It sees whether a button is on or off, open or closed, or out of view, and says when a banner covers what it wants to press.',
-      'Act on page can also press Enter, Escape or the arrow keys, point at a menu to open it, scroll a list, go back a page and wait for one to finish loading. A task can take up to 30 steps.',
-      'A plain New Tab page has a soft wash of your accent colour, and Get started is shorter, one row a step.',
-      'Fixed: pressing Stop while the assistant searched the web or read pages could leave the chat waiting, and Stop didn’t count while tabs picked for research woke up. A message that couldn’t be sent now says so instead of waiting.',
-      'Fixed: unlocking passwords while a login was saved, or while the vault was reset, could lose the login or bring the old vault back. A site that wasn’t allowed to notify could still add to More › Notifications. Terra Code’s Open file did nothing on Windows when it found VS Code.'
+      'A new look, everywhere: one typeface, bigger text and buttons, solid panels instead of boxes and lines, and one square corner on every shape. Your accent colour now means “on” or “do this”. Pages sit flush with the window, and the toolbar, tabs and menus are redrawn to match, in light, in dark and in every accent.',
+      'scTerra’s own pages share one layout, with a new sidebar, clear titles and tidier lists: Settings, History, Bookmarks, Passwords, VPN and the rest. AI is now called AI setup, and AI Briefs is Briefs.',
+      'The Focus timer is redesigned, and what it adds up to has a page of its own: Focus stats.',
+      'The assistant, its side panel and Terra Code look and work alike. The model is named once, by the message box, search is always above your chats, a chat opens at its newest message, and in a small window a report covers the chat instead of squeezing it.',
+      'Act on page clicks with a real mouse and types with a real keyboard, so buttons that ignore pretend clicks now work, as do ones inside web components and frames from the same site. It can also press Enter, Escape or the arrow keys, open menus, scroll lists, go back a page and wait for one to load, for up to 30 steps.',
+      'Deleting a VPN group, saved address details or an AI provider asks first, and says what goes with it.',
+      'Terra Code: pictures, files and tabs you send while it’s working now reach it, every run ends by saying what it changed, and a file it moved counts as one change.',
+      'Fixed: changing a saved password erased that login’s note. In Terra Code, undo could lose files that had been moved or linked, commits could fail or take in files you had staged yourself, and a reopened session showed steps you allowed as declined.',
+      'Fixed: a web search with a document attached looked up the document’s words instead of your question, and a chat’s summary could end up in another chat. Reloading the assistant in the middle of a reply lost your question.',
+      'Fixed: the AppImage didn’t come back after Restart or after installing itself. Closing many tabs woke the sleeping ones first, importing a lot of bookmarks froze the window, and History’s search box vanished after a search with no results.',
+      'Fixed: pressing Stop while the assistant searched the web could leave the chat waiting, unlocking passwords while a login was saved could lose it, and a message that couldn’t be sent now says so.'
     ]
   },
   {
