@@ -46,7 +46,10 @@ describe('a damaged profile database', () => {
     // The folder's own row is lost.
     before.exec('PRAGMA foreign_keys = OFF; DELETE FROM bookmark_groups')
     const kv = new KeyValueRepo(before)
+    // Together, as Windows takes milliseconds over each write of its own.
+    before.exec('BEGIN')
     for (let n = 0; n < 2000; n++) kv.set(`key-${n}`, 'x'.repeat(300))
+    before.exec('COMMIT')
     before.close()
     // A stretch in the middle of the settings goes bad.
     const file = readFileSync(path)

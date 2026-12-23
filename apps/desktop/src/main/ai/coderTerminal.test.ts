@@ -10,7 +10,7 @@ vi.mock('node:child_process', () => ({
     return child
   }
 }))
-vi.mock('./coderTools', () => ({ commandEnv: () => ({}), findProgram: () => null, killTree: () => undefined }))
+vi.mock('./coderTools', () => ({ commandEnv: () => ({}), findProgram: () => null, killTree: () => undefined, windowsCommand: (line: string) => ({ file: 'cmd.exe', args: [line] }) }))
 
 const { CoderTerminals } = await import('./coderTerminal')
 

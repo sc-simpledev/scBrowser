@@ -17,6 +17,8 @@ import { MemoryCoderTrust } from './coderTrust'
 
 const real = process.platform
 const onWindows = real === 'win32'
+/** Windows has one variable by the names Path and PATH: putting back a stubbed one of each would leave neither. */
+const realPath = process.env.PATH
 const pretend = (platform: NodeJS.Platform) => Object.defineProperty(process, 'platform', { value: platform })
 
 let root = ''
@@ -27,6 +29,7 @@ beforeEach(async () => {
 afterEach(async () => {
   pretend(real)
   vi.unstubAllEnvs()
+  process.env.PATH = realPath
   // Windows won't remove a folder a program is still ending in.
   await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 })
 })
