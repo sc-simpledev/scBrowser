@@ -81,7 +81,8 @@ export async function goToTarget(contents: WebContents, target: CitationTarget):
   if (contents.isDestroyed()) return false
   if (target.seconds !== null) return (await contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: SEEK(target.seconds) }]).catch(() => false)) === true
   if (!target.quote) return true
-  await contents.insertCSS(MARK_CSS, { cssOrigin: 'user' }).catch(() => undefined)
+  // Not as a 'user' style: Chromium never draws a ::highlight() from one.
+  await contents.insertCSS(MARK_CSS).catch(() => undefined)
   return (await contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: REVEAL(target.quote) }]).catch(() => false)) === true
 }
 

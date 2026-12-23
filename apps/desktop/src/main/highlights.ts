@@ -59,7 +59,8 @@ export class HighlightStore {
     if (contents.isDestroyed() || !/^(https?|file):/i.test(url)) return
     const texts = this.forPage(url).map((highlight) => highlight.text)
     if (texts.length === 0) return
-    await contents.insertCSS(MARK_CSS, { cssOrigin: 'user' }).catch(() => undefined)
+    // Not as a 'user' style: Chromium never draws a ::highlight() from one.
+    await contents.insertCSS(MARK_CSS).catch(() => undefined)
     await contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: PAINT(texts) }]).catch(() => undefined)
   }
 }
