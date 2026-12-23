@@ -30,6 +30,10 @@ describe('scTerra on scStudios UI', () => {
     expect(dark['sc-page']).toBe('#101716')
   })
 
+  it('gives the website the same stylesheet, font and icons', () => {
+    for (const file of ['scstudios.css', 'FamiljenGrotesk.woff2', 'FamiljenGrotesk-OFL.txt', 'icons.svg']) expect(readFileSync(join(root, 'assets', file)).equals(readFileSync(join(root, 'scstudios-ui', file))), file).toBe(true)
+  })
+
   it('gives native surfaces the frame’s own colours', () => {
     expect(NATIVE_THEME.light).toEqual({ background: light['sc-soft'], foreground: light['sc-ink'] })
     expect(NATIVE_THEME.dark).toEqual({ background: dark['sc-panel'], foreground: dark['sc-ink'] })

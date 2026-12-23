@@ -36,6 +36,8 @@ export interface AiMock {
   hang: boolean
   /** While it's set, a request is answered once it's done; one already waiting keeps the one it came with. */
   hold: Promise<void> | null
+  /** Awaited before each piece of a reply, to take a picture between them. */
+  pace: ((piece: string) => Promise<void>) | null
   /** Recordings sent to /v1/audio/transcriptions, by size, answered with `transcript`. */
   audio: number[]
   transcript: string
@@ -48,7 +50,7 @@ const anthropicEvent = (type: string, data: object) => `event: ${type}\ndata: ${
 
 /** Speaks both the OpenAI and Anthropic streaming formats. */
 export async function startAiMock(): Promise<AiMock> {
-  const mock: AiMock = { url: '', requests: [], strayHits: [], reply: ['Hello ', 'there'], queue: [], thinking: [], toolQueue: [], toolNames: [], hold: null, toolText: 'Here is your report.', model: 'mock-model', capabilities: null, rejectTools: false, finish: [], status: 200, hang: false, audio: [], transcript: 'hello from the microphone', server: null! }
+  const mock: AiMock = { url: '', requests: [], strayHits: [], reply: ['Hello ', 'there'], queue: [], thinking: [], toolQueue: [], toolNames: [], hold: null, pace: null, toolText: 'Here is your report.', model: 'mock-model', capabilities: null, rejectTools: false, finish: [], status: 200, hang: false, audio: [], transcript: 'hello from the microphone', server: null! }
 
   mock.server = createServer((req, res) => {
     const chunks: Buffer[] = []
@@ -97,7 +99,10 @@ export async function startAiMock(): Promise<AiMock> {
         if (thought) res.write(sse({ choices: [{ delta: { reasoning_content: thought } }] }))
         const queued = mock.queue.shift()
         const parts = queued !== undefined ? [queued] : mock.hang ? mock.reply.slice(0, 1) : mock.reply
-        res.write(sse(...parts.map((content) => ({ choices: [{ delta: { content } }] }))))
+        for (const content of parts) {
+          if (mock.pace) await mock.pace(content)
+          res.write(sse({ choices: [{ delta: { content } }] }))
+        }
         if (mock.hang) return
         res.end(`${sse({ choices: [{ delta: {}, finish_reason: mock.finish.shift() ?? 'stop' }] }, { choices: [], usage: { prompt_tokens: 11, completion_tokens: 7 } })}data: [DONE]\n\n`)
         return
