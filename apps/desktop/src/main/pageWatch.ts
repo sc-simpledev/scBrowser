@@ -163,9 +163,13 @@ export class PageWatcher {
   }
 }
 
+/** The site is down, busy or turning visitors away for now, so what it shows isn't the page. A 404 is news: the page has gone. */
+const turnedAway = (status: number) => status === 403 || status === 429 || status >= 500
+
 /** Loads a page out of sight and returns its text, or null if the part to watch isn't there. */
 function readPage(url: string, selector: string | null): Promise<string | null> {
-  return withHiddenPage(url, async (contents) => {
+  return withHiddenPage(url, async (contents, status) => {
+    if (turnedAway(status)) throw new Error(`The site answered with an error (${status}).`)
     const text = (await contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: READ_TEXT(selector) }])) as unknown
     return typeof text === 'string' ? normaliseWatchText(text) || null : null
   })

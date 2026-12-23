@@ -36,6 +36,6 @@ describe('1.2.1', () => {
 
   it('says what changed, and where the new setting is', () => {
     const all = WHATS_NEW[0]!.items.join(' ')
-    for (const said of ['Shorter menus', 'slides in and out', 'Settings › Tabs and bookmarks › Show it over the page', 'Not on a Mac', 'isn’t maximised', 'marked on the page again', 'beside an open report', 'raw code']) expect(all).toContain(said)
+    for (const said of ['Shorter menus', 'slides in and out', 'Settings › Tabs and bookmarks › Show it over the page', 'Not on a Mac', 'isn’t maximised', 'marked on the page again', 'real mouse', 'Fixed, VPN', 'Fixed, privacy', 'GitHub token', 'Stop works at once', 'watched site', 'GPT-5', 'beside an open report', 'raw code']) expect(all).toContain(said)
   })
 })

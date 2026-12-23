@@ -4,6 +4,7 @@ import { cx, IconButton } from '@scbrowser/ui'
 import { canCoverPage, sidebarBackground } from '@scbrowser/shared'
 import { ResizeHandle } from '../shared/ResizeHandle'
 import { useApp } from '../state/app'
+import { useTabDrag } from '../state/tabDrag'
 import { useTabs } from '../state/tabs'
 import { Tab } from './Tab'
 import { TabGroupHeader } from './TabGroupHeader'
@@ -23,29 +24,80 @@ const HIDE_DELAY_MS = 350
  * swallow the pointer, so the strip is the browser's) reveals it, and leaving it, or clicking into
  * the page, hides it again.
  */
-function useAutoHide(enabled: boolean): { shown: boolean; reveal: () => void; leave: () => void } {
+function useAutoHide(enabled: boolean, sizing: boolean): { shown: boolean; reveal: () => void; leave: () => void } {
   const [shown, setShown] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** One of scTerra's menus is open, such as a tab's: it takes the keys and the pointer, and the sidebar stays under it. */
   const menuOpen = useRef(false)
+  /** Its edge is being dragged, which carries on with the pointer past the widest it goes. */
+  const held = useRef(sizing)
+  held.current = sizing
+  /**
+   * The button is down in it. Pressing a tab opens it, whose page takes the keyboard at once, but the
+   * tab may be about to be dragged: going is put off (`away`) until the button is let go.
+   */
+  const pressed = useRef(false)
+  const away = useRef(false)
   const clear = () => {
     if (timer.current) clearTimeout(timer.current)
     timer.current = null
   }
+  /** A group's name is being typed in it, which hiding would take away half written. */
+  const typing = () => document.hasFocus() && !!document.activeElement?.matches('[data-chrome-left] input')
+  /** A tab dragged from it needs it there: without the tab, the end of the drag never comes and the page stays away. */
+  const dragging = () => useTabDrag.getState().id !== null
+  /** Sliding out under a pointer that has already stopped sends no word of it, so the system is asked. */
+  const underPointer = async () => {
+    const box = document.querySelector('aside[data-chrome-left]')?.getBoundingClientRect()
+    if (!box) return false
+    const { x, y } = await window.scb.invoke('window:pointer')
+    return x >= box.left && x < box.right && y >= box.top && y < box.bottom
+  }
   const leave = () => {
     clear()
-    timer.current = setTimeout(() => !menuOpen.current && setShown(false), HIDE_DELAY_MS)
+    const waiting = setTimeout(async () => {
+      const stays = held.current || pressed.current || typing() || dragging() || (await underPointer())
+      // The pointer came or went again while it was asked about.
+      if (timer.current !== waiting) return
+      if (stays) return leave()
+      if (!menuOpen.current) setShown(false)
+    }, HIDE_DELAY_MS)
+    timer.current = waiting
   }
   useEffect(() => {
     if (!enabled) setShown(false)
     // A click in the page takes focus from the browser's own view.
     const hide = () => {
-      if (menuOpen.current) return
+      if (menuOpen.current || dragging()) return
+      if (pressed.current) {
+        away.current = true
+        return
+      }
       clear()
       setShown(false)
     }
+    const press = (event: MouseEvent) => {
+      pressed.current = event.button === 0 && !!(event.target as Element | null)?.closest?.('[data-chrome-left]')
+      away.current = false
+    }
+    const release = (event: Event) => {
+      pressed.current = false
+      if (event.type === 'mouseup' && away.current) hide()
+      away.current = false
+    }
     window.addEventListener('blur', hide)
-    // From the page, which has the pointer: it's out until the pointer moves on there, or comes into it and leaves.
+    window.addEventListener('mousedown', press, true)
+    window.addEventListener('mouseup', release, true)
+    // From here on the drag itself keeps it.
+    window.addEventListener('dragstart', release)
+    // Pressing a tab opens it, which gives its page the keyboard: a drag that starts then brings the sidebar back.
+    const offDrag = useTabDrag.subscribe((now, last) => {
+      if (now.id === last.id) return
+      if (now.id === null) return leave()
+      clear()
+      setShown(true)
+    })
+    // From the page, which has the pointer: it's out until the pointer moves on there or leaves the page, or comes into it and leaves.
     const offReach = window.scb.on('ui:sidebar-reach', (near) => {
       if (!near) return leave()
       clear()
@@ -58,6 +110,10 @@ function useAutoHide(enabled: boolean): { shown: boolean; reveal: () => void; le
     })
     return () => {
       window.removeEventListener('blur', hide)
+      window.removeEventListener('mousedown', press, true)
+      window.removeEventListener('mouseup', release, true)
+      window.removeEventListener('dragstart', release)
+      offDrag()
       offReach()
       offMenu()
       clear()
@@ -128,7 +184,7 @@ export function VerticalTabs() {
   const autoHide = useApp((s) => s.settings.sidebarAutoHide)
   const color = useApp((s) => s.settings.sidebarColor)
   const overPage = useApp((s) => s.settings.sidebarOverPage) && canCoverPage(window.scb.platform)
-  const peek = useAutoHide(autoHide)
+  const peek = useAutoHide(autoHide, dragWidth !== null)
   const { phase, aside } = useSidebarSlide(peek.shown, autoHide, overPage, useApp((s) => s.ready))
   /** Drawn over the page's place rather than beside it. */
   const floats = autoHide && (phase === 'moving' || (phase === 'out' && overPage))

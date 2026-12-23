@@ -62,6 +62,8 @@ export function useSidebarSlide(shown: boolean, hides: boolean, over: boolean, r
     tell(null)
     return () => {
       cancelAnimationFrame(frame.current)
+      // Gone half way, as when the tabs move to the top, it would leave split view's bars beside their pages.
+      shiftPages(0)
       void window.scb.invoke('layout:sidebar-slide', null)
     }
   }, [tell])

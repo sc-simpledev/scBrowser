@@ -77,7 +77,7 @@ export interface ChromeCommands {
   /** Reader view's font, size, width and colours, as a menu at this point. */
   'reader:menu': (x: number, y: number) => void
   /** Opens split view with this tab on the given side of the active one. */
-  'tabs:split-with': (id: TabId, side: 'left' | 'right') => void
+  'tabs:split-with': (id: TabId, side: 'left' | 'right', beside: TabId | null) => void
   /** A picture of the page in view, to stand in for it while a tab is dragged over it. */
   'tabs:capture': () => Promise<string | null>
   'overlay:set': (state: OverlayState) => void
@@ -168,6 +168,8 @@ export interface ChromeCommands {
   'window:frame': (background: string, foreground: string, dark: boolean) => void
   /** The sidebar's window buttons, while the toolbar (and the system's) are hidden. */
   'window:control': (action: 'minimize' | 'maximize' | 'close') => void
+  /** Where the pointer is, from the window's top left corner, which can be outside the window. */
+  'window:pointer': () => { x: number; y: number }
   'extensions:summary': () => ExtensionSummary
   'extensions:menu': (x: number, y: number) => void
   /** Where the toolbar's Extensions button is, for hanging panels from. */
@@ -435,6 +437,7 @@ export const COMMAND_CHANNELS = [
   'window:controls',
   'window:frame',
   'window:control',
+  'window:pointer',
   'extensions:summary',
   'extensions:menu',
   'extensions:anchor',

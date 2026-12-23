@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
-const page = vi.hoisted(() => ({ finish: (_text: string) => undefined as void }))
+const page = vi.hoisted(() => ({ finish: (_text: string) => undefined as void, now: null as { text: string; status: number } | null }))
 
 vi.mock('electron', () => ({ net: { isOnline: () => true }, Notification: { isSupported: () => false } }))
-// A page still loading out of sight, finished by the test.
-vi.mock('./hiddenPage', () => ({ withHiddenPage: () => new Promise<string>((resolve) => (page.finish = resolve)) }))
+// A page still loading out of sight, finished by the test, or one that has come with `now`.
+vi.mock('./hiddenPage', () => ({
+  withHiddenPage: (_url: string, read: (contents: unknown, status: number) => Promise<string | null>) =>
+    page.now ? read({ executeJavaScriptInIsolatedWorld: async () => page.now!.text }, page.now.status) : new Promise<string>((resolve) => (page.finish = resolve))
+}))
 
 const { PageWatcher } = await import('./pageWatch')
 
@@ -54,5 +57,23 @@ describe('PageWatcher', () => {
     closed = true
     page.finish('new')
     await expect(ticking).resolves.toBeUndefined()
+  })
+  it('takes a site that is down for a failed check, not for a change to the page', async () => {
+    const store = new Map<string, unknown>()
+    const watcher = new PageWatcher({ get: (key: string) => store.get(key), set: (key: string, value: unknown) => void store.set(key, value) } as never, { onChange: () => undefined, openTab: () => undefined })
+    const check = async (text: string, status: number) => {
+      page.now = { text, status }
+      await watcher.check(id)
+      return watcher.list()[0]!
+    }
+    page.now = { text: 'Price: $10', status: 200 }
+    const { id } = await watcher.add('https://shop.example/', 'Shop', null)
+    expect(await check('Service unavailable', 503)).toMatchObject({ lastText: 'Price: $10', unseen: false, changedAt: null, error: 'The site answered with an error (503).' })
+    // Back as it was, nothing has changed, and a real change still counts.
+    expect(await check('Price: $10', 200)).toMatchObject({ unseen: false, changedAt: null, error: null })
+    expect(await check('Price: $8', 200)).toMatchObject({ unseen: true, added: ['Price: $8'], removed: ['Price: $10'] })
+    expect(await check('Page not found', 404)).toMatchObject({ added: ['Page not found'] })
+    watcher.destroy()
+    page.now = null
   })
 })

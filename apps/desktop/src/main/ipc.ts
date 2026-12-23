@@ -1,4 +1,4 @@
-import { clipboard, Menu, type BaseWindow, type WebContents } from 'electron'
+import { clipboard, Menu, screen, type BaseWindow, type WebContents } from 'electron'
 import { tweakSite } from './ai/siteTweak'
 import { TAB_GROUP_COLOURS, TAB_GROUP_COLOUR_NAMES, type TabGroupColour, MAX_TWEAK_REQUEST, READER_CHOICES, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, isCoderEffort, isCoworkOutputs, MAX_SAVED_THINKING, MAX_MODEL_NAME, type ReaderStyle } from '@scbrowser/shared'
 import { keyFor } from './shortcuts'
@@ -208,7 +208,7 @@ const validators: Validators = {
   'tabs:split-toggle': noArgs,
   'tabs:split-ratio': (args): args is [number] => args.length === 1 && typeof args[0] === 'number' && Number.isFinite(args[0]),
   'tabs:split-swap': noArgs,
-  'tabs:split-with': (args): args is [number, 'left' | 'right'] => args.length === 2 && isId(args[0]) && (args[1] === 'left' || args[1] === 'right'),
+  'tabs:split-with': (args): args is [number, 'left' | 'right', number | null] => args.length === 3 && isId(args[0]) && (args[1] === 'left' || args[1] === 'right') && (args[2] === null || isId(args[2])),
   'tabs:memory': idArg,
   'tabs:preview': idArg,
   'popups:menu': (args): args is [number, number] => args.length === 2 && Number.isFinite(args[0]) && Number.isFinite(args[1]),
@@ -242,6 +242,7 @@ const validators: Validators = {
   'layout:resizing': (args): args is [boolean] => args.length === 1 && typeof args[0] === 'boolean',
   'window:controls': (args): args is [boolean] => args.length === 1 && typeof args[0] === 'boolean',
   'window:frame': (args): args is [string, string, boolean] => args.length === 3 && [args[0], args[1]].every((colour) => typeof colour === 'string' && /^#[0-9a-f]{6}$/.test(colour)) && typeof args[2] === 'boolean',
+  'window:pointer': noArgs,
   'window:control': (args): args is ['minimize' | 'maximize' | 'close'] => args.length === 1 && (args[0] === 'minimize' || args[0] === 'maximize' || args[0] === 'close'),
   'extensions:summary': noArgs,
   'extensions:menu': (args): args is [number, number] => args.length === 2 && Number.isFinite(args[0]) && Number.isFinite(args[1]),
@@ -418,7 +419,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'tabs:split-toggle': () => tabs.toggleSplit(),
     'tabs:split-ratio': (ratio) => tabs.setSplitRatio(ratio),
     'tabs:split-swap': () => tabs.swapSplit(),
-    'tabs:split-with': (id, side) => tabs.splitWith(id, side),
+    'tabs:split-with': (id, side, beside) => tabs.splitWith(id, side, beside),
     'tabs:memory': async (id) => tabs.memoryOf(id),
     'tabs:preview': (id) => tabs.preview(id),
     'popups:menu': (x, y) => actions.popupsMenu(x, y),
@@ -543,6 +544,11 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'passwords:menu': (x, y) => openPasswordMenu(x, y),
     'window:controls': (shown) => actions.setWindowControls(shown),
     'window:frame': (background, foreground, dark) => actions.setFrameColours({ background, foreground, dark }),
+    'window:pointer': () => {
+      const cursor = screen.getCursorScreenPoint()
+      const { x, y } = window.getContentBounds()
+      return { x: cursor.x - x, y: cursor.y - y }
+    },
     'window:control': (action) => {
       if (action === 'minimize') window.minimize()
       else if (action === 'maximize') (window.isMaximized() ? window.unmaximize() : window.maximize())

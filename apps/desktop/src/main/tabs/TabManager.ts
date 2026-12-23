@@ -111,6 +111,8 @@ interface TabManagerOptions {
   onDomReady?: (contents: WebContents) => void
   onFound: (result: { active: number; total: number }) => void
   onFullscreen: (fullscreen: boolean) => void
+  /** The intro covers the window, or no longer does. What's drawn over pages, such as a site in the side panel, steps aside. */
+  onImmersive?: (immersive: boolean) => void
   engine: () => SearchEngine
   /** Builds the error page address for a failed load. */
   errorUrl: (url: string, reason: string) => string
@@ -274,6 +276,7 @@ export class TabManager {
   private splitLinked = false
   /** This tab covers the whole window, for the first-run intro. */
   private immersiveId: TabId | null = null
+  private immersed = false
   private workspaces: Workspace[]
   private workspaceId: string = DEFAULT_WORKSPACE.id
   private readonly lastInWorkspace = new Map<string, TabId>()
@@ -987,8 +990,12 @@ export class TabManager {
     this.options.onSplit?.()
   }
 
-  /** Split view with `id` on the given side of the active tab, as when a tab is dropped on the page. */
-  splitWith(id: TabId, side: 'left' | 'right'): void {
+  /**
+   * Split view with `id` on the given side of the active tab, as when a tab is dropped on the page.
+   * Pressing a tab to drag it opens it, so then `beside` is the one that was open before that.
+   */
+  splitWith(id: TabId, side: 'left' | 'right', beside: TabId | null = null): void {
+    if (id === this.activeId && beside !== null && beside !== id && this.tabs.has(beside)) this.activate(beside)
     if (this.activeId === null || id === this.activeId || !this.tabs.has(id)) return
     this.startSplit(id)
     if (side === 'left') this.swapSplit()
@@ -1432,7 +1439,12 @@ export class TabManager {
     if (!view) return
     const { width, height } = this.window.getContentBounds()
     const [left, right] = this.split ?? []
-    const covers = this.fullscreen || this.immersiveId === this.activeId
+    const immersive = this.immersiveId === this.activeId
+    if (immersive !== this.immersed) {
+      this.immersed = immersive
+      this.options.onImmersive?.(immersive)
+    }
+    const covers = this.fullscreen || immersive
     const shownTools = covers ? undefined : this.shownDevTools()
     for (const tab of this.tabs.values()) if (tab.devTools && tab.devTools !== shownTools) tab.devTools.setVisible(false)
     const docked = this.dockedWidth()

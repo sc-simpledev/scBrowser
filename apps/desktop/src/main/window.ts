@@ -252,12 +252,15 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   }
   /**
    * The strip that brings a hidden sidebar out is 6 pixels wide, and a window that isn't maximized
-   * keeps the outer 5 for resizing it, so there the page's own first few pixels reach it too.
+   * keeps the outer 5 for resizing it, so there the page's own first few pixels reach it too. Not with a
+   * button held, as words are often selected right up to the page's edge. A pointer that goes out
+   * past that edge, or up to the toolbar, says so only by leaving the page.
    */
   let sidebarReached = false
-  const reachSidebar = (contents: Electron.WebContents, { x }: { x: number }) => {
+  const reachSidebar = (contents: Electron.WebContents, { type, x, button }: Electron.MouseInputEvent) => {
     const { tabLayout, sidebarAutoHide } = settings.get()
-    const near = x < SIDEBAR_REACH && tabLayout === 'vertical' && sidebarAutoHide && !window.isMaximized() && !window.isFullScreen() && tabs.shownBounds(contents)?.x === tabs.page.x
+    const held = button === 'left' || button === 'middle' || button === 'right'
+    const near = type === 'mouseMove' && !held && x < SIDEBAR_REACH && tabLayout === 'vertical' && sidebarAutoHide && !window.isMaximized() && !window.isFullScreen() && tabs.shownBounds(contents)?.x === tabs.page.x
     if (near || sidebarReached) send('ui:sidebar-reach', near)
     sidebarReached = near
   }
@@ -302,8 +305,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       attachPageMenu(contents, actions, window, (page, params) => extensions.menuItems(page, params))
       extensions.addTab(contents, window)
       contents.on('input-event', (_event, input) => {
-        if (input.type === 'mouseMove') {
-          overlay.clearTooltip()
+        if (input.type === 'mouseMove' || input.type === 'mouseLeave') {
+          if (input.type === 'mouseMove') overlay.clearTooltip()
           reachSidebar(contents, input as Electron.MouseInputEvent)
         }
         // Typing, scrolling or clicking elsewhere puts the list of logins away. A click into a login field brings it back.
@@ -415,6 +418,10 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       sidebarSites.setHidden(fullscreen, 'fullscreen')
       if (fullscreen) preview.close()
       extensions.setPanelHidden(fullscreen, window, 'fullscreen')
+    },
+    onImmersive: (immersive) => {
+      sidebarSites.setHidden(immersive, 'fullscreen')
+      extensions.setPanelHidden(immersive, window, 'fullscreen')
     },
     newTabPage: (target): string | null => extensions.newTabPage(target),
     engine: () => engineById(settings.get().searchEngine),
@@ -1473,7 +1480,11 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       attachShortcuts(contents, actions)
       attachPageMenu(contents, actions, window, (page, params) => extensions.menuItems(page, params))
     },
-    onState: (state) => send('sidebar-sites:changed', state),
+    onState: (state) => {
+      send('sidebar-sites:changed', state)
+      // What the site asks for shows while it does.
+      if (!window.isDestroyed()) permissionService.refresh()
+    },
     raiseOverlay: () => overlay.raise(),
     openTab: (url) => tabs.create(url, { afterId: tabs.active?.id }),
     watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
@@ -2310,6 +2321,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     actions,
     send,
     showPermission,
+    inPanel: (contents) => sidebarSites.shows(contents),
     raiseOverlay: () => overlay.raise(),
     setExtensionFrame: (rect, view) => overlay.setExtensionFrame(rect, view),
     openExtensionsPopup: (popup, refresh) => overlay.openExtensionsPopup(popup, refresh),

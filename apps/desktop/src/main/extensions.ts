@@ -341,7 +341,7 @@ export class ExtensionManager {
 
   setPanelHidden(hidden: boolean, window: BaseWindow, reason: PanelHiding): void {
     if (hidden && this.popover.ownedBy(window)) this.popover.close()
-    if (this.panels.ownedBy(window)) this.panels.setHidden(hidden, reason)
+    this.panels.setHidden(hidden, reason, window)
   }
 
   setAnchor(rect: PageRect, window: BaseWindow): void {

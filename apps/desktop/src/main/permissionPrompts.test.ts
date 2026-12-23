@@ -8,7 +8,7 @@ import { PermissionService } from './permissions'
 const page = () => new EventEmitter() as EventEmitter & { id: number }
 const listening = (contents: EventEmitter) => contents.listenerCount('did-navigate') + contents.listenerCount('destroyed')
 
-function permissions() {
+function permissions(tabIdFor: (contents: unknown) => number | null = () => 1, inPanel?: (contents: unknown) => boolean) {
   const saved = new Map<string, boolean>()
   const shown: (PermissionPrompt | null)[] = []
   const service = new PermissionService(
@@ -17,7 +17,7 @@ function permissions() {
       set: (origin: string, permission: string, allow: boolean) => void saved.set(`${origin} ${permission}`, allow),
       list: () => []
     } as never,
-    { tabIdFor: () => 1, windows: () => [{ activeTabId: 1, show: (prompt) => void shown.push(prompt) }], onExternal: () => undefined }
+    { tabIdFor, windows: () => [{ activeTabId: 1, inPanel, show: (prompt) => void shown.push(prompt) }], onExternal: () => undefined }
   )
   let handler: (contents: unknown, permission: string, respond: (allow: boolean) => void, details: object) => void = () => undefined
   service.attach({ setPermissionRequestHandler: (h: typeof handler) => (handler = h), setPermissionCheckHandler: () => undefined } as never)
@@ -52,6 +52,24 @@ describe('permission prompts', () => {
     expect(listening(contents)).toBe(0)
     // A later navigation answers nothing a second time.
     contents.emit('did-navigate')
+    expect(answers).toEqual([true])
+  })
+})
+
+describe('permission prompts from the side panel', () => {
+  it('show while the site is in the panel, as it has no tab to wait for', () => {
+    const contents = page()
+    let open = true
+    const { service, shown, ask } = permissions(() => null, (one) => open && one === contents)
+    const answers = ask(contents)
+    expect(shown.at(-1)?.origin).toBe('https://maps.example')
+    // The panel is closed, with the site kept loaded, and opened again.
+    open = false
+    service.refresh()
+    expect(shown.at(-1)).toBeNull()
+    open = true
+    service.refresh()
+    service.decide(shown.at(-1)!.requestId, true)
     expect(answers).toEqual([true])
   })
 })

@@ -5,7 +5,7 @@ import { CONTAINERS, containerColour, isNewTabUrl, type TabState } from '@scbrow
 import { useApp } from '../state/app'
 import { useOverlay } from '../state/overlay'
 import { useTabs } from '../state/tabs'
-import { endTabDrag, startTabDrag } from '../state/tabDrag'
+import { endTabDrag, pressTab, startTabDrag } from '../state/tabDrag'
 import { Favicon } from './Favicon'
 
 const fullTitle = (tab: TabState) => tab.title || (isNewTabUrl(tab.url) ? 'New tab' : tab.url)
@@ -188,6 +188,7 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
           return
         }
         useTabs.getState().clearSelection()
+        pressTab(tab.id)
         void window.scb.invoke('tabs:activate', tab.id)
       }}
       onAuxClick={(e) => {

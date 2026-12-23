@@ -3,6 +3,7 @@ import { quietNotificationRequest, type PermissionPrompt, type SitePermission, t
 import type { PermissionsRepo } from './storage/permissions'
 
 interface Pending {
+  contents: WebContents
   prompt: PermissionPrompt
   tabId: TabId | null
   respond: (allow: boolean) => void
@@ -46,8 +47,8 @@ const originOf = (url: string) => {
 
 interface PermissionServiceOptions {
   tabIdFor: (contents: WebContents) => TabId | null
-  /** Each window shows the question belonging to its own open tab. */
-  windows: () => { activeTabId: TabId | null; show: (prompt: PermissionPrompt | null) => void }[]
+  /** Each window shows the question belonging to its own open tab, or to the site in its side panel, which is no tab. */
+  windows: () => { activeTabId: TabId | null; inPanel?: (contents: WebContents) => boolean; show: (prompt: PermissionPrompt | null) => void }[]
   /** A page tried to open another app. Refused here, then asked about and opened separately. */
   onExternal: (contents: WebContents, url: string, requester: string) => void
   /** Whether a page may play protected (DRM) video and music: on unless turned off, everywhere or for its site. */
@@ -115,6 +116,7 @@ export class PermissionService {
       const gone = () => this.drop(entry)
       const entry: Pending = {
         prompt: { requestId: this.nextRequestId++, origin, permissions: wanted, ...(quiet ? { quiet } : {}) },
+        contents,
         tabId: options.tabIdFor(contents),
         respond,
         detach: () => {
@@ -159,7 +161,7 @@ export class PermissionService {
 
   /** Re-evaluates which prompt to show, e.g. after switching tabs. */
   refresh(): void {
-    for (const { activeTabId, show } of this.options.windows()) show(this.pending.find((p) => p.tabId === activeTabId)?.prompt ?? null)
+    for (const { activeTabId, inPanel, show } of this.options.windows()) show(this.pending.find((p) => (p.tabId === null ? inPanel?.(p.contents) : p.tabId === activeTabId))?.prompt ?? null)
   }
 
   private drop(entry: Pending): void {

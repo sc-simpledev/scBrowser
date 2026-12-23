@@ -3,7 +3,7 @@ import { ArrowLeftRight, Code2, Link2, Maximize2, X } from 'lucide-react'
 import { DEVTOOLS_BAR, isNewTabUrl, SPLIT_BAR, SPLIT_GAP, SPLIT_RATIO, splitPanes, splitRoom, type PageRect, type TabState } from '@scbrowser/shared'
 import { cx, IconButton } from '@scbrowser/ui'
 import { ResizeHandle } from '../shared/ResizeHandle'
-import { endTabDrag, useTabDrag } from '../state/tabDrag'
+import { besideTab, endTabDrag, useTabDrag } from '../state/tabDrag'
 import { useTabs } from '../state/tabs'
 import { Favicon } from './Favicon'
 
@@ -35,7 +35,7 @@ function SplitDropZones({ picture, width, height }: { picture: string; width: nu
       onDrop={(e) => {
         e.preventDefault()
         const where = side ?? (e.clientX - e.currentTarget.getBoundingClientRect().left < width / 2 ? 'left' : 'right')
-        if (id !== null) void window.scb.invoke('tabs:split-with', id, where)
+        if (id !== null) void window.scb.invoke('tabs:split-with', id, where, besideTab(id))
         endTabDrag()
       }}
     >

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { ipcMain, webContents as allContents, WebContentsView, type BaseWindow, type IpcMainInvokeEvent, type IpcMainServiceWorkerInvokeEvent, type Session, type WebContents } from 'electron'
 import { SIDE_PANEL_CHANNEL, SIDE_PANEL_EVENT, type ExtensionPanelState, type PageRect } from '@scbrowser/shared'
 import type { KeyValueRepo } from './storage/kv'
+import { takeOut } from './takeOut'
 
 const KEY = 'extensions:side-panels'
 
@@ -50,8 +51,12 @@ export class SidePanels {
   private extensionId: string | null = null
   private url: string | null = null
   private rect: PageRect = { x: 0, y: 0, width: 0, height: 0 }
-  /** Why the panel is out of sight, if it is: each reason ends on its own, so one ending can't show it over another. */
-  private readonly hiddenFor = new Set<PanelHiding>()
+  /**
+   * Why a panel is out of sight in each window, if it is: each reason ends on its own, so one ending can't
+   * show it over another. Kept for windows without the panel too, as it can open in one, or go to another,
+   * while a video fills either of them.
+   */
+  private readonly hiddenFor = new WeakMap<BaseWindow, Set<PanelHiding>>()
   private readonly tabOptions = new Map<string, Map<number, PanelOptions>>()
   private readonly workers = new WeakSet<object>()
   /** Running extension workers, to tell about panels opening and closing. */
@@ -204,7 +209,7 @@ export class SidePanels {
     if (!this.view) {
       this.owner = window
       this.view = new WebContentsView({ webPreferences: { session, sandbox: true, contextIsolation: true, nodeIntegration: false } })
-      this.view.setVisible(this.hiddenFor.size === 0)
+      this.view.setVisible(!this.hiddenFor.get(window)?.size)
       this.view.setBounds(this.rect)
       window.contentView.addChildView(this.view)
       this.host.raiseOverlay(window)
@@ -226,7 +231,7 @@ export class SidePanels {
     const { view, owner, extensionId } = this
     if (!view || !owner) return
     if (extensionId) this.announce(extensionId, 'closed', owner)
-    if (!owner.isDestroyed()) owner.contentView.removeChildView(view)
+    takeOut(owner, view)
     if (!view.webContents.isDestroyed()) view.webContents.close()
     this.view = null
     this.owner = null
@@ -260,10 +265,12 @@ export class SidePanels {
   }
 
   /** While pages are out of sight (a sidebar dragged, the update screen), and for video that fills the window. */
-  setHidden(hidden: boolean, reason: PanelHiding): void {
-    if (hidden) this.hiddenFor.add(reason)
-    else this.hiddenFor.delete(reason)
-    this.view?.setVisible(this.hiddenFor.size === 0)
+  setHidden(hidden: boolean, reason: PanelHiding, window: BaseWindow): void {
+    const reasons = this.hiddenFor.get(window) ?? new Set()
+    if (hidden) reasons.add(reason)
+    else reasons.delete(reason)
+    this.hiddenFor.set(window, reasons)
+    if (this.owner === window) this.view?.setVisible(reasons.size === 0)
   }
 
   /** The extension is going away, so nothing of its panel should be left behind. */

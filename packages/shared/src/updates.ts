@@ -48,8 +48,14 @@ export const WHATS_NEW: ReleaseNotes[] = [
       'Shorter menus: the More menu, a tab’s menu and a page’s right-click menu fit on the screen without scrolling. What you use most is still at the top, and the rest is one step in, under what it’s about: This page, Group, Move or send, Put away, Save for later, Copy or share.',
       'With the sidebar set to hide, it now slides in and out instead of jumping, and the page moves along with it.',
       'New: the hidden sidebar can go over the page instead of moving it, so the page stays exactly where it is. Settings › Tabs and bookmarks › Show it over the page. Not on a Mac yet, which can’t show part of a page.',
-      'In a window that isn’t maximised, the hidden sidebar is much easier to reach: the window’s own resizing edge used to take nearly all of its strip.',
+      'The hidden sidebar is much easier to reach in a window that isn’t maximised, and it stays while you rename a group in it, drag its edge or drag a tab from it.',
       'Fixed: words you highlighted on a website, and the words a citation points at, are marked on the page again.',
+      'Fixed: dragging a tab onto the page, to open it beside the one you’re on, did nothing with a real mouse.',
+      'Fixed, VPN: choosing another server while one was still connecting could leave the VPN off, with pages loading without it, and it could come back on just after you turned it off.',
+      'Fixed, privacy: Act on page no longer types into a password or card field through the box around it, and does nothing on scTerra’s own pages. Pages on sites you keep away from AI are left out of a reading list brief and of Act on page’s plan.',
+      'Fixed, Terra Code: a rule that blocks a command now covers every part of a longer one, Auto asks before more ways of writing a dangerous command, and a refused push in a cloud run no longer prints the run’s GitHub token in its log.',
+      'Fixed: Stop works at once while the assistant waits for a page, a search or an app connection. A model that never answers no longer holds up every brief, and an update check that gets no answer tries again.',
+      'Fixed: a watched site that’s down for a moment no longer counts as a change, a site in the side panel can ask for permissions, and OpenAI’s GPT-5 and o-series models are asked in the way they accept.',
       'Fixed: a long chat’s name was cut off beside an open report, and a citation showed its raw code for a moment while a reply arrived.'
     ]
   },

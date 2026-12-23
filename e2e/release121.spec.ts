@@ -47,6 +47,18 @@ async function open(settings: Record<string, unknown> = {}) {
   if (settings.sidebarAutoHide) await expect(h.chrome.getByRole('complementary', { name: 'Sidebar' })).toHaveCount(0)
   await expect.poll(async () => (await placed()).from).toBe(settings.sidebarAutoHide ? EDGE : (await placed()).x)
 }
+/** The pointer over the page, as the page's view hears of it. Events sent in have a button held, unlike a real pointer's. */
+const point = (x: number, more: { type?: string; button?: string } = {}) =>
+  h.app.evaluate((_, input) => {
+    const { scbTabs } = globalThis as any
+    scbTabs.contentsFor(scbTabs.activeId).emit('input-event', {}, input)
+  }, { type: 'mouseMove', button: 'none', x, y: 200, ...more })
+/** Where the system says the pointer is, in the window. */
+const cursorAt = (x: number, y: number) =>
+  h.app.evaluate(({ screen, BrowserWindow }, at) => {
+    const bounds = BrowserWindow.getAllWindows()[0]!.getContentBounds()
+    screen.getCursorScreenPoint = () => ({ x: bounds.x + at.x, y: bounds.y + at.y })
+  }, { x, y })
 const sidebar = () => h.chrome.getByRole('complementary', { name: 'Sidebar' })
 const edge = () => h.chrome.getByTestId('sidebar-edge')
 
@@ -164,11 +176,7 @@ test('Settings offers it once the sidebar hides', async () => {
 
 test('the page’s first pixels bring the sidebar out in a window, whose own edge is taken by resizing it', async () => {
   await open({ sidebarAutoHide: true, sidebarOverPage: true })
-  const point = (x: number) =>
-    h.app.evaluate((_, at) => {
-      const { scbTabs } = globalThis as any
-      scbTabs.contentsFor(scbTabs.activeId).sendInputEvent({ type: 'mouseMove', x: at, y: 200 })
-    }, x)
+  await cursorAt(700, 400)
   await point(300)
   await expect(sidebar()).toHaveCount(0)
   await point(3)
@@ -178,6 +186,164 @@ test('the page’s first pixels bring the sidebar out in a window, whose own edg
   await expect(sidebar()).toBeVisible()
   await point(400)
   await expect(sidebar()).toHaveCount(0)
+  // Out of the window past that edge, or up to the toolbar, the page only hears that the pointer left.
+  await point(3)
+  await expect(sidebar()).toBeVisible()
+  await point(-20, { type: 'mouseLeave' })
+  await expect(sidebar()).toHaveCount(0)
+  // Words selected right up to the edge of the page, which the sidebar would move under the pointer.
+  await point(3, { button: 'left' })
+  await point(-8, { button: 'left' })
+  await h.chrome.waitForTimeout(500)
+  await expect(sidebar()).toHaveCount(0)
+})
+
+test('it stays while it’s in use: under a still pointer, being renamed in, or dragged by its edge', async () => {
+  await open({ sidebarAutoHide: true, sidebarOverPage: true })
+  // Slid out under a pointer that had already stopped, which nothing here hears of.
+  await cursorAt(100, 400)
+  await edge().dispatchEvent('mouseover')
+  await expect(sidebar()).toBeVisible()
+  await edge().dispatchEvent('mouseout')
+  await h.chrome.waitForTimeout(1000)
+  await expect(sidebar()).toBeVisible()
+  await cursorAt(700, 400)
+  await expect(sidebar()).toHaveCount(0)
+
+  // A group's name, with the pointer moved out of the way.
+  await h.app.evaluate(() => {
+    const { scbTabs } = globalThis as any
+    scbTabs.setGroup([scbTabs.activeId], 'Trip')
+  })
+  await edge().dispatchEvent('mouseover')
+  await sidebar().getByRole('button', { name: /^Trip group/ }).dblclick()
+  const name = h.chrome.getByRole('textbox', { name: 'Group name' })
+  await expect(name).toBeFocused()
+  await sidebar().dispatchEvent('mouseout')
+  await h.chrome.waitForTimeout(1000)
+  await name.fill('Holiday')
+  await name.press('Enter')
+  await expect.poll(() => h.app.evaluate(() => (globalThis as any).scbTabs.groupNames())).toEqual(['Holiday'])
+  await expect(sidebar()).toHaveCount(0)
+
+  // Wider than it goes, with the pointer resting out over the page.
+  await edge().dispatchEvent('mouseover')
+  await expect.poll(async () => (await placed()).from).toBe(240)
+  const handle = (await sidebar().getByRole('separator', { name: 'Sidebar width' }).boundingBox())!
+  await h.chrome.mouse.move(handle.x + 2, handle.y + 300)
+  await h.chrome.mouse.down()
+  await h.chrome.mouse.move(700, handle.y + 300, { steps: 5 })
+  await h.chrome.waitForTimeout(1000)
+  expect(await sidebar().evaluate((element) => (element as HTMLElement).offsetWidth)).toBe(480)
+  await h.chrome.mouse.up()
+  await expect(sidebar()).toHaveCount(0)
+})
+
+test('a tab pressed and dragged from it onto the page goes beside the one that was open', async () => {
+  await open({ sidebarAutoHide: true, sidebarOverPage: true })
+  const state = () => h.app.evaluate(() => (globalThis as any).scbTabs.snapshot() as { activeId: number; splitIds: number[] })
+  const alpha = (await state()).activeId
+  const beta = await h.app.evaluate((_, url) => (globalThis as any).scbTabs.create(url, { activate: false }) as number, site!.url('/b'))
+  await cursorAt(700, 400)
+  await edge().dispatchEvent('mouseover')
+  const tab = sidebar().getByRole('tab', { name: /Beta/ })
+  const data = await h.chrome.evaluateHandle(() => new DataTransfer())
+  const drop = h.chrome.getByTestId('split-drop')
+  /** A real press opens the tab, whose page then takes the keyboard, before the drag starts. */
+  const drag = async () => {
+    await tab.dispatchEvent('mousedown', { button: 0 })
+    await expect.poll(async () => (await state()).activeId).toBe(beta)
+    await h.chrome.evaluate(() => window.dispatchEvent(new Event('blur')))
+    // Held for a while first: longer than the sidebar takes to go.
+    await h.chrome.waitForTimeout(700)
+    await tab.dispatchEvent('dragstart', { dataTransfer: data })
+    await expect(drop).toBeVisible()
+    await h.chrome.waitForTimeout(800)
+    // Its tab has to still be there, or the drag's end would never come and the page would stay away.
+    await expect(tab).toBeVisible()
+  }
+  await drag()
+  await tab.dispatchEvent('dragend', { dataTransfer: data })
+  await expect(drop).toHaveCount(0)
+  await expect(sidebar()).toHaveCount(0)
+  await expect.poll(() => h.app.evaluate(() => (globalThis as any).scbTabs.resizing)).toBe(false)
+  expect((await state()).splitIds).toEqual([])
+
+  await h.app.evaluate((_, id) => (globalThis as any).scbTabs.activate(id), alpha)
+  await edge().dispatchEvent('mouseover')
+  await expect(sidebar().getByRole('tab', { name: /Alpha/, selected: true })).toBeVisible()
+  await drag()
+  const box = (await drop.boundingBox())!
+  const at = { clientX: box.x + box.width * 0.75, clientY: box.y + box.height / 2 }
+  await drop.dispatchEvent('dragover', { dataTransfer: data, ...at })
+  await drop.dispatchEvent('drop', { dataTransfer: data, ...at })
+  await tab.dispatchEvent('dragend', { dataTransfer: data })
+  await expect.poll(async () => (await state()).splitIds).toEqual([alpha, beta])
+
+  // Only pressed and let go, the tab opens and the sidebar goes, as the page has the keyboard.
+  await h.app.evaluate(() => (globalThis as any).scbTabs.endSplit())
+  await expect(sidebar()).toHaveCount(0)
+  await edge().dispatchEvent('mouseover')
+  await tab.dispatchEvent('mousedown', { button: 0 })
+  await h.chrome.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await h.chrome.waitForTimeout(500)
+  await expect(tab).toBeVisible()
+  await tab.dispatchEvent('mouseup', { button: 0 })
+  await expect(sidebar()).toHaveCount(0)
+})
+
+test('tabs moved to the top while it’s half way leave split view’s bars over their pages', async () => {
+  await open({ sidebarAutoHide: true })
+  await h.app.evaluate((_, url) => {
+    const { scbTabs } = globalThis as any
+    scbTabs.startSplit(scbTabs.create(url, { activate: false }))
+  }, site!.url('/b'))
+  // Gone in the middle of the slide, at whatever step that is.
+  await h.chrome.evaluate(async () => {
+    document.querySelector('[data-testid="sidebar-edge"]')!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    while (!document.documentElement.style.getPropertyValue('--sc-page-shift')) await new Promise(requestAnimationFrame)
+    await window.scb.invoke('settings:set', { tabLayout: 'horizontal' })
+  })
+  await expect(sidebar()).toHaveCount(0)
+  await expect.poll(() => h.chrome.evaluate(() => document.documentElement.style.getPropertyValue('--sc-page-shift'))).toBe('')
+})
+
+test('the intro seen again covers a site open in the side panel, which comes back after it', async () => {
+  await open()
+  await setSetting(h, { sidebarSites: [{ url: site!.url('/b'), title: 'Beta' }] })
+  await h.chrome.getByRole('button', { name: 'Beta' }).click()
+  const panelShows = () =>
+    h.app.evaluate(({ BrowserWindow }, url) => {
+      const view = BrowserWindow.getAllWindows()[0]!.contentView.children.find((child) => (child as Electron.WebContentsView).webContents?.getURL() === url)
+      return !!view?.getVisible()
+    }, site!.url('/b'))
+  await expect.poll(panelShows).toBe(true)
+  await go(h, 'sc://settings/#about')
+  const settings = await h.page('sc://settings')
+  await settings.getByRole('heading', { level: 1 }).first().waitFor()
+  // The page goes as it asks, so there's no answer to wait for.
+  await settings.evaluate(() => void (window as any).scbInternal.invoke('welcome:replay'))
+  await expect.poll(panelShows).toBe(false)
+  // Closed part way, rather than finished.
+  await h.app.evaluate((_, url) => {
+    const { scbTabs } = globalThis as any
+    const intro = scbTabs.activeId
+    scbTabs.create(url)
+    scbTabs.close(intro)
+  }, site!.url('/'))
+  await expect.poll(panelShows).toBe(true)
+})
+
+test('a site in the side panel can ask for a permission', async () => {
+  await open()
+  await setSetting(h, { sidebarSites: [{ url: site!.url('/b'), title: 'Beta' }] })
+  await h.chrome.getByRole('button', { name: 'Beta' }).click()
+  const panel = await h.page(site!.url('/b'))
+  await expect(panel).toHaveTitle('Beta')
+  const answer = panel.evaluate(() => new Promise((done) => navigator.geolocation.getCurrentPosition(() => done('told'), (error) => done(error.code === error.PERMISSION_DENIED ? 'refused' : 'allowed'))))
+  const overlay = await h.overlay()
+  await overlay.getByRole('button', { name: /^(Block|Don.t allow|Deny)/ }).click()
+  expect(await answer).toBe('refused')
 })
 
 type Row = { label?: string; type?: string; submenu?: Row[] }

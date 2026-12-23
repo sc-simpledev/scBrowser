@@ -2,6 +2,7 @@ import { session, WebContentsView, type BaseWindow, type WebContents } from 'ele
 import type { PageRect, SidebarSiteState } from '@scbrowser/shared'
 import { isPreviewUrl } from './filePreview'
 import { unloadPage } from './tabs/TabManager'
+import { takeOut } from './takeOut'
 
 /** Sites kept loaded after switching away, so a chat stays connected. The oldest goes past this. */
 const KEEP_LOADED = 4
@@ -44,6 +45,11 @@ export class SidebarSites {
 
   owns(contents: WebContents): boolean {
     return [...this.loaded.values()].some(({ view }) => view.webContents === contents)
+  }
+
+  /** Whether this is the page in the open panel, rather than one kept loaded behind it. */
+  shows(contents: WebContents): boolean {
+    return !!this.shown && this.loaded.get(this.shown)?.view.webContents === contents
   }
 
   toggle(url: string): void {
@@ -126,7 +132,7 @@ export class SidebarSites {
     if (!entry) return
     this.loaded.delete(url)
     if (this.shown === url) this.shown = null
-    if (!this.host.window.isDestroyed()) this.host.window.contentView.removeChildView(entry.view)
+    takeOut(this.host.window, entry.view)
     // As a tab does, so a site that writes its sign-in back as it closes keeps it.
     unloadPage(entry.view.webContents)
     this.publish()

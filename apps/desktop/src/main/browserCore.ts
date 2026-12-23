@@ -108,6 +108,8 @@ export interface BrowserWindowHandle {
   actions: BrowserActions
   send: Send
   showPermission: (prompt: PermissionPrompt | null) => void
+  /** Whether this page is the site showing in the window's side panel. */
+  inPanel: (contents: WebContents) => boolean
   raiseOverlay: () => void
   setExtensionFrame: (rect: PageRect | null, view: WebContentsView | null) => void
   openExtensionsPopup: (popup: ExtensionsPopupState, refresh?: boolean) => void
@@ -226,7 +228,7 @@ export class BrowserCore {
 
     this.permissionService = new PermissionService(services.permissions, {
       tabIdFor: (contents) => this.tabIdFor(contents),
-      windows: () => this.windows.map((handle) => ({ activeTabId: handle.tabs.active?.id ?? null, show: handle.showPermission })),
+      windows: () => this.windows.map((handle) => ({ activeTabId: handle.tabs.active?.id ?? null, inPanel: handle.inPanel, show: handle.showPermission })),
       onExternal: (contents, url, requester) => this.ownerOf(contents)?.actions.openAppLink(url, requester, contents),
       protectedContent: (url) => settings.get().protectedContent && !siteBlocks(settings.get().siteContent, url, 'drm'),
       isOwnUi: (contents) => this.windows.some((handle) => !handle.window.isDestroyed() && handle.window.webContents === contents),
