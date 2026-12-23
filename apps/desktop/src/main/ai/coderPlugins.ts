@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { isCoderPluginName, type CoderPlugin, type CoderPluginPreview, type McpServerConfig } from '@scbrowser/shared'
 import { commandEnv } from './coderTools'
@@ -142,10 +143,12 @@ async function describe(dir: string, fallbackName: string, source: string, enabl
 /** Where a typed source points: owner/name on GitHub, a Git address, or a folder on this computer. */
 export function pluginSource(input: string): { kind: 'git'; url: string } | { kind: 'folder'; path: string } {
   const text = input.trim()
+  // A folder's path can have spaces in it (C:\Users\Ada Lovelace), an address can't.
+  const path = text.startsWith('~') ? join(homedir(), text.slice(1)) : isAbsolute(text) ? text : null
+  if (path && text.length <= 500 && !/[\0\r\n]/.test(text)) return { kind: 'folder', path }
   if (!text || text.length > 500 || /[\s\0]/.test(text) || text.startsWith('-')) throw new Error('Give a Git address, owner/name on GitHub, or a folder.')
   if (/^[\w.-]+\/[\w.-]+$/.test(text) && !text.startsWith('.')) return { kind: 'git', url: `https://github.com/${text.replace(/\.git$/, '')}.git` }
   if (/^(https:\/\/|git@|ssh:\/\/)/i.test(text)) return { kind: 'git', url: text }
-  if (isAbsolute(text) || text.startsWith('~')) return { kind: 'folder', path: text.startsWith('~') ? join(process.env.HOME ?? '', text.slice(1)) : text }
   throw new Error('Give a Git address (https:// or git@), owner/name on GitHub, or a whole folder path.')
 }
 

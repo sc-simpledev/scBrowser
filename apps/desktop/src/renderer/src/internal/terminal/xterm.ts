@@ -67,10 +67,10 @@ export function pipeLineEditor(terminal: Terminal, send: (data: string) => void,
           terminal.write('\b \b')
         }
       } else if (char === '\x03') {
-        // Pipes can't pass on Ctrl C as an interrupt: the line typed so far is dropped.
+        // Pipes can't pass on Ctrl C as an interrupt: the line typed so far is dropped, and nothing is
+        // sent, as the shell would take the character for the first letter of the next command.
         line = ''
         terminal.write('^C\r\n')
-        send('\x03')
       } else if (char >= ' ' || char === '\t') {
         line += char
         terminal.write(char)

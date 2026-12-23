@@ -26,6 +26,7 @@ import {
   CODER_REVIEW_PROMPT,
   CODER_TOOLS,
   CODER_VERIFY_NUDGE,
+  CODER_WINDOWS_PROMPT,
   compactionCut,
   extraToolsPrompt,
   flattenToolTurns,
@@ -1380,7 +1381,9 @@ export class Coder {
 
   private systemPrompt(native: boolean, mode: CoderRunMode, project: Project | null, model?: string | null): string {
     const looking = mode === 'plan' || mode === 'review'
-    const base = (native ? CODER_NATIVE_PROMPT : CODER_PROMPT) + (project?.mcpNote ?? '') + coderStylePrompt(this.deps.style?.() ?? 'default')
+    // Models write for a Unix shell unless told: on Windows, ls, cat and '…' quotes would each fail first.
+    const shell = process.platform === 'win32' && this.deps.sandbox?.() !== 'container' ? CODER_WINDOWS_PROMPT : ''
+    const base = (native ? CODER_NATIVE_PROMPT : CODER_PROMPT) + shell + (project?.mcpNote ?? '') + coderStylePrompt(this.deps.style?.() ?? 'default')
     const modeText = mode === 'plan' ? CODER_PLAN_PROMPT : mode === 'review' ? CODER_REVIEW_PROMPT : ''
     if (native || !project) return base + modeText
     const github = project.github && { repo: project.github.repo, write: project.github.write && !looking }
@@ -1613,7 +1616,7 @@ export class Coder {
   private commandGate(session: Session, project: Project, command: string): 'deny' | 'safe' | 'allowed' | 'ask' {
     const rules = this.trust.rules(session.folder)
     if ([...this.denyRules(session.folder), ...project.deny].some((rule) => denyCovers(rule, command))) return 'deny'
-    if (isSafeCommand(command)) return 'safe'
+    if (isSafeCommand(command, process.platform === 'win32' ? process.env : undefined)) return 'safe'
     if (session.allowed.has(command) || rules.allow.some((rule) => ruleCovers(rule, command))) return 'allowed'
     return 'ask'
   }
@@ -1664,15 +1667,18 @@ export class Coder {
         if (!quiet) emit({ sessionId, type: 'tool', id, tool: 'hook', summary: `Hook ${hook.command}` })
         const env: Record<string, string> = { TERRA_EVENT: event, TERRA_PROJECT: session.folder, TERRA_FILE: vars.file ?? '', TERRA_COMMAND: vars.command ?? '', TERRA_PROMPT: (vars.prompt ?? '').slice(0, 20_000), TERRA_MESSAGE: vars.message ?? '', FILE: vars.file ?? '' }
         let command = hook.command
+        let input: string | undefined
         if (hook.claude) {
           // Claude Code hooks read what happened as JSON on their input.
           const tool = event === 'beforeCommand' ? { tool_name: 'Bash', tool_input: { command: vars.command ?? '' } } : event === 'afterEdit' ? { tool_name: 'Edit', tool_input: { file_path: vars.file ? join(session.folder, vars.file) : '' } } : {}
           const extra = event === 'beforePrompt' ? { prompt: vars.prompt ?? '' } : event === 'notification' ? { message: vars.message ?? '' } : event === 'afterTurn' ? { stop_hook_active: vars.again === true } : event === 'sessionStart' ? { source: 'startup' } : {}
           env.CLAUDE_PROJECT_DIR = session.folder
           env.TERRA_HOOK_INPUT = JSON.stringify({ hook_event_name: CLAUDE_HOOK_NAMES[event], session_id: sessionId, cwd: session.folder, ...tool, ...extra })
-          command = `printf '%s' "$TERRA_HOOK_INPUT" | (${hook.command})`
+          // Windows' cmd has no printf, so there it's handed over directly.
+          if (process.platform === 'win32') input = env.TERRA_HOOK_INPUT
+          else command = `printf '%s' "$TERRA_HOOK_INPUT" | (${hook.command})`
         }
-        const result = await runCommand(session.folder, command, signal, HOOK_TIMEOUT_MS, { sandbox: this.deps.sandbox?.() ?? 'off', env })
+        const result = await runCommand(session.folder, command, signal, HOOK_TIMEOUT_MS, { sandbox: this.deps.sandbox?.() ?? 'off', env, ...(input === undefined ? {} : { input }) })
         if (!quiet) emit({ sessionId, type: 'tool-result', id, ok: result.ok, output: result.output })
         const printed = result.output.replace(/\n?\((exit code [^)]*|couldn't start[^)]*)\)$/, '').trim()
         const answer = hookAnswer(printed)

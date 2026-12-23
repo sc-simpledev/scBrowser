@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { CoderEvent } from '@scbrowser/shared'
@@ -234,6 +234,9 @@ describe('Terra Code plugins', () => {
     expect(pluginSource('anthropics/claude-code')).toEqual({ kind: 'git', url: 'https://github.com/anthropics/claude-code.git' })
     expect(pluginSource('git@github.com:me/kit.git')).toEqual({ kind: 'git', url: 'git@github.com:me/kit.git' })
     expect(pluginSource('/home/me/kit')).toEqual({ kind: 'folder', path: '/home/me/kit' })
+    expect(pluginSource('/home/me/My Kits/kit')).toEqual({ kind: 'folder', path: '/home/me/My Kits/kit' })
+    expect(pluginSource('~/kit')).toEqual({ kind: 'folder', path: join(homedir(), 'kit') })
+    expect(() => pluginSource('https://a.example/x --upload-pack=evil')).toThrow()
     expect(() => pluginSource('--upload-pack=evil')).toThrow()
     expect(() => pluginSource('kit')).toThrow()
   })

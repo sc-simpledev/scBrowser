@@ -38,9 +38,9 @@ export class CoderJobs {
     const jobs = this.sessions.get(sessionId) ?? new Map<number, Job>()
     this.sessions.set(sessionId, jobs)
     if ([...jobs.values()].filter((job) => job.running).length >= MAX_JOBS) throw new Error(`Only ${MAX_JOBS} background jobs can run at once. Stop one with kill first.`)
-    const { file, args } = shellCommand(root, command, sandbox)
+    const { file, args, windowsVerbatimArguments } = shellCommand(root, command, sandbox)
     const windows = process.platform === 'win32'
-    const child = spawn(file, args, { cwd: root, env: commandEnv(), detached: !windows, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(file, args, { cwd: root, env: commandEnv(), detached: !windows, windowsHide: true, windowsVerbatimArguments, stdio: ['ignore', 'pipe', 'pipe'] })
     const job: Job = { id: this.next++, command, child, output: '', read: 0, dropped: 0, running: true, exitCode: null, waiters: [] }
     jobs.set(job.id, job)
     let notify: ReturnType<typeof setTimeout> | null = null

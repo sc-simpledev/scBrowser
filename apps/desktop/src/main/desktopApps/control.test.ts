@@ -11,6 +11,10 @@ const KONSOLE: AppEntry = { id: '/usr/share/applications/org.kde.konsole.desktop
 const DOLPHIN: AppEntry = { id: '/usr/share/applications/org.kde.dolphin.desktop', name: 'Dolphin', program: 'dolphin', categories: ['Qt', 'KDE', 'System', 'FileTools', 'FileManager'] }
 const KEEPASS: AppEntry = { id: '/usr/share/applications/org.keepassxc.KeePassXC.desktop', name: 'KeePassXC', program: 'keepassxc' }
 
+// As Windows' Start menu names them.
+const NOTEPAD: AppEntry = { id: 'Microsoft.WindowsNotepad_8wekyb3d8bbwe!App', name: 'Notepad', program: 'Microsoft.WindowsNotepad_8wekyb3d8bbwe!App' }
+const WORD: AppEntry = { id: 'Microsoft.Office.WINWORD.EXE.15', name: 'Word', program: 'Microsoft.Office.WINWORD.EXE.15' }
+
 const win = (id: string, pid: number, title: string, process: string[], extra: Partial<AppWindow> = {}): AppWindow => ({ id, pid, title, x: 100, y: 50, width: 1000, height: 600, process, ...extra })
 
 /** A desktop to drive: windows, which one is in front, and what was sent where. */
@@ -41,7 +45,7 @@ function fakeDesktop() {
   const control = new AppControl({
     unavailable: () => null,
     driver: () => driver,
-    apps: async () => [WRITER, MAIL, SNEAKY, KONSOLE, DOLPHIN, KEEPASS],
+    apps: async () => [WRITER, MAIL, SNEAKY, KONSOLE, DOLPHIN, KEEPASS, NOTEPAD, WORD],
     launch: async (app) => {
       const opened = state.opens.get(app.id)
       if (opened) {
@@ -95,6 +99,21 @@ describe('opening an app', () => {
     expect(banner.show).toHaveBeenCalledWith('LibreOffice Writer', expect.any(Function))
     control.end('reply-1')
     expect(banner.hide).toHaveBeenCalled()
+  })
+
+  it('works in an app Windows had open already, whose Start menu name says nothing of its program', async () => {
+    const desk = fakeDesktop()
+    const other = win('5', 40, 'notes - Paint', ['mspaint', 'C:\\Program Files\\WindowsApps\\Microsoft.Paint_11.2408.30.0_x64__8wekyb3d8bbwe\\PaintApp\\mspaint.exe'])
+    const notepad = win('6', 41, 'todo.txt - Notepad', ['Notepad', 'C:\\Program Files\\WindowsApps\\Microsoft.WindowsNotepad_11.2410.21.0_x64__8wekyb3d8bbwe\\Notepad\\Notepad.exe'])
+    desk.state.windows = [other, notepad, win('7', 42, 'Letter - Word', ['WINWORD', 'C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE'])]
+    // Notepad opens a tab in the window it has; Word a second window of the same program.
+    const run = context()
+    expect((await desk.control.open('Notepad', run.ctx)).output).toMatch(/Notepad is open\. This is the window “todo\.txt - Notepad”/)
+    desk.state.opens.set(WORD.id, win('8', 42, 'Document1 - Word', ['WINWORD', 'C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE']))
+    expect((await desk.control.open('Word', run.ctx)).output).toMatch(/Word is open\..*This is the window “Document1 - Word”/)
+    // Never another program's, however alike its folder.
+    desk.state.windows = [other]
+    expect((await desk.control.open('Notepad', { ...run.ctx, streamId: 'reply-2' })).output).toMatch(/didn't show a window/)
   })
 
   it('never opens an admin prompt, by the name asked for or the one installed', async () => {

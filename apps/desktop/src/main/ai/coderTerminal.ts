@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import type { TerminalEvent } from '@scbrowser/shared'
-import { commandEnv, findProgram, killTree } from './coderTools'
+import { commandEnv, findProgram, killTree, windowsCommand } from './coderTools'
 import { shellFolder } from '../scTerminal'
 
 /**
@@ -107,7 +107,9 @@ export class CoderTerminals {
         child = spawn(shell, ['/K', 'chcp 65001 >nul'], { cwd, env, windowsHide: true })
       } else {
         shell = findProgram('pwsh') ?? 'powershell.exe'
-        child = spawn(shell, ['-NoLogo'], { cwd, env, windowsHide: true })
+        // In UTF-8 too: over pipes PowerShell reads and writes in the console's code page, which cmd sets first.
+        const { file, args, windowsVerbatimArguments } = windowsCommand(`chcp 65001 >nul & "${shell}" -NoLogo`)
+        child = spawn(file, args, { cwd, env, windowsHide: true, windowsVerbatimArguments })
       }
     } else {
       shell = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash')
@@ -127,9 +129,10 @@ export class CoderTerminals {
     const send = (event: TerminalEvent) => {
       if (!owner.isDestroyed()) owner.send('coder:terminal', event)
     }
-    const data = (chunk: Buffer) => send({ id, type: 'data', data: chunk.toString('utf8') })
-    child.stdout?.on('data', data)
-    child.stderr?.on('data', data)
+    const data = (chunk: string) => send({ id, type: 'data', data: chunk })
+    // Decoded as streams, as a letter of more than one byte can arrive in two pieces.
+    child.stdout?.setEncoding('utf8').on('data', data)
+    child.stderr?.setEncoding('utf8').on('data', data)
     // Typing just as the shell exits writes to a closed pipe (EPIPE), which unheard would crash the app.
     child.stdin?.on('error', () => undefined)
     const control = child.stdio[3] as NodeJS.WritableStream | null | undefined

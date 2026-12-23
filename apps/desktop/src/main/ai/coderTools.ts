@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { lstat, mkdir, readdir, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { globToRegExp } from '@scbrowser/ai'
+import { runsWhenOpened } from '@scbrowser/shared'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.hg', '.svn', 'dist', 'out', 'build', 'release', '.next', '.nuxt', '.venv', 'venv', '__pycache__', 'target', '.cache', '.turbo', 'coverage'])
@@ -323,28 +324,85 @@ export function sandboxAvailable(): boolean {
   return bwrapPath !== null
 }
 
+/**
+ * PATH from a copy of the environment. Windows calls it `Path`: process.env itself answers to either
+ * name there, but a copy only to the one it has, so nothing on PATH was ever found on Windows (1.2.1).
+ */
+const pathOf = (env: NodeJS.ProcessEnv): string => env.PATH ?? env[Object.keys(env).find((key) => key.toUpperCase() === 'PATH') ?? ''] ?? ''
+
 /** A program on PATH (the login shell's too), or null. */
 export function findProgram(name: string, root?: string): string | null {
   const windows = process.platform === 'win32'
-  const dirs = [...(root ? [join(root, 'node_modules', '.bin')] : []), ...(commandEnv().PATH ?? '').split(windows ? ';' : ':')].filter(Boolean)
+  const dirs = [...(root ? [join(root, 'node_modules', '.bin')] : []), ...pathOf(commandEnv()).split(windows ? ';' : ':')].filter(Boolean)
   for (const dir of dirs) for (const ext of windows ? ['.cmd', '.exe', ''] : ['']) if (existsSync(join(dir, name + ext))) return join(dir, name + ext)
   return null
 }
 
+/** A program and its arguments as `spawn` takes them. `windowsVerbatimArguments`: quoted for cmd here already, so Node mustn't again. */
+export interface Launch {
+  file: string
+  args: string[]
+  windowsVerbatimArguments?: true
+}
+
+/** A line for Windows' cmd, whole: /s takes only the outer quotes off. Node's own quoting would turn each quote in it into \", which cmd doesn't undo. */
+const cmdLine = (line: string): Launch => ({ file: process.env.ComSpec ?? 'cmd.exe', args: ['/d', '/s', '/c', `"${line}"`], windowsVerbatimArguments: true })
+
+/** What cmd reads as more than a letter, each with cmd's escape before it. */
+const cmdEscaped = (text: string) => text.replace(/[()\][%!^"`<>&|;, *?]/g, '^$&')
+
+/** One argument of a batch file, as cmd and then the program the batch file hands it to (`%*`) read it. */
+function cmdArgument(arg: string): string {
+  const quoted = `"${arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`
+  // The batch file's own line is read by cmd again, where a quote inside would end the quoting early.
+  return cmdEscaped(arg.includes('"') ? cmdEscaped(quoted) : quoted)
+}
+
+/**
+ * How to start a program: as it is, but for Windows' .cmd and .bat files (npm's shims, VS Code's
+ * code.cmd), which Node refuses to start without a shell (EINVAL), so cmd runs them.
+ */
+export function startable(file: string, args: string[]): Launch {
+  if (process.platform !== 'win32' || !/\.(cmd|bat)$/i.test(file)) return { file, args }
+  if (args.some((arg) => /[\r\n]/.test(arg))) throw new ToolError(`${basename(file)} can’t be given more than one line on Windows.`)
+  return cmdLine([cmdEscaped(file), ...args.map(cmdArgument)].join(' '))
+}
+
 /**
  * Starts a program left running on its own, such as an editor. One that can't start calls `failed`
- * instead: unheard, a missing program's error would end scTerra, and Windows refuses outright to start
- * a .cmd (such as VS Code's code.cmd, which findProgram prefers) without a shell.
+ * instead: unheard, a missing program's error would end scTerra.
  */
 export function startDetached(file: string, args: string[], failed: () => void): void {
   let child: ChildProcess
   try {
-    child = spawn(file, args, { detached: true, stdio: 'ignore', env: commandEnv(), windowsHide: true })
+    const launch = startable(file, args)
+    // Hiding is for cmd's own window: Windows would start an editor's hidden too.
+    child = spawn(launch.file, launch.args, { detached: true, stdio: 'ignore', env: commandEnv(), windowsHide: launch.windowsVerbatimArguments === true, windowsVerbatimArguments: launch.windowsVerbatimArguments })
   } catch {
     return failed()
   }
   child.on('error', failed)
   child.unref()
+}
+
+/**
+ * A project's file, for the person to read: in VS Code (or VSCodium) at the line, otherwise in the
+ * system's own app for it. That app is Windows' script runner for a .js or .vbs file and the file
+ * itself for a .bat, so on Windows anything that would run opens in Notepad instead.
+ */
+export async function openToRead(full: string, line: number | null, { open, start = startDetached }: { open: (path: string) => Promise<string>; start?: typeof startDetached }): Promise<void> {
+  const own = async () => {
+    if (process.platform === 'win32' && runsWhenOpened(full)) {
+      start('notepad.exe', [full], () => undefined)
+      return
+    }
+    const failed = await open(full)
+    if (failed) throw new Error(failed)
+  }
+  const editor = findProgram('code') ?? findProgram('codium')
+  if (!editor) return own()
+  // An editor that can't start (moved, or not allowed to run): the system's app opens it instead.
+  start(editor, ['-g', line ? `${full}:${line}` : full], () => void own().catch(() => undefined))
 }
 
 /** The project has a dev container and the devcontainer CLI is installed, so commands can run inside it. */
@@ -363,7 +421,8 @@ export function ensureContainer(root: string): Promise<void> {
     const cli = findProgram('devcontainer', root)
     up = new Promise<void>((resolve, reject) => {
       if (!cli) return reject(new ToolError('The devcontainer CLI isn’t installed (npm install -g @devcontainers/cli).'))
-      execFile(cli, ['up', '--workspace-folder', root], { cwd: root, env: commandEnv(), timeout: 15 * 60_000, maxBuffer: 20_000_000, windowsHide: true }, (error, _stdout, stderr) => (error ? reject(new ToolError(`The dev container didn’t start: ${String(stderr).trim().split('\n').slice(-3).join(' ').slice(0, 400)}`)) : resolve()))
+      const { file, args, windowsVerbatimArguments } = startable(cli, ['up', '--workspace-folder', root])
+      execFile(file, args, { cwd: root, env: commandEnv(), timeout: 15 * 60_000, maxBuffer: 20_000_000, windowsHide: true, windowsVerbatimArguments }, (error, _stdout, stderr) => (error ? reject(new ToolError(`The dev container didn’t start: ${String(stderr).trim().split('\n').slice(-3).join(' ').slice(0, 400)}`)) : resolve()))
     })
     containers.set(root, up)
     up.catch(() => containers.delete(root))
@@ -391,21 +450,34 @@ function sandboxTemp(): string {
 /** Caches package managers and build tools write to, which a sandboxed build still needs. */
 const WRITABLE_CACHES = ['.cache', '.npm', '.pnpm-store', '.local/share/pnpm', '.yarn', '.bun', '.cargo', '.rustup', 'go', '.m2', '.gradle', '.nuget', '.deno']
 
+/** A script of several lines as one for sh, for where a line break can't be passed. */
+const oneLine = (script: string) => `eval "$(echo ${Buffer.from(script).toString('base64')} | base64 -d)"`
+
+/**
+ * A command as one line for Windows' cmd, which runs only the first line it's given and says nothing
+ * of the rest: each line becomes a command after the last. A line break inside quotes can't be kept.
+ */
+export function windowsCommand(command: string): Launch {
+  const lines = command.trim().replace(/\^\r?\n/g, '').split(/\r?\n/)
+  if (lines.length === 1) return cmdLine(lines[0]!)
+  if (lines.some((line) => (line.match(/"/g) ?? []).length % 2)) throw new ToolError('Not run: cmd, Windows’ command line, can’t take a line break inside quotes. Put it on one line, or in a file.')
+  return cmdLine(lines.filter((line) => line.trim()).join(' & '))
+}
+
 /**
  * The program and arguments that run `command` in the person's shell, inside bubblewrap when asked:
  * the whole system readable, but only the project, the temporary folder and build caches writable,
  * and with `offline` no network at all.
  */
-export function shellCommand(root: string, command: string, sandbox: SandboxMode = 'off'): { file: string; args: string[] } {
-  const windows = process.platform === 'win32'
-  const shell = windows ? (process.env.ComSpec ?? 'cmd.exe') : (process.env.SHELL || '/bin/bash')
-  const args = windows ? ['/d', '/s', '/c', command] : ['-lc', command]
+export function shellCommand(root: string, command: string, sandbox: SandboxMode = 'off'): Launch {
   if (sandbox === 'container') {
     const cli = findProgram('devcontainer', root)
-    if (cli) return { file: cli, args: ['exec', '--workspace-folder', root, 'sh', '-lc', command] }
-    return { file: shell, args }
+    if (cli) return startable(cli, ['exec', '--workspace-folder', root, 'sh', '-lc', process.platform === 'win32' && /[\r\n]/.test(command) ? oneLine(command) : command])
   }
-  if (sandbox === 'off' || !sandboxAvailable()) return { file: shell, args }
+  if (process.platform === 'win32') return windowsCommand(command)
+  const shell = process.env.SHELL || '/bin/bash'
+  const args = ['-lc', command]
+  if (sandbox === 'off' || sandbox === 'container' || !sandboxAvailable()) return { file: shell, args }
   const home = homedir()
   const caches = WRITABLE_CACHES.map((name) => join(home, name)).filter((path) => existsSync(path))
   if (process.platform === 'darwin') {
@@ -437,6 +509,8 @@ export interface ShellOptions {
   /** Each piece of output as it arrives. */
   onOutput?: (text: string) => void
   env?: NodeJS.ProcessEnv
+  /** What it reads on its input. Without it, there's nothing there to read. */
+  input?: string
 }
 
 /** Runs through the person's own shell in the project folder, and is stopped after two minutes or on request. */
@@ -456,10 +530,18 @@ function runShell(root: string, command: string, signal: AbortSignal, timeoutMs:
   if (signal.aborted) return Promise.resolve({ ok: false, output: '(stopped)', code: null })
   return new Promise((done) => {
     const windows = process.platform === 'win32'
-    const { file, args } = shellCommand(root, command, options.sandbox)
+    let launch: Launch
+    try {
+      launch = shellCommand(root, command, options.sandbox)
+    } catch (error) {
+      return done({ ok: false, output: error instanceof Error ? error.message : 'Not run.', code: null })
+    }
     let output = ''
     let finished = false
-    const child = spawn(file, args, { cwd: root, env: { ...commandEnv(), ...options.env }, detached: !windows, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(launch.file, launch.args, { cwd: root, env: { ...commandEnv(), ...options.env }, detached: !windows, windowsHide: true, windowsVerbatimArguments: launch.windowsVerbatimArguments, stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] })
+    // One that ends without reading its input closes the pipe, which unheard would end scTerra.
+    child.stdin?.on('error', () => undefined)
+    child.stdin?.end(options.input)
     const add = (text: string) => {
       output += text
       options.onOutput?.(text)
@@ -467,8 +549,8 @@ function runShell(root: string, command: string, signal: AbortSignal, timeoutMs:
       if (output.length > MAX_OUTPUT * 4) output = output.slice(0, MAX_OUTPUT) + output.slice(-MAX_OUTPUT * 2)
     }
     // Decoded as streams, as a letter of more than one byte can arrive in two pieces.
-    child.stdout.setEncoding('utf8').on('data', add)
-    child.stderr.setEncoding('utf8').on('data', add)
+    child.stdout!.setEncoding('utf8').on('data', add)
+    child.stderr!.setEncoding('utf8').on('data', add)
     const kill = () => killTree(child)
     const timer = setTimeout(() => {
       output += `\n(stopped after ${Math.round(timeoutMs / 1000)} seconds)`
@@ -495,7 +577,7 @@ function runShell(root: string, command: string, signal: AbortSignal, timeoutMs:
 /** Stops a command and everything it started. */
 export function killTree(child: ChildProcess): void {
   try {
-    if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true })
+    if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill())
     else if (child.pid) process.kill(-child.pid, 'SIGKILL')
   } catch {
     child.kill('SIGKILL')

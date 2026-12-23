@@ -67,6 +67,11 @@ When the task is done, or you need the person to answer something, reply without
 ${CODER_HOW_TO_WORK}`
 
 
+/** Added on Windows, where commands go to cmd. */
+export const CODER_WINDOWS_PROMPT = `
+
+This computer runs Windows, and commands run in cmd.exe, not a Unix shell: use dir, type, findstr, del and the like, double quotes (single quotes don't quote), and && between commands. For PowerShell, run powershell -NoProfile -Command "…".`
+
 /** Added to the system prompt in plan mode, where nothing may change. */
 export const CODER_PLAN_PROMPT = `
 

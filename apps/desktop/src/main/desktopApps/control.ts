@@ -20,7 +20,7 @@ import {
   type AppRisk,
   type ChatPermission
 } from '@scbrowser/shared'
-import { findApp, type AppEntry } from './catalog'
+import { findApp, startAppRuns, type AppEntry } from './catalog'
 import type { AppDriver, AppWindow } from './drivers'
 
 /** A picture of a window, as the model sees it. */
@@ -244,7 +244,8 @@ export class AppControl {
     const program = entry.program.split(/[\\/]/).at(-1)?.toLowerCase() ?? ''
     const ownWindow = (window: AppWindow) =>
       (!!entry.wmClass && !!window.wmClass && window.wmClass.toLowerCase().split(' ').includes(entry.wmClass.toLowerCase())) ||
-      (!!program && window.process.some((name) => name.toLowerCase().split(/[\\/]/).at(-1)?.replace(/\.(exe|bin)$/, '') === program.replace(/\.(exe|bin|app)$/, '')))
+      (!!program && window.process.some((name) => name.toLowerCase().split(/[\\/]/).at(-1)?.replace(/\.(exe|bin)$/, '') === program.replace(/\.(exe|bin|app)$/, ''))) ||
+      window.process.some((name) => startAppRuns(entry.id, name))
     const deadline = this.now() + APP_OPEN_WAIT_MS
     let found: AppWindow | null = null
     while (!found && this.now() < deadline && !context.signal.aborted) {

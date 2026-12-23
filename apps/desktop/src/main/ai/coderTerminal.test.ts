@@ -1,10 +1,11 @@
 import { EventEmitter } from 'node:events'
+import { PassThrough } from 'node:stream'
 import { describe, expect, it, vi } from 'vitest'
 
 /** A program that can't be started: Node reports an error, and no exit, as it never ran. */
 vi.mock('node:child_process', () => ({
   spawn: () => {
-    const child = Object.assign(new EventEmitter(), { pid: undefined, stdout: new EventEmitter(), stderr: new EventEmitter(), stdin: Object.assign(new EventEmitter(), { end: () => undefined }), stdio: [], kill: () => true })
+    const child = Object.assign(new EventEmitter(), { pid: undefined, stdout: new PassThrough(), stderr: new PassThrough(), stdin: Object.assign(new EventEmitter(), { end: () => undefined }), stdio: [], kill: () => true })
     setTimeout(() => child.emit('error', Object.assign(new Error('spawn script ENOENT'), { code: 'ENOENT' })), 0)
     return child
   }

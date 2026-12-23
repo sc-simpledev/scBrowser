@@ -812,10 +812,36 @@ const OUTSIDE_PROJECT = /(^|[\s=])['"]*(\/|~|\$|[A-Za-z]:[\\/]|\\\\)|\\\/|\{[^}]
 /** The same for programs whose short options run together: `tree -ao file` and `tree -R` write files, and `file -C` does. */
 const WRITING_OPTIONS = /^(tree\s(.*\s)?-[a-zA-Z]*[oR]|file\s(.*\s)?(-[a-zA-Z]*C|--compile))/
 
-/** Whether a command only reads, so it can run without asking (and in plan mode). */
-export function isSafeCommand(command: string): boolean {
+/** Values cmd fills in itself, besides the environment's. */
+const CMD_VARIABLES = new Set(['CD', 'DATE', 'TIME', 'RANDOM', 'ERRORLEVEL', 'CMDCMDLINE', 'CMDEXTVERSION'])
+
+/**
+ * The same on Windows, where cmd reads other things as leading out: `%USERPROFILE%` and any other
+ * variable that's set (`--format=%h %an` isn't one), a path from the top of the drive (`\Users`) or on
+ * another (`D:notes`), and all of it with cmd's `^` in the middle (`C^:\`), which cmd takes out.
+ */
+function outsideOnWindows(text: string, environment: Readonly<Record<string, unknown>>): boolean {
+  const names = new Set(Object.keys(environment).map((name) => name.toUpperCase()))
+  const plain = text.replace(/\^/g, '')
+  if (/(^|[\s=])['"]*(\\|[A-Za-z]:)/.test(plain) || OUTSIDE_PROJECT.test(plain)) return true
+  // Each % can open a name, so one that closes nothing doesn't hide the next. `%PATH:~0,3%` is a part of one.
+  for (let at = text.indexOf('%'); at !== -1; at = text.indexOf('%', at + 1)) {
+    const name = /^%([^%:]+)(:[^%]*)?%/.exec(text.slice(at))?.[1]?.toUpperCase()
+    if (name && (names.has(name) || CMD_VARIABLES.has(name))) return true
+  }
+  return false
+}
+
+/**
+ * Whether a command only reads, so it can run without asking (and in plan mode). `windows`: the
+ * environment it would run in, where cmd runs it.
+ */
+export function isSafeCommand(command: string, windows?: Readonly<Record<string, unknown>>): boolean {
   const text = command.trim()
-  if (!text || OPERATORS.test(text) || UNSAFE_ARGUMENTS.test(text) || WRITING_OPTIONS.test(text) || OUTSIDE_PROJECT.test(text)) return false
+  if (!text || OPERATORS.test(text) || OUTSIDE_PROJECT.test(text) || (windows && outsideOnWindows(text, windows))) return false
+  // As written and as the program gets it: `git diff "--output=a.ts"` writes a.ts just the same (1.2.1).
+  const bare = text.replace(windows ? /["'^]/g : /["'\\]/g, '')
+  if ([text, bare].some((said) => UNSAFE_ARGUMENTS.test(said) || WRITING_OPTIONS.test(said))) return false
   return SAFE_COMMANDS.some((pattern) => pattern.test(text))
 }
 
@@ -838,7 +864,13 @@ const RISKY_COMMANDS: RegExp[] = [
   /\b(drop\s+(database|table|schema)|truncate\s+table)\b/i,
   /\b(kubectl|terraform|pulumi|helm|aws|gcloud|az|flyctl|vercel|netlify|wrangler)\s+(delete|destroy|apply|deploy|up|rm|publish)\b/,
   /(>|>>)\s*(\/etc|\/usr|\/bin|\/boot|~\/\.|\$HOME\/\.)/,
-  /:\(\)\s*\{/
+  /:\(\)\s*\{/,
+  // The same on Windows: a folder outside the project, everything in it, the disk, the registry, admin rights and scripts off the web.
+  /\b(rd|rmdir|del|erase)\b(?=[^&|]*\s\/s\b)[^&|]*\s([a-z]:|\\|~|\.\.|%\w|\*)/i,
+  /\b(remove-item|ri|rm|rmdir|rd|del|erase)\b(?=[^&|;]*\s-r\w*\b)[^&|;]*\s([a-z]:|\\|~|\.\.|\$(env:|home\b)|\*)/i,
+  /\b(format\s+[a-z]:|diskpart\b|vssadmin\b|bcdedit\b|takeown\b|icacls\b|runas\b|schtasks\s+\/(create|delete|change)\b|set-executionpolicy\b|(stop|restart)-computer\b)/i,
+  /\breg(\.exe)?\s+(delete|add|import)\b|\bsc(\.exe)?\s+(delete|create|config|stop)\b|\bnet\s+(user|localgroup)\b|\s-verb\s+runas\b/i,
+  /\b(iwr|irm|curl|wget|invoke-webrequest|invoke-restmethod|downloadstring)\b.*\|\s*(iex|invoke-expression)\b|\b(iex|invoke-expression)\b.*\b(iwr|irm|curl|wget|invoke-webrequest|invoke-restmethod|downloadstring)\b/i
 ]
 
 /** Whether auto mode should still ask before running this command. */

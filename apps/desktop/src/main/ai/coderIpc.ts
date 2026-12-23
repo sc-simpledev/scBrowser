@@ -47,7 +47,7 @@ import { gitIsRepo, githubClientId, type CoderGithub } from './coderGithub'
 import { installAutomations } from './coderAutomations'
 import { cloneRepo, deviceStart, deviceWait, hasCommits, linkRepo, projectSetup, pushBranch, type DeviceCode } from './coderSetup'
 import { loadDefs, loadHooks, loadSkills, projectSettings, detectDiagnostics } from './coderProject'
-import { clip, findProgram, globFiles, inside, runCommand, startDetached } from './coderTools'
+import { clip, globFiles, inside, openToRead, runCommand } from './coderTools'
 import { runDoctor } from './coderDoctor'
 import { CoderTerminals } from './coderTerminal'
 import { prepareTerminal } from '../scTerminal'
@@ -470,15 +470,7 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       const id = text(sessionId, 64)
       const full = await inside(folderFor(id) || projectFolder(), text(path, 1024))
       const at = typeof line === 'number' && Number.isInteger(line) && line > 0 ? line : null
-      // VS Code (or VSCodium) opens at the line; otherwise the system's own app for the file.
-      const editor = findProgram('code') ?? findProgram('codium')
-      if (editor) {
-        // An editor that can't start (moved, not allowed to run, or a .cmd Windows won't start): the system's app opens it instead.
-        startDetached(editor, ['-g', at ? `${full}:${at}` : full], () => void shell.openPath(full))
-      } else {
-        const failed = await shell.openPath(full)
-        if (failed) throw new Error(failed)
-      }
+      await openToRead(full, at, { open: (path) => shell.openPath(path) })
     },
     'coder:cloud-runs': (sessionId, check) => {
       coderOnly()

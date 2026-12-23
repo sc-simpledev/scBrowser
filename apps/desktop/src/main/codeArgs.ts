@@ -1,3 +1,20 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+/**
+ * URLs and local HTML files passed on the command line, e.g. by the OS when we're the default browser.
+ * `cwd` is where the command was given, which isn't where scTerra runs when it was open already.
+ */
+export function urlsFromArgv(argv: string[], cwd: string, skip: number): string[] {
+  const args = argv.slice(skip).filter((arg) => !arg.startsWith('-'))
+  return args.flatMap((arg) => {
+    if (/^(https?|file):/i.test(arg)) return [arg]
+    const path = resolve(cwd, arg)
+    return /\.(html?|xhtml|svg|pdf)$/i.test(arg) && existsSync(path) ? [pathToFileURL(path).toString()] : []
+  })
+}
+
 /**
  * `scterra code [task…]` from a terminal: Terra Code in the folder the command ran in, with the
  * task typed after it, if any. `skip` is how many entries the program itself takes up (the

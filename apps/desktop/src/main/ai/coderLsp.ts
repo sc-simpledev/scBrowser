@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { extname, isAbsolute, relative, resolve } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
-import { commandEnv, findProgram, ToolError } from './coderTools'
+import { commandEnv, findProgram, killTree, startable, ToolError } from './coderTools'
 
 /** A language server for some file extensions: the program, how to start it, and the language id it expects. */
 interface ServerKind {
@@ -28,6 +28,18 @@ const REQUEST_MS = 30_000
 const IDLE_MS = 10 * 60_000
 const MAX_RESULTS = 60
 
+/**
+ * A file's address in one form. Servers write the same file their own way: VS Code's library escapes
+ * more than Node does, as in `file:///c%3A/app/%28shop%29/page.ts` for `file:///C:/app/(shop)/page.ts`.
+ */
+export function sameUri(uri: string): string {
+  try {
+    return decodeURIComponent(uri).replace(/^file:\/\/\/([A-Za-z]):/, (_match, drive: string) => `file:///${drive.toLowerCase()}:`)
+  } catch {
+    return uri
+  }
+}
+
 export type LspAction = 'definition' | 'references' | 'hover' | 'symbols'
 
 /** One language server for one project, spoken to over JSON-RPC on its standard input and output. */
@@ -50,7 +62,9 @@ class Server {
     program: string,
     args: string[]
   ) {
-    this.child = spawn(program, args, { cwd: root, env: commandEnv(), stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true })
+    // On Windows a server from npm is a .cmd, which only cmd can start.
+    const launch = startable(program, args)
+    this.child = spawn(launch.file, launch.args, { cwd: root, env: commandEnv(), stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, windowsVerbatimArguments: launch.windowsVerbatimArguments })
     this.child.on('exit', () => this.fail('The language server stopped.'))
     this.child.on('error', () => this.fail('The language server couldn’t start.'))
     // Writing to a server that has just died fails with EPIPE, which unheard would crash the app.
@@ -102,8 +116,9 @@ class Server {
         continue
       }
       if (message.method === 'textDocument/publishDiagnostics' && typeof message.params?.uri === 'string') {
-        this.published.set(message.params.uri, Array.isArray(message.params.diagnostics) ? message.params.diagnostics : [])
-        for (const listener of this.listeners) listener(message.params.uri)
+        const about = sameUri(message.params.uri)
+        this.published.set(about, Array.isArray(message.params.diagnostics) ? message.params.diagnostics : [])
+        for (const listener of this.listeners) listener(about)
         continue
       }
       const waiting = message.id !== undefined ? this.pending.get(message.id) : undefined
@@ -159,7 +174,7 @@ class Server {
   async problems(full: string, waitMs: number): Promise<Diagnostic[]> {
     let heard: () => void = () => undefined
     const arrived = new Promise<void>((done) => (heard = done))
-    const uri = pathToFileURL(full).href
+    const uri = sameUri(pathToFileURL(full).href)
     const listener = (from: string) => from === uri && heard()
     this.listeners.add(listener)
     try {
@@ -175,7 +190,9 @@ class Server {
 
   stop(): void {
     this.dead = true
-    this.child.kill()
+    // Behind cmd, killing the child alone would leave the server itself running.
+    if (process.platform === 'win32') killTree(this.child)
+    else this.child.kill()
   }
 }
 

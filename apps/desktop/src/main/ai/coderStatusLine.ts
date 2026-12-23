@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { commandEnv } from './coderTools'
+import { commandEnv, windowsCommand, type Launch } from './coderTools'
 
 /**
  * The person's own status line command, given the session as JSON on its input like Claude Code's
@@ -7,7 +7,7 @@ import { commandEnv } from './coderTools'
  */
 export function runStatusLine(command: string, cwd: string, json: string): Promise<string | null> {
   return new Promise((done) => {
-    const shell = process.platform === 'win32' ? { file: 'cmd.exe', args: ['/d', '/s', '/c', command] } : { file: '/bin/sh', args: ['-c', command] }
+    const shell: Launch = process.platform === 'win32' ? windowsCommand(command) : { file: '/bin/sh', args: ['-c', command] }
     let out = ''
     let finished = false
     const finish = () => {
@@ -17,7 +17,7 @@ export function runStatusLine(command: string, cwd: string, json: string): Promi
       const line = out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').split(/\r?\n/).map((one) => one.trim()).find(Boolean)
       done(line ? line.slice(0, 300) : null)
     }
-    const child = spawn(shell.file, shell.args, { cwd, env: commandEnv(), windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] })
+    const child = spawn(shell.file, shell.args, { cwd, env: commandEnv(), windowsHide: true, windowsVerbatimArguments: shell.windowsVerbatimArguments, stdio: ['pipe', 'pipe', 'ignore'] })
     const timer = setTimeout(() => {
       child.kill()
       finish()

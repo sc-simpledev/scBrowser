@@ -5,7 +5,7 @@ import { basename } from 'node:path'
 import { BrowserWindow, desktopCapturer, globalShortcut, nativeImage, nativeTheme, screen, shell, systemPreferences } from 'electron'
 import { APPS_ESCAPE_KEY, APPS_STOP_KEY, APPS_STOP_KEY_LABEL, appsUnsupported } from '@scbrowser/shared'
 import { themeValues } from '@scbrowser/ui/standalone'
-import { execArgv, isStartAppId, listApps, type AppEntry } from './catalog'
+import { execArgv, listApps, openStartApp, type AppEntry } from './catalog'
 import { AppControl, type WindowPicture } from './control'
 import { MacDriver, WindowsDriver, X11Driver, type AppDriver, type AppWindow, type WindowBitmap } from './drivers'
 import { listenForKey, type XKeyCombo } from './x11Client'
@@ -269,9 +269,7 @@ async function launch(app: AppEntry): Promise<void> {
     if (failed) throw new Error(failed)
     return
   }
-  if (!isStartAppId(app.id)) throw new Error('That app id can’t be opened.')
-  // A Start menu app, by its id, as the Start menu opens it.
-  spawn('explorer.exe', [`shell:AppsFolder\\${app.id}`], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+  openStartApp(app.id)
 }
 
 let shared: AppControl | null = null

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { execArgv, execProgram, findApp, isStartAppId, parseDesktopEntry } from './catalog'
+import { execArgv, execProgram, findApp, isStartAppId, openStartApp, parseDesktopEntry } from './catalog'
 import { macKey, windowsKeys } from './drivers'
 import { comboKeysyms } from './x11Desktop'
 
@@ -65,5 +65,14 @@ describe('keys for each system', () => {
     expect(windowsKeys('ctrl+s')).toEqual([0x11, 0x53])
     expect(macKey('ctrl+s')).toEqual({ code: 1, flags: 1 << 20 })
     expect(macKey('shift+tab')).toEqual({ code: 48, flags: 1 << 17 })
+  })
+
+  it('opens a Start menu app by its id alone, and never asks for its window to be hidden', () => {
+    const started: unknown[][] = []
+    const start = ((...args: unknown[]) => (started.push(args), { unref: () => undefined })) as unknown as Parameters<typeof openStartApp>[1]
+    openStartApp('Microsoft.WindowsCalculator_8wekyb3d8bbwe!App', start)
+    // windowsHide on a program with windows of its own starts them out of sight, not just a console.
+    expect(started).toEqual([['explorer.exe', ['shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App'], { detached: true, stdio: 'ignore' }]])
+    expect(() => openStartApp('x" /select,"C:\\', start)).toThrow()
   })
 })

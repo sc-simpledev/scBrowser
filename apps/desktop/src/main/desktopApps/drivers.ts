@@ -197,10 +197,16 @@ export const windowsKeys = (combo: string): number[] =>
   })
 
 /**
- * The PowerShell side: a fixed set of operations, each reading its numbers and text from a JSON
- * line. Nothing it reads is run as code.
+ * JSON in plain ASCII, any other letter as its \u number. PowerShell reads and writes its pipes in
+ * the console's own code page (437 or 850 and the like), not UTF-8, so “é” was typed as “├⌐” (1.2.1).
  */
-const WINDOWS_SCRIPT = String.raw`
+export const asciiJson = (value: unknown): string => JSON.stringify(value).replace(/[^ -~]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)
+
+/**
+ * The PowerShell side: a fixed set of operations, each reading its numbers and text from a JSON
+ * line. Nothing it reads is run as code. What it says back is plain ASCII too (Ascii).
+ */
+export const WINDOWS_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System;
@@ -243,6 +249,11 @@ public static class ScApps {
     var b = new StringBuilder("\"");
     foreach (var c in s) { if (c == '"' || c == '\\') b.Append('\\').Append(c); else if (c < ' ') b.AppendFormat("\\u{0:x4}", (int)c); else b.Append(c); }
     return b.Append('"').ToString();
+  }
+  public static string Ascii(string s) {
+    var b = new StringBuilder();
+    foreach (var c in s) { if (c > '~') b.AppendFormat("\\u{0:x4}", (int)c); else b.Append(c); }
+    return b.ToString();
   }
   public static string Windows() {
     var list = new List<string>();
@@ -301,9 +312,9 @@ while ($true) {
       'apps' { $out = ConvertTo-Json -Compress @(Get-StartApps | ForEach-Object { @{ name = $_.Name; id = $_.AppID } }) }
       default { $out = 'null' }
     }
-    [Console]::Out.WriteLine('{"ok":true,"value":' + $out + '}')
+    [Console]::Out.WriteLine([ScApps]::Ascii('{"ok":true,"value":' + $out + '}'))
   } catch {
-    [Console]::Out.WriteLine((ConvertTo-Json -Compress @{ ok = $false; error = $_.Exception.Message }))
+    [Console]::Out.WriteLine([ScApps]::Ascii((ConvertTo-Json -Compress @{ ok = $false; error = $_.Exception.Message })))
   }
   [Console]::Out.Flush()
 }
@@ -338,12 +349,16 @@ export class WindowsDriver implements AppDriver {
         }
       }
     })
-    shell.on('exit', () => {
+    const gone = () => {
       if (this.shell !== shell) return
       for (const next of this.waiting.splice(0)) next.reject(new Error('PowerShell stopped.'))
       this.shell = null
       this.buffer = ''
-    })
+    }
+    shell.on('exit', gone)
+    // One that can't start has no exit to report, and a step sent as it stops meets a closed pipe.
+    shell.on('error', gone)
+    shell.stdin.on('error', () => undefined)
     this.shell = shell
     return shell
   }
@@ -364,7 +379,7 @@ export class WindowsDriver implements AppDriver {
           signal?.addEventListener('abort', stop, { once: true })
           const done = () => (clearTimeout(timer), signal?.removeEventListener('abort', stop))
           this.waiting.push({ resolve: (value) => (done(), resolve(value as T)), reject: (error) => (done(), reject(error)) })
-          shell.stdin.write(`${JSON.stringify(op)}\n`)
+          shell.stdin.write(`${asciiJson(op)}\n`)
         })
     )
     this.queue = result.catch(() => undefined)

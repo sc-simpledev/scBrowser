@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { readdir, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -154,6 +155,31 @@ async function macApps(): Promise<AppEntry[]> {
 
 /** A Start menu app id as Get-StartApps gives it: a path, a known folder and path, or a packaged app's id. */
 export const isStartAppId = (id: string) => id.length <= 400 && /^[\w .\-{}\\!:()&',+~[\]]+$/.test(id)
+
+/**
+ * Whether a running program (its path) is the one a Start menu id opens, for ids that aren't a path:
+ * a packaged app's (`Microsoft.WindowsNotepad_8wekyb3d8bbwe!App`) names the folder Windows keeps it in,
+ * and Office's (`Microsoft.Office.WINWORD.EXE.15`) the program.
+ */
+export function startAppRuns(id: string, program: string): boolean {
+  const path = program.toLowerCase()
+  const packaged = /^([\w.-]+)_([a-z0-9]{13})!/i.exec(id)
+  if (packaged) {
+    const folder = /\\windowsapps\\([^\\]+)\\/.exec(path)?.[1]
+    return !!folder && folder.startsWith(`${packaged[1]!.toLowerCase()}_`) && folder.endsWith(`_${packaged[2]!.toLowerCase()}`)
+  }
+  const named = /(?:^|\.)([\w-]+\.exe)(?:\.\d+)?$/i.exec(id)?.[1]
+  return !!named && path.split(/[\\/]/).at(-1) === named.toLowerCase()
+}
+
+/**
+ * Opens a Start menu app by its id, as the Start menu does. Never with `windowsHide`: explorer has no
+ * console to hide, and Windows hands that wish on to the first window it opens.
+ */
+export function openStartApp(id: string, start: typeof spawn = spawn): void {
+  if (!isStartAppId(id)) throw new Error('That app id can’t be opened.')
+  start('explorer.exe', [`shell:AppsFolder\\${id}`], { detached: true, stdio: 'ignore' }).unref()
+}
 
 /** Lists apps installed here. `startApps` gives Windows' Start menu apps, from PowerShell. */
 export async function listApps(platform: NodeJS.Platform, startApps?: () => Promise<{ name: string; id: string }[]>): Promise<AppEntry[]> {
