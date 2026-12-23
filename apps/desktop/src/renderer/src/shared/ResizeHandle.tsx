@@ -29,6 +29,8 @@ export function ResizeHandle({ label, edge, width, min, max, onWidth, onCommit, 
   useEffect(() => () => stopDrag.current?.(), [])
   const clamp = (value: number) => Math.round(Math.min(max, Math.max(min, value)))
   const sign = edge === 'left' ? -1 : 1
+  /** A small window squeezes its panels, so one can be narrower than it was left. */
+  const shownWidth = (handle: HTMLElement) => Math.min(width, handle.parentElement?.offsetWidth || width)
   return (
     <div
       role="separator"
@@ -43,8 +45,8 @@ export function ResizeHandle({ label, edge, width, min, max, onWidth, onCommit, 
         e.preventDefault()
         stopDrag.current?.()
         const startX = e.clientX
-        const startWidth = width
-        let latest = width
+        const startWidth = shownWidth(e.currentTarget)
+        let latest = startWidth
         let releasedMoves = 0
         const finish = () => {
           stopDrag.current = null
@@ -77,7 +79,7 @@ export function ResizeHandle({ label, edge, width, min, max, onWidth, onCommit, 
       onKeyDown={(e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
         e.preventDefault()
-        const next = clamp(width + (e.key === 'ArrowRight' ? KEY_STEP : -KEY_STEP) * sign)
+        const next = clamp(shownWidth(e.currentTarget) + (e.key === 'ArrowRight' ? KEY_STEP : -KEY_STEP) * sign)
         onWidth(next)
         onCommit(next)
       }}

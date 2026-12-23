@@ -64,7 +64,7 @@ import type { UpdateService } from './updater'
 import { copySecret } from './passwordFill'
 import { LEAK_RANGE_URL } from './totp'
 import iconPath from '../../build/icon.png?asset'
-import { sameReadingPage } from './readingList'
+import { openReadingItem, sameReadingPage } from './readingList'
 import { prepareRecap } from './recap'
 import { withHiddenPage } from './hiddenPage'
 import { extractContext } from './ai/pageText'
@@ -622,15 +622,16 @@ export function registerInternalIpc(services: InternalServices): () => void {
           try {
             const notice = assistantPage && settings.get().assistantNotify ? replyNotice(event, said) : null
             if (!notice || !sender || sender.isDestroyed() || window.isDestroyed() || !Notification.isSupported()) return
-            const snapshot = tabs.snapshot()
-            if (chatTab === null || !snapshot.tabs.some((tab) => tab.id === chatTab)) return
-            if (window.isFocused() && snapshot.activeId === chatTab) return
+            // In whichever workspace it is by now.
+            const here = () => tabs.searchRows().some((tab) => tab.id === chatTab)
+            if (chatTab === null || !here()) return
+            if (window.isFocused() && tabs.active?.id === chatTab) return
             const shown = new Notification({ title: 'scTerra Assistant', body: notice.body, silent: !notice.urgent })
             shown.on('click', () => {
               if (window.isDestroyed()) return
               window.show()
               window.focus()
-              if (tabs.snapshot().tabs.some((tab) => tab.id === chatTab)) tabs.activate(chatTab)
+              if (here()) tabs.activate(chatTab)
             })
             shown.show()
           } catch {
@@ -1222,15 +1223,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
       core.onboarding.mark(id)
     },
     'reading:list': () => core.readingList?.list() ?? [],
-    'reading:open': (id) => {
-      const item = core.readingList?.get(text(id, 64))
-      if (!item || !/^(https?|file):/i.test(item.url)) return
-      core.readingList!.patch(item.id, { readAt: item.readAt ?? Date.now() })
-      const opened = tabs.create(item.url, { afterId: tabs.active?.id })
-      // Half-read: it opens where it was left.
-      const contents = tabs.contentsFor(opened)
-      if (contents) core.readingList!.resume(contents, item)
-    },
+    'reading:open': (id) => openReadingItem(core.readingList, tabs, text(id, 64)),
     'reading:set-read': (id, read) => core.readingList?.patch(text(id, 64), { readAt: read === true ? Date.now() : null }),
     'reading:remove': (id) => core.readingList?.remove(text(id, 64)),
     'reading:summarise': async (id) => {

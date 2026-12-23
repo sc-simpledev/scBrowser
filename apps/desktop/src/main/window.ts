@@ -4,7 +4,7 @@ import { sharedAppControl } from './desktopApps'
 import { trackPageErrors } from './pageErrors'
 import { certificateOf } from './certificates'
 import { extractContext } from './ai/pageText'
-import { type Settings, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, downloadsForAll, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, CODER_EFFORTS } from '@scbrowser/shared'
+import { type Settings, type SidebarToday, type TabState, nextToRead, TODAY_LIMITS, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, downloadsForAll, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, CODER_EFFORTS } from '@scbrowser/shared'
 import { pictureAt, pictureOfRegion } from './imageAsk'
 import { tabTextMatches } from './tabText'
 import { randomFillSync } from 'node:crypto'
@@ -110,7 +110,7 @@ import { LinkPreview } from './linkPreview'
 import { SidebarSites } from './sidebarSites'
 import { copySecret, fillDetails, fillLogin, fillLoginInFrame, fillNewPassword, hasLoginForm, loginFrames, nextLoginField, watchForSignIn, type LoginFieldFocus } from './passwordFill'
 import { pagesUnloaded, TabManager } from './tabs/TabManager'
-import { fitOnScreen, fitsOn, keepOnScreen } from './windowBounds'
+import { backInSight, fitOnScreen, fitsOn, keepOnScreen, sizeAgain, withoutGrowth } from './windowBounds'
 import { notificationLabel } from './siteNotifications'
 import { pluginServers } from './ai/coderPlugins'
 import { extraDirsFor } from './ai/coderDirs'
@@ -144,6 +144,9 @@ const CLIPBOARD_WAIT_MS = 2000
 const CAPTURE_RETRY_MS = 200
 const CAPTURE_ATTEMPTS = 15
 const APP_TITLE = isPrivate ? 'scTerra (Private)' : currentProfile() === DEFAULT_PROFILE ? 'scTerra' : `scTerra (${currentProfile()})`
+
+/** How long a window or the screens have to be still before a window out of sight is brought back. */
+const WINDOW_SETTLE_MS = 400
 
 const APP_WINDOW_SIZE = { width: 1100, height: 760 }
 
@@ -189,11 +192,18 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   /** Closed, archived and snoozed tabs for tab search, to bring back from it. Private windows keep only what they closed. */
   function putAwayRows(): PutAwayTab[] {
     const web = (url: string) => /^(https?|file):/i.test(url)
-    const closed = tabs.recentlyClosed(25).flatMap(({ title, url }, index) => (web(url) ? [{ key: `closed:${index}`, kind: 'closed' as const, title: title || url, url }] : []))
+    const closed = tabs.recentlyClosed(25).flatMap(({ title, url, key }) => (web(url) ? [{ key: `closed:${key}`, kind: 'closed' as const, title: title || url, url }] : []))
     if (isPrivate) return closed
     const archived = core.archive.list().map((tab) => ({ key: `archived:${tab.id}`, kind: 'archived' as const, title: tab.title || tab.url, url: tab.url }))
     const snoozed = (core.snoozed?.list() ?? []).map((tab) => ({ key: `snoozed:${tab.id}`, kind: 'snoozed' as const, title: tab.title || tab.url, url: tab.url }))
     return [...closed, ...snoozed, ...archived]
+  }
+  /** A closed, archived or snoozed tab again, by its key. */
+  function bringBack(key: string) {
+    const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)]
+    if (kind === 'closed') return tabs.reopenClosedKey(Number(id))
+    const found = kind === 'archived' ? core.archive.take(id) : core.snoozed?.take(id)
+    if (found && /^(https?|file):/i.test(found.url)) tabs.create(found.url, { container: found.container })
   }
   const ownerOf = (id: TabId) => core.windows.find((handle) => handle.tabs.searchRows().some((row) => row.id === id)) ?? { tabs, window }
   const { privacy, downloads, blocker, vpn, sync, passwords, updates, extensions, permissionService } = core
@@ -213,8 +223,9 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   const wanted =
     keepOnScreen(options.restore?.bounds, screens) ??
     (options.little ? littleWindowBounds() : isApp ? APP_WINDOW_SIZE : openBrowsers.length > 0 ? cascaded(openBrowsers.at(-1)!.window.getNormalBounds()) : (keepOnScreen(savedWindow?.bounds, screens) ?? firstSize))
+  const asked = fitScreen ? fitOnScreen(wanted, screens, primaryArea) : wanted
   const window = new BrowserWindow({
-    ...(fitScreen ? fitOnScreen(wanted, screens, primaryArea) : wanted),
+    ...asked,
     minWidth: 520,
     minHeight: 360,
     show: false,
@@ -269,6 +280,9 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     send('ui:focus-omnibox')
   }
   let fullBeforeVideo = false
+  /** Its interface has loaded, and the tabs it opens with are there. */
+  let opened = false
+  const opensWith = [...(options.urls ?? [])]
   /** The VPN was turned on by switching into a workspace that wants it. */
   let vpnByWorkspace = false
   const tabs = new TabManager(window, {
@@ -420,6 +434,9 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       extensions.setPanelHidden(fullscreen, window, 'fullscreen')
     },
     onImmersive: (immersive) => {
+      // Also when the intro is closed or left partway, or the window would keep its colours.
+      introActive = immersive
+      syncTheme()
       sidebarSites.setHidden(immersive, 'fullscreen')
       extensions.setPanelHidden(immersive, window, 'fullscreen')
     },
@@ -435,6 +452,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     zoomFor: (url) => (window.isDestroyed() ? 1 : ((kv.get(ZOOM_KEY) as Record<string, number> | undefined)?.[zoomSite(url)] ?? settings.get().defaultZoom / 100)),
     onZoom: (url, factor) => {
       if (window.isDestroyed()) return
+      for (const other of core.windows) if (other.tabs !== tabs) other.tabs.refreshZoom()
       const { [zoomSite(url)]: _old, ...others } = (kv.get(ZOOM_KEY) as Record<string, number> | undefined) ?? {}
       // A site at the usual zoom needs nothing kept, so it follows the default if that changes.
       kv.set(ZOOM_KEY, Math.abs(factor - settings.get().defaultZoom / 100) < 0.001 ? others : { ...others, [zoomSite(url)]: factor })
@@ -462,6 +480,23 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       }
     }
   }, core.savedWorkspaces())
+
+  /** Puts a tab's page on the reading list. The tab stays as it is. */
+  const saveForLater = (tab: TabState | null) => {
+    const list = core.readingList
+    const url = tab ? effectiveUrl(tab.url) : ''
+    if (!list) return notify('Private windows keep no reading list')
+    if (!tab || !/^(https?|file):/i.test(url)) return notify('Only web pages can go on the reading list')
+    const already = list.has(url)
+    const item = list.add(url, tab.title)
+    notify(already ? 'Already on your reading list' : 'Added to your reading list')
+    // How long it takes to read, from the words on the page, read in an isolated world.
+    const contents = tabs.contentsFor(tab.id)
+    if (!already && contents)
+      void extractContext(contents)
+        .then((page) => page?.text.trim() && list.patch(item.id, { minutes: readingMinutes(page.text) }))
+        .catch(() => undefined)
+  }
 
   const actions: BrowserActions = {
     tabs,
@@ -871,8 +906,9 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       const quiet = settings.get().notificationQuiet
       const goTo = (tabId: number | null, origin: string) => {
         for (const handle of core.windows) {
-          if (tabId !== null && handle.tabs.snapshot().tabs.some((tab) => tab.id === tabId)) {
-            handle.tabs.activate(tabId)
+          // In any of its workspaces, not just the open one.
+          if (tabId !== null && handle.tabs.searchRows().some((tab) => tab.id === tabId)) {
+            handle.tabs.reveal(tabId)
             return handle.window.focus()
           }
         }
@@ -981,22 +1017,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         notify(error instanceof Error ? error.message : "Couldn't highlight that")
       }
     },
-    addToReadingList: () => {
-      const list = core.readingList
-      const active = tabs.active
-      const url = active ? effectiveUrl(active.url) : ''
-      if (!list) return notify('Private windows keep no reading list')
-      if (!active || !/^(https?|file):/i.test(url)) return notify('Only web pages can go on the reading list')
-      const already = list.has(url)
-      const item = list.add(url, active.title)
-      notify(already ? 'Already on your reading list' : 'Added to your reading list')
-      // How long it takes to read, from the words on the page, read in an isolated world.
-      const contents = tabs.contentsFor(active.id)
-      if (!already && contents)
-        void extractContext(contents)
-          .then((page) => page?.text.trim() && list.patch(item.id, { minutes: readingMinutes(page.text) }))
-          .catch(() => undefined)
-    },
+    addToReadingList: () => saveForLater(tabs.active),
+    readTabLater: (id) => saveForLater(tabs.snapshot().tabs.find((tab) => tab.id === id) ?? null),
     closeGroup: (name, keep) => {
       const mark = tabs.rememberedCount
       const saved = tabs.closeGroup(name)
@@ -1379,12 +1401,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         )
       },
       onTabSearchRemove: (id) => ownerOf(id).tabs.close(id),
-      onTabSearchReopen: (key) => {
-        const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)]
-        if (kind === 'closed') return tabs.reopenClosed(Number(id))
-        const found = kind === 'archived' ? core.archive.take(id) : core.snoozed?.take(id)
-        if (found && /^(https?|file):/i.test(found.url)) tabs.create(found.url, { container: found.container })
-      },
+      onTabSearchReopen: (key) => bringBack(key),
       accent: () => settings.get().accent,
       performance: () => settings.get().performanceMode,
       onBookmarkSave: ({ id, title, url, groupId }) => {
@@ -1583,6 +1600,40 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       y: Math.round(Math.max(8, Math.min(height - WORKSPACE_POPUP.height - 8, y)))
     })
   }
+  /** The new sidebar's workspace menu, from the name at its top: go to another, change this one, or start one. */
+  const workspacesMenu = (x: number, y: number) => {
+    const all = tabs.workspaceList()
+    const open = tabs.workspace
+    Menu.buildFromTemplate([
+      ...(all.length > 1
+        ? [
+            ...all.map(({ id, name }, index): Electron.MenuItemConstructorOptions => ({
+              label: name.replaceAll('&', '&&'),
+              type: 'radio',
+              checked: id === open.id,
+              accelerator: index < 9 ? `CmdOrCtrl+Alt+${index + 1}` : undefined,
+              registerAccelerator: false,
+              click: () => tabs.switchWorkspace(id)
+            })),
+            { type: 'separator' as const }
+          ]
+        : []),
+      { label: 'Edit this workspace…', click: () => editWorkspace(open.id, x, y) },
+      { label: 'New workspace…', click: () => editWorkspace(null, x, y) }
+    ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+  }
+  /** What the new sidebar's Today offers. Private windows keep only what they closed. */
+  const putAwayToday = (): SidebarToday => ({
+    reading: nextToRead(core.readingList?.list() ?? [], TODAY_LIMITS.reading),
+    comingBack: (isPrivate ? [] : (core.snoozed?.list() ?? []))
+      .toSorted((a, b) => a.wakeAt - b.wakeAt)
+      .slice(0, TODAY_LIMITS.comingBack)
+      .map((tab) => ({ key: `snoozed:${tab.id}`, title: tab.title || tab.url, url: tab.url, wakeAt: tab.wakeAt, wakeHost: tab.wakeHost ?? null })),
+    closed: putAwayRows()
+      .filter((row) => row.kind === 'closed')
+      .slice(0, TODAY_LIMITS.closed)
+      .map(({ key, title, url }) => ({ key, title, url }))
+  })
   /** What the padlock's panel shows for the open tab, or null when it isn't a website. */
   const siteControls = (): Omit<SiteControlsState, 'x' | 'y'> | null => {
     const active = tabs.active
@@ -1693,7 +1744,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         forgetOnTabsClose: mode === 'tabs' ? [...without(forgetOnTabsClose), state.site].sort() : without(forgetOnTabsClose)
       })
     } else if (action === 'zoom-in' || action === 'zoom-out') tabs.zoomBy(active.id, action === 'zoom-in' ? 1 : -1)
-    else if (action === 'zoom-reset') tabs.setZoom(active.id, 1)
+    else if (action === 'zoom-reset') tabs.setZoom(active.id, actions.defaultZoom())
     else if (action === 'blocked-toggle') siteBlockedOpen = !siteBlockedOpen
     else if (action === 'content-toggle') {
       siteContentOpen = !siteContentOpen
@@ -2340,7 +2391,16 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       }
     },
     hidePages: (hidden) => tabs.setPagesHidden(hidden),
-    saved: () => ({ ...tabs.session(), bounds: window.getNormalBounds() }),
+    saved: () => {
+      if (opened) return { ...tabs.session(), bounds: boundsToSave() }
+      // Tabs made before the last session is back mustn't be saved over it, or it would be lost.
+      return options.first ? null : { ...(options.restore ?? { tabs: [], activeIndex: 0 }), bounds: boundsToSave() }
+    },
+    openLink: (url) => {
+      if (opened) tabs.create(url)
+      else opensWith.push(url)
+    },
+    waiting: () => (opened ? [] : [...opensWith, ...(options.restore?.tabs ?? []).map((tab) => tab.url)]),
     refreshDownloads,
     downloadFinished: (info) => {
       if (overlay.downloadsOpen) return
@@ -2350,10 +2410,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   core.add(handle)
   /** The intro runs edge to edge, with window controls to match its light or dark scene. */
   function setIntro(tabId: number | null) {
-    introActive = tabId !== null
     tabs.setImmersive(tabId)
     if (tabId === null) kv.set(WELCOME_KEY, true)
-    syncTheme()
   }
   let introActive = false
   /** The window's own buttons, hidden while the toolbar is. */
@@ -2371,6 +2429,9 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     editBookmark,
     updates,
     editWorkspace,
+    workspacesMenu,
+    putAway: { today: putAwayToday, bringBack },
+    readingList: core.readingList,
     openSiteControls,
     aiStore,
     ai,
@@ -2465,16 +2526,55 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   })
   window.on('resize', () => tabs.applyBounds())
 
+  // Windows alone stretches a window by itself (windowBounds.ts). Elsewhere the size is the person's or the desktop's to choose.
+  const mends = fitScreen && (process.platform === 'win32' || !!process.env.SCB_FIT_SCREEN)
+  const areas = () => ({ screens: screen.getAllDisplays().map((display) => display.workArea), primary: screen.getPrimaryDisplay().workArea })
+  const loose = () => mends && !window.isDestroyed() && window.isVisible() && !window.isMaximized() && !window.isMinimized() && !window.isFullScreen()
+  /** The size it got when it opened, to tell what the system added to what was asked for. */
+  let firstBounds = window.getNormalBounds()
+  const boundsToSave = () => (mends ? withoutGrowth(window.getNormalBounds(), firstBounds, asked) : window.getNormalBounds())
+  let displayId = screen.getDisplayMatching(window.getBounds()).id
+  let settling: ReturnType<typeof setTimeout> | undefined
+  /** Once the window or the screens have stopped changing: brings its right end back if it went out of sight. */
+  const settle = (dragged = false) => {
+    clearTimeout(settling)
+    settling = setTimeout(() => {
+      if (!loose()) return
+      displayId = screen.getDisplayMatching(window.getBounds()).id
+      const { screens: now, primary } = areas()
+      const back = backInSight(window.getBounds(), now, primary, dragged)
+      if (back) window.setBounds(back)
+    }, WINDOW_SETTLE_MS)
+  }
+  window.on('moved', () => {
+    if (loose() && screen.getDisplayMatching(window.getBounds()).id !== displayId) settle(true)
+  })
+  const changed = () => settle()
+  // The taskbar growing or hiding moves nothing out of sight.
+  const metricsChanged = (_event: unknown, _display: unknown, metrics: string[]) => metrics.some((one) => one !== 'workArea') && settle()
+  // Its size from before, which may have been for another screen.
+  window.on('unmaximize', changed)
+  window.on('leave-full-screen', changed)
+  screen.on('display-metrics-changed', metricsChanged)
+  screen.on('display-removed', changed)
+  screen.on('display-added', changed)
+
   window.once('ready-to-show', () => {
-    if ((savedWindow?.maximized && openBrowsers.length === 0) || firstTooBig) window.maximize()
+    const maximizes = (savedWindow?.maximized && openBrowsers.length === 0) || firstTooBig
+    if (maximizes) window.maximize()
     window.show()
+    if (maximizes || !loose()) return
+    const { screens: now, primary } = areas()
+    const again = sizeAgain(window.getBounds(), asked, now, primary)
+    if (again) window.setBounds(again)
+    firstBounds = window.getNormalBounds()
   })
   let pagesPutAway = false
   window.on('close', (event) => {
     if (pagesPutAway) return
     pagesPutAway = true
     core.closing(handle)
-    if (!isApp) kv.set(WINDOW_KEY, { bounds: window.getNormalBounds(), maximized: window.isMaximized() } satisfies SavedWindow)
+    if (!isApp) kv.set(WINDOW_KEY, { bounds: boundsToSave(), maximized: window.isMaximized() } satisfies SavedWindow)
     // Pages run their unload handlers before the window goes, as they would in any browser: some
     // sites only write a sign-in back to storage then. The window steps out of sight meanwhile.
     sidebarSites.destroy()
@@ -2489,6 +2589,10 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   })
   window.on('closed', () => {
     clearInterval(sleepTimer)
+    clearTimeout(settling)
+    screen.off('display-metrics-changed', metricsChanged)
+    screen.off('display-removed', changed)
+    screen.off('display-added', changed)
     stopTweaks()
     stopSidebarPrune()
     stopSiteMutes()
@@ -2511,13 +2615,15 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   else void window.loadFile(join(__dirname, '../renderer/index.html'), isApp ? { query: { window: 'app' } } : {})
 
   chromeUi.once('did-finish-load', () => {
+    opened = true
+    const urls = opensWith
     if (isApp) {
-      options.urls?.forEach((url) => tabs.create(url))
+      urls.forEach((url) => tabs.create(url))
       return
     }
-    const urls = options.urls ?? []
     if (options.restore) {
       tabs.restore(options.restore.tabs, options.restore.activeIndex, options.restore.split, options.restore.splitRatio)
+      urls.forEach((url) => tabs.create(url))
       return
     }
     if (!options.first) {

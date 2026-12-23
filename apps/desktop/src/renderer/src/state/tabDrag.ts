@@ -25,8 +25,34 @@ export const besideTab = (id: number): number | null => (useTabs.getState().acti
 
 export const useTabDrag = create<TabDrag>(() => ({ id: null, picture: null }))
 
+/** Moves with no button held that mean the drag is over. One alone can be made up, as the page is taken away. */
+const RELEASED_MOVES = 3
+let stopWatching: (() => void) | null = null
+
+/**
+ * A dragged tab whose place is drawn anew part way, as when it goes into a group's card, never hears
+ * that the drag ended, and the page would stay away. So the window listens too: for the drop, and for
+ * the pointer moving about again, which it doesn't while something is dragged.
+ */
+function watchForEnd(): void {
+  stopWatching?.()
+  let moves = 0
+  const moved = (event: MouseEvent) => {
+    if (event.buttons !== 0) moves = 0
+    else if (++moves >= RELEASED_MOVES) endTabDrag()
+  }
+  window.addEventListener('drop', endTabDrag)
+  window.addEventListener('mousemove', moved)
+  stopWatching = () => {
+    window.removeEventListener('drop', endTabDrag)
+    window.removeEventListener('mousemove', moved)
+    stopWatching = null
+  }
+}
+
 export async function startTabDrag(id: number): Promise<void> {
   useTabDrag.setState({ id, picture: null })
+  watchForEnd()
   const { activeId, splitIds, tabs } = useTabs.getState()
   // Only a tab other than the one in view can go beside it, and only when there's no split already.
   if ((id === activeId && !tabs.some((tab) => tab.id === besideTab(id))) || splitIds.length > 0 || tabs.length < 2) return
@@ -40,6 +66,7 @@ export async function startTabDrag(id: number): Promise<void> {
 }
 
 export function endTabDrag(): void {
+  stopWatching?.()
   const hadPicture = useTabDrag.getState().picture !== null
   useTabDrag.setState({ id: null, picture: null })
   if (hadPicture) void window.scb.invoke('layout:resizing', false)

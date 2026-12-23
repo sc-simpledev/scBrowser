@@ -674,7 +674,7 @@ export function popupAppMenu(actions: BrowserActions, bookmarksBarAlways: boolea
       submenu: [
         { label: 'Zoom in', accelerator: keyFor('zoom-in'), click: onActive((id) => tabs.zoomBy(id, 1)) },
         { label: 'Zoom out', accelerator: keyFor('zoom-out'), click: onActive((id) => tabs.zoomBy(id, -1)) },
-        { label: 'Reset', accelerator: keyFor('zoom-reset'), click: onActive((id) => tabs.setZoom(id, 1)) },
+        { label: 'Reset', accelerator: keyFor('zoom-reset'), click: onActive((id) => tabs.setZoom(id, actions.defaultZoom())) },
         { type: 'separator' },
         { label: 'Full screen', accelerator: keyFor('fullscreen'), click: actions.toggleFullscreen }
       ]

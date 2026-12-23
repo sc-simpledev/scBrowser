@@ -1,9 +1,10 @@
 import { BrushCleaning, Copy, Layers, Minus, PanelLeftClose, PanelLeftOpen, Plus, Search, Square, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { cx, IconButton } from '@scbrowser/ui'
-import { canCoverPage, sidebarBackground } from '@scbrowser/shared'
+import { canCoverPage, NEW_SIDEBAR_FLAG, sidebarBackground } from '@scbrowser/shared'
 import { ResizeHandle } from '../shared/ResizeHandle'
 import { useApp } from '../state/app'
+import { useFlag } from '../state/flags'
 import { useTabDrag } from '../state/tabDrag'
 import { useTabs } from '../state/tabs'
 import { Tab } from './Tab'
@@ -13,6 +14,7 @@ import { WorkspaceBar } from './WorkspaceBar'
 import { SidebarTimer } from './SidebarTimer'
 import { useSidebarSlide } from './sidebarSlide'
 import { NowPlaying } from './NowPlaying'
+import { NewSidebar } from './sidebar/NewSidebar'
 
 const MIN_SIDEBAR = 180
 const MAX_SIDEBAR = 480
@@ -190,6 +192,125 @@ export function VerticalTabs() {
   const floats = autoHide && (phase === 'moving' || (phase === 'out' && overPage))
   const hidingToolbar = useApp((s) => s.settings.toolbarAutoHide)
   const background = sidebarBackground(color)
+  // Folded to a rail there's room for icons alone, which is this one's either way.
+  const renewed = useFlag(NEW_SIDEBAR_FLAG) && !collapsed
+
+  const usual = (
+    <>
+      {sideBookmarks && <VerticalBookmarks rail={collapsed} />}
+      <div
+        role="tablist"
+        aria-label="Tabs"
+        aria-orientation="vertical"
+        // Like Firefox, double-clicking the empty space opens a new tab.
+        onDoubleClick={(e) => {
+          if (e.target === e.currentTarget) void window.scb.invoke('tabs:create')
+        }}
+        className="group/tabs sc-scroll-quiet flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto"
+      >
+        {/* Pinned tabs are tiles, a grid of the sites kept open, as Arc and Zen keep theirs. */}
+        {pinnedCount > 0 && (
+          <div className={cx('shrink-0', collapsed ? 'flex flex-col items-center gap-0.5 pb-2' : 'grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5 pb-2')}>
+            {tabs.slice(0, pinnedCount).map((tab, index) => (
+              <Tab
+                key={tab.id}
+                tab={tab}
+                index={index}
+                active={tab.id === activeId}
+                split={splitIds.includes(tab.id)}
+                layout={collapsed ? 'rail' : 'vertical'}
+                draggingId={draggingId}
+                onDragState={setDraggingId}
+              />
+            ))}
+          </div>
+        )}
+        {tabs.map((tab, index) => index < pinnedCount ? null : (
+          <Fragment key={tab.id}>
+            {tab.group !== (tabs[index - 1]?.group ?? null) &&
+              (collapsed ? (
+                <div aria-hidden className="mx-3 my-1.5 h-0.5 shrink-0 bg-press" />
+              ) : tab.group ? (
+                <TabGroupHeader name={tab.group} tabs={tabs.filter((other) => other.group === tab.group)} layout="vertical" />
+              ) : (
+                // Out of a group again: a gap says so, without a heading to read.
+                <div role="presentation" className="h-2 shrink-0" />
+              ))}
+            {/* A folded group still shows its open tab, so the page in view is never hidden. */}
+            {!(tab.group && folded.includes(tab.group) && tab.id !== activeId && !collapsed) && <Tab
+              tab={tab}
+              index={index}
+              active={tab.id === activeId}
+              split={splitIds.includes(tab.id)}
+              layout={collapsed ? 'rail' : 'vertical'}
+              draggingId={draggingId}
+              onDragState={setDraggingId}
+              grouped={!!tab.group && !collapsed}
+            />}
+          </Fragment>
+        ))}
+        {collapsed ? (
+          <IconButton label="New tab" shortcut="Ctrl T" className="size-9 self-center" onClick={newTab}>
+            <Plus size={18} />
+          </IconButton>
+        ) : (
+          <div className="flex shrink-0 items-center gap-0.5">
+            {/* Laid out like a tab, so the icon and text line up with the tabs above. */}
+            <button
+              type="button"
+              onClick={newTab}
+              className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-ink-nav transition-colors hover:bg-hover"
+            >
+              <span className="grid size-5 shrink-0 place-items-center">
+                <Plus aria-hidden size={18} />
+              </span>
+              <span className="truncate">New tab</span>
+            </button>
+            {/* The two that work on the tabs above stay out of sight until the pointer or keyboard is among the tabs. */}
+            <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/tabs:opacity-100 group-hover/tabs:opacity-100 [@media(hover:none)]:opacity-100">
+              <IconButton size="sm" label="Clean up tabs" onClick={() => void window.scb.invoke('tabs:cleanup')}>
+                <BrushCleaning size={16} />
+              </IconButton>
+              <IconButton size="sm" label="Organise tabs" onClick={() => void window.scb.invoke('tabs:organise')}>
+                <Layers size={16} />
+              </IconButton>
+            </div>
+          </div>
+        )}
+      </div>
+      <NowPlaying variant={collapsed ? 'rail' : 'sidebar'} />
+      {showTimer && <SidebarTimer rail={collapsed} />}
+      {collapsed && (
+        <div className="shrink-0 self-center pt-1">
+          <WorkspaceBar direction="column" showAdd />
+        </div>
+      )}
+      {collapsed ? (
+        <>
+          <IconButton label="Search tabs" shortcut="Ctrl Shift E" className="size-9 self-center" onClick={searchTabs}>
+            <Search size={18} />
+          </IconButton>
+          {!compact && (
+            <IconButton label="Expand tabs" className="size-9 self-center" onClick={toggle}>
+              <PanelLeftOpen size={18} />
+            </IconButton>
+          )}
+        </>
+      ) : (
+        <div className="flex shrink-0 items-center gap-0.5 pt-1">
+          <div className="min-w-0 flex-1">
+            <WorkspaceBar direction="row" showAdd />
+          </div>
+          <IconButton size="sm" label="Search tabs" shortcut="Ctrl Shift E" onClick={searchTabs}>
+            <Search size={16} />
+          </IconButton>
+          <IconButton size="sm" label="Collapse tabs" onClick={toggle}>
+            <PanelLeftClose size={16} />
+          </IconButton>
+        </div>
+      )}
+    </>
+  )
 
   // Hidden, only a thin strip is left, which brings the sidebar out when the pointer reaches it. It keeps
   // its place while the sidebar is over the page, so the page's own place doesn't change.
@@ -208,11 +329,12 @@ export function VerticalTabs() {
         onMouseEnter={autoHide ? peek.reveal : undefined}
         onMouseLeave={autoHide ? peek.leave : undefined}
         className={cx(
-          'flex shrink-0 flex-col gap-1.5 px-2 pt-0.5 pb-2 ease-out',
+          'flex flex-col gap-1.5 px-2 pt-0.5 pb-2 ease-out',
           floats ? 'absolute inset-y-0 left-0 z-10 bg-frame' : 'relative',
           // Nothing here can cast a shadow on a page, so a line marks where the sidebar ends over it.
           autoHide && overPage && 'border-r border-soft-hover',
-          collapsed && 'w-13',
+          // One left wide on a big screen mustn't take a small window's page, or push the panels past its edge.
+          collapsed ? 'w-13 shrink-0' : 'max-w-[45%] min-w-45 shrink',
           dragWidth === null && 'transition-[width] duration-(--sc-duration-base)'
         )}
         style={{ ...(collapsed ? {} : { width: dragWidth ?? savedWidth }), ...(background ? { background } : {}) }}
@@ -233,118 +355,7 @@ export function VerticalTabs() {
           />
         )}
         {hidingToolbar && <WindowButtons rail={collapsed} />}
-        {sideBookmarks && <VerticalBookmarks rail={collapsed} />}
-        <div
-          role="tablist"
-          aria-label="Tabs"
-          aria-orientation="vertical"
-          // Like Firefox, double-clicking the empty space opens a new tab.
-          onDoubleClick={(e) => {
-            if (e.target === e.currentTarget) void window.scb.invoke('tabs:create')
-          }}
-          className="group/tabs sc-scroll-quiet flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto"
-        >
-          {/* Pinned tabs are tiles, a grid of the sites kept open, as Arc and Zen keep theirs. */}
-          {pinnedCount > 0 && (
-            <div className={cx('shrink-0', collapsed ? 'flex flex-col items-center gap-0.5 pb-2' : 'grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5 pb-2')}>
-              {tabs.slice(0, pinnedCount).map((tab, index) => (
-                <Tab
-                  key={tab.id}
-                  tab={tab}
-                  index={index}
-                  active={tab.id === activeId}
-                  split={splitIds.includes(tab.id)}
-                  layout={collapsed ? 'rail' : 'vertical'}
-                  draggingId={draggingId}
-                  onDragState={setDraggingId}
-                />
-              ))}
-            </div>
-          )}
-          {tabs.map((tab, index) => index < pinnedCount ? null : (
-            <Fragment key={tab.id}>
-              {tab.group !== (tabs[index - 1]?.group ?? null) &&
-                (collapsed ? (
-                  <div aria-hidden className="mx-3 my-1.5 h-0.5 shrink-0 bg-press" />
-                ) : tab.group ? (
-                  <TabGroupHeader name={tab.group} tabs={tabs.filter((other) => other.group === tab.group)} layout="vertical" />
-                ) : (
-                  // Out of a group again: a gap says so, without a heading to read.
-                  <div role="presentation" className="h-2 shrink-0" />
-                ))}
-              {/* A folded group still shows its open tab, so the page in view is never hidden. */}
-              {!(tab.group && folded.includes(tab.group) && tab.id !== activeId && !collapsed) && <Tab
-                tab={tab}
-                index={index}
-                active={tab.id === activeId}
-                split={splitIds.includes(tab.id)}
-                layout={collapsed ? 'rail' : 'vertical'}
-                draggingId={draggingId}
-                onDragState={setDraggingId}
-                grouped={!!tab.group && !collapsed}
-              />}
-            </Fragment>
-          ))}
-          {collapsed ? (
-            <IconButton label="New tab" shortcut="Ctrl T" className="size-9 self-center" onClick={newTab}>
-              <Plus size={18} />
-            </IconButton>
-          ) : (
-            <div className="flex shrink-0 items-center gap-0.5">
-              {/* Laid out like a tab, so the icon and text line up with the tabs above. */}
-              <button
-                type="button"
-                onClick={newTab}
-                className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-ink-nav transition-colors hover:bg-hover"
-              >
-                <span className="grid size-5 shrink-0 place-items-center">
-                  <Plus aria-hidden size={18} />
-                </span>
-                <span className="truncate">New tab</span>
-              </button>
-              {/* The two that work on the tabs above stay out of sight until the pointer or keyboard is among the tabs. */}
-              <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/tabs:opacity-100 group-hover/tabs:opacity-100 [@media(hover:none)]:opacity-100">
-                <IconButton size="sm" label="Clean up tabs" onClick={() => void window.scb.invoke('tabs:cleanup')}>
-                  <BrushCleaning size={16} />
-                </IconButton>
-                <IconButton size="sm" label="Organise tabs" onClick={() => void window.scb.invoke('tabs:organise')}>
-                  <Layers size={16} />
-                </IconButton>
-              </div>
-            </div>
-          )}
-        </div>
-        <NowPlaying variant={collapsed ? 'rail' : 'sidebar'} />
-        {showTimer && <SidebarTimer rail={collapsed} />}
-        {collapsed && (
-          <div className="shrink-0 self-center pt-1">
-            <WorkspaceBar direction="column" showAdd />
-          </div>
-        )}
-        {collapsed ? (
-          <>
-            <IconButton label="Search tabs" shortcut="Ctrl Shift E" className="size-9 self-center" onClick={searchTabs}>
-              <Search size={18} />
-            </IconButton>
-            {!compact && (
-              <IconButton label="Expand tabs" className="size-9 self-center" onClick={toggle}>
-                <PanelLeftOpen size={18} />
-              </IconButton>
-            )}
-          </>
-        ) : (
-          <div className="flex shrink-0 items-center gap-0.5 pt-1">
-            <div className="min-w-0 flex-1">
-              <WorkspaceBar direction="row" showAdd />
-            </div>
-            <IconButton size="sm" label="Search tabs" shortcut="Ctrl Shift E" onClick={searchTabs}>
-              <Search size={16} />
-            </IconButton>
-            <IconButton size="sm" label="Collapse tabs" onClick={toggle}>
-              <PanelLeftClose size={16} />
-            </IconButton>
-          </div>
-        )}
+        {renewed ? <NewSidebar onCollapse={toggle} /> : usual}
       </aside>
     </>
   )

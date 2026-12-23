@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import { cleanUrl, FINISHED_READING, isHalfRead, MAX_READING_ITEMS, type ReadingItem } from '@scbrowser/shared'
 import type { KeyValueRepo } from './storage/kv'
+import type { TabManager } from './tabs/TabManager'
 
 const KEY = 'reading:list'
 
@@ -102,4 +103,13 @@ export class ReadingList {
     const item = this.list().find((candidate) => candidate.readAt === null && sameReadingPage(candidate.url, url))
     if (item) this.patch(item.id, { readAt: Date.now() })
   }
+}
+
+/** Opens a saved page in a tab beside this one, where it was left if it's half read. */
+export function openReadingItem(list: ReadingList | null, tabs: Pick<TabManager, 'create' | 'active' | 'contentsFor'>, id: string): void {
+  const item = list?.get(id)
+  if (!list || !item || !/^(https?|file):/i.test(item.url)) return
+  list.patch(item.id, { readAt: item.readAt ?? Date.now() })
+  const contents = tabs.contentsFor(tabs.create(item.url, { afterId: tabs.active?.id }))
+  if (contents) list.resume(contents, item)
 }

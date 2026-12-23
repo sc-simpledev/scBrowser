@@ -271,7 +271,7 @@ export const isTabGroupColour = (v: unknown): v is TabGroupColour => typeof v ==
 
 /** A tab that isn't open any more but can come back from tab search: closed, archived or snoozed. */
 export interface PutAwayTab {
-  /** `closed:<n>` (n back from the newest closed), `archived:<id>` or `snoozed:<id>`. */
+  /** `closed:<n>` (the closed tab's own number), `archived:<id>` or `snoozed:<id>`. */
   key: string
   kind: 'closed' | 'archived' | 'snoozed'
   title: string

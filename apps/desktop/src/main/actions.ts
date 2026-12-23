@@ -83,6 +83,8 @@ export interface BrowserActions {
   /** Marks the selected words on this page, to show again whenever it's visited. */
   highlight: (contents: WebContents, text: string) => void
   addToReadingList: () => void
+  /** An open tab's page, dropped on the new sidebar's reading list. */
+  readTabLater: (id: number) => void
   /** Closes a tab into the archive, to find in sc://archive. */
   archiveTab: (id: number) => void
   /** Opens the assistant and says how to change a site's look with /tweak. */

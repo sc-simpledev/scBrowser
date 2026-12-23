@@ -25,6 +25,7 @@ import type { ArchivedTab, ClosedGroup } from './archive'
 import type { CoderAnswer, CoderAutomations, CoderChange, CoderCommit, CoderDirEntry, CoderIssue, CoderCloudRun, CoderDecision, CoderEffort, CoderProjectSetup, GithubRepo, CoderEvent, CoderGithubStatus, CoderModelChoice, CoderQuestionAnswer, CoderReview, CoderRunOptions, CoderServerCheck, CoderShellResult, CoderContextBreakdown, CoderDoctorItem, CoderMode, CoderSetup, CoderStatus, CoderTodo, CoderWorktree, McpServerConfig, CoderGitState, CoderMergeMethod, CoderPrDraft, CoderPullRequest, CoderPlugin, CoderPluginPreview, CoderStatusLineInput, TerminalEvent } from './coder'
 import type { Highlight } from './highlights'
 import type { ReadingItem } from './readingList'
+import type { SidebarToday } from './newSidebar'
 import type { LeakCheck, PasswordEntry, PasswordState, PasswordSummary, Identity, TotpCode } from './passwords'
 import type { PrintChoice, PrinterChoice } from './print'
 import type { Report, ReportFormat, ReportThemeId } from './report'
@@ -64,6 +65,18 @@ export interface ChromeCommands {
   'omnibox:context-menu': () => void
   /** Gives the keyboard back to the address bar after a row was clicked in the overlay. */
   'omnibox:refocus': () => void
+  /** Pages visited, newest first, for the new sidebar's History; words narrow it down. */
+  'history:recent': (query: string) => HistoryEntry[]
+  /** What the new sidebar's Today shows: reading to carry on with, tabs coming back and ones just closed. */
+  'sidebar:today': () => SidebarToday
+  /** Brings back a closed or snoozed tab from Today, by its `PutAwayTab.key`. */
+  'sidebar:bring-back': (key: string) => void
+  'reading:list': () => ReadingItem[]
+  'reading:open': (id: string) => void
+  'reading:set-read': (id: string, read: boolean) => void
+  'reading:remove': (id: string) => void
+  /** Puts an open tab's page on the reading list, from a drop on the new sidebar. The tab stays open. */
+  'reading:add-tab': (id: TabId) => void
   /** Shift+Delete on a history row in the address bar. */
   'history:forget': (url: string) => void
   /** Memory the tab's process uses, in KB, or null while it sleeps. */
@@ -105,6 +118,12 @@ export interface ChromeCommands {
   /** Null takes the tab out of its group. An empty name starts a new group. */
   'tabs:set-group': (id: TabId, name: string | null) => void
   'tabs:rename-group': (from: string, to: string) => void
+  /** A new tab at the end of this group. */
+  'tabs:create-in-group': (name: string) => void
+  /** Dropped on the new sidebar's pinned tabs, or away from them. */
+  'tabs:pin': (id: TabId, pinned: boolean) => void
+  /** Dropped on another workspace in the new sidebar. */
+  'tabs:to-workspace': (id: TabId, workspace: string) => void
   /** Resolves with 'rename' when that's picked, so the name can be edited where it is. */
   'tabs:group-menu': (name: string) => 'rename' | null
   'tabs:open-in-background': (url: string) => void
@@ -184,6 +203,8 @@ export interface ChromeCommands {
   'vpn:menu': (x: number, y: number) => void
   'tabs:cleanup': () => void
   'workspaces:switch': (id: string) => void
+  /** The new sidebar's: every workspace to switch to, the open one's form and a new one, as a menu at this point. */
+  'workspaces:menu': (x: number, y: number) => void
   /** Opens the small form for a workspace, or for a new one when `id` is null. */
   'workspaces:edit': (id: string | null, x: number, y: number) => void
   /** The open site's controls, under the padlock in the address bar. */
@@ -363,6 +384,14 @@ export const COMMAND_CHANNELS = [
   'omnibox:context-menu',
   'omnibox:refocus',
   'history:forget',
+  'history:recent',
+  'sidebar:today',
+  'sidebar:bring-back',
+  'reading:list',
+  'reading:open',
+  'reading:set-read',
+  'reading:remove',
+  'reading:add-tab',
   'tabs:memory',
   'tabs:preview',
   'popups:menu',
@@ -388,6 +417,9 @@ export const COMMAND_CHANNELS = [
   'tabs:sleep',
   'tabs:set-group',
   'tabs:rename-group',
+  'tabs:create-in-group',
+  'tabs:pin',
+  'tabs:to-workspace',
   'tabs:group-menu',
   'tabs:open-in-background',
   'bookmarks:list',
@@ -450,6 +482,7 @@ export const COMMAND_CHANNELS = [
   'vpn:menu',
   'tabs:cleanup',
   'workspaces:switch',
+  'workspaces:menu',
   'workspaces:edit',
   'site:controls',
   'site:tweak',

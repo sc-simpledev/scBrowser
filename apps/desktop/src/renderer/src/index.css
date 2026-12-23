@@ -167,3 +167,12 @@
   }
 }
 
+
+/* A group's card in the new sidebar: a panel on the frame, with a little of the group's colour when it has one. */
+.sc-group-card {
+  background: color-mix(in srgb, var(--sc-group-line, var(--sc-tile)) 13%, var(--sc-tile));
+}
+
+:root[data-theme='dark'] .sc-group-card {
+  background: color-mix(in srgb, var(--sc-group-line, var(--sc-tile)) 12%, color-mix(in srgb, var(--sc-tile) 45%, var(--sc-frame)));
+}

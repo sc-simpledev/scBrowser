@@ -13,6 +13,7 @@ import { pasteCleanly } from '../shared/pasteCleanly'
 import { isComposing } from '../shared/composing'
 import { pictureData, pictureFile } from '../shared/pastedPicture'
 import { ResizeHandle } from '../shared/ResizeHandle'
+import { SIDE_PANEL } from '../shared/sidePanel'
 import { PlanCard } from '../shared/PlanCard'
 import { ToolSteps } from '../shared/ToolSteps'
 import { ReasoningBlock } from '../shared/ReasoningBlock'
@@ -406,7 +407,7 @@ export function AssistantPanel() {
   const saved = turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs, model }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}), ...(model ? { model } : {}) }))
 
   return (
-    <aside ref={panelRef} aria-label="Assistant" className="relative ml-(--sc-panel-gap) flex shrink-0 flex-col bg-page" style={{ width }}>
+    <aside ref={panelRef} aria-label="Assistant" className={SIDE_PANEL} style={{ width }}>
       <ResizeHandle
         label="Assistant width"
         edge="left"

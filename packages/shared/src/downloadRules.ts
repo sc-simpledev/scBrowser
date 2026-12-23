@@ -52,7 +52,8 @@ export function safeSuggestedName(suggestion: string, original: string): string 
   const firstLine = suggestion.split('\n')[0] ?? ''
   const stem = firstLine
     .replace(/^["'`\s]+|["'`\s]+$/g, '')
-    .replace(/\.[a-z0-9]{1,12}$/i, '')
+    // An ending of its own goes, but figures are part of the name, as in "Budget v1.2", unless the file ends in just those.
+    .replace(/\.[a-z0-9]{1,12}$/i, (end) => (/^\.\d+$/.test(end) && end !== extension ? end : ''))
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
     // Runs of dots, like "..", say nothing in a name and look like a folder trick.
     .replace(/\.{2,}/g, ' ')

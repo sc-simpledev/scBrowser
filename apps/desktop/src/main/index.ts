@@ -1,15 +1,15 @@
 import { rememberOwnUserAgent } from './googleSignIn'
 import { cpSync, existsSync } from 'node:fs'
-import { basename, isAbsolute, join, resolve } from 'node:path'
+import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { stat } from 'node:fs/promises'
-import { codeFromArgv, headlessFromArgv } from './codeArgs'
+import { codeFromArgv, headlessFromArgv, urlsFromArgv } from './codeArgs'
 import { spawnSync } from 'node:child_process'
 import { adminRelaunchArgs, adminRightsFromTerminal, adminSwitchFromArgv, adminUserFromArgv } from './adminRights'
 import { xrayPath } from './vpn'
 import { runHeadless } from './headless'
 import { primeLoginPath } from './ai/coderTools'
-import { app, Menu, net } from 'electron'
+import { app, dialog, Menu, net } from 'electron'
 import { HOSTED_AI_URL } from '@scbrowser/shared'
 import { AiStore } from './ai/store'
 import { applyFlags, readFlags, seedNewProfileFlags } from './flags'
@@ -21,7 +21,7 @@ import { Reporter, type Send } from './reporter'
 import { SettingsStore } from './settings'
 import { BookmarksRepo } from './storage/bookmarks'
 import { ChatsRepo } from './storage/chats'
-import { openDatabase } from './storage/database'
+import { openProfileDatabase } from './storage/database'
 import { DownloadsRepo } from './storage/downloads'
 import { HistoryRepo } from './storage/history'
 import { KeyValueRepo } from './storage/kv'
@@ -101,17 +101,19 @@ registerInternalScheme()
 rememberOwnUserAgent(app.userAgentFallback)
 app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|scTerra|scDelta|scBrowser|@scbrowser\/desktop)\/\S+/gi, '')
 
-/** URLs and local HTML files passed on the command line, e.g. by the OS when we're the default browser. */
-function urlsFromArgv(argv: string[]): string[] {
-  const args = argv.slice(app.isPackaged ? 1 : 2).filter((arg) => !arg.startsWith('-'))
-  return args.flatMap((arg) => {
-    if (/^(https?|file):/i.test(arg)) return [arg]
-    const path = isAbsolute(arg) ? arg : resolve(arg)
-    return /\.(html?|xhtml|svg|pdf)$/i.test(arg) && existsSync(path) ? [pathToFileURL(path).toString()] : []
-  })
-}
-
 let core: BrowserCore | null = null
+
+/** Without its data scTerra would run with no window, and keep the next start from getting any further. */
+function openData(): ReturnType<typeof openProfileDatabase> {
+  const path = join(app.getPath('userData'), 'browser.db')
+  try {
+    return openProfileDatabase(path)
+  } catch (error) {
+    dialog.showErrorBox('scTerra can’t open its saved data', `${path}\n\n${error instanceof Error ? error.message : String(error)}\n\nCheck that the disk isn’t full and that you may change this file, then start scTerra again.`)
+    app.exit(1)
+    throw error
+  }
+}
 
 /** Only a real folder, as a terminal can be anywhere. */
 async function openCode({ folder, task }: { folder: string; task: string }): Promise<void> {
@@ -133,8 +135,8 @@ function openLink(url: string): void {
     little.window.focus()
     return
   }
-  const { tabs, window } = core.browser()
-  tabs.create(url)
+  const { openLink: open, window } = core.browser()
+  open(url)
   if (window.isMinimized()) window.restore()
   window.focus()
 }
@@ -208,7 +210,7 @@ if (adminAgain) {
       core.openWindow({ kind: 'app', urls: [webApp] })
       return
     }
-    const urls = urlsFromArgv(argv)
+    const urls = urlsFromArgv(argv, workingDirectory, app.isPackaged ? 1 : 2)
     if (urls.length > 0) return urls.forEach(openLink)
     const { window } = core.browser()
     if (window.isMinimized()) window.restore()
@@ -222,7 +224,7 @@ if (adminAgain) {
     handleInternalPages()
     // Started from a menu, scTerra lacks the PATH a terminal has; Terra Code and MCP servers need it.
     void primeLoginPath()
-    const db = openDatabase(join(app.getPath('userData'), 'browser.db'))
+    const { db, damaged } = openData()
     // The last step of quitting: tabs winding down can still touch the database until then.
     app.on('quit', () => {
       reporter?.finish()
@@ -272,8 +274,15 @@ if (adminAgain) {
     const code = codeFromArgv(process.argv, process.cwd(), app.isPackaged ? 1 : 2)
     if (code) setTimeout(() => void openCode(code), 1500)
     await drm
-    const first = webApp ? core.openWindow({ kind: 'app', urls: [webApp] }) : core.openWindow({ urls: [...urlsFromArgv(process.argv), ...earlyUrls] })
+    const first = webApp ? core.openWindow({ kind: 'app', urls: [webApp] }) : core.openWindow({ urls: [...urlsFromArgv(process.argv, process.cwd(), app.isPackaged ? 1 : 2), ...earlyUrls] })
     installer?.dispose()
+    if (damaged) {
+      void dialog.showMessageBox(first.window, {
+        type: 'warning',
+        message: 'Some of scTerra’s saved data was damaged',
+        detail: `scTerra kept everything it could still read. A few settings, bookmarks, passwords or tabs may be missing.\n\nThe damaged file is still there, in case more can be recovered from it:\n${damaged}`
+      })
+    }
     if (smokeTest) runSmokeTest(first)
     if (process.env.SCB_E2E) Object.assign(globalThis, { scbTabs: first.tabs, scbActions: first.actions, scbExtensions: core.extensions, scbSync: core.sync, scbVpn: core.vpn, scbReporter: reporter, scbUpdates: core.updates, scbCore: core })
   })

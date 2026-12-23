@@ -578,7 +578,7 @@ export function ReportPane(props: ReportPaneProps) {
     ...(onExpand ? [{ label: 'Open in a full page', icon: <Maximize2 size={16} />, onClick: onExpand }] : [])
   ]
   return (
-    <section ref={pane} aria-label="Report" className={cx(PANE, over ? 'absolute! inset-y-0 z-30' : card && 'ml-(--sc-panel-gap)')} style={over ?? { width, flexBasis: width }}>
+    <section ref={pane} aria-label="Report" className={cx(PANE, over ? 'absolute! inset-y-0 z-30' : card && 'ml-(--sc-panel-gap) shrink-[99]')} style={over ?? { width, flexBasis: width }}>
       {!over && <ResizeHandle label="Report width" edge="left" width={width} min={MIN_WIDTH} max={Math.max(MIN_WIDTH, innerWidth - 320)} onWidth={onWidth} onCommit={onWidthCommit} onDragging={onDragging} />}
       <header className={PANE_HEAD}>
         {headings.length > 1 && !comparing && <Outline headings={headings} onJump={jump} />}

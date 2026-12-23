@@ -16,6 +16,8 @@ interface Live {
   /** For the speed: bytes and time at the last measure. */
   measuredBytes: number
   measuredAt: number
+  /** Taken off the list while Chromium still had it, so what it says from now on isn't saved. */
+  gone?: boolean
 }
 
 /** How often the speed is measured, and how much each new measure counts against the last. */
@@ -69,8 +71,15 @@ export class DownloadManager {
     if (action === 'cancel') live?.item.cancel()
     if (action === 'open' && info.state === 'completed') void shell.openPath(info.path)
     if (action === 'show') shell.showItemInFolder(info.path)
-    if (action === 'remove' && !live) this.repo.remove(id)
-    if (action === 'retry' && !live && canRetryDownload(info)) {
+    // One that broke off part way is still Chromium's, which can carry on from there.
+    const brokenOff = live?.info.state === 'interrupted'
+    if (action === 'retry' && brokenOff && live.item.canResume()) return live.item.resume()
+    if (action === 'remove' || action === 'retry') {
+      if (brokenOff) this.letGo(live)
+      if (this.live.has(id)) return
+    }
+    if (action === 'remove') this.repo.remove(id)
+    if (action === 'retry' && canRetryDownload(info)) {
       const session = this.sessions.get(id) ?? this.defaultSession
       // A second press before Chromium hands the first try over would fetch it twice.
       if (!session || [...this.retrying.values()].some(({ replaces }) => replaces === id)) return
@@ -101,11 +110,22 @@ export class DownloadManager {
   }
 
   clearFinished(): void {
-    this.repo.clearFinished()
+    this.clearFinishedSince(0)
   }
 
   clearFinishedSince(since: number): void {
+    for (const live of [...this.live.values()]) if (live.info.state === 'interrupted' && live.info.startedAt >= since) this.letGo(live)
     this.repo.clearFinishedSince(since)
+  }
+
+  /** Gives up on a download that broke off, and the part of the file that came. */
+  private letGo(live: Live): void {
+    live.gone = true
+    this.live.delete(live.info.id)
+    // Its row may have been saved a moment before it broke off, as still going.
+    this.repo.save(live.info)
+    live.item.cancel()
+    this.report()
   }
 
   private track(item: DownloadItem, pageUrl: string, session?: Session): void {
@@ -143,10 +163,12 @@ export class DownloadManager {
     this.events.started?.()
 
     item.on('updated', (_event, state) => {
+      if (live.gone) return
       info.state = state === 'interrupted' ? 'interrupted' : item.isPaused() ? 'paused' : 'progressing'
       this.update(live)
     })
     item.once('done', (_event, state) => {
+      if (live.gone) return
       info.state = state
       delete info.speed
       const open = info.openWhenDone && state === 'completed'
@@ -180,8 +202,12 @@ export class DownloadManager {
       this.repo.save(info)
       live.savedAt = now
     }
+    this.report()
+  }
 
-    const running = [...this.live.values()].map((l) => l.info)
+  /** Tells the toolbar how the downloads under way are doing. */
+  private report(): void {
+    const running = [...this.live.values()].map((l) => l.info).filter((info) => info.state !== 'interrupted')
     const total = running.reduce((sum, d) => sum + d.totalBytes, 0)
     const received = running.reduce((sum, d) => sum + d.receivedBytes, 0)
     const known = running.length > 0 && running.every((d) => d.totalBytes > 0)

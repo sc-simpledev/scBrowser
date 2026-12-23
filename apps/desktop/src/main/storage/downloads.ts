@@ -17,7 +17,6 @@ export class DownloadsRepo {
   private readonly listQuery: StatementSync
   private readonly findQuery: StatementSync
   private readonly deleteOne: StatementSync
-  private readonly deleteFinished: StatementSync
   private readonly deleteFinishedSince: StatementSync
   private readonly markInterrupted: StatementSync
 
@@ -27,7 +26,6 @@ export class DownloadsRepo {
     this.listQuery = db.prepare(`SELECT * FROM downloads ORDER BY started_at DESC LIMIT 500`)
     this.findQuery = db.prepare(`SELECT * FROM downloads WHERE id = ?`)
     this.deleteOne = db.prepare(`DELETE FROM downloads WHERE id = ?`)
-    this.deleteFinished = db.prepare(`DELETE FROM downloads WHERE state NOT IN ('progressing', 'paused')`)
     this.deleteFinishedSince = db.prepare(`DELETE FROM downloads WHERE state NOT IN ('progressing', 'paused') AND started_at >= ?`)
     this.markInterrupted = db.prepare(`UPDATE downloads SET state = 'interrupted' WHERE state IN ('progressing', 'paused')`)
     // Anything still "running" in the database didn't survive the last shutdown.
@@ -50,10 +48,6 @@ export class DownloadsRepo {
 
   remove(id: string): void {
     this.deleteOne.run(id)
-  }
-
-  clearFinished(): void {
-    this.deleteFinished.run()
   }
 
   /**

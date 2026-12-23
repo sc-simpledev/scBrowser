@@ -3,6 +3,7 @@ import { ArrowLeftRight, Code2, Link2, Maximize2, X } from 'lucide-react'
 import { DEVTOOLS_BAR, isNewTabUrl, SPLIT_BAR, SPLIT_GAP, SPLIT_RATIO, splitPanes, splitRoom, type PageRect, type TabState } from '@scbrowser/shared'
 import { cx, IconButton } from '@scbrowser/ui'
 import { ResizeHandle } from '../shared/ResizeHandle'
+import { watchPlace } from '../shared/watchPlace'
 import { besideTab, endTabDrag, useTabDrag } from '../state/tabDrag'
 import { useTabs } from '../state/tabs'
 import { Favicon } from './Favicon'
@@ -121,20 +122,11 @@ export function PageSlot() {
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return
-    const report = () => {
-      const { x, y, width, height } = element.getBoundingClientRect()
-      setSlotWidth(width)
-      setSlotHeight(height)
-      void window.scb.invoke('layout:page-rect', { x, y, width, height })
-    }
-    const observer = new ResizeObserver(report)
-    observer.observe(element)
-    window.addEventListener('resize', report)
-    report()
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', report)
-    }
+    return watchPlace(element, (rect) => {
+      setSlotWidth(rect.width)
+      setSlotHeight(rect.height)
+      void window.scb.invoke('layout:page-rect', rect)
+    })
   }, [])
 
   // Developer tools take their room first, and split view shares out what's left.
@@ -149,7 +141,8 @@ export function PageSlot() {
   return (
     // The page meets the toolbar and tabs edge to edge, square at its corners: Electron can round a page's
     // view only at all four alike, which isn't scStudios' shape, and this gives websites the whole space.
-    <div ref={ref} data-testid="page-slot" className={cx('relative min-h-0 min-w-0 flex-1 overflow-clip', !splitOn && shownDocked === 0 && 'bg-page')}>
+    // It keeps some width however wide the panels beside it are, except from a report, which takes the page's place.
+    <div ref={ref} data-testid="page-slot" className={cx('relative min-h-0 min-w-[min(240px,15%)] flex-1 overflow-clip [&:has(+section)]:min-w-0', !splitOn && shownDocked === 0 && 'bg-page')}>
       {/* What goes round the pages moves along with them while the sidebar slides in or out (sidebarSlide.ts). */}
       <div className="absolute inset-0" style={{ translate: 'var(--sc-page-shift, 0px)' }}>
         {dragPicture && !splitOn && <SplitDropZones picture={dragPicture} width={pagesWidth} height={slotHeight} />}

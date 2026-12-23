@@ -63,6 +63,8 @@ interface Tab {
   view: WebContentsView | null
   saved: SavedTab | null
   lastActiveAt: number
+  /** When its sound last started or stopped. A call gone quiet for a moment, or a song just paused, is still in use. */
+  heardAt?: number
   /** Muted because its site is, not by hand, so leaving the site unmutes it. */
   mutedBySite?: boolean
 }
@@ -263,6 +265,8 @@ export class TabManager {
   private closed: SavedTab[] = []
   /** How many closed tabs were ever remembered, so a caller can tell how many of a batch can come back. */
   private rememberedTotal = 0
+  /** Each closed tab's own number, which stays its own as others close and come back while a list of them is up. */
+  private readonly closedKeys = new WeakMap<SavedTab, number>()
   private changeQueued = false
   private fullscreen = false
   /** The tab whose video is full screen. */
@@ -336,6 +340,7 @@ export class TabManager {
     this.endSplit()
     if (this.activeId !== null) {
       const tab = this.tabs.get(this.activeId)
+      if (tab) this.leaveFullscreen(tab)
       tab?.view?.setVisible(false)
       tab?.view?.webContents.stopFindInPage('clearSelection')
       if (tab) tab.lastActiveAt = Date.now()
@@ -398,8 +403,8 @@ export class TabManager {
     tab.state.workspace = routed ?? this.workspaceId
     if (!routed && openedFrom !== undefined) tab.openedFrom = openedFrom
     this.wake(tab)
-    if (routed) this.switchWorkspace(routed)
-    if (activate || this.activeId === null) this.activate(tab.state.id)
+    if (routed) this.reveal(tab.state.id)
+    else if (activate || this.activeId === null) this.activate(tab.state.id)
     else this.emitChange()
     return tab.state.id
   }
@@ -464,8 +469,9 @@ export class TabManager {
     this.blockedHosts.delete(id)
     for (const other of this.tabs.values()) if (other.openedFrom === id) other.openedFrom = undefined
     if (remember && !isNewTabUrl(tab.state.url)) {
-      this.closed = [this.toSaved(tab), ...this.closed].slice(0, CLOSED_TABS_LIMIT)
-      this.rememberedTotal++
+      const saved = this.toSaved(tab)
+      this.closed = [saved, ...this.closed].slice(0, CLOSED_TABS_LIMIT)
+      this.closedKeys.set(saved, ++this.rememberedTotal)
     }
 
     this.destroyView(tab)
@@ -821,8 +827,10 @@ export class TabManager {
   reveal(id: TabId): void {
     const tab = this.tabs.get(id)
     if (!tab) return
+    // Straight to it, rather than by way of the tab last used there, which would be woken for nothing.
+    this.lastInWorkspace.set(tab.state.workspace, id)
     this.switchWorkspace(tab.state.workspace)
-    this.activate(id)
+    if (this.activeId !== id) this.activate(id)
   }
 
   duplicate(id: TabId): void {
@@ -877,9 +885,15 @@ export class TabManager {
     return this.rememberedTotal
   }
 
-  /** The newest closed tabs, for the Recently closed menu. */
-  recentlyClosed(limit = 10): { title: string; url: string }[] {
-    return this.closed.slice(0, limit).map(({ title, url }) => ({ title, url }))
+  /** The newest closed tabs, for the Recently closed menu and tab search. */
+  recentlyClosed(limit = 10): { title: string; url: string; key: number }[] {
+    return this.closed.slice(0, limit).map((tab) => ({ title: tab.title, url: tab.url, key: this.closedKeys.get(tab)! }))
+  }
+
+  /** The closed tab with this key, wherever it is in the list by now. */
+  reopenClosedKey(key: number): void {
+    const index = this.closed.findIndex((tab) => this.closedKeys.get(tab) === key)
+    if (index !== -1) this.reopenClosed(index)
   }
 
   /** `index` counts the tabs in view, which may have others in between them. */
@@ -918,13 +932,18 @@ export class TabManager {
   activate(id: TabId): void {
     const next = this.tabs.get(id)
     if (!next) return
+    // An extension or a notification can pick a tab in another workspace, which has to open as it would by hand, with its VPN and focus mode.
+    if (this.activeId !== null && next.state.workspace !== this.workspaceId && this.workspaces.some((one) => one.id === next.state.workspace)) return this.reveal(id)
     // Picking a tab any other way ends a Ctrl Tab round.
     if (!this.stepping) this.cycle = null
     // A drag whose release got lost mustn't leave every tab unable to take its place.
     if (this.resizing) this.setResizing(false)
     this.workspaceId = next.state.workspace
     if (this.split?.includes(id)) {
+      const previous = this.activeId === null || this.activeId === id ? undefined : this.tabs.get(this.activeId)
       this.activeId = id
+      // The side picked is hidden while the other one's video covers the window.
+      if (previous) this.leaveFullscreen(previous)
       this.options.onActivate(next.state)
       this.emitChange()
       return
@@ -1231,7 +1250,6 @@ export class TabManager {
       contents.forcefullyCrashRenderer()
     }
     this.destroyView(tab)
-    tab.state.unresponsive = false
     tab.state.isLoading = false
     // Waking loads `saved`, so the page comes back at the same entry with its history.
     this.wake(tab)
@@ -1241,6 +1259,31 @@ export class TabManager {
       tab.view?.webContents.focus()
     }
     this.emitChange()
+  }
+
+  /**
+   * Puts away the pages at these addresses, for clearing what their site keeps: some write a sign-in back
+   * as they go, so they have to be gone first (`pagesUnloaded`). Returns what loads them again where they were.
+   */
+  putAway(match: (url: string) => boolean): () => void {
+    const away = [...this.tabs.values()].filter(({ view }) => view && !view.webContents.isDestroyed() && match(view.webContents.getURL()))
+    for (const tab of away) {
+      tab.saved = this.toSaved(tab)
+      this.destroyView(tab)
+    }
+    return () => {
+      if (this.window.isDestroyed()) return
+      for (const tab of away) {
+        if (tab.view || this.tabs.get(tab.state.id) !== tab) continue
+        this.wake(tab)
+        if (this.activeId === tab.state.id || this.split?.includes(tab.state.id)) {
+          this.applyBounds()
+          tab.view!.setVisible(!this.hidingPages)
+        }
+        if (this.activeId === tab.state.id) tab.view!.webContents.focus()
+      }
+      this.emitChange()
+    }
   }
 
   /** Leaves reader view for the original page. */
@@ -1340,7 +1383,9 @@ export class TabManager {
   /** How wide they're drawn, which takes the room from the page. */
   private dockedWidth(): number {
     if (!this.shownDevTools() || this.fullscreen || this.immersiveId === this.activeId) return 0
-    return Math.max(MIN_DOCKED, Math.min(this.options.devToolsWidth(), this.pageRect.width - MIN_DOCKED - SPLIT_GAP))
+    const wanted = Math.max(MIN_DOCKED, Math.min(this.options.devToolsWidth(), this.pageRect.width - MIN_DOCKED - SPLIT_GAP))
+    // Never past the page's own place, where they'd lie over a side panel.
+    return Math.min(wanted, Math.max(0, this.pageRect.width - SPLIT_GAP))
   }
 
   /** The PDF viewer opens its own print box; everything else gets the system's. */
@@ -1364,8 +1409,13 @@ export class TabManager {
     const tab = this.tabs.get(id)
     if (!tab?.view) return
     tab.view.webContents.setZoomFactor(factor)
-    tab.state.zoomPercent = Math.round(factor * 100)
+    this.refreshZoom()
     if (remembersZoom(tab.state.url)) this.options.onZoom(tab.state.url, factor)
+  }
+
+  /** Chromium zooms a site as a whole, so its other tabs go along with the one that was zoomed. */
+  refreshZoom(): void {
+    for (const { state, view } of this.tabs.values()) if (view && !view.webContents.isDestroyed()) state.zoomPercent = Math.round(view.webContents.getZoomFactor() * 100)
     this.emitChange()
   }
 
@@ -1550,13 +1600,15 @@ export class TabManager {
   }
 
   /**
-   * Where a link from this tab opens: after it, and after the tabs its links already opened that
-   * still sit right behind it, so several links open in the order they were clicked.
+   * Where a link from this tab opens: after it (or its group, whose tabs sit together), and after the
+   * tabs its links already opened that still sit right behind it, so several links open in the order
+   * they were clicked.
    */
   private afterOpened(id: TabId): TabId {
     const shown = this.visible
-    let last = id
-    for (let index = shown.indexOf(id) + 1; index > 0 && index < shown.length && this.tabs.get(shown[index]!)?.openedFrom === id; index++) last = shown[index]!
+    const group = this.tabs.get(id)?.state.group
+    let last = (group && shown.includes(id) && shown.findLast((other) => this.tabs.get(other)!.state.group === group)) || id
+    for (let index = shown.indexOf(last) + 1; index > 0 && index < shown.length && this.tabs.get(shown[index]!)?.openedFrom === id; index++) last = shown[index]!
     return last
   }
 
@@ -1606,7 +1658,7 @@ export class TabManager {
   /** Background tabs that are awake and can sleep without losing anything that's going on. */
   private sleepable(minIdleMs: number, now: number): Tab[] {
     return [...this.tabs.values()].filter((tab) => {
-      if (tab.state.id === this.activeId || this.split?.includes(tab.state.id) || !tab.view || now - tab.lastActiveAt < minIdleMs) return false
+      if (tab.state.id === this.activeId || this.split?.includes(tab.state.id) || !tab.view || now - Math.max(tab.lastActiveAt, tab.heardAt ?? 0) < minIdleMs) return false
       // Kept awake by the person: a site they asked for, or a tab reloading itself.
       if (this.autoReloads.has(tab.state.id) || this.options.keepAwake?.(tab.state.url)) return false
       const contents = tab.view.webContents
@@ -1727,7 +1779,11 @@ export class TabManager {
     this.tabs.set(tab.state.id, tab)
     const index = afterId === undefined ? -1 : this.order.indexOf(afterId)
     if (index === -1) this.order.push(tab.state.id)
-    else this.order.splice(index + 1, 0, tab.state.id)
+    else {
+      this.order.splice(index + 1, 0, tab.state.id)
+      // Beside a tab of a group, it would otherwise cut the group in two.
+      this.settleGroups()
+    }
     this.settlePinned()
     return tab
   }
@@ -1830,6 +1886,8 @@ export class TabManager {
     tab.view = null
     tab.state.audible = false
     tab.state.media = null
+    // Said of the page that's gone, so the one that loads in its place starts afresh.
+    tab.state.unresponsive = false
   }
 
   /**
@@ -1851,9 +1909,11 @@ export class TabManager {
   }
 
   private toSaved(tab: Tab): SavedTab {
+    // Muted because its site is isn't kept: the site's own setting says so again when the page opens.
+    const muted = tab.state.muted && !tab.mutedBySite
     // What was saved when it fell asleep has the page, but a tab can be pinned or moved in its sleep.
     if (tab.saved) {
-      const { container, group, workspace, pinned, muted } = tab.state
+      const { container, group, workspace, pinned } = tab.state
       // Older versions saved where a tab hung in the tab tree; that goes with it.
       const { parent: _parent, collapsed: _collapsed, ...kept } = tab.saved as SavedTab & { parent?: number; collapsed?: boolean }
       return { ...kept, container, group, workspace, pinned, muted, lastActiveAt: tab.lastActiveAt }
@@ -1875,7 +1935,7 @@ export class TabManager {
       workspace: tab.state.workspace,
       lastActiveAt: tab.lastActiveAt,
       pinned: tab.state.pinned,
-      muted: tab.state.muted
+      muted
     }
   }
 
@@ -1965,6 +2025,7 @@ export class TabManager {
       this.options.onFound({ active: result.activeMatchOrdinal, total: result.matches })
     )
     contents.on('audio-state-changed', ({ audible }) => {
+      tab.heardAt = Date.now()
       const heard = audible && (playingSilently || state.media === 'paused')
       if (heard) playingSilently = false
       sync({ audible, ...(heard ? { media: 'playing' as const, mediaAt: Date.now() } : {}) })
@@ -1981,7 +2042,12 @@ export class TabManager {
     })
     contents.on('zoom-changed', (_e, direction) => this.zoomBy(state.id, direction === 'in' ? 1 : -1))
 
-    contents.on('dom-ready', () => this.options.onDomReady?.(contents))
+    contents.on('dom-ready', () => {
+      // A page with no title of its own (a text file, say) sends no word of one, and would keep the last page's.
+      const title = contents.getTitle()
+      if (/^(https?|file):/i.test(state.url) && title !== state.title) sync({ title, shortTitle: undefined })
+      this.options.onDomReady?.(contents)
+    })
     contents.on('did-finish-load', () => this.options.onPageLoaded(contents))
     contents.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
       if (isMainFrame && code !== ABORTED && code !== BLOCKED_BY_CLIENT && !isInternal(url)) void contents.loadURL(this.options.errorUrl(url, description)).catch(() => undefined)
@@ -2068,7 +2134,8 @@ export class TabManager {
       if (fromPage && !leavesApp && disposition !== 'background-tab' && (blank || /^(https?|chrome-extension):/i.test(url))) {
         // The real window, rather than a fresh tab at the same address: sign-in popups report
         // back through window.opener, and have to be able to close themselves.
-        return { action: 'allow', createWindow: (options) => this.adoptPopup(url || 'about:blank', state, options) }
+        // It's a tab of its own, and stays when the one that opened it is closed, sleeps or moves to another window.
+        return { action: 'allow', outlivesOpener: true, createWindow: (options) => this.adoptPopup(url || 'about:blank', state, options) }
       }
       // Addresses like these have no `origin` to compare, as far as `URL` is concerned.
       const sameExtension = /^chrome-extension:/i.test(url) && /^chrome-extension:/i.test(opener) && URL.canParse(url) && URL.canParse(opener) && new URL(url).host === new URL(opener).host

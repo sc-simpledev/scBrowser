@@ -79,7 +79,7 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - name: End-to-end smoke tests
-        run: pnpm exec playwright test e2e/browser.spec.ts e2e/omnibox.spec.ts e2e/settings.spec.ts e2e/release045.spec.ts e2e/release048.spec.ts
+        run: pnpm exec playwright test e2e/browser.spec.ts e2e/omnibox.spec.ts e2e/settings.spec.ts e2e/release045.spec.ts e2e/release048.spec.ts e2e/windowSize.spec.ts
 
   installers:
     # Only when run by hand: releases build their own, and this used to add minutes to every push.

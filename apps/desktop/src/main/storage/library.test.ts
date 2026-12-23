@@ -85,7 +85,7 @@ describe('DownloadsRepo', () => {
     const repo = new DownloadsRepo(db)
     repo.save(item)
     repo.save({ ...item, id: 'y', state: 'completed' })
-    repo.clearFinished()
+    repo.clearFinishedSince(0)
     expect(repo.list().map((d) => d.id)).toEqual(['x'])
   })
 })

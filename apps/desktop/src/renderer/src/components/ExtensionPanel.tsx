@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconButton } from '@scbrowser/ui'
 import type { ExtensionPanelState } from '@scbrowser/shared'
 import { ResizeHandle } from '../shared/ResizeHandle'
+import { SIDE_PANEL } from '../shared/sidePanel'
+import { watchPlace } from '../shared/watchPlace'
 import { useApp } from '../state/app'
 
 const MIN_WIDTH = 240
@@ -25,23 +27,12 @@ export function ExtensionPanel() {
   useLayoutEffect(() => {
     const element = slot.current
     if (!element) return
-    const report = () => {
-      const { x, y, width: w, height } = element.getBoundingClientRect()
-      void window.scb.invoke('extensions:panel-rect', { x, y, width: w, height })
-    }
-    const observer = new ResizeObserver(report)
-    observer.observe(element)
-    window.addEventListener('resize', report)
-    report()
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', report)
-    }
+    return watchPlace(element, (rect) => void window.scb.invoke('extensions:panel-rect', rect))
   }, [open])
 
   if (!panel) return null
   return (
-    <aside aria-label={`${panel.name} side panel`} className="relative ml-(--sc-panel-gap) flex shrink-0 flex-col bg-page" style={{ width }}>
+    <aside aria-label={`${panel.name} side panel`} className={SIDE_PANEL} style={{ width }}>
       <ResizeHandle
         label="Side panel width"
         edge="left"

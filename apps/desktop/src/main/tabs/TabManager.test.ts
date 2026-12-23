@@ -34,9 +34,15 @@ vi.mock('electron', async () => {
     stopFindInPage() {}
     isLoading = () => false
     isCurrentlyAudible = () => false
-    getZoomFactor = () => 1
-    setZoomFactor() {}
+    /** Chromium's zoom is a site's, not a page's. */
+    private static readonly zooms = new Map<string, number>()
+    getZoomFactor = () => FakeContents.zooms.get(new URL(this.url).host) ?? 1
+    setZoomFactor(factor: number) {
+      FakeContents.zooms.set(new URL(this.url).host, factor)
+    }
     async executeJavaScript() {}
+    title = ''
+    getTitle = () => this.title
   }
   class View {
     addChildView() {}
@@ -261,6 +267,20 @@ describe('TabManager undoing a close', () => {
     expect(tabs.recentlyClosed().map((tab) => tab.url)).toEqual(['https://later.example/'])
   })
 
+  it('brings back the one picked from a list, however many closed since it opened', () => {
+    const tabs = setup()
+    const [first, second] = [tabs.create('https://first.example/'), tabs.create('https://second.example/')]
+    tabs.create('https://open.example/')
+    tabs.close(first)
+    const [listed] = tabs.recentlyClosed()
+    tabs.close(second)
+    tabs.reopenClosedKey(listed!.key)
+    expect(tabs.active?.url).toBe('https://first.example/')
+    // Gone from the list by now.
+    tabs.reopenClosedKey(listed!.key)
+    expect(tabs.recentlyClosed().map((tab) => tab.url)).toEqual(['https://second.example/'])
+  })
+
   it('offers nothing back for a tab that is not remembered', () => {
     const tabs = setup()
     const page = tabs.create('https://page.example/')
@@ -314,5 +334,164 @@ describe('TabManager putting a site back to the default zoom (1.1.7)', () => {
     const zoom = (id: number) => tabs.snapshot().tabs.find((tab) => tab.id === id)!.zoomPercent
     expect(zoom(news)).toBe(100)
     expect(zoom(other)).toBe(125)
+  })
+
+  it('has the badge of the site’s other tabs follow, as Chromium zooms them too', () => {
+    const tabs = setup()
+    const first = tabs.create('https://paper.example/a')
+    tabs.setZoom(tabs.create('https://paper.example/b'), 1.5)
+    expect(tabs.snapshot().tabs.find((tab) => tab.id === first)!.zoomPercent).toBe(150)
+  })
+})
+
+/** Reaches a private option, as the caller would have given it. */
+const option = (tabs: ReturnType<typeof setup>, options: Record<string, unknown>) => Object.assign((tabs as unknown as { options: Record<string, unknown> }).options, options)
+/** Something the page's contents say. */
+const says = (tabs: ReturnType<typeof setup>, id: number, event: string, ...rest: unknown[]) => (tabs.contentsFor(id) as unknown as { emit: (event: string, ...rest: unknown[]) => void }).emit(event, {}, ...rest)
+const saved = (name: string, more: Record<string, unknown> = {}) => ({ url: `https://${name}.example/`, title: name, faviconUrl: null, container: null, group: null, pinned: false, workspace: 'main', entries: [{ url: `https://${name}.example/`, title: name }], entryIndex: 0, ...more }) as never
+const twoWorkspaces = [{ id: 'main', name: 'Personal', focus: false }, { id: 'work', name: 'Work', focus: false, vpn: true }]
+
+describe('TabManager full screen video left some other way than Escape', () => {
+  const withVideo = () => {
+    const tabs = setup()
+    const full: boolean[] = []
+    option(tabs, { onFullscreen: (on: boolean) => full.push(on) })
+    tabs.setWorkspaces(twoWorkspaces)
+    tabs.setPageRect({ x: 240, y: 48, width: 960, height: 752 })
+    const video = tabs.create('https://video.example/')
+    return { tabs, full, video }
+  }
+  const area = (tabs: ReturnType<typeof setup>) => tabs.shownBounds(tabs.contentsFor(tabs.active!.id)!)
+
+  it('gives the toolbar back when another workspace is opened', () => {
+    const { tabs, full, video } = withVideo()
+    says(tabs, video, 'enter-html-full-screen')
+    expect(area(tabs)).toEqual({ x: 0, y: 0, width: 1200, height: 800 })
+    tabs.switchWorkspace('work')
+    expect(full).toEqual([true, false])
+    expect(area(tabs)).toEqual({ x: 240, y: 48, width: 960, height: 752 })
+  })
+
+  it('shows both sides of split view when the other side is picked', () => {
+    const { tabs, full, video } = withVideo()
+    const notes = tabs.create('https://notes.example/')
+    tabs.activate(video)
+    tabs.startSplit(notes)
+    says(tabs, video, 'enter-html-full-screen')
+    expect(shown(tabs, notes)).toBe(false)
+    tabs.activate(notes)
+    expect(full).toEqual([true, false])
+    expect([shown(tabs, video), shown(tabs, notes)]).toEqual([true, true])
+  })
+})
+
+describe('TabManager opening a tab of another workspace', () => {
+  it('opens the workspace as picking it would, with its VPN and focus mode, and wakes only that tab', () => {
+    let loaded = 0
+    const tabs = setup(() => loaded++)
+    tabs.setWorkspaces(twoWorkspaces)
+    const opened: string[] = []
+    option(tabs, { onWorkspaceChange: (next: { id: string }) => opened.push(next.id) })
+    tabs.restore([saved('home'), saved('mail', { workspace: 'work' }), saved('call', { workspace: 'work' })], 0)
+    // Coming back to where the last session was isn't a change of workspace.
+    expect([opened, loaded]).toEqual([[], 1])
+    const call = tabs.searchRows().find((row) => row.title === 'call')!.id
+    tabs.activate(call)
+    expect([tabs.active?.title, tabs.workspace.id, opened, loaded]).toEqual(['call', 'work', ['work'], 2])
+  })
+})
+
+describe('TabManager putting tabs to sleep', () => {
+  const HALF_HOUR = 30 * 60_000
+
+  it('leaves a call alone that’s only quiet for a moment, and a song just paused', () => {
+    const tabs = setup()
+    const call = tabs.create('https://call.example/')
+    tabs.create('https://notes.example/')
+    vi.useFakeTimers({ now: Date.now() + 2 * HALF_HOUR })
+    try {
+      says(tabs, call, 'audio-state-changed')
+      const heard = Date.now()
+      tabs.sleepIdle(HALF_HOUR, heard + 60_000)
+      expect(tabs.contentsFor(call)).toBeDefined()
+      tabs.sleepIdle(HALF_HOUR, heard + HALF_HOUR)
+      expect(tabs.contentsFor(call)).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('forgets that a page had stopped answering, as the one that loads next hasn’t', () => {
+    const tabs = setup()
+    const stuck = tabs.create('https://stuck.example/')
+    tabs.create('https://other.example/')
+    says(tabs, stuck, 'unresponsive')
+    const state = () => tabs.snapshot().tabs.find((tab) => tab.id === stuck)!
+    expect(state().unresponsive).toBe(true)
+    tabs.sleep(stuck)
+    tabs.activate(stuck)
+    expect(state().unresponsive).toBeFalsy()
+  })
+})
+
+describe('TabManager and a muted site', () => {
+  it('isn’t muted by hand once the tab was saved, so unmuting the site lets it be heard', () => {
+    const tabs = setup()
+    let muted = true
+    option(tabs, { siteMuted: () => muted })
+    const radio = tabs.create('https://radio.example/')
+    says(tabs, radio, 'did-navigate', 'https://radio.example/')
+    expect(tabs.active?.muted).toBe(true)
+    const kept = tabs.session().tabs
+    expect(kept[0]!.muted).toBe(false)
+
+    // After a restart, or in the window it was moved to.
+    const later = setup()
+    option(later, { siteMuted: () => muted })
+    later.restore(kept, 0)
+    says(later, later.active!.id, 'did-navigate', 'https://radio.example/')
+    expect(later.active?.muted).toBe(true)
+    muted = false
+    later.refreshSiteMutes()
+    expect(later.active?.muted).toBe(false)
+  })
+
+  it('keeps a tab muted by hand', () => {
+    const tabs = setup()
+    tabs.setMuted(tabs.create('https://radio.example/'), true)
+    expect(tabs.session().tabs[0]!.muted).toBe(true)
+  })
+})
+
+describe('TabManager page titles', () => {
+  it('drops the last page’s title on a page that has none', () => {
+    const tabs = setup()
+    const id = tabs.create('https://site.example/')
+    const page = tabs.contentsFor(id) as unknown as { title: string }
+    page.title = 'Welcome'
+    says(tabs, id, 'page-title-updated', 'Welcome')
+    says(tabs, id, 'did-navigate', 'https://site.example/notes.txt')
+    // What Chromium gives for a page with no title.
+    page.title = 'site.example/notes.txt'
+    says(tabs, id, 'dom-ready')
+    expect(tabs.active?.title).toBe('site.example/notes.txt')
+  })
+})
+
+describe('TabManager links from a tab in a group', () => {
+  it('open after the group, in order, and a closed tab goes back into its own', () => {
+    const tabs = setup()
+    option(tabs, { popupsAllowed: () => true })
+    tabs.restore([saved('a', { group: 'G' }), saved('b', { group: 'G' }), saved('c')], 0)
+    const names = () => tabs.snapshot().tabs.map((tab) => `${tab.group ?? ''}:${new URL(tab.url).host.split('.')[0]}`)
+    const a = tabs.active!.id
+    const page = tabs.contentsFor(a) as unknown as { openHandler: (details: { url: string; disposition: string; features: string }) => unknown }
+    for (const name of ['one', 'two']) page.openHandler({ url: `https://${name}.example/`, disposition: 'background-tab', features: '' })
+    expect(names()).toEqual(['G:a', 'G:b', ':one', ':two', ':c'])
+    const c = tabs.snapshot().tabs.at(-1)!.id
+    tabs.close(tabs.snapshot().tabs[1]!.id)
+    tabs.activate(c)
+    tabs.reopenClosed()
+    expect(names()).toEqual(['G:a', 'G:b', ':one', ':two', ':c'])
   })
 })

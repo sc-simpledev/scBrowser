@@ -22,9 +22,19 @@ function fakeItem(url: string, filename: string, redirectedFrom: string[] = []) 
     getReceivedBytes: () => 10,
     getTotalBytes: () => 100,
     isPaused: () => false,
-    canResume: () => false,
+    resumable: false,
+    resumed: 0,
+    cancelled: 0,
+    canResume: () => item.resumable,
+    resume: () => void item.resumed++,
+    // Chromium says it's done at once.
+    cancel: () => {
+      item.cancelled++
+      handlers.done?.({}, 'cancelled')
+    },
     on: (event: string, handler: (event: unknown, state: string) => void) => (handlers[event] = handler),
     once: (event: string, handler: (event: unknown, state: string) => void) => (handlers[event] = handler),
+    update: (state: string) => handlers.updated?.({}, state),
     finish: (state: string) => handlers.done?.({}, state)
   }
   return item
@@ -36,9 +46,10 @@ function setup(settings: { downloadDir: string; askWhereToSave: boolean }) {
   let willDownload: (event: unknown, item: unknown, contents: unknown) => void = () => undefined
   const fetched: string[] = []
   const session = { on: (_event: string, handler: typeof willDownload) => (willDownload = handler), downloadURL: (url: string) => fetched.push(url) }
-  const manager = new DownloadManager(repo as never, { get: () => ({ ...settings, downloadRules: [] }) } as never, () => undefined)
+  const progress: { active: number; fraction: number | null }[] = []
+  const manager = new DownloadManager(repo as never, { get: () => ({ ...settings, downloadRules: [] }) } as never, (now) => progress.push(now))
   manager.attach(session as never)
-  return { manager, rows, fetched, settings, start: (item: ReturnType<typeof fakeItem>) => willDownload({}, item, null) }
+  return { manager, progress, rows, fetched, settings, start: (item: ReturnType<typeof fakeItem>) => willDownload({}, item, null) }
 }
 
 const dirs: string[] = []
@@ -111,5 +122,47 @@ describe('trying a failed download again', () => {
     local.finish('cancelled')
     for (const row of rows.values()) manager.act(row.id, 'retry')
     expect(fetched).toEqual([])
+  })
+})
+
+describe('a download that breaks off part way, which Chromium could still carry on', () => {
+  const brokenOff = (resumable: boolean) => {
+    const dir = mkdtempSync(join(tmpdir(), 'scb-dl-'))
+    dirs.push(dir)
+    const all = setup({ downloadDir: dir, askWhereToSave: false })
+    const item = fakeItem('https://files.example/big.iso', 'big.iso')
+    item.resumable = resumable
+    all.start(item)
+    item.update('interrupted')
+    const [row] = all.manager.list()
+    expect(row!.state).toBe('interrupted')
+    return { ...all, item, id: row!.id }
+  }
+
+  it('isn’t counted as in progress any more', () => {
+    const { progress } = brokenOff(true)
+    expect(progress.at(-1)).toEqual({ active: 0, fraction: null })
+  })
+
+  it('carries on from where it was with Try again, or is fetched afresh when it can’t', () => {
+    const going = brokenOff(true)
+    going.manager.act(going.id, 'retry')
+    expect([going.item.resumed, going.fetched]).toEqual([1, []])
+    going.item.update('progressing')
+    expect(going.progress.at(-1)!.active).toBe(1)
+
+    const stuck = brokenOff(false)
+    stuck.manager.act(stuck.id, 'retry')
+    expect([stuck.item.cancelled, stuck.fetched]).toEqual([1, ['https://files.example/big.iso']])
+    stuck.start(fakeItem('https://files.example/big.iso', 'big.iso'))
+    expect(stuck.manager.list().map((one) => one.state)).toEqual(['progressing'])
+  })
+
+  it('leaves the list with Remove, and doesn’t come back', () => {
+    const { manager, item, id, rows } = brokenOff(true)
+    manager.act(id, 'remove')
+    expect([item.cancelled, manager.list()]).toEqual([1, []])
+    item.update('interrupted')
+    expect(rows.size).toBe(0)
   })
 })

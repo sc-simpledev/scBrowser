@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconButton } from '@scbrowser/ui'
 import { MAX_SIDEBAR_SITES, type SidebarSite, type SidebarSiteState } from '@scbrowser/shared'
 import { ResizeHandle } from '../shared/ResizeHandle'
+import { SIDE_PANEL } from '../shared/sidePanel'
+import { watchPlace } from '../shared/watchPlace'
 import { useApp } from '../state/app'
 import { siteLabel } from '../shared/urls'
 
@@ -75,24 +77,13 @@ export function SidebarSitePanel() {
   useLayoutEffect(() => {
     const element = slot.current
     if (!element) return
-    const report = () => {
-      const { x, y, width: w, height } = element.getBoundingClientRect()
-      void window.scb.invoke('sidebar-sites:rect', { x, y, width: w, height })
-    }
-    const observer = new ResizeObserver(report)
-    observer.observe(element)
-    window.addEventListener('resize', report)
-    report()
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', report)
-    }
+    return watchPlace(element, (rect) => void window.scb.invoke('sidebar-sites:rect', rect))
   }, [open])
 
   if (!state) return null
   const act = (action: 'back' | 'reload' | 'open-tab' | 'close') => void window.scb.invoke('sidebar-sites:action', action)
   return (
-    <aside aria-label={`${state.title || siteLabel(state.url)} in the sidebar`} className="relative ml-(--sc-panel-gap) flex shrink-0 flex-col bg-page" style={{ width }}>
+    <aside aria-label={`${state.title || siteLabel(state.url)} in the sidebar`} className={SIDE_PANEL} style={{ width }}>
       <ResizeHandle
         label="Sidebar site width"
         edge="left"

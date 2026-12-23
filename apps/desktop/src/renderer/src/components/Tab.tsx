@@ -85,6 +85,8 @@ interface TabProps {
   onDragState: (id: number | null) => void
   /** In a group down the side: set in under the group's name, with a line down the group's edge. */
   grouped?: boolean
+  /** Only its icon follows the pointer when it's dragged, beside it, so what it could be dropped on stays in sight. */
+  dragIcon?: boolean
 }
 
 /** Shows when a tab has sound or is muted, and switches that with a click. */
@@ -130,7 +132,7 @@ function FaviconCloseButton({ tab, onClose }: { tab: TabState; onClose: () => vo
   )
 }
 
-export function Tab({ tab, active, split, layout, index, draggingId, onDragState, grouped = false }: TabProps) {
+export function Tab({ tab, active, split, layout, index, draggingId, onDragState, grouped = false, dragIcon = false }: TabProps) {
   const close = () => void window.scb.invoke('tabs:close', tab.id)
   const side = layout !== 'horizontal'
   const iconOnly = tab.pinned || layout === 'rail'
@@ -155,6 +157,8 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
       draggable
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move'
+        const icon = e.currentTarget.firstElementChild
+        if (dragIcon && icon) e.dataTransfer.setDragImage(icon, -12, -8)
         card.hide()
         onDragState(tab.id)
         void startTabDrag(tab.id)

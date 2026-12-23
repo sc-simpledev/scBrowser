@@ -45,18 +45,20 @@ export const WHATS_NEW: ReleaseNotes[] = [
     version: '1.2.1',
     date: '2026-12-23',
     items: [
+      'New, to try: a new sidebar. Turn on New sidebar at sc://flags and restart. Tab groups sit on cards in their own colour, and pinned tabs and New tab stay in reach. A row of buttons at its foot opens Today, your bookmarks, reading list, history and chats without leaving the page. Drop a tab on them, or on another workspace, to pin it, save it or move it.',
       'Shorter menus: the More menu, a tab’s menu and a page’s right-click menu fit on the screen without scrolling. What you use most is still at the top, and the rest is one step in, under what it’s about: This page, Group, Move or send, Put away, Save for later, Copy or share.',
-      'With the sidebar set to hide, it now slides in and out instead of jumping, and the page moves along with it.',
+      'With the sidebar set to hide, it now slides in and out instead of jumping, and the page moves along with it. It’s also easier to reach in a window that isn’t maximised, and it stays while you rename a group in it, drag its edge or drag a tab from it.',
       'New: the hidden sidebar can go over the page instead of moving it, so the page stays exactly where it is. Settings › Tabs and bookmarks › Show it over the page. Not on a Mac yet, which can’t show part of a page.',
-      'The hidden sidebar is much easier to reach in a window that isn’t maximised, and it stays while you rename a group in it, drag its edge or drag a tab from it.',
-      'Fixed: words you highlighted on a website, and the words a citation points at, are marked on the page again.',
-      'Fixed: dragging a tab onto the page, to open it beside the one you’re on, did nothing with a real mouse.',
+      'Fixed: the right side of the window could be out of sight. Panels left wide on a big screen now fit a small one, and on Windows scTerra corrects its size when it opens on a screen with a different scale.',
+      'Fixed: opening a link while scTerra was starting could lose the tabs from last time. If its saved data is damaged, scTerra now opens with what it could still read, where it used to show no window.',
+      'Fixed: a tab a website had opened went blank when you closed the one it came from, and a call or a song paused in the background was put to sleep.',
+      'Fixed: a download that broke off part way can be carried on or removed. Highlights and the words a citation points at are marked on the page again, and dragging a tab onto the page opens it beside the one you’re on.',
+      'Fixed, privacy: Forget this site and “forget when its last tab closes” clear everything a site keeps. Act on page no longer types into a password or card field through the box around it. Pages on sites you keep away from AI are left out of a reading list brief and of Act on page’s plan.',
       'Fixed, VPN: choosing another server while one was still connecting could leave the VPN off, with pages loading without it, and it could come back on just after you turned it off.',
-      'Fixed, privacy: Act on page no longer types into a password or card field through the box around it, and does nothing on scTerra’s own pages. Pages on sites you keep away from AI are left out of a reading list brief and of Act on page’s plan.',
-      'Fixed, Terra Code: a rule that blocks a command now covers every part of a longer one, Auto asks before more ways of writing a dangerous command, and a refused push in a cloud run no longer prints the run’s GitHub token in its log.',
-      'Fixed: Stop works at once while the assistant waits for a page, a search or an app connection. A model that never answers no longer holds up every brief, and an update check that gets no answer tries again.',
-      'Fixed: a watched site that’s down for a moment no longer counts as a change, a site in the side panel can ask for permissions, and OpenAI’s GPT-5 and o-series models are asked in the way they accept.',
-      'Fixed: a long chat’s name was cut off beside an open report, and a citation showed its raw code for a moment while a reply arrived.'
+      'Fixed, Terra Code on Windows: commands with quotes or several lines run as written, programs such as VS Code and formatters are found, opening a script shows it instead of running it, and Auto asks before Windows’ dangerous commands too.',
+      'Fixed, Terra Code: a rule that blocks a command covers every part of a longer one, looking at changes with git can no longer overwrite a file, and a refused push in a cloud run no longer prints the run’s GitHub token in its log.',
+      'Fixed: Stop works at once while the assistant waits for a page, a search or an app connection. A model that never answers no longer holds up every brief. OpenAI’s GPT-5 and o-series models are asked in the way they accept.',
+      'Fixed: a watched site that’s down for a moment no longer counts as a change, a site in the side panel can ask for permissions, and several password boxes from one page became one. A long chat’s name was cut off beside an open report, and a citation showed its raw code for a moment while a reply arrived.'
     ]
   },
   {

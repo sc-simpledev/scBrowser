@@ -9,6 +9,7 @@ export interface AuthPrompt {
 }
 
 interface Pending {
+  contents: WebContents
   prompt: AuthPrompt
   tabId: TabId | null
   respond: (username?: string, password?: string) => void
@@ -34,6 +35,7 @@ export class HttpAuthService {
     // Leaving the page drops the question, so it can't appear over a different site.
     const abandon = () => this.drop(entry)
     const entry: Pending = {
+      contents,
       prompt: {
         requestId: this.nextRequestId++,
         host: info.isProxy ? `Proxy ${info.host}:${info.port}` : address.host,
@@ -57,9 +59,15 @@ export class HttpAuthService {
   answer(requestId: number, login: { username: string; password: string } | null): void {
     const entry = this.pending.find((p) => p.prompt.requestId === requestId)
     if (!entry) return
-    this.drop(entry)
-    if (login) entry.respond(login.username, login.password)
-    else entry.respond()
+    // A page often asks for several things at once, each turned away on its own: one answer does for them all, as in Chrome.
+    const { host, realm } = entry.prompt
+    const same = this.pending.filter((p) => p.contents === entry.contents && p.prompt.host === host && p.prompt.realm === realm)
+    for (const one of same) this.drop(one, false)
+    this.refresh()
+    for (const one of same) {
+      if (login) one.respond(login.username, login.password)
+      else one.respond()
+    }
   }
 
   refresh(): void {
@@ -67,10 +75,10 @@ export class HttpAuthService {
     this.options.onPromptChanged(this.pending.find((p) => p.tabId === active)?.prompt ?? null)
   }
 
-  private drop(entry: Pending): void {
+  private drop(entry: Pending, refresh = true): void {
     entry.detach()
     const index = this.pending.indexOf(entry)
     if (index !== -1) this.pending.splice(index, 1)
-    this.refresh()
+    if (refresh) this.refresh()
   }
 }

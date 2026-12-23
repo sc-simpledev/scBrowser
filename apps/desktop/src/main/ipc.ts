@@ -26,6 +26,7 @@ import {
   type SavedTurn,
   type Settings,
   type SidebarSlide,
+  type SidebarToday,
   type Suggestion
 } from '@scbrowser/shared'
 import type { BrowserActions } from './actions'
@@ -48,11 +49,15 @@ import type { BookmarksRepo } from './storage/bookmarks'
 import type { ChatsRepo } from './storage/chats'
 import type { HistoryRepo } from './storage/history'
 import type { TabManager } from './tabs/TabManager'
+import { openReadingItem, type ReadingList } from './readingList'
 import { useVpnForAi, type VpnService } from './vpn'
 import type { SidebarSites } from './sidebarSites'
 
 type Handlers = { [C in CommandChannel]: (...args: Parameters<ChromeCommands[C]>) => ReturnType<ChromeCommands[C]> | Promise<ReturnType<ChromeCommands[C]>> }
 type Validators = { [C in CommandChannel]: (args: unknown[]) => args is Parameters<ChromeCommands[C]> }
+
+/** As far back as the new sidebar's History goes at once; words find what's older. */
+const SIDEBAR_HISTORY_ROWS = 60
 
 const isId = (value: unknown): value is number => Number.isInteger(value)
 const isRect = (value: unknown): value is PageRect =>
@@ -195,6 +200,14 @@ const validators: Validators = {
   'layout:page-rect': (args): args is [PageRect] => args.length === 1 && isRect(args[0]),
   'layout:sidebar-slide': (args): args is [SidebarSlide | null] => args.length === 1 && (args[0] === null || isSlide(args[0])),
   'history:search': queryArg,
+  'history:recent': queryArg,
+  'sidebar:today': noArgs,
+  'sidebar:bring-back': (args): args is [string] => args.length === 1 && typeof args[0] === 'string' && /^(closed|snoozed):[\w-]{1,64}$/.test(args[0]),
+  'reading:list': noArgs,
+  'reading:open': chatIdArg,
+  'reading:set-read': (args): args is [string, boolean] => args.length === 2 && isShortString(args[0], 64) && typeof args[1] === 'boolean',
+  'reading:remove': chatIdArg,
+  'reading:add-tab': idArg,
   'search:suggestions': queryArg,
   'omnibox:copy': (args): args is [string] => args.length === 1 && isShortString(args[0], 200),
   'overlay:set': (args): args is [OverlayState] => args.length === 1 && isOverlayState(args[0]),
@@ -224,6 +237,9 @@ const validators: Validators = {
   'tabs:selection-menu': (args): args is [number[]] => args.length === 1 && Array.isArray(args[0]) && args[0].length >= 1 && args[0].length <= 500 && args[0].every(isId),
   'tabs:sleep': idArg,
   'tabs:set-group': (args): args is [number, string | null] => args.length === 2 && isId(args[0]) && (args[1] === null || isShortString(args[1], 60)),
+  'tabs:create-in-group': (args): args is [string] => args.length === 1 && isShortString(args[0], 60),
+  'tabs:pin': (args): args is [number, boolean] => args.length === 2 && isId(args[0]) && typeof args[1] === 'boolean',
+  'tabs:to-workspace': (args): args is [number, string] => args.length === 2 && isId(args[0]) && isShortString(args[1], 64),
   'tabs:rename-group': (args): args is [string, string] => args.length === 2 && isShortString(args[0], 60) && isShortString(args[1], 60),
   'tabs:group-menu': (args): args is [string] => args.length === 1 && isShortString(args[0], 60),
   'tabs:open-in-background': (args): args is [string] =>
@@ -303,6 +319,7 @@ const validators: Validators = {
     args.length === 2 && typeof args[1] === 'boolean' && !!args[0] && typeof args[0] === 'object' && ['x', 'y', 'width', 'height'].every((key) => Number.isFinite((args[0] as Record<string, unknown>)[key])),
   'permissions:show-quiet': (args): args is [number] => args.length === 1 && isId(args[0]),
   'tabs:cleanup': noArgs,
+  'workspaces:menu': (args): args is [number, number] => args.length === 2 && Number.isFinite(args[0]) && Number.isFinite(args[1]),
   'workspaces:switch': (args): args is [string] => args.length === 1 && isShortString(args[0], 64),
   'site:controls': (args): args is [number, number] => args.length === 2 && Number.isFinite(args[0]) && Number.isFinite(args[1]),
   'site:tweak': (args): args is [number, string] => args.length === 2 && isId(args[0]) && typeof args[1] === 'string' && args[1].length <= MAX_TWEAK_REQUEST,
@@ -362,6 +379,11 @@ interface IpcServices {
   passwords: PasswordVault
   updates: UpdateService
   editWorkspace: (id: string | null, x: number, y: number) => void
+  workspacesMenu: (x: number, y: number) => void
+  /** Tabs that can come back, for the new sidebar. */
+  putAway: { today: () => SidebarToday; bringBack: (key: string) => void }
+  /** None in a private window. */
+  readingList: ReadingList | null
   openSiteControls: (x: number, y: number) => void
   aiStore: AiStore
   ai: AiService
@@ -376,7 +398,7 @@ interface IpcServices {
  * them, and every argument list is validated before it reaches the TabManager.
  */
 export function registerIpc(chromeUi: WebContents, services: IpcServices): () => void {
-  const { passwords, openPasswordMenu, window, tabs, history, bookmarks, settings, overlay, actions, onBookmarksChanged, editBookmark, aiStore, ai, chats, privacy, vpn, openVpnMenu, updates, editWorkspace, openSiteControls, extensions, sidebar, core } = services
+  const { passwords, openPasswordMenu, window, tabs, history, bookmarks, settings, overlay, actions, onBookmarksChanged, editBookmark, aiStore, ai, chats, privacy, vpn, openVpnMenu, updates, editWorkspace, workspacesMenu, putAway, readingList, openSiteControls, extensions, sidebar, core } = services
   const menuHooks = { repo: bookmarks, onChange: onBookmarksChanged, actions, window, edit: (bookmark: Bookmark) => editBookmark(bookmark, true) }
 
   const handlers: Handlers = {
@@ -403,6 +425,14 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
       }),
     'layout:sidebar-slide': (slide) => tabs.setSidebarSlide(slide && { edge: Math.round(slide.edge), over: slide.over }),
     'history:search': (query) => history.search(query),
+    'history:recent': (query) => history.list(query, SIDEBAR_HISTORY_ROWS, 0),
+    'sidebar:today': () => putAway.today(),
+    'sidebar:bring-back': (key) => putAway.bringBack(key),
+    'reading:list': () => readingList?.list() ?? [],
+    'reading:open': (id) => openReadingItem(readingList, tabs, id),
+    'reading:set-read': (id, read) => readingList?.patch(id, { readAt: read ? Date.now() : null }),
+    'reading:remove': (id) => readingList?.remove(id),
+    'reading:add-tab': (id) => actions.readTabLater(id),
     'search:suggestions': async (query) => {
       const { searchSuggestions, searchEngine } = settings.get()
       return searchSuggestions ? fetchSearchSuggestions(query, engineById(searchEngine)) : []
@@ -456,6 +486,9 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'tabs:selection-menu': (ids) => popupSelectionMenu(ids, actions, window, () => !chromeUi.isDestroyed() && chromeUi.send('tabs:selection-done')),
     'tabs:sleep': (id) => tabs.sleep(id),
     'tabs:set-group': (id, name) => tabs.setGroup([id], name === '' ? tabs.freshGroupName() : name),
+    'tabs:create-in-group': (name) => tabs.setGroup([tabs.create()], name),
+    'tabs:pin': (id, pinned) => tabs.setPinned(id, pinned),
+    'tabs:to-workspace': (id, workspace) => tabs.moveToWorkspace([id], workspace),
     'tabs:rename-group': (from, to) => {
       tabs.renameGroup(from, to)
       const renamed = to.trim().slice(0, 60)
@@ -652,6 +685,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'tabs:cleanup': () => actions.cleanupTabs(),
     'workspaces:switch': (id) => tabs.switchWorkspace(id),
     'workspaces:edit': (id, x, y) => editWorkspace(id, x, y),
+    'workspaces:menu': (x, y) => workspacesMenu(x, y),
     'site:controls': (x, y) => openSiteControls(x, y),
     'site:tweak': (tabId, request) =>
       tweakSite(tabs.contentsFor(tabId), request.trim(), {

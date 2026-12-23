@@ -117,8 +117,12 @@ export interface BrowserWindowHandle {
   hidePages: (hidden: boolean) => void
   /** Terra Code in a folder, with a task to start, as `scterra code …` asks. */
   openCode: (folder: string, task: string) => void
-  /** What to save so this window comes back after a restart. */
-  saved: () => SavedSession
+  /** What to save so this window comes back after a restart. Null while the first one hasn't read the last session yet. */
+  saved: () => SavedSession | null
+  /** A link from another app: a tab, or, while the window is still starting, one of those it opens with. */
+  openLink: (url: string) => void
+  /** Addresses this window opens once its interface has loaded, which has no tabs until then. */
+  waiting: () => string[]
   /** Terra Code sessions working in this window, and those waiting for the person. */
   coderBusy?: () => { working: number; waiting: number }
   /** Brings the downloads panel up to date, if it's open. */
@@ -221,7 +225,11 @@ export class BrowserCore {
     private readonly openWindowImpl: (core: BrowserCore, options: WindowOptions) => BrowserWindowHandle
   ) {
     const { kv, settings, history, bookmarks, aiStore } = services
-    this.saver = new SessionSaver(kv, () => [...this.restorable].map((handle) => handle.saved()))
+    this.saver = new SessionSaver(kv, () => {
+      const sessions = [...this.restorable].map((handle) => handle.saved())
+      // Until the first window has read the last session, that stays as it was saved.
+      return sessions.every((one) => one !== null) ? sessions : []
+    })
     this.spellingKey = `${settings.get().spellCheck}:${settings.get().spellLanguage}`
     this.webApps = new WebApps(kv)
     const backgroundAi = new AiService(aiStore, (id) => this.contentsFor(id))
@@ -714,19 +722,20 @@ export class BrowserCore {
     }
   }
 
-  /** Clears what this computer remembers about a site, then reloads its open tabs so they start fresh. */
+  /** Clears what this computer remembers about a site, then loads its open tabs again so they start fresh. */
   async forgetSite(base: string): Promise<void> {
-    await forgetSite(base, this.services)
-    for (const handle of this.windows) {
-      for (const contents of handle.tabs.allContents()) {
-        const url = contents.getURL()
-        if (/^https?:/.test(url) && URL.canParse(url) && belongsToSite(new URL(url).hostname, base)) contents.reload()
-      }
+    // Its pages go first, as some write a sign-in back as they go, which would undo the forgetting.
+    const loadAgain = this.windows.map((handle) => handle.tabs.putAway((url) => /^https?:/.test(url) && URL.canParse(url) && belongsToSite(new URL(url).hostname, base)))
+    try {
+      await pagesUnloaded()
+      await forgetSite(base, this.services)
+    } finally {
+      for (const load of loadAgain) load()
     }
   }
 
-  /** Sites from "forget when its last tab closes" that have had a tab open since they were last cleared. */
-  private forgettableOpen = new Set<string>()
+  /** Sites from "forget when its last tab closes" that have had a tab open since they were last cleared, with the origins of those tabs, as storage is kept by exact origin. */
+  private forgettableOpen = new Map<string, Set<string>>()
 
   /**
    * Clears a site's cookies and site data once no tab is left on it, for the sites the person asked
@@ -735,14 +744,18 @@ export class BrowserCore {
   forgetClosedSites(): void {
     const listed = this.services.settings.get().forgetOnTabsClose
     if (listed.length === 0 && this.forgettableOpen.size === 0) return
-    const hosts = this.windows.flatMap((handle) => handle.tabs.allUrls().flatMap((url) => (/^https?:/.test(url) && URL.canParse(url) ? [new URL(url).hostname] : [])))
+    // A tab on its way to a new window counts as open, though that has no tabs until it has loaded.
+    const open = this.windows.flatMap((handle) => [...handle.tabs.allUrls(), ...handle.waiting()].flatMap((url) => (/^https?:/.test(url) && URL.canParse(url) ? [new URL(url)] : [])))
     for (const base of listed) {
-      if (hosts.some((host) => belongsToSite(host, base))) this.forgettableOpen.add(base)
+      const seen = this.forgettableOpen.get(base) ?? new Set<string>()
+      const here = open.filter(({ hostname }) => belongsToSite(hostname, base))
+      for (const { origin } of here) seen.add(origin)
+      if (here.length > 0) this.forgettableOpen.set(base, seen)
       // Once its pages have run their unload handlers, which may write a sign-in back as they go.
-      else if (this.forgettableOpen.delete(base)) void pagesUnloaded().then(() => Promise.all(siteSessions().map((target) => clearSiteStorage(target, base, [])))).catch(() => undefined)
+      else if (this.forgettableOpen.delete(base)) void pagesUnloaded().then(() => Promise.all(siteSessions().map((target) => clearSiteStorage(target, base, [...seen])))).catch(() => undefined)
     }
     // Taken off the list while open: nothing to clear later.
-    for (const base of this.forgettableOpen) if (!listed.includes(base)) this.forgettableOpen.delete(base)
+    for (const base of this.forgettableOpen.keys()) if (!listed.includes(base)) this.forgettableOpen.delete(base)
   }
 
   /**
@@ -759,11 +772,14 @@ export class BrowserCore {
     if (settings.get().forgetOnClose.length > 0) void clear(true)
     let cleared = false
     app.on('will-quit', (event) => {
-      if (cleared || settings.get().forgetOnClose.length === 0) return
+      // Tabs that won't come back at the next start have closed for good, so those sites' turn has come too.
+      const closed = settings.get().startup === 'restore' ? [] : [...this.forgettableOpen]
+      if (cleared || (settings.get().forgetOnClose.length === 0 && closed.length === 0)) return
       cleared = true
       event.preventDefault()
+      const sites = closed.flatMap(([base, seen]) => siteSessions().map((target) => clearSiteStorage(target, base, [...seen])))
       // Never holds quitting up for long: what's left is cleared at the next start.
-      void Promise.race([clear(true).catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 4000))]).then(() => app.quit())
+      void Promise.race([Promise.all([clear(true), ...sites]).catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 4000))]).then(() => app.quit())
     })
   }
 
@@ -865,6 +881,8 @@ export class BrowserCore {
     this.extensions.windowClosed(handle.window)
     if (this.lastFocused === handle) this.lastFocused = this.windows.find((other) => other.kind === 'browser') ?? null
     if (this.windows.length === 0) this.shutDown()
+    // Its tabs went with it. When quitting they may come back, which `forgetOnClose` weighs.
+    else if (!this.quitting) this.forgetClosedSites()
   }
 
   private shutDown(): void {

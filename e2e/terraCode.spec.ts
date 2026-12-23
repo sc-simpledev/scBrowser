@@ -272,7 +272,8 @@ test('a run carries on while another chat is on screen, and its chat catches up'
   await page.evaluate(() => (window as unknown as { scbInternal: { invoke(c: string, ...a: unknown[]): Promise<unknown> } }).scbInternal.invoke('coder:set-rules', { allow: ['sleep*'], deny: [] }))
   mock!.queue.push(tool({ tool: 'run', command: 'sleep 2' }), 'Finished while you were away.')
   await say(page, 'wait a bit')
-  await expect(page.getByText('Working')).toBeVisible()
+  // It says so under the reply and beside the chat's name, which can both be there by now.
+  await expect(page.getByText('Working').first()).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Saved chats' }).getByRole('link', { name: /wait a bit/ })).toBeVisible()
   await go(h, 'sc://assistant/?mode=code')
   const other = await h.page('sc://assistant')

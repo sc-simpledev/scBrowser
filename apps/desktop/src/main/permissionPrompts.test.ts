@@ -78,9 +78,25 @@ describe('sign-in prompts', () => {
   function auth() {
     const shown: (AuthPrompt | null)[] = []
     const service = new HttpAuthService({ tabIdFor: () => 1, activeTabId: () => 1, onPromptChanged: (prompt) => void shown.push(prompt) })
-    const ask = (contents: EventEmitter) => service.ask(contents as never, { url: 'https://private.example/' } as never, { isProxy: false, host: 'private.example', port: 443, realm: 'Staff', scheme: 'basic' }, () => undefined)
+    const ask = (contents: EventEmitter, realm = 'Staff') => {
+      const answers: (string | undefined)[][] = []
+      service.ask(contents as never, { url: 'https://private.example/' } as never, { isProxy: false, host: 'private.example', port: 443, realm, scheme: 'basic' }, (...login) => void answers.push(login))
+      return answers
+    }
     return { service, shown, ask }
   }
+
+  it('ask once for everything a page asks of the same place, and apart for another place or page', () => {
+    const { service, shown, ask } = auth()
+    const [contents, another] = [page(), page()]
+    const [one, two, payroll, elsewhere] = [ask(contents), ask(contents), ask(contents, 'Payroll'), ask(another)]
+    service.answer(shown.at(-1)!.requestId, { username: 'a', password: 'b' })
+    expect([one, two, payroll, elsewhere]).toEqual([[['a', 'b']], [['a', 'b']], [], []])
+    expect(shown.at(-1)?.realm).toBe('Payroll')
+    service.answer(shown.at(-1)!.requestId, null)
+    expect(payroll).toEqual([[]])
+    expect(shown.at(-1)?.realm).toBe('Staff')
+  })
 
   it("don't leave listeners on the page however they end", () => {
     const { service, shown, ask } = auth()

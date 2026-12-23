@@ -79,6 +79,9 @@ describe('download rules', () => {
     expect(safeSuggestedName('../../etc/passwd', 'a.txt')).toBe('etc passwd.txt')
     expect(safeSuggestedName('...', 'a.txt')).toBeNull()
     expect(safeSuggestedName('Notes\nMore words', 'a')).toBe('Notes')
+    expect(safeSuggestedName('Statement 2026.03', 'a.pdf')).toBe('Statement 2026.03.pdf')
+    expect(safeSuggestedName('Report.docx', 'a.pdf')).toBe('Report.pdf')
+    expect(safeSuggestedName('Backup.001', 'b.001')).toBe('Backup.001')
   })
 })
 

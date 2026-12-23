@@ -8,6 +8,7 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 - [ ] Installs and opens. On a Mac, the "trust this app" steps on the website match what's on screen
 - [ ] The intro plays, or shows its last frame with animations off
 - [ ] Toolbar spacing is even on a fresh profile
+- [ ] Windows, two screens at different scales (say a laptop at 150% and a monitor at 100%): close scTerra on each, maximised and not, and it opens there again at the same size with its buttons in sight; drag it from one to the other; unplug one
 - [ ] Taskbar or Dock icon is right
 
 **Self-update** (install the previous version first)
@@ -148,5 +149,6 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 - [ ] Ctrl and Shift click on side tabs, then right-click: group, move to a workspace, ask AI about them
 - [ ] Tidy tab titles (tab menu, With AI) on ten real tabs
 - [ ] The hidden sidebar (Settings › Tabs and bookmarks) on the real desktop, X11 and Wayland, at 100% and scaled: it slides smoothly both ways, comes out from the edge in a window and maximised, and with Show it over the page a playing video keeps playing beside it
+- [ ] The new sidebar (sc://flags, New sidebar, then Restart): drag a tab onto New tab's row, the Reading list and Bookmarks buttons and another workspace's mark; swipe sideways with two fingers on a touchpad; each list at the foot, light and dark
 - [ ] Ask AI about part of the page (page menu, Ask AI) on a chart, with a model that takes pictures
 - [ ] A saved tab set with a timetable opens at its time, in its workspace

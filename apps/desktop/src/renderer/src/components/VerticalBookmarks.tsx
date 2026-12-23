@@ -109,9 +109,9 @@ export function useVerticalBookmarks(): boolean {
 
 /**
  * Bookmarks down the side: loose ones as a grid of icons, then folders that open in place.
- * `rail` is the narrow sidebar, which only has room for the icons.
+ * `rail` is the narrow sidebar, which only has room for the icons. `named` has the room for a row each, with its name.
  */
-export function VerticalBookmarks({ rail = false, alone = false }: { rail?: boolean; alone?: boolean }) {
+export function VerticalBookmarks({ rail = false, alone = false, named = false }: { rail?: boolean; alone?: boolean; named?: boolean }) {
   const bookmarks = useApp((s) => s.bookmarks)
   const groups = useApp((s) => s.bookmarkGroups)
   const tab = useActiveTab()
@@ -120,7 +120,9 @@ export function VerticalBookmarks({ rail = false, alone = false }: { rail?: bool
   const host = (url: string) => (URL.canParse(url) ? new URL(url).host : url)
   const activeHost = tab ? host(tab.url) : ''
   // Folded or not is this window's own choice, kept for next time.
-  const [folded, setFoldedState] = useState(() => localStorage.getItem(FOLD_KEY) === '1')
+  const [wasFolded, setFoldedState] = useState(() => localStorage.getItem(FOLD_KEY) === '1')
+  // By itself there's no heading to unfold it with.
+  const folded = wasFolded && !alone
   const setFolded = (next: boolean) => {
     setFoldedState(next)
     localStorage.setItem(FOLD_KEY, next ? '1' : '0')
@@ -161,7 +163,7 @@ export function VerticalBookmarks({ rail = false, alone = false }: { rail?: bool
         </button>
       )}
       {!folded && bookmarks.length === 0 && groups.length === 0 && <p className="px-2.5 py-1 text-xs text-ink-2">Press Ctrl D to bookmark a page</p>}
-      {!folded && loose.length > 0 && (
+      {!folded && !named && loose.length > 0 && (
         <div className="grid shrink-0 grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5 pb-1">
           {loose.map((bookmark) => (
             <Tile key={bookmark.id} bookmark={bookmark} tabId={tab?.id} active={host(bookmark.url) === activeHost} />
@@ -172,6 +174,7 @@ export function VerticalBookmarks({ rail = false, alone = false }: { rail?: bool
         folders.map((group) => (
           <FolderRow key={group.id} group={group} depth={0} groups={groups} bookmarks={bookmarks} tabId={tab?.id} />
         ))}
+      {!folded && named && loose.map((bookmark) => <Row key={bookmark.id} bookmark={bookmark} depth={0} tabId={tab?.id} />)}
     </nav>
   )
 }
