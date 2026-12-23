@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { CODER_NUDGE, globToRegExp, isDoneMarker, nativeCall, parseCoderReply, promisesAction, streamingText, toCall, toolResult } from './coder'
 
+it('opens a preview from its address alone', () => {
+  expect(toCall({ tool: 'preview', url: 'http://localhost:5173/' })).toMatchObject({ tool: 'preview', action: 'open', url: 'http://localhost:5173/' })
+})
+
 describe('parseCoderReply', () => {
   it('reads a fenced tool call and the words before it', () => {
     const reply = 'Let me look.\n```tool\n{"tool":"read","path":"src/a.ts"}\n```'

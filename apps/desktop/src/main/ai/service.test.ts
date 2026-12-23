@@ -6,13 +6,13 @@ import type { ChatEvent, ChatRequest, ToolUse } from '@scbrowser/ai'
 import { CONTINUE_PROMPT, withDocuments, type AssistantEvent, type AssistantRequest, type ChatPermission } from '@scbrowser/shared'
 
 /** What the fake model says, request by request, and every request it was sent. */
-const model = vi.hoisted(() => ({ turns: [] as ((request: ChatRequest) => ChatEvent[])[], requests: [] as ChatRequest[], searched: [] as string[], searching: null as (() => void) | null }))
+const model = vi.hoisted(() => ({ turns: [] as ((request: ChatRequest) => ChatEvent[])[], requests: [] as ChatRequest[], searched: [] as string[], searching: null as (() => unknown) | null }))
 
 vi.mock('electron', () => ({}))
 // PDFs are read in a utility process, which only Electron has.
 vi.mock('./pdfText', () => ({ parsePdf: async () => null, readPdf: async () => null }))
 // Searches stay on this computer: the fake records what was asked.
-vi.mock('./webSearch', () => ({ webContext: async (query: string) => (model.searched.push(query), model.searching?.(), []), readResult: async () => null }))
+vi.mock('./webSearch', () => ({ webContext: async (query: string) => (model.searched.push(query), await model.searching?.(), []), readResult: async () => null }))
 vi.mock('@scbrowser/ai', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@scbrowser/ai')>()),
   createProvider: () => ({
@@ -47,7 +47,7 @@ const call = (name: string, input: unknown): ChatEvent[] => [
   { type: 'stop', reason: 'tool_use' }
 ]
 
-function service(mcp?: { name: string; readOnly: boolean; calls: string[] }, page?: unknown, extra: { apps?: unknown; model?: string } = {}) {
+function service(mcp?: { name: string; readOnly: boolean; calls: string[] }, page?: unknown, extra: { apps?: unknown; model?: string; tools?: () => Promise<never> } = {}) {
   const tabs = [{ id: 1, title: 'News', url: 'https://news.example/', active: true, group: null, pinned: false }]
   const store = {
     roles: () => ({ chat: { providerId: 'p', model: extra.model ?? 'm' } }),
@@ -61,6 +61,7 @@ function service(mcp?: { name: string; readOnly: boolean; calls: string[] }, pag
     dir,
     keep: () => false,
     ...(extra.apps ? { apps: extra.apps as never } : {}),
+    ...(extra.tools ? { mcp: { tools: extra.tools, call: extra.tools } } : {}),
     ...(mcp
       ? {
           mcp: {
@@ -133,6 +134,21 @@ describe('stopping before the model is asked (debug pass)', () => {
     expect(model.searched).toHaveLength(1)
     expect(model.requests).toEqual([])
     expect(events.at(-1)).toEqual({ streamId: 'stream', type: 'done', stopReason: 'cancelled' })
+  })
+
+  it('stops at once while an MCP server is still starting, or a tool is still looking something up', async () => {
+    const forever = new Promise<never>(() => undefined)
+    const { ai } = service(undefined, undefined, { tools: () => forever })
+    const starting = send(ai, request('ask'))
+    setTimeout(() => ai.cancel('stream'), 5)
+    expect(await starting).toEqual([{ streamId: 'stream', type: 'done', stopReason: 'cancelled' }])
+    expect(model.requests).toEqual([])
+
+    const { ai: other } = service()
+    model.searching = () => (setTimeout(() => other.cancel('stream'), 5), forever)
+    model.turns = [() => call('web_search', { query: 'opening hours' })]
+    expect((await send(other, request('ask'))).at(-1)).toEqual({ streamId: 'stream', type: 'done', stopReason: 'cancelled' })
+    expect(model.requests).toHaveLength(1)
   })
 
   it('stops at once when Stop is pressed while tabs to read are still waking, and asks the model nothing', async () => {

@@ -287,7 +287,7 @@ const drafts = new Map<string, string>()
 const loadHasVpn = () => window.scb.invoke('vpn:summary').then((summary) => (summary.installed ? summary.available : ('removed' as const)))
 
 export function AssistantPanel() {
-  const { open, status, turns, streamId, includePage, selection, image, focusRequest, chats, mentions, agentMode, approval, webSearch, chatId, temporary } = useAssistant()
+  const { open, status, turns, streamId, includePage, selection, image, focusRequest, chats, mentions, agentMode: actOnPage, approval, webSearch, chatId, temporary } = useAssistant()
   const { close, reset, send, stop, setIncludePage, clearSelection, clearImage, toggleChats, mention, unmention, setAgentMode, answerApproval, setWebSearch, setTemporary } = useAssistant.getState()
   const replyStyle = useApp((s) => s.settings.replyStyle)
   const effort = useApp((s) => s.settings.assistantEffort)
@@ -334,6 +334,9 @@ export function AssistantPanel() {
   const canRead = /^(https?|file):/.test(pageUrl)
   const siteOff = !!host && status.disabledHosts.includes(host)
   const sharing = includePage && canRead && !siteOff
+  // Act on page stays on from tab to tab, but only a web page can be acted on: elsewhere a message is an ordinary one.
+  const canAct = !!tab && isHttpUrl(tab.url) && !siteOff
+  const agentMode = actOnPage && canAct
   // The chat was about another page than the one in front now.
   const aboutPage = turns.findLast((turn) => turn.role === 'assistant' && turn.pageTitle)?.pageTitle
   const movedOn = !streamId && sharing && !!tab?.title && !!aboutPage && tab.title !== aboutPage
@@ -673,8 +676,8 @@ export function AssistantPanel() {
                       <span className="truncate">{splitOn ? 'Both pages' : 'This page'}</span>
                     </Chip>
                   )}
-                  {canRead && !siteOff && /^https?:/.test(pageUrl) && (
-                    <Chip size="sm" on={agentMode} title="Lets the assistant act on this page. You approve every step." onClick={() => setAgentMode(!agentMode)}>
+                  {canAct && (
+                    <Chip size="sm" on={agentMode} title="Lets the assistant act on this page. You approve every step." onClick={() => setAgentMode(!actOnPage)}>
                       <Hand aria-hidden size={14} />
                       {/* "Act" alone at the usual width, so This page isn't cut short beside the Send button. */}
                       <span>

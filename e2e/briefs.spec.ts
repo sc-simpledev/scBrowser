@@ -173,3 +173,22 @@ test('a brief can be changed, paused and removed', async () => {
   await scheduled.getByRole('button', { name: 'Remove?' }).click()
   await expect(scheduled).toHaveCount(0)
 })
+
+test('a reading list brief leaves out pages on sites with AI off, their titles in the list too (1.2.1)', async () => {
+  h = await launch()
+  await addProvider()
+  await h.chrome.evaluate(() => window.scb.invoke('ai:set-site', 'clinic.example', true))
+  await main((g) => {
+    g.scbCore.readingList.add('https://clinic.example/results', 'My test results')
+    g.scbCore.readingList.add('https://news.example/a', 'A long read')
+  })
+  mock!.queue.push('- A long read is waiting [1].')
+  await main(async (g) => {
+    const { id } = g.scbCore.briefs.save(null, { title: '', topic: '', time: '08:00', frequency: 'daily', weekday: 1, length: 'short', source: 'reading' })
+    await g.scbCore.briefs.run(id)
+  })
+  const sent = JSON.stringify(mock!.requests.at(-1)!.body)
+  expect(sent).toContain('A long read')
+  expect(sent).not.toContain('My test results')
+  expect(sent).not.toContain('clinic.example')
+})

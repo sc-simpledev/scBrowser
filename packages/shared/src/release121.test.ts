@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { canCoverPage, slidePage } from './tabs'
+import { WHATS_NEW } from './updates'
 
 const page = { x: 6, y: 80, width: 1000, height: 700 }
 
@@ -24,5 +25,17 @@ describe('the page while the sidebar slides (1.2.1)', () => {
   it('makes room instead on a Mac, which can’t show part of a page', () => {
     expect(['linux', 'win32', 'darwin'].map(canCoverPage)).toEqual([true, true, false])
     expect(slidePage(page, { edge: 240, over: true }, false)).toEqual({ area: { x: 240, y: 80, width: 766, height: 700 }, clip: null })
+  })
+})
+
+describe('1.2.1', () => {
+  it('has What’s New first, before 1.2.0', () => {
+    expect(WHATS_NEW[0]!.version).toBe('1.2.1')
+    expect(WHATS_NEW[1]!.version).toBe('1.2.0')
+  })
+
+  it('says what changed, and where the new setting is', () => {
+    const all = WHATS_NEW[0]!.items.join(' ')
+    for (const said of ['Shorter menus', 'slides in and out', 'Settings › Tabs and bookmarks › Show it over the page', 'Not on a Mac', 'isn’t maximised', 'marked on the page again', 'beside an open report', 'raw code']) expect(all).toContain(said)
   })
 })

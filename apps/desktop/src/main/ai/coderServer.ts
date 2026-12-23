@@ -96,10 +96,18 @@ export const runSsh: SshRunner = (args, input, timeoutMs, output) =>
       clearTimeout(timer)
       reject(new Error(error.code === 'ENOENT' ? 'ssh isn’t installed on this computer, so scTerra can’t reach a server.' : error.message))
     })
+    // A full disk, say. With nobody listening, it would take the whole browser down.
+    output?.on('error', (error) => {
+      child.kill('SIGTERM')
+      clearTimeout(timer)
+      reject(new Error(`Couldn’t save what the server sent: ${error.message}`))
+    })
     child.on('close', (code) => {
       clearTimeout(timer)
-      if (output && 'end' in output) (output as NodeJS.WritableStream).end()
-      resolve({ code: code ?? 1, stdout, stderr })
+      const done = () => resolve({ code: code ?? 1, stdout, stderr })
+      // What came last is still on its way into the file, which is read as soon as this is done.
+      if (output) output.end(done)
+      else done()
     })
     child.stdin.on('error', () => undefined)
     if (typeof input === 'string') child.stdin.end(input)

@@ -35,6 +35,7 @@ import {
   isDoneMarker,
   MAX_CALLS_PER_REPLY,
   nativeCall,
+  neutralise,
   parseCoderReply,
   promisesAction,
   skillToolSpec,
@@ -58,6 +59,7 @@ import {
   isRiskyCommand,
   isSafeCommand,
   rejectHunk,
+  denyCovers,
   ruleCovers,
   suggestRule,
   type AssistantMessage,
@@ -1064,7 +1066,8 @@ export class Coder {
     let stopBlocks = 0
     try {
       if (!info?.isDirectory()) throw new ToolError("The project folder can't be found. Choose it again.")
-      project = await this.project(folder)
+      // An MCP server gets 90 seconds to start, and Stop doesn't wait for it.
+      project = await Promise.race([this.project(folder), new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new Error('Stopped')), { once: true }))])
       session.project = project
       task = expandCommand(task, project.commands)
       await this.checkHooks(sessionId, session, project, signal, emit)
@@ -1609,7 +1612,7 @@ export class Coder {
    */
   private commandGate(session: Session, project: Project, command: string): 'deny' | 'safe' | 'allowed' | 'ask' {
     const rules = this.trust.rules(session.folder)
-    if ([...this.denyRules(session.folder), ...project.deny].some((rule) => ruleCovers(rule, command))) return 'deny'
+    if ([...this.denyRules(session.folder), ...project.deny].some((rule) => denyCovers(rule, command))) return 'deny'
     if (isSafeCommand(command)) return 'safe'
     if (session.allowed.has(command) || rules.allow.some((rule) => ruleCovers(rule, command))) return 'allowed'
     return 'ask'
@@ -2126,7 +2129,7 @@ export class Coder {
           if (!(await approve('tool', `Let Terra Code read “${tab.title || tab.url}”?`, tab.url, undefined, `tab:${tab.id}`))) return report(false, 'The person declined sharing that tab.', true)
           const read = await browser.readTab(tab.id)
           if (!read) return report(false, "That tab couldn't be read, or AI is turned off for its site.")
-          return report(true, clip(`<page title="${read.title.replace(/"/g, "'")}" url="${read.url}">\n${read.text}\n</page>`, 30_000))
+          return report(true, clip(`<page title="${neutralise(read.title).replace(/"/g, "'")}" url="${read.url}">\n${neutralise(read.text)}\n</page>`, 30_000))
         }
         case 'mcp': {
           const tool = project.mcp.find((candidate) => candidate.spec.name === call.name)

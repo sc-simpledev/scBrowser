@@ -1,13 +1,15 @@
 import { spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 let userData = ''
-vi.mock('electron', () => ({ app: { getPath: () => userData, getVersion: () => '1.0.0' }, net: {} }))
+vi.mock('electron', () => ({ app: { getPath: () => userData, getVersion: () => '1.0.0' }, net: { fetch: (url: string, init?: RequestInit) => fetch(url, init) } }))
 
-const { canReplaceApp, SWAP_SCRIPT, zipForArch } = await import('./macUpdate')
+const { canReplaceApp, stageUpdate, SWAP_SCRIPT, zipForArch } = await import('./macUpdate')
 
 let dir = ''
 beforeEach(() => {
@@ -22,6 +24,17 @@ describe('zipForArch', () => {
     expect(zipForArch(files, 'arm64')?.sha512).toBe('a')
     expect(zipForArch(files, 'x64')?.sha512).toBe('b')
     expect(zipForArch(files.slice(1), 'arm64')).toBeUndefined()
+  })
+})
+
+describe('downloading', () => {
+  it('gives up on a download that stops moving, so it can be tried again', async () => {
+    const server = createServer((_request, response) => void response.writeHead(200, { 'content-length': '1000' }).write('half'))
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const feed = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    await expect(stageUpdate('1.0.1', { url: 'scTerra-1.0.1-arm64-mac.zip', sha512: 'x' }, () => undefined, feed, 200)).rejects.toThrow('stalled')
+    server.closeAllConnections()
+    server.close()
   })
 })
 

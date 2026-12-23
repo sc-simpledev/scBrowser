@@ -31,6 +31,12 @@ export function toOpenAiMessages(messages: ChatMessage[]): unknown[] {
 /** Only models that think take a reasoning effort; others would turn the request down. */
 const TAKES_EFFORT = /(^|\/)(o\d|gpt-5)/i
 
+/**
+ * What the most to write goes by. OpenAI's thinking models turn down any request that says
+ * `max_tokens`, its older name, which is still the only one many other servers of this format know.
+ */
+const limitName = (model: string, hosted = false) => (!hosted && TAKES_EFFORT.test(model) ? 'max_completion_tokens' : 'max_tokens')
+
 /** This format only knows three levels, so the two above high ask for high. */
 export const openAiEffort = (effort: ChatEffort) => (effort === 'xhigh' || effort === 'max' ? 'high' : effort)
 
@@ -84,7 +90,7 @@ export function createOpenAiProvider({ config, secret, fetch }: ProviderOptions)
           model,
           stream: true,
           stream_options: { include_usage: true },
-          max_tokens: maxTokens,
+          [limitName(model, config.hosted)]: maxTokens,
           messages: [{ role: 'system', content: system }, ...toOpenAiMessages(messages)],
           ...(effort && TAKES_EFFORT.test(model) ? { reasoning_effort: openAiEffort(effort) } : {}),
           ...(tools?.length ? { tools: tools.map(({ name, description, parameters }) => ({ type: 'function', function: { name, description, parameters } })) } : {})

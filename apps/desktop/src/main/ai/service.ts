@@ -370,6 +370,9 @@ export class AiService {
     try {
       const contents = this.contentsFor(tabId)
       if (!contents) throw new AiError('not-found', 'That tab has closed.')
+      // Act on page can still be on when the person moves to one of scTerra's own pages (Passwords, Settings, a file):
+      // those are never read to a model or worked in, whatever the panel sends.
+      if (!/^https?:/i.test(contents.getURL())) throw new AiError('bad-request', 'The assistant can only act on web pages, not on scTerra’s own pages or files.')
       await this.agent.run(streamId, goal, contents, emit, controller.signal)
       emit({ streamId, type: 'done', stopReason: controller.signal.aborted ? 'cancelled' : null })
     } catch (error) {
@@ -388,6 +391,8 @@ export class AiService {
   async send(streamId: string, request: AssistantRequest, emit: (event: AssistantEvent) => void, { files = false, project = null, chatTab = null, folder = null, before }: { files?: boolean; /** The project's own words, added after the usual instructions. */ project?: string | null; /** The tab the chat is in, which its tools leave open. */ chatTab?: number | null; /** The folder the person handed this chat, resolved by the main process from its id. */ folder?: CoworkFolder | null; /** Waits first, such as for sleeping tabs to load so they can be read. */ before?: () => Promise<unknown> } = {}): Promise<void> {
     const controller = new AbortController()
     this.running.set(streamId, controller)
+    // Getting ready can wait on others for a long time (an MCP server gets 90 seconds to start): Stop ends the reply all the same.
+    const unlessStopped = <T>(work: Promise<T>) => Promise.race([work, new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('Stopped')), { once: true }))])
     try {
       // Registered first, so Stop counts while tabs wake (up to 15 seconds), not only once the reply begins.
       if (before) await Promise.race([before(), new Promise((resolve) => controller.signal.addEventListener('abort', resolve, { once: true }))])
@@ -417,10 +422,10 @@ export class AiService {
       const key = `${chat.providerId}\n${chat.model}`
       // scTerra AI's server says whether it takes tools and pictures; one that hasn't said gets neither.
       const hosted = !!this.store.provider(chat.providerId)?.hosted
-      const features = hosted ? await this.store.hostedFeaturesFresh() : null
+      const features = hosted ? await unlessStopped(this.store.hostedFeaturesFresh()) : null
       const toolsHere = !hosted || !!features?.tools
       const sharedTab = request.includePage && request.tabId !== null && this.contentsFor(request.tabId) && !this.siteOff(this.contentsFor(request.tabId)!.getURL()) ? request.tabId : null
-      const extra = this.chatTools && toolsHere ? await this.chatTools.specs(sharedTab, hosted ? (features?.vision ?? null) : visionGuess(chat.model), folder) : { specs: [], mcp: [], browser: false, apps: false, appsOpenOnly: false, folder: false }
+      const extra = this.chatTools && toolsHere ? await unlessStopped(this.chatTools.specs(sharedTab, hosted ? (features?.vision ?? null) : visionGuess(chat.model), folder)) : { specs: [], mcp: [], browser: false, apps: false, appsOpenOnly: false, folder: false }
       // Without tools, a folder handed over can't be worked in.
       if (folder && !extra.folder) emit({ streamId, type: 'step', text: `${folder.name} isn’t used: this model can’t work with files. Pick a model from your own key under the box.` })
       // Apps can't be used this time (turned off, scTerra AI, or no X display): the model is told why.

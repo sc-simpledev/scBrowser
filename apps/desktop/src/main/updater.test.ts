@@ -33,9 +33,10 @@ const updater = vi.hoisted(() => {
   return { emitter, Token }
 })
 
-vi.mock('electron', () => ({ app: { isPackaged: true, getVersion: () => '0.6.0', quit: () => undefined, once: () => undefined }, shell: { openExternal: async () => undefined } }))
+vi.mock('electron', () => ({ app: { isPackaged: true, getVersion: () => '0.6.0', quit: () => undefined, once: (_event: string, run: () => void) => void mac.quitting.push(run) }, shell: { openExternal: async () => undefined } }))
 vi.mock('electron-updater', () => ({ autoUpdater: updater.emitter, CancellationToken: updater.Token }))
-vi.mock('./macUpdate', () => ({ canReplaceApp: () => true, stageUpdate: async () => '', swapOnExit: () => undefined, zipForArch: () => null }))
+const mac = vi.hoisted(() => ({ stage: async (): Promise<string> => '', zip: null as unknown, swapped: [] as string[], quitting: [] as (() => void)[] }))
+vi.mock('./macUpdate', () => ({ canReplaceApp: () => true, stageUpdate: () => mac.stage(), swapOnExit: (staged: string) => void mac.swapped.push(staged), zipForArch: () => mac.zip }))
 vi.mock('./private', () => ({ isPrivate: false }))
 // Remember admin rights is on, for the .deb tests; the others never reach it.
 vi.mock('./adminRights', () => ({ helperReady: async () => true, installDebOnExit: () => undefined, installDebWithHelper: async () => false }))
@@ -92,6 +93,24 @@ describe('UpdateService', () => {
     updates.stop()
   })
 
+  it('on a Mac, never swaps in a half-unpacked app when scTerra quits while going back a version', async () => {
+    Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true })
+    Object.assign(mac, { zip: { url: 'a.zip', sha512: '' }, stage: async () => '/staging/scTerra.app', swapped: [], quitting: [] })
+    const updates = new UpdateService({ get: () => ({ autoUpdate: true }), set: () => undefined } as never, () => undefined)
+    auto.checkForUpdates = available('0.7.0')
+    await updates.check()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(updates.state()).toMatchObject({ phase: 'ready', version: '0.7.0' })
+    // The older one unpacks to the same place, after what was there is cleared away.
+    mac.stage = () => new Promise(() => undefined)
+    auto.checkForUpdates = available('0.5.0')
+    await updates.rollback('0.5.0')
+    mac.quitting.forEach((run) => run())
+    expect(mac.swapped).toEqual([])
+    updates.stop()
+    mac.zip = null
+  })
+
   it('gives up after its retries and says why', async () => {
     const { updates, last } = service()
     let calls = 0
@@ -123,6 +142,27 @@ describe('UpdateService', () => {
     expect(last().phase).toBe('error')
     await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]!)
     expect(last()).toMatchObject({ phase: 'ready', version: '9.9.9' })
+    updates.stop()
+  })
+
+  it('gives up on a check that never answers, says so, and asks again', async () => {
+    const { updates, last } = service()
+    let calls = 0
+    let answer = () => {}
+    auto.checkForUpdates = () => {
+      calls++
+      // electron-updater hands back the check under way, so the late answer is the first one's.
+      return new Promise((resolve) => (answer = () => (auto.emit('update-available', { version: '9.9.9' }), resolve({ isUpdateAvailable: true }))))
+    }
+    const checking = updates.check()
+    await vi.advanceTimersByTimeAsync(STALL_MS)
+    await checking
+    expect(last()).toMatchObject({ phase: 'error', error: expect.stringContaining("Couldn't reach the update server") })
+    // Too late to be followed by a download, so it isn't shown as one either.
+    answer()
+    expect(last().phase).toBe('error')
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]!)
+    expect(calls).toBe(2)
     updates.stop()
   })
 

@@ -1,10 +1,12 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { createWriteStream } from 'node:fs'
+import { Writable } from 'node:stream'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CLOUD_EVENT_MARK, type CoderCloudRun } from '@scbrowser/shared'
-import { CoderServer, parseServer, quoted, sshArgs, type SshRunner } from './coderServer'
+import { CoderServer, parseServer, quoted, runSsh, sshArgs, type SshRunner } from './coderServer'
 import type { CloudTask } from './coderCloud'
 
 let root = ''
@@ -24,6 +26,34 @@ beforeEach(async () => {
   await writeFile(join(root, 'new.txt'), 'new\n')
 })
 afterEach(() => rm(join(root, '..'), { recursive: true, force: true }))
+
+// Any program will do as ssh here: this is about what it prints reaching the file.
+describe.skipIf(process.platform === 'win32')('saving what a server sends', () => {
+  const as = async (script: string, output: () => NodeJS.WritableStream) => {
+    const ssh = join(home, 'ssh')
+    await writeFile(ssh, `#!${process.execPath}\n${script}`, { mode: 0o755 })
+    const before = process.env.SCB_SSH
+    process.env.SCB_SSH = ssh
+    try {
+      return await runSsh([], null, 30_000, output())
+    } finally {
+      if (before === undefined) delete process.env.SCB_SSH
+      else process.env.SCB_SSH = before
+    }
+  }
+
+  it('is only done once all of it is in the file, as the file is opened next', async () => {
+    let saved = 0
+    // A disk that takes its time, as a busy one does.
+    const slow = new Writable({ write: (chunk: Buffer, _encoding, done) => void setTimeout(() => ((saved += chunk.length), done()), 100) })
+    await as(`process.stdout.write('the work')`, () => slow)
+    expect(saved).toBe('the work'.length)
+  })
+
+  it('says so when the file can’t be written, rather than bringing the browser down', async () => {
+    await expect(as(`process.stdout.write('work')`, () => createWriteStream(join(home, 'missing', 'work.bundle')))).rejects.toThrow('Couldn’t save what the server sent')
+  })
+})
 
 /**
  * A stand-in for ssh that runs the remote command here, in a home folder of its own, the way sshd

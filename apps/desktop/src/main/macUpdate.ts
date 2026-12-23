@@ -54,8 +54,26 @@ export function canReplaceApp(path = runningBundle(), version = app.getVersion()
   }
 }
 
-async function download(url: string, file: UpdateFile, target: string, onPercent: (percent: number) => void): Promise<void> {
-  const response = await net.fetch(url)
+async function download(url: string, file: UpdateFile, target: string, onPercent: (percent: number) => void, stallMs: number): Promise<void> {
+  // Given up on when it stops moving, as on other systems: it would otherwise wait for ever, and no later check starts meanwhile.
+  const stop = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const moving = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => stop.abort(new Error('The download stalled')), stallMs)
+  }
+  moving()
+  try {
+    await fetchTo(url, file, target, onPercent, stop.signal, moving)
+  } catch (error) {
+    throw stop.signal.aborted ? (stop.signal.reason as Error) : error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function fetchTo(url: string, file: UpdateFile, target: string, onPercent: (percent: number) => void, signal: AbortSignal, moving: () => void): Promise<void> {
+  const response = await net.fetch(url, { signal })
   if (!response.ok || !response.body) throw new Error(`Download failed with status ${response.status}`)
   const total = file.size ?? Number(response.headers.get('content-length'))
   const hash = createHash('sha512')
@@ -63,6 +81,7 @@ async function download(url: string, file: UpdateFile, target: string, onPercent
   let reported = -1
   const counter = new Transform({
     transform(chunk: Buffer, _encoding, done) {
+      moving()
       hash.update(chunk)
       received += chunk.length
       const percent = total > 0 ? Math.min(100, Math.floor((received / total) * 100)) : 0
@@ -70,7 +89,7 @@ async function download(url: string, file: UpdateFile, target: string, onPercent
       done(null, chunk)
     }
   })
-  await pipeline(Readable.fromWeb(response.body as never), counter, createWriteStream(target))
+  await pipeline(Readable.fromWeb(response.body as never), counter, createWriteStream(target), { signal })
   if (hash.digest('base64') !== file.sha512) throw new Error('The update failed its sha512 checksum')
 }
 
@@ -93,7 +112,7 @@ async function unpack(zip: string, folder: string, version: string): Promise<str
 }
 
 /** Downloads and checks a version, and returns the unpacked app ready to swap in. */
-export async function stageUpdate(version: string, file: UpdateFile, onPercent: (percent: number) => void, feed?: string): Promise<string> {
+export async function stageUpdate(version: string, file: UpdateFile, onPercent: (percent: number) => void, feed?: string, stallMs = 90_000): Promise<string> {
   const base = feed ? `${feed.replace(/\/$/, '')}/` : `${RELEASE_BASE}/v${version}/`
   const url = new URL(file.url, base)
   if (url.protocol !== 'https:' && !feed) throw new Error('Updates only come over https')
@@ -101,7 +120,7 @@ export async function stageUpdate(version: string, file: UpdateFile, onPercent: 
   rmSync(folder, { recursive: true, force: true })
   mkdirSync(folder, { recursive: true })
   const zip = join(folder, basename(url.pathname))
-  await download(url.toString(), file, zip, onPercent)
+  await download(url.toString(), file, zip, onPercent, stallMs)
   const bundle = await unpack(zip, folder, version)
   rmSync(zip, { force: true })
   return bundle

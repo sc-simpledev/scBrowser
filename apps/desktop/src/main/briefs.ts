@@ -55,6 +55,8 @@ export const STARTUP_WINDOW_MS = 5 * 60_000
 /** A failed run tries again after this, a few times, before waiting for its next time. */
 const RETRY_MS = 30 * 60_000
 const MAX_RETRIES = 3
+/** The longest a model may take over one brief. Without a limit, one that never answers held up every brief until a restart. */
+const WRITE_LIMIT_MS = 10 * 60_000
 
 export class BriefLimitError extends Error {}
 
@@ -62,7 +64,7 @@ export interface BriefDeps {
   kv: KeyValueRepo
   /** Whether the chat model is scTerra AI, or null when no model is chosen. */
   hosted: () => boolean | null
-  write: (system: string, user: string, maxTokens: number) => Promise<string>
+  write: (system: string, user: string, maxTokens: number, signal?: AbortSignal) => Promise<string>
   search: (query: string, options: { recency: Recency; read: number; sites: string[] }) => Promise<PageContext[]>
   online: () => boolean
   /** Unread reading list pages, read for a reading list brief, with a list of all of them last. Empty when nothing is unread. */
@@ -346,7 +348,7 @@ export class BriefService {
         throw new BriefLimitError(`You've had today's ${this.hostedPerDay()} briefs on scTerra AI. Briefs on your own API key have no limit.`)
       }
       const { system, user, numbered } = await this.request(schedule, now)
-      const text = (await this.deps.write(system, user, BRIEF_TOKENS[schedule.length])).trim()
+      const text = (await this.inTime((signal) => this.deps.write(system, user, BRIEF_TOKENS[schedule.length], signal))).trim()
       if (!text) throw new Error('The AI sent back nothing.')
       if (hosted) this.deps.kv.set(HOSTED_KEY, { day: localDay(this.now()), count: this.hostedUsed() + 1 })
 
@@ -354,7 +356,10 @@ export class BriefService {
       const issue: BriefIssue = { id: randomUUID(), scheduleId: id, title: schedule.title, topic: schedule.topic, length: schedule.length, createdAt: this.now(), text: text.slice(0, MAX_BRIEF_TEXT), sources, unseen: true }
       this.retries.delete(id)
       const current = this.schedules().find((candidate) => candidate.id === id)
-      if (current) this.patch(id, { lastRunAt: now, error: null, nextRunAt: manual ? current.nextRunAt : nextBriefRun(current, now, now) })
+      // One written by hand leaves the next time as it was, unless that was this brief's own time, missed
+      // or put off by a failure: it's written now, so it isn't written again half an hour later.
+      const settled = manual && !overdue(current ?? schedule, now)
+      if (current) this.patch(id, { lastRunAt: now, error: null, nextRunAt: settled ? current.nextRunAt : nextBriefRun(current, now, now) })
       this.saveIssues(trimIssues([issue, ...this.issues()]))
       this.deps.onReady(issue, !manual && this.now() - this.startedAt < STARTUP_WINDOW_MS)
       return issue
@@ -364,6 +369,23 @@ export class BriefService {
       if (current && !manual) this.patch(id, { error: message, nextRunAt: this.retryAt(current, error, now) })
       else if (current) this.patch(id, { error: message })
       throw error
+    }
+  }
+
+  /** Waits for the model, but not for ever. */
+  private async inTime(work: (signal: AbortSignal) => Promise<string>): Promise<string> {
+    const stop = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('The AI took too long to answer.'))
+        stop.abort()
+      }, WRITE_LIMIT_MS)
+    })
+    try {
+      return await Promise.race([work(stop.signal), late])
+    } finally {
+      clearTimeout(timer)
     }
   }
 
@@ -419,6 +441,13 @@ export class BriefService {
   destroy(): void {
     this.timers.forEach((timer) => clearTimeout(timer))
   }
+}
+
+/** Whether a brief's next run is one it's late for: due already, or trying again after a failure, which is never at its own time. */
+function overdue(schedule: Pick<BriefSchedule, 'time' | 'nextRunAt' | 'error'>, now: number): boolean {
+  const next = new Date(schedule.nextRunAt)
+  const [hours, minutes] = schedule.time.split(':').map(Number)
+  return schedule.nextRunAt <= now || (schedule.error !== null && (next.getHours() !== hours || next.getMinutes() !== minutes))
 }
 
 /** Keeps the newest of each brief, and the newest overall. */

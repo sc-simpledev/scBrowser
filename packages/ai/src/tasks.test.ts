@@ -7,6 +7,7 @@ describe('extractJson', () => {
     expect(extractJson('Sure!\n```json\n{"a":1}\n```')).toEqual({ a: 1 })
     expect(extractJson('nothing here')).toBeNull()
     expect(extractJson('{broken')).toBeNull()
+    expect(extractJson('{broken {"a":1}')).toEqual({ a: 1 })
   })
 })
 
@@ -85,6 +86,17 @@ describe('parseAgentAction', () => {
   it('takes a ref however a model writes the number', () => {
     expect(parseAgentAction('{"action":"click","ref":"2"}')).toMatchObject({ ref: 2 })
     expect(parseAgentAction('{"action":"click","ref":"[7]"}')).toMatchObject({ ref: 7 })
+  })
+
+  it('finds the step after words that name an element the way the list does, or before another step', () => {
+    const click = '{"action":"click","ref":3,"reason":"it says \\"Next [1]\\" }"}'
+    expect(parseAgentAction(`I'll press [3] button "Next".\n${click}`)).toMatchObject({ action: 'click', ref: 3 })
+    expect(parseAgentAction(`${click}\n{"action":"wait","seconds":1}`)).toMatchObject({ action: 'click', ref: 3 })
+    expect(parseAgentAction(`${click}\nThen I'll look at [4].`)).toMatchObject({ action: 'click', ref: 3 })
+  })
+
+  it('takes the space bar written as a space', () => {
+    expect(parseAgentAction('{"action":"key","key":" "}')).toMatchObject({ action: 'key', key: 'Space' })
   })
 
   it('refuses malformed or unsafe actions', () => {

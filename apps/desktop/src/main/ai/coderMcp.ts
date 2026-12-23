@@ -48,6 +48,8 @@ export class CoderMcp implements CoderMcpHost {
   private readonly connections = new Map<string, Connection>()
 
   private readonly auth: McpAuthStore
+  /** Sign-ins waiting for the person to come back, by server. */
+  private readonly signingIn = new Map<string, AbortController>()
 
   constructor(
     private readonly kv: KeyValueRepo,
@@ -74,9 +76,17 @@ export class CoderMcp implements CoderMcpHost {
     }
     const pending = connection?.auth
     if (!pending?.provider.authorizationUrl) throw new Error(connection?.state === 'ready' ? 'Already signed in.' : 'This server didn’t ask to sign in.')
-    const code = waitForCode(callbackPort(name))
-    this.openUrl(pending.provider.authorizationUrl.toString())
-    await pending.transport.finishAuth(await code)
+    // Pressed again after closing the first sign-in tab: that one still holds the port for its five minutes.
+    this.signingIn.get(name)?.abort()
+    const attempt = new AbortController()
+    this.signingIn.set(name, attempt)
+    try {
+      const code = waitForCode(callbackPort(name), attempt.signal)
+      this.openUrl(pending.provider.authorizationUrl.toString())
+      await pending.transport.finishAuth(await code)
+    } finally {
+      if (this.signingIn.get(name) === attempt) this.signingIn.delete(name)
+    }
     await this.restart(folder, name)
   }
 
@@ -263,7 +273,10 @@ export class CoderMcp implements CoderMcpHost {
         return
       }
       for (const tool of listed.tools.slice(0, MAX_TOOLS)) {
-        const name = mcpToolName(server.name, tool.name)
+        // Names lose what the model can't take and are cut at 64 characters, so two tools can come out
+        // the same, and a list with a name twice in it is turned down whole.
+        let name = mcpToolName(server.name, tool.name)
+        for (let n = 2; connection.names.has(name); n++) name = `${mcpToolName(server.name, tool.name).slice(0, 60)}_${n}`
         connection.names.set(name, tool.name)
         connection.tools.push({
           server: server.name,

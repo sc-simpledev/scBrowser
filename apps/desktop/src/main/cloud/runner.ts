@@ -292,7 +292,12 @@ async function main(): Promise<number> {
   }
   // Only this push carries the job's token: the model's commands had no way to push anywhere.
   const auth = githubToken ? ['-c', `http.https://github.com/.extraheader=AUTHORIZATION: basic ${Buffer.from(`x-access-token:${githubToken}`).toString('base64')}`] : []
-  sh('git', [...auth, 'push', 'origin', `HEAD:refs/heads/${spec.branch}`])
+  try {
+    sh('git', [...auth, 'push', 'origin', `HEAD:refs/heads/${spec.branch}`])
+  } catch {
+    // Not the error's own words: they hold the whole command, and the job's token with it.
+    throw new Error(`GitHub didn’t take the work when it was pushed to ${spec.branch}. The run’s log says why.`)
+  }
   print({ type: 'note', text: `Pushed to ${spec.branch}.` })
 
   let prUrl: string | null = null

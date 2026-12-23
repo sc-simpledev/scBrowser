@@ -149,6 +149,49 @@ describe('brief service', () => {
     expect(briefs.schedules()[0]).toMatchObject({ nextRunAt: local(2026, 11, 11, 8, 30), error: expect.stringMatching(/didn't find/) })
   })
 
+  it('doesn’t write one again half an hour later when a failed brief is written by hand meanwhile', async () => {
+    const { briefs, deps, setNow } = service()
+    const { id } = briefs.save(null, input())
+    deps.search.mockResolvedValueOnce([])
+    setNow(local(2026, 11, 11, 8, 0))
+    await briefs.tick()
+    expect(briefs.schedules()[0]!.nextRunAt).toBe(local(2026, 11, 11, 8, 30))
+    setNow(local(2026, 11, 11, 8, 5))
+    await briefs.run(id)
+    expect(briefs.schedules()[0]).toMatchObject({ error: null, nextRunAt: local(2026, 11, 12, 8, 0) })
+    setNow(local(2026, 11, 11, 8, 30))
+    await briefs.tick()
+    expect(deps.write).toHaveBeenCalledTimes(1)
+  })
+
+  it('still writes today’s brief at its time after one written by hand earlier, even one that failed', async () => {
+    const { briefs, deps } = service()
+    const { id } = briefs.save(null, input())
+    deps.search.mockResolvedValueOnce([])
+    await briefs.run(id).catch(() => undefined)
+    await briefs.run(id)
+    expect(briefs.schedules()[0]!.nextRunAt).toBe(local(2026, 11, 11, 8, 0))
+  })
+
+  it('gives up on a model that never answers, so the other briefs still come', async () => {
+    vi.useFakeTimers()
+    try {
+      const { briefs, deps, setNow } = service()
+      briefs.save(null, input({ title: 'Stuck' }))
+      briefs.save(null, input({ title: 'Fine' }))
+      deps.write.mockImplementationOnce(() => new Promise(() => undefined))
+      setNow(local(2026, 11, 11, 8, 0))
+      const ticking = briefs.tick()
+      await vi.advanceTimersByTimeAsync(11 * 60_000)
+      await ticking
+      expect(briefs.issues().map((issue) => issue.title)).toEqual(['Fine'])
+      expect(briefs.schedules()[0]!.error).toBe('The AI took too long to answer.')
+      expect(briefs.state().running).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('needs a model', async () => {
     const { briefs } = service({ hosted: () => null })
     const { id } = briefs.save(null, input())

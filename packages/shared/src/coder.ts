@@ -809,10 +809,13 @@ const UNSAFE_ARGUMENTS = /(^|\s)(--output|-o\b|--exec|--ext-diff|--textconv|-f\s
 // and the shell turns `\/` and `{,~/x}` into paths too.
 const OUTSIDE_PROJECT = /(^|[\s=])['"]*(\/|~|\$|[A-Za-z]:[\\/]|\\\\)|\\\/|\{[^}]*[~/$]|(^|[\s/\\'"=])\.\.([\s/\\'"]|$)/
 
+/** The same for programs whose short options run together: `tree -ao file` and `tree -R` write files, and `file -C` does. */
+const WRITING_OPTIONS = /^(tree\s(.*\s)?-[a-zA-Z]*[oR]|file\s(.*\s)?(-[a-zA-Z]*C|--compile))/
+
 /** Whether a command only reads, so it can run without asking (and in plan mode). */
 export function isSafeCommand(command: string): boolean {
   const text = command.trim()
-  if (!text || OPERATORS.test(text) || UNSAFE_ARGUMENTS.test(text) || OUTSIDE_PROJECT.test(text)) return false
+  if (!text || OPERATORS.test(text) || UNSAFE_ARGUMENTS.test(text) || WRITING_OPTIONS.test(text) || OUTSIDE_PROJECT.test(text)) return false
   return SAFE_COMMANDS.some((pattern) => pattern.test(text))
 }
 
@@ -827,6 +830,8 @@ const RISKY_COMMANDS: RegExp[] = [
   /\bgit\s+push\b/,
   /\bgit\s+(reset\s+--hard\b|clean\s+-[a-z]*f[a-z]*|checkout\s+(--\s+)?\.(\s|$)|restore\s+(--staged\s+)?\.(\s|$)|branch\s+-D\b|stash\s+(drop|clear)\b|filter-branch\b|rebase\b)/,
   /\b(curl|wget|fetch)\b[^|]*\|\s*(ba|z|da|fi|k)?sh\b/,
+  // The other usual way to run a script off the web: sh -c "$(curl …)", bash <(curl …).
+  /\b((ba|z|da|fi|k)?sh|eval|source)\b.*([<$]\(|`)\s*(curl|wget)\b/,
   /\b(npm|pnpm|yarn|bun|cargo|twine|gem|poetry|uv)\s+publish\b|\bdocker\s+push\b|\bgh\s+(release|repo\s+delete|pr\s+merge)\b/,
   /\b(mkfs|dd|fdisk|parted|shutdown|reboot|poweroff|halt|systemctl|launchctl|crontab)\b/,
   /\bchmod\s+(-R\s+)?[0-7]*7[0-7]{0,2}\s+\/|\bchown\s+-R\b/,
@@ -839,7 +844,13 @@ const RISKY_COMMANDS: RegExp[] = [
 /** Whether auto mode should still ask before running this command. */
 export function isRiskyCommand(command: string): boolean {
   const text = command.trim()
-  return RISKY_COMMANDS.some((pattern) => pattern.test(text))
+  // Also as the shell reads it: "$HOME" and ${HOME} are $HOME, rm --recursive is rm -r, and git -C dir push is a push.
+  const plain = text
+    .replace(/["']/g, '')
+    .replace(/\$\{HOME\}/g, '$HOME')
+    .replace(/(\s)--(recursive|force)(?=\s)/g, (_, space: string, word: string) => `${space}-${word[0]}`)
+    .replace(/\bgit((?:\s+(?:-[cC]\s+\S+|--?[a-z][\w-]*(?:=\S+)?))+)(?=\s+[a-z])/g, 'git')
+  return RISKY_COMMANDS.some((pattern) => pattern.test(text) || pattern.test(plain))
 }
 
 /**
@@ -857,6 +868,23 @@ export function ruleCovers(rule: string, command: string): boolean {
   // `npm test *` wants a word break after `npm test`; `npm test*` takes anything that starts that way.
   if (start.endsWith(' ')) return text === start.trimEnd() || text.startsWith(start)
   return text.startsWith(start)
+}
+
+/**
+ * Whether a deny rule covers a command, or any part of one: `npm test && git push` is a `git push`
+ * too. Unlike a rule that allows, an operator or a redirect never lets a command past one that refuses.
+ */
+export function denyCovers(rule: string, command: string): boolean {
+  if (ruleCovers(rule, command)) return true
+  const pattern = rule.trim()
+  if (!pattern) return false
+  const start = pattern.endsWith('*') ? pattern.slice(0, -1) : null
+  return command.split(/&&|\|\||[;&|\n\r()`]/).some((piece) => {
+    // Set-up before the program (`CI=1 git push`) doesn't make it another command.
+    const part = piece.trim().replace(/^(?:\w+=\S*\s+)+/, '')
+    if (start === null) return part === pattern || part.startsWith(`${pattern} >`)
+    return part.startsWith(start) || part === start.trimEnd()
+  })
 }
 
 const SUBCOMMAND_TOOLS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'pnpx', 'bunx', 'cargo', 'go', 'git', 'make', 'deno', 'dotnet', 'mvn', 'gradle', './gradlew', 'uv', 'poetry', 'pip', 'pip3', 'docker', 'kubectl', 'just'])

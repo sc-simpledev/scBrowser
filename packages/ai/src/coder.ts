@@ -416,7 +416,7 @@ export function toCall(data: unknown): CoderCall | null {
     case 'diagnostics':
       return { tool }
     case 'preview': {
-      const action = (str(d.action, 20)?.trim().toLowerCase() ?? (str(d.url, 10) ? 'open' : '')) as PreviewAction
+      const action = (str(d.action, 20)?.trim().toLowerCase() ?? (str(d.url, 2048) ? 'open' : '')) as PreviewAction
       if (!PREVIEW_ACTIONS.includes(action)) return null
       const url = str(d.url, 2048)?.trim() || null
       const target = str(d.target, 500)?.trim() || null

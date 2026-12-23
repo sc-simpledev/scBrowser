@@ -1,15 +1,48 @@
 import { IDENTITY, neutralise } from './context'
 
-/** Pulls the first JSON value out of a reply, which models may wrap in prose or code fences. */
-export function extractJson(text: string): unknown {
-  const start = text.search(/[[{]/)
-  const end = Math.max(text.lastIndexOf(']'), text.lastIndexOf('}'))
-  if (start === -1 || end <= start) return null
-  try {
-    return JSON.parse(text.slice(start, end + 1)) as unknown
-  } catch {
-    return null
+/** Where the bracket at `start` is closed, passing over any in quotes, or -1. */
+function closing(text: string, start: number): number {
+  let depth = 0
+  let quoted = false
+  for (let i = start; i < text.length; i++) {
+    const char = text[i]
+    if (quoted) {
+      if (char === '\\') i++
+      else if (char === '"') quoted = false
+    } else if (char === '"') quoted = true
+    else if (char === '[' || char === '{') depth++
+    else if ((char === ']' || char === '}') && --depth === 0) return i
   }
+  return -1
+}
+
+/** Brackets tried in one reply, so a long one full of them can't hold things up. */
+const MAX_JSON_STARTS = 200
+
+/**
+ * Pulls the first JSON value out of a reply, which models may wrap in prose or code fences. The
+ * prose may have brackets of its own ("I'll press [3]"), and some models send several values one
+ * after another: `wanted` says which kind counts.
+ */
+export function extractJson(text: string, wanted: (value: unknown) => boolean = () => true): unknown {
+  const parse = (start: number, end: number): unknown => {
+    try {
+      return end > start ? (JSON.parse(text.slice(start, end + 1)) as unknown) : null
+    } catch {
+      return null
+    }
+  }
+  const start = text.search(/[[{]/)
+  if (start === -1) return null
+  const whole = parse(start, Math.max(text.lastIndexOf(']'), text.lastIndexOf('}')))
+  if (whole !== null && wanted(whole)) return whole
+  let tried = 0
+  for (const { index } of text.matchAll(/[[{]/g)) {
+    if (++tried > MAX_JSON_STARTS) break
+    const value = parse(index, closing(text, index))
+    if (value !== null && wanted(value)) return value
+  }
+  return null
 }
 
 export interface TabForGrouping {
@@ -222,14 +255,16 @@ const refOf = (value: unknown): number | null => {
 /** A key by its name, forgiving case and the usual other spellings (Esc, Return, Down). */
 const keyOf = (value: unknown): AgentKey | null => {
   if (typeof value !== 'string') return null
+  // The space bar may come as the space itself.
+  if (value === ' ') return 'Space'
   const name = value.trim().toLowerCase().replace(/[\s_-]/g, '')
-  const aliases: Record<string, AgentKey> = { esc: 'Escape', return: 'Enter', down: 'ArrowDown', up: 'ArrowUp', left: 'ArrowLeft', right: 'ArrowRight', pgdown: 'PageDown', pgup: 'PageUp', spacebar: 'Space', ' ': 'Space' }
+  const aliases: Record<string, AgentKey> = { esc: 'Escape', return: 'Enter', down: 'ArrowDown', up: 'ArrowUp', left: 'ArrowLeft', right: 'ArrowRight', pgdown: 'PageDown', pgup: 'PageUp', spacebar: 'Space' }
   return aliases[name] ?? AGENT_KEYS.find((key) => key.toLowerCase() === name) ?? null
 }
 
 export function parseAgentAction(reply: string): AgentAction | null {
-  const data = extractJson(reply) as Record<string, unknown> | null
-  if (!data || Array.isArray(data)) return null
+  const data = extractJson(reply, (value) => !Array.isArray(value)) as Record<string, unknown> | null
+  if (!data) return null
   const reason = text(data.reason, 300) ?? ''
   const ref = refOf(data.ref)
   switch (data.action) {

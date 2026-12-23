@@ -31,6 +31,17 @@ test.beforeEach(async () => {
         q.addEventListener('input', (e) => { trusted = trusted || e.isTrusted })
         f.addEventListener('submit', (e) => { e.preventDefault(); document.title = (trusted ? 'Typed ' : 'Set ') + q.value })
       </script>`),
+    // A form in a frame of the site's own, as many checkouts and settings pages have.
+    '/form': `<!doctype html><form id="f"><input name="q" aria-label="Your town"><select aria-label="Size"><option>Small</option><option>Large</option></select></form>
+      <script>let sent = 0; f.addEventListener('submit', (e) => { e.preventDefault(); top.document.title = 'Sent ' + f.q.value + ' ' + f.querySelector('select').value + ' ' + ++sent })</script>`,
+    '/framed': titled('Framed', '<iframe src="/form" width="500" height="200"></iframe>'),
+    '/button': `<!doctype html><button onclick="top.document.title += ' pressed'">Deep button</button>`,
+    '/between': '<!doctype html><p style="height:120px">In between</p><iframe src="/button" width="300" height="120"></iframe>',
+    '/deep': titled('Deep', `<div onclick="document.title += ' wrong'" style="position:absolute;left:0;top:0;width:300px;height:400px">Not this</div>
+      <iframe src="/between" style="position:absolute;left:350px;top:40px" width="500" height="400"></iframe>`),
+    // The box isn't a password field, but typing into it would be typing into one.
+    '/boxed': titled('Boxed', `<div tabindex="0" aria-label="Your answer" style="padding:20px"><input type="password" id="p" name="pw"></div>
+      <script>p.addEventListener('input', () => { document.title = 'Filled ' + p.value })</script>`),
     '/covered': titled('Covered', `
       <button id="buy" onclick="document.title='Bought'">Buy now</button>
       <div id="banner" style="position:fixed;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:end;justify-content:center">
@@ -92,6 +103,46 @@ test('words are typed as the keyboard types them, and Enter sends the search', a
   await agent('Search for maps', ['{"action":"type","ref":1,"text":"maps","submit":true,"reason":"search"}', '{"action":"done","summary":"Searched."}'], 1)
   await expect(panel().getByText('Searched.')).toBeVisible()
   await expect(activeTab(h)).toContainText('Typed maps')
+})
+
+test('a form in a frame is filled in and sent once (1.2.1)', async () => {
+  await go(h, site.url('/framed'))
+  await expect(activeTab(h)).toContainText('Framed')
+  await agent('Say Leeds', ['{"action":"type","ref":2,"text":"Large","reason":"size"}', '{"action":"type","ref":1,"text":"Leeds","submit":true,"reason":"town"}', '{"action":"done","summary":"Sent it."}'], 2)
+  await expect(panel().getByText('Sent it.')).toBeVisible()
+  await expect(activeTab(h)).toContainText('Sent Leeds Large 1')
+})
+
+test('a button in a frame inside a frame is clicked where it is, not somewhere else on the page (1.2.1)', async () => {
+  await go(h, site.url('/deep'))
+  await expect(activeTab(h)).toContainText('Deep')
+  await agent('Press it', ['{"action":"click","ref":2,"reason":"press"}', '{"action":"done","summary":"Pressed it."}'], 1)
+  await expect(panel().getByText('Pressed it.')).toBeVisible()
+  expect(mock.requests[0]?.body.messages?.at(-1)?.content).toContain('[2] button "Deep button"')
+  await expect(activeTab(h)).toContainText('Deep pressed')
+})
+
+test('words are never typed into a private field through the box round it (1.2.1)', async () => {
+  await go(h, site.url('/boxed'))
+  await expect(activeTab(h)).toContainText('Boxed')
+  await agent('Answer it', ['{"action":"type","ref":1,"text":"hunter2","reason":"answer"}', '{"action":"done","summary":"Left it to you."}'], 1)
+  await expect(panel().getByText('Left it to you.')).toBeVisible()
+  await expect(activeTab(h)).toContainText('Boxed')
+  expect(mock.requests[1]?.body.messages?.at(-1)?.content).toContain('That field is private')
+})
+
+test('Act on page left on from a website asks nothing about scTerra’s own pages: the message is an ordinary one (1.2.1)', async () => {
+  await go(h, site.url('/press'))
+  await agent('Look at it', ['{"action":"done","summary":"Looked."}'], 0)
+  await expect(panel().getByText('Looked.')).toBeVisible()
+  await go(h, 'sc://settings')
+  const box = panel().getByPlaceholder('Ask anything')
+  await box.fill('And now?')
+  await box.press('Enter')
+  await expect(panel().getByText('Hello there')).toBeVisible()
+  const sent = JSON.stringify(mock.requests.at(-1)!.body.messages)
+  expect(sent).not.toContain('My goal')
+  expect(sent).not.toContain('sc://settings')
 })
 
 test('a covered button is not clicked blind: the model hears what covers it, and gets through', async () => {

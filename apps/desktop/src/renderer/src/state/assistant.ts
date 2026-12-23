@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { isCompactCommand, withSummary, MAX_CHAT_IMAGES, MAX_TWEAK_REQUEST, tweakCommand, conversationReports, REPAIR_PROMPT, settleReply, MAX_MENTIONED_TABS, MAX_SAVED_THINKING, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type AssistantPrompt, type ChatSummary, type Report, type SavedTurn } from '@scbrowser/shared'
+import { isCompactCommand, isHttpUrl, withSummary, MAX_CHAT_IMAGES, MAX_TWEAK_REQUEST, tweakCommand, conversationReports, REPAIR_PROMPT, settleReply, MAX_MENTIONED_TABS, MAX_SAVED_THINKING, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type AssistantPrompt, type ChatSummary, type Report, type SavedTurn } from '@scbrowser/shared'
 import { useTabs } from './tabs'
 import { useApp } from './app'
 import { CHAT_NOT_SAVED, SEND_FAILED, STOP_NOTES } from '../shared/stopNotes'
@@ -257,7 +257,9 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
     set({ turns: [...sent, { role: 'assistant', content: '', ...(status.model ? { model: status.model } : {}) }], streamId: id, selection: null, image: null, chatId: chatId ?? crypto.randomUUID(), chats: null, mentions: [] })
     const tabId = useTabs.getState().activeId
     const effort = useApp.getState().settings.assistantEffort
-    if (agentMode && tabId !== null && !image) {
+    // Left on from another tab, Act on page doesn't reach scTerra's own pages, files or sites kept away from AI.
+    const pageUrl = useTabs.getState().tabs.find((tab) => tab.id === tabId)?.url ?? ''
+    if (agentMode && tabId !== null && !image && isHttpUrl(pageUrl) && !status.disabledHosts.includes(new URL(pageUrl).host)) {
       void window.scb.invoke('ai:agent-start', id, text.trim(), tabId).catch(() => onEvent({ type: 'error', streamId: id, message: SEND_FAILED }))
       return
     }

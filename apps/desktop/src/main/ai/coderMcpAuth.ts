@@ -132,9 +132,9 @@ p{margin:0;color:var(--sc-ink-2)}
 
 /**
  * Waits for the service to send the person back with a sign-in code, on the computer's own
- * address only. Gives up after five minutes.
+ * address only. Gives up after five minutes, or when the person starts again (`signal`).
  */
-export function waitForCode(port: number): Promise<string> {
+export function waitForCode(port: number, signal?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     const server = createServer((request, response) => {
       const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`)
@@ -155,6 +155,7 @@ export function waitForCode(port: number): Promise<string> {
       if (error) reject(error)
       else resolve(code!)
     }
+    signal?.addEventListener('abort', () => finish(new Error('Sign-in was started again.'), null), { once: true })
     server.on('error', (error) => finish(new Error(`Sign-in couldn't listen for the answer: ${error.message}`), null))
     server.listen(port, '127.0.0.1')
   })

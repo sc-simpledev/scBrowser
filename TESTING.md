@@ -147,5 +147,6 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 - [ ] "Opens in" a workspace under the padlock: a link to that site from another app or a typed address lands in that workspace
 - [ ] Ctrl and Shift click on side tabs, then right-click: group, move to a workspace, ask AI about them
 - [ ] Tidy tab titles (tab menu, With AI) on ten real tabs
-- [ ] Ask AI about part of the page (page menu) on a chart, with a model that takes pictures
+- [ ] The hidden sidebar (Settings › Tabs and bookmarks) on the real desktop, X11 and Wayland, at 100% and scaled: it slides smoothly both ways, comes out from the edge in a window and maximised, and with Show it over the page a playing video keeps playing beside it
+- [ ] Ask AI about part of the page (page menu, Ask AI) on a chart, with a model that takes pictures
 - [ ] A saved tab set with a timetable opens at its time, in its workspace

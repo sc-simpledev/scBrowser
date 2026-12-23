@@ -299,6 +299,10 @@ export class VpnService {
   private pingRun = 0
   /** Changes when a connection attempt is abandoned, so a password prompt left open can't connect later. */
   private startRun = 0
+  /** Changes with each turning on or off, so one still under way when the person picks again leaves the newer one alone. */
+  private attempt = 0
+  /** Changes when the VPN is turned off, so whatever was still getting ready to turn it on (a check, a ping) doesn't. */
+  private offs = 0
 
   constructor(private readonly deps: VpnDeps) {
     this.recoverSystemProxy()
@@ -602,8 +606,10 @@ export class VpnService {
   async connectAtStart(): Promise<void> {
     await this.ready
     if (!this.installed() || !this.store.connections.some((connection) => connection.id === this.store.activeId)) return this.deps.applyProxy(null)
+    const offs = this.offs
     await this.turnOn()
-    if (this.enabled) return
+    // Turned off while it was connecting: the person's own choice, so pages aren't held.
+    if (this.enabled || offs !== this.offs) return
     const reason = this.error
     await this.deps.applyProxy(HOLD_RULE)
     this.enabled = true
@@ -625,6 +631,7 @@ export class VpnService {
     this.error = null
     this.connecting = true
     this.deps.onChange()
+    const offs = this.offs
     try {
       let group = this.store.groups.find((candidate) => candidate.url === DEFAULT_VPN_URL)
       if (!group) {
@@ -639,6 +646,7 @@ export class VpnService {
       const working = byPing(candidates, pings).filter((connection) => pings[connection.id])
       if (working.length === 0) throw new Error("None of the starting VPN servers answered just now. Try again in a while, or add a connection of your own.")
       for (const connection of working.slice(0, DEFAULT_TRIES)) {
+        if (offs !== this.offs) return
         this.store.activeId = connection.id
         await this.save()
         await this.setEnabled(true)
@@ -661,8 +669,9 @@ export class VpnService {
   /** What the on switch does: picks a connection if asked to, then connects. */
   async turnOn(): Promise<void> {
     if (!this.installed()) return this.setEnabled(true)
+    const offs = this.offs
     if (this.deps.autoFastest()) await this.pickFastest()
-    await this.setEnabled(true)
+    if (offs === this.offs) await this.setEnabled(true)
   }
 
   /** Within the current connection's group, as a free list can be huge and some groups are kept apart on purpose. */
@@ -777,6 +786,7 @@ export class VpnService {
     if (!dead || this.failingOver || this.connecting || !this.deps.failover?.()) return 'back'
     this.failingOver = true
     this.healthMisses = 0
+    const offs = this.offs
     try {
       const { scope, method } = this.deps.route()
       if (scope === 'computer' && method === 'tun' && (await this.deps.tun?.asks?.().catch(() => true))) {
@@ -799,10 +809,13 @@ export class VpnService {
             : (await Promise.all(answers))
                 .filter((answer) => answer.ms !== null && !tried.has(answer.connection.id))
                 .sort((a, b) => a.ms! - b.ms!)[0]?.connection
+        // Turned off while it looked for another server: it stays off.
+        if (offs !== this.offs) return 'back'
         if (!best) break
         tried.add(best.id)
         this.store.activeId = best.id
         await this.save()
+        if (offs !== this.offs) return 'back'
         await this.applyEnabled(true, { stayClosed: true })
         if (this.enabled) {
           this.error = `${dead.name} stopped answering, so scTerra moved to ${best.name}.`
@@ -837,7 +850,10 @@ export class VpnService {
 
   /** Looks at TOGGLE.md once when turning on. If that fails, it just carries on and connects. */
   async setEnabled(on: boolean): Promise<void> {
-    if (!on) return this.applyEnabled(false)
+    if (!on) {
+      this.offs++
+      return this.applyEnabled(false)
+    }
     if (!this.installed()) {
       this.error = VPN_REMOVED
       return this.deps.onChange()
@@ -845,7 +861,9 @@ export class VpnService {
     this.connecting = true
     this.deps.onChange()
     const before = this.deps.route().method
+    const offs = this.offs
     await this.checkTunToggle()
+    if (offs !== this.offs) return
     const moved = before === 'tun' && this.deps.route().method !== 'tun'
     await this.applyEnabled(true)
     if (moved && !this.error) {
@@ -857,8 +875,12 @@ export class VpnService {
   private async applyEnabled(wanted: boolean, { stayClosed = false }: { stayClosed?: boolean } = {}): Promise<void> {
     // Nothing reaches Xray once the VPN is removed, failover included.
     const on = wanted && this.installed()
+    const attempt = ++this.attempt
+    /** Turned off, or another server picked, while this one was starting: what's running now is that one's. */
+    const overtaken = () => attempt !== this.attempt
     this.error = null
     await this.stopEverything()
+    if (overtaken()) return
     if (!on) {
       this.enabled = false
       this.connecting = false
@@ -885,18 +907,22 @@ export class VpnService {
           : isDirectProxy(parsed)
             ? proxyRule(parsed)
             : await this.startCore((port) => xrayConfig(parsed, port))
+      if (overtaken()) return
       await this.deps.applyProxy(rules)
-      this.enabled = true
+      if (!overtaken()) this.enabled = true
     } catch (error) {
+      if (overtaken()) return
       await this.stopEverything()
       this.enabled = false
       // Nobody is at the controls during a failover, so a failure must not quietly go direct.
       await this.deps.applyProxy(stayClosed ? HOLD_RULE : null)
       this.error = error instanceof Error ? error.message : "That connection didn't start."
     } finally {
-      this.connecting = false
-      this.syncToggleTimer()
-      this.deps.onChange()
+      if (!overtaken()) {
+        this.connecting = false
+        this.syncToggleTimer()
+        this.deps.onChange()
+      }
     }
   }
 
@@ -912,7 +938,9 @@ export class VpnService {
     if (!proxy) throw new Error(this.unavailable().proxy!)
     this.checkCoreCanCarry(link)
     const httpPort = await freePort()
+    const cancelled = this.startRun
     const rules = await this.startCore((socksPort) => xrayComputerConfig(link, { socksPort, httpPort }))
+    if (cancelled !== this.startRun) throw new Error('Cancelled.')
     const ports: ProxyPorts = { host: '127.0.0.1', httpPort, socksPort: Number(rules.split(':').at(-1)) }
     // Saved first, so that a crash part way through can still be put right.
     const before = proxy.read()
@@ -962,6 +990,7 @@ export class VpnService {
     // address the internet sees is asked for now too, to compare with once TUN is up.
     const before = this.deps.traceIp ? this.deps.traceIp().catch(() => null) : Promise.resolve(null)
     const serverAddress = await tun.resolve(link.host)
+    if (cancelled !== this.startRun) throw new Error('Cancelled.')
     const handle = await tun.start({
       corePath: this.deps.corePath(),
       config: (device) => xrayComputerConfig(link, { socksPort, tun: { ...device, serverAddress } }),
@@ -991,7 +1020,9 @@ export class VpnService {
   private async startCore(config: (port: number) => unknown): Promise<string> {
     const path = this.deps.corePath()
     if (!existsSync(path)) throw new Error('The VPN core is missing from this build, so only plain proxies work.')
+    const cancelled = this.startRun
     const port = await freePort()
+    if (cancelled !== this.startRun) throw new Error('Cancelled.')
     const core = spawn(path, ['run', '-c', 'stdin:'], { stdio: ['pipe', 'pipe', 'pipe'] })
     this.core = core
     let output = ''
@@ -1018,7 +1049,8 @@ export class VpnService {
     const deadline = Date.now() + CORE_START_MS
     while (Date.now() < deadline) {
       if (this.core !== core) throw new Error(`That connection didn't start. ${coreReason(output)}`.trim())
-      if ((await pingHost('127.0.0.1', port, 300)) !== null) return `socks5://127.0.0.1:${port}`
+      const answers = (await pingHost('127.0.0.1', port, 300)) !== null
+      if (answers && this.core === core) return `socks5://127.0.0.1:${port}`
       await new Promise((resolve) => setTimeout(resolve, 80))
     }
     throw new Error("That connection didn't start in time.")

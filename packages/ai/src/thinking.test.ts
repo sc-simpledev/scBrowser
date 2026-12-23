@@ -12,6 +12,24 @@ const collect = async <T>(items: AsyncIterable<T>) => {
 
 const sse = (events: object[]) => new Response(events.map((event) => `event: ${(event as { type: string }).type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } })
 
+it('names the reply’s limit as OpenAI’s thinking models take it, and as every other server does', async () => {
+  const sent = async (model: string, hosted = false) => {
+    let body: Record<string, unknown> = {}
+    const fetch = async (_url: unknown, init?: RequestInit) => ((body = JSON.parse(String(init?.body))), new Response('data: [DONE]\n\n'))
+    const provider = createOpenAiProvider({ config: { id: 'p', name: 'P', protocol: 'openai', baseUrl: 'https://api.example/v1', models: [], firstParty: false, ...(hosted ? { hosted } : {}) }, secret: { apiKey: 'k', headers: {} }, fetch: fetch as never })
+    await collect(provider.chat({ model, system: '', messages: [{ role: 'user', content: 'Hi' }], maxTokens: 100 }))
+    return body
+  }
+  // OpenAI answers 400, "Unsupported parameter: 'max_tokens'", for these.
+  for (const model of ['gpt-5', 'gpt-5-mini', 'o3', 'openai/gpt-5']) {
+    const body = await sent(model)
+    expect(body.max_completion_tokens, model).toBe(100)
+    expect(body, model).not.toHaveProperty('max_tokens')
+  }
+  for (const model of ['gpt-4o', 'llama3.1', 'gemini-2.5-pro']) expect((await sent(model)).max_tokens, model).toBe(100)
+  expect((await sent('gpt-5', true)).max_tokens).toBe(100)
+})
+
 describe('thinking and effort', () => {
   it('keeps a reply that thought as blocks to send back, and leaves others alone', () => {
     const blocks = replayBlocks([

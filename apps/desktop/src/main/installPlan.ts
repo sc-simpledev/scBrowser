@@ -1,4 +1,4 @@
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { desktopEntry, type InstallerProgress } from '@scbrowser/shared'
@@ -71,8 +71,14 @@ async function moveAppImage(from: string, target: string, onProgress: (share: nu
     renameSync(from, target)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error
-    await copyWithProgress(from, partial, onProgress)
-    renameSync(partial, target)
+    try {
+      await copyWithProgress(from, partial, onProgress)
+      renameSync(partial, target)
+    } catch (failure) {
+      // Half a copy (the disk filled up, say) is a few hundred megabytes nobody would find.
+      rmSync(partial, { force: true })
+      throw failure
+    }
     // The copy is in place; a leftover original only costs space.
     try {
       unlinkSync(from)

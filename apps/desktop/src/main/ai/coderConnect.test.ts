@@ -29,6 +29,16 @@ function scripted(replies: string[], extra: Partial<ConstructorParameters<typeof
   return { coder, seen }
 }
 
+it('stops at once while an MCP server is still starting, which can take a minute and a half', async () => {
+  const { coder, seen } = scripted([], { mcp: { tools: () => new Promise<never>(() => undefined), call: async () => ({ ok: true, output: '', images: [] }) } })
+  const events: CoderEvent[] = []
+  const run = coder.run('s', root, 'go', 'edits', (event) => events.push(event))
+  setTimeout(() => coder.stop('s'), 20)
+  await run
+  expect(events.at(-1)).toMatchObject({ type: 'done', reason: 'stopped' })
+  expect(seen).toEqual([])
+})
+
 describe('questions from Terra Code', () => {
   it('waits for the answer and hands it to the model', async () => {
     const ask = { tool: 'ask', questions: [{ question: 'Which database?', header: 'Database', options: [{ label: 'SQLite' }, { label: 'Postgres' }] }] }

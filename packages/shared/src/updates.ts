@@ -42,6 +42,18 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.2.1',
+    date: '2026-12-23',
+    items: [
+      'Shorter menus: the More menu, a tab’s menu and a page’s right-click menu fit on the screen without scrolling. What you use most is still at the top, and the rest is one step in, under what it’s about: This page, Group, Move or send, Put away, Save for later, Copy or share.',
+      'With the sidebar set to hide, it now slides in and out instead of jumping, and the page moves along with it.',
+      'New: the hidden sidebar can go over the page instead of moving it, so the page stays exactly where it is. Settings › Tabs and bookmarks › Show it over the page. Not on a Mac yet, which can’t show part of a page.',
+      'In a window that isn’t maximised, the hidden sidebar is much easier to reach: the window’s own resizing edge used to take nearly all of its strip.',
+      'Fixed: words you highlighted on a website, and the words a citation points at, are marked on the page again.',
+      'Fixed: a long chat’s name was cut off beside an open report, and a citation showed its raw code for a moment while a reply arrived.'
+    ]
+  },
+  {
     version: '1.2.0',
     date: '2026-12-23',
     items: [

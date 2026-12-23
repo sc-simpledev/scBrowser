@@ -696,3 +696,75 @@ describe('TUN check', () => {
     expect(await start(['203.0.113.1', null])).toEqual({ state: 'unknown' })
   })
 })
+
+describe('changing your mind while it connects', () => {
+  /** Connects like the real core, but the server called "slow" takes far longer to be ready. */
+  const fakeCore = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'scb-core-'))
+    const core = join(dir, 'xray')
+    writeFileSync(
+      core,
+      `#!${process.execPath}
+let text = ''
+process.stdin.on('data', (data) => (text += data)).on('end', () => {
+  const { port } = JSON.parse(text).inbounds[0]
+  setTimeout(() => require('node:net').createServer().listen(port, '127.0.0.1'), text.includes('slow.example') ? 4000 : 0)
+})
+setTimeout(() => process.exit(), 20_000)
+`,
+      { mode: 0o755 }
+    )
+    return { core, tidy: () => rmSync(dir, { recursive: true, force: true }) }
+  }
+
+  it('stays off when it is turned off before it has finished turning on', async () => {
+    let answer = (_allowed: boolean) => {}
+    const { deps, proxies } = setup()
+    const vpn = new VpnService({ ...deps, readToggle: () => new Promise<boolean>((resolve) => (answer = resolve)) })
+    await vpn.add('socks5://p.example:1080', null)
+    // Turning on first asks GitHub about TUN, which can take seconds on a slow network.
+    const turningOn = vpn.turnOn()
+    await vpn.setEnabled(false)
+    answer(true)
+    await turningOn
+    expect(vpn.summary()).toMatchObject({ enabled: false, connecting: false, error: null })
+    expect(proxies.at(-1)).toBeNull()
+  })
+
+  it.skipIf(process.platform === 'win32')('connects to the server picked last when another is picked while one starts, rather than ending up off and going direct', async () => {
+    const { core, tidy } = fakeCore()
+    const { deps, proxies } = setup()
+    const vpn = new VpnService({ ...deps, corePath: () => core })
+    await vpn.add('trojan://x@slow.example:443?security=tls#Slow\ntrojan://x@quick.example:443?security=tls#Quick', null)
+    const [slow, quick] = vpn.state().connections
+    await vpn.select(slow!.id)
+    const first = vpn.setEnabled(true)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await vpn.select(quick!.id)
+    await Promise.all([first, vpn.setEnabled(true)])
+    expect(vpn.summary()).toMatchObject({ enabled: true, connecting: false, name: 'Quick', error: null })
+    expect(proxies.at(-1)).toMatch(/^socks5:\/\/127\.0\.0\.1:\d+$/)
+    expect(await pingHost('127.0.0.1', Number(proxies.at(-1)!.split(':').at(-1)))).not.toBeNull()
+    vpn.stop()
+    tidy()
+  }, 20_000)
+
+  it('leaves a later connection alone when a password box left open by an earlier one gives up', async () => {
+    const route: { scope: VpnScope; method: VpnMethod } = { scope: 'computer', method: 'tun' }
+    let giveUp = () => {}
+    const tun = { resolve: async () => '1.1.1.1', start: () => new Promise<never>((_, reject) => (giveUp = () => reject(new Error('TUN took too long to start.')))) }
+    const { deps, proxies } = setup(undefined, route)
+    // Any file will do as the core, as TUN's start is a stand-in here.
+    const vpn = new VpnService({ ...deps, corePath: () => process.execPath, tun })
+    await vpn.add('socks5://p.example:1080', null)
+    const asking = vpn.setEnabled(true)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await vpn.setEnabled(false)
+    route.scope = 'browser'
+    await vpn.setEnabled(true)
+    giveUp()
+    await asking
+    expect(vpn.summary()).toMatchObject({ enabled: true, error: null })
+    expect(proxies.at(-1)).toBe('socks5://p.example:1080')
+  })
+})

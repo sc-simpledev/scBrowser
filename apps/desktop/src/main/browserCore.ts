@@ -553,14 +553,15 @@ export class BrowserCore {
           kv,
           hostedMultiplier: () => this.aiBonus.state().multiplier,
           hosted: () => backgroundAi.chatIsHosted(),
-          write: (system, user, maxTokens) => backgroundAi.write(system, user, maxTokens),
+          write: (system, user, maxTokens, signal) => backgroundAi.write(system, user, maxTokens, signal),
           search: (query, options) => webContext(query, (url) => URL.canParse(url) && aiStore.disabledHosts().includes(new URL(url).host), options),
           online: () => net.isOnline(),
           readingPages: async (read) => {
             const off = (url: string) => URL.canParse(url) && aiStore.disabledHosts().includes(new URL(url).host)
-            const unread = (this.readingList?.list() ?? []).filter((item) => item.readAt === null).toSorted((a, b) => b.addedAt - a.addedAt)
+            // Pages on sites kept away from AI aren't sent at all, not even their titles in the list.
+            const unread = (this.readingList?.list() ?? []).filter((item) => item.readAt === null && !off(item.url)).toSorted((a, b) => b.addedAt - a.addedAt)
             if (unread.length === 0) return []
-            const pages = (await Promise.all(unread.filter((item) => !off(item.url)).slice(0, read).map((item) => readResult({ url: item.url, title: item.title })))).filter((page) => page !== null)
+            const pages = (await Promise.all(unread.slice(0, read).map((item) => readResult({ url: item.url, title: item.title })))).filter((page) => page !== null)
             const list = { title: 'My unread reading list', url: 'sc://reading/', text: unread.slice(0, 40).map((item, i) => `${i + 1}. ${item.title || item.url}\n${item.url}${item.summary ? `\nSummary: ${item.summary.slice(0, 500)}` : ''}`).join('\n\n') }
             return [...pages, list]
           },

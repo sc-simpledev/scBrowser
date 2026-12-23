@@ -8,6 +8,14 @@ const MAX_STEPS = 30
 /** The least a step waits before the page is read again; it waits longer while the page loads or keeps changing. */
 const SETTLE_MS = 350
 const LOAD_WAIT_MS = 6000
+/** The longest a move to another page waits for it: a page with one part that never arrives never finishes loading. */
+const NAVIGATE_WAIT_MS = 10_000
+
+/** Whether a field is for a password, a code or a card, by its type and names: `sensitive(element)`, for the scripts below. */
+const SENSITIVE = `const sensitive = (element) =>
+    element.type === 'password' ||
+    /cc-|password|one-time-code/.test(element.autocomplete || element.getAttribute?.('autocomplete') || '') ||
+    /pass|card|cvv|cvc|ssn|secret|(^|[^a-z])(pin|otp)([^a-z]|$)/i.test((element.name || '') + ' ' + (element.id || ''))`
 
 /**
  * Reads the page for the model: the things that can be clicked or typed into, named as a screen
@@ -26,10 +34,7 @@ const SNAPSHOT = `(() => {
     const box = element.getBoundingClientRect()
     return box.width > 1 && box.height > 1
   }
-  const sensitive = (element) =>
-    element.type === 'password' ||
-    /cc-|password|one-time-code/.test(element.autocomplete || element.getAttribute?.('autocomplete') || '') ||
-    /pass|card|cvv|cvc|ssn|secret|(^|[^a-z])(pin|otp)([^a-z]|$)/i.test((element.name || '') + ' ' + (element.id || ''))
+  ${SENSITIVE}
   const textOf = (ids, doc) => ids.split(/\\s+/).map((id) => doc.getElementById(id)).filter(Boolean).map((node) => clean(node.innerText || node.textContent)).join(' ')
   const nameOf = (element, doc) => {
     const by = element.getAttribute('aria-labelledby')
@@ -191,8 +196,13 @@ export const AIM = (ref: number) => `((ref) => {
   if (!element || !element.isConnected) return { ok: false, why: 'gone' }
   if (element.disabled || element.getAttribute('aria-disabled') === 'true') return { ok: false, why: 'disabled' }
   element.scrollIntoView({ block: 'center', inline: 'center' })
-  const frame = window.__scbFrames?.[ref - 1]
-  const offset = frame ? frame.getBoundingClientRect() : { left: 0, top: 0 }
+  // A frame may be in another frame: each one's place is inside the one round it.
+  const offset = { left: 0, top: 0 }
+  for (let frame = window.__scbFrames?.[ref - 1]; frame; frame = frame.ownerDocument.defaultView.frameElement) {
+    const box = frame.getBoundingClientRect()
+    offset.left += box.left + frame.clientLeft
+    offset.top += box.top + frame.clientTop
+  }
   const boxes = [...element.getClientRects()].filter((box) => box.width > 1 && box.height > 1)
   const box = boxes[0] || element.getBoundingClientRect()
   const x = Math.round(Math.min(Math.max(box.left + box.width / 2, 1), innerWidth - 2))
@@ -264,11 +274,13 @@ const PRESS = (ref: number, hover: boolean) => `((ref, hover) => {
  * typed into one.
  */
 export const FOCUS = (ref: number, text: string) => `((ref, text) => {
+  ${SENSITIVE}
   const element = window.__scbElements?.[ref - 1]
   if (!element || !element.isConnected) return 'gone'
   if (element.disabled || element.readOnly) return 'disabled'
   element.scrollIntoView({ block: 'center' })
-  if (element instanceof HTMLSelectElement) {
+  // By tag name: a field in a frame is that frame's own kind of HTMLInputElement, not this window's.
+  if (element.tagName === 'SELECT') {
     const wanted = text.trim().toLowerCase()
     const option = [...element.options].find((one) => one.text.trim().toLowerCase() === wanted || one.value.toLowerCase() === wanted) ||
       [...element.options].find((one) => one.text.trim().toLowerCase().includes(wanted))
@@ -278,9 +290,11 @@ export const FOCUS = (ref: number, text: string) => `((ref, text) => {
     element.dispatchEvent(new Event('change', { bubbles: true }))
     return 'picked'
   }
-  const field = element.isContentEditable ? element : element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement ? element : element.querySelector('input,textarea,[contenteditable=""],[contenteditable=true]')
+  const field = element.isContentEditable || element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' ? element : element.querySelector('input,textarea,[contenteditable=""],[contenteditable=true]')
   if (!field) return 'not-a-field'
-  if (field instanceof HTMLInputElement && ['checkbox', 'radio', 'submit', 'button', 'image', 'file', 'range', 'color'].includes(field.type)) return 'not-a-field'
+  // Something round a private field (a clickable box, a label) isn't private itself, but the words would go into the field.
+  if (sensitive(field)) return 'private'
+  if (field.tagName === 'INPUT' && ['checkbox', 'radio', 'submit', 'button', 'image', 'file', 'range', 'color'].includes(field.type)) return 'not-a-field'
   window.__scbField = field
   field.focus({ preventScroll: true })
   if (field.isContentEditable) {
@@ -310,7 +324,8 @@ const SET = (text: string) => `((text) => {
     field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }))
     return true
   }
-  const proto = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  const view = field.ownerDocument.defaultView
+  const proto = field.tagName === 'TEXTAREA' ? view.HTMLTextAreaElement.prototype : view.HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(proto, 'value').set.call(field, text)
   field.dispatchEvent(new Event('input', { bubbles: true }))
   field.dispatchEvent(new Event('change', { bubbles: true }))
@@ -404,6 +419,13 @@ Text:
 ${neutralise(snapshot.text)}
 </page>`
 
+/**
+ * An earlier look at a page, once there's a newer one: its words stay, as something read there may
+ * still be needed, but not its elements, whose numbers are out of date. Sent again in full with every
+ * step, thirty pages of them run to millions of tokens, and past what many models take.
+ */
+const outdated = (content: string) => content.replace(/^Elements:\n[\s\S]*?\n\nText:$/m, 'Elements: (left out, as the page has been looked at again since)\n\nText:')
+
 interface AgentDependencies {
   chat: (messages: AssistantMessage[], system: string, signal: AbortSignal) => Promise<string>
   isSiteOff: (url: string) => boolean
@@ -418,6 +440,7 @@ const FAILED: Record<string, string> = {
   gone: 'That element is no longer on the page (it changed). Use the newest list.',
   disabled: 'That element is disabled: something else on the page probably has to be done first, such as filling in a required field.',
   'no-option': 'That list has no choice by that name. Type one of its choices exactly.',
+  private: 'That field is private and can only be filled in by the person.',
   'not-a-field': "That element can't be typed into. Click it instead, or pick a text field.",
   failed: "That didn't work. The page may have changed: look at it again and try another way."
 }
@@ -464,12 +487,26 @@ export class Agent {
    * numbers ask (`privateData`). Private fields are never filled, in any mode.
    */
   async run(streamId: string, goal: string, contents: WebContents, emit: (event: AssistantEvent) => void, signal: AbortSignal, { auto = false }: { auto?: boolean | 'full' } = {}): Promise<void> {
+    // Stop counts whatever is being waited for: a page can take for ever to load, or not answer while
+    // it shows a message box, and the chat would go on as if working until it did.
+    let stop = () => {}
+    const stopped = new Promise<void>((resolve) => (stop = resolve))
+    if (signal.aborted) stop()
+    signal.addEventListener('abort', stop, { once: true })
+    try {
+      await this.work(streamId, goal, contents, emit, signal, auto, stopped)
+    } finally {
+      signal.removeEventListener('abort', stop)
+    }
+  }
+
+  private async work(streamId: string, goal: string, contents: WebContents, emit: (event: AssistantEvent) => void, signal: AbortSignal, auto: boolean | 'full', stopped: Promise<void>): Promise<void> {
     const ask = (text: string, reason: string) =>
       (auto === 'full' ? !privateData(`${text} ${reason} ${contents.getTitle()} ${contents.getURL()}`) : auto && !alwaysAsks(`${text} ${reason} ${contents.getTitle()} ${contents.getURL()}`)) ? Promise.resolve(!signal.aborted) : this.approve(streamId, text, reason, emit, signal)
     // A script that throws in the page, or a page part-way through loading, is a step that didn't
     // work, for the model to hear, not the end of the whole run.
-    const run = <T>(code: string, fallback: T) => (contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code }], true) as Promise<T>).catch(() => fallback)
-    const see = () => contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: SNAPSHOT }]) as Promise<Snapshot>
+    const run = <T>(code: string, fallback: T) => Promise.race([(contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code }], true) as Promise<T>).catch(() => fallback), stopped.then(() => fallback)])
+    const see = () => Promise.race([contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: SNAPSHOT }]) as Promise<Snapshot>, stopped.then(() => Promise.reject<Snapshot>(new Error('Stopped.')))])
     const zoom = () => (typeof contents.getZoomFactor === 'function' ? contents.getZoomFactor() : 1)
     const mouse = (type: 'mouseMove' | 'mouseDown' | 'mouseUp', x: number, y: number) =>
       contents.sendInputEvent({ type, x: Math.round(x * zoom()), y: Math.round(y * zoom()), button: 'left', clickCount: 1 })
@@ -519,7 +556,8 @@ export class Agent {
       if (!(await run(HOLDS(text), false)) && !(await run(SET(text), false))) return FAILED.failed!
       if (submit) {
         const before = contents.getURL()
-        await run(`window.__scbHit = false; addEventListener('keydown', () => (window.__scbHit = true), { capture: true, once: true }); true`, true)
+        // A field in a frame hears its keys there, not in the window round it.
+        await run(`window.__scbHit = false; (window.__scbField?.ownerDocument.defaultView || window).addEventListener('keydown', () => (window.__scbHit = true), { capture: true, once: true }); true`, true)
         press('Enter')
         await new Promise((resolve) => setTimeout(resolve, 150))
         if (!contents.isDestroyed() && contents.getURL() === before && loaded() && !(await run(HIT, true))) await run(SUBMIT, false)
@@ -527,6 +565,13 @@ export class Agent {
       return 'Done.'
     }
 
+    const siteOff = () => {
+      if (!this.deps.isSiteOff(contents.getURL())) return false
+      emit({ streamId, type: 'text', text: 'Stopped: AI is turned off for this site.' })
+      return true
+    }
+    // Before the plan too, which is written from the page.
+    if (siteOff()) return
     let snapshot = await see()
     const messages: AssistantMessage[] = [{ role: 'user', content: `My goal: ${goal}\n\n${observe(snapshot)}` }]
     // Plan first: the person approves the whole plan once, then reading steps (moving between the
@@ -548,10 +593,7 @@ export class Agent {
     let invalid = 0
     for (let step = 0; step < MAX_STEPS; step++) {
       if (signal.aborted || contents.isDestroyed()) return
-      if (this.deps.isSiteOff(contents.getURL())) {
-        emit({ streamId, type: 'text', text: 'Stopped: AI is turned off for this site.' })
-        return
-      }
+      if (siteOff()) return
       const reply = await this.deps.chat(messages, AGENT_PROMPT, signal)
       messages.push({ role: 'assistant', content: reply })
       const action: AgentAction | null = parseAgentAction(reply)
@@ -574,7 +616,7 @@ export class Agent {
         emit({ streamId, type: 'step', text: `Scrolled ${action.direction}` })
         result = moved ? 'Scrolled.' : `It didn't move: that's as far ${action.direction} as it goes.`
       } else if (action.action === 'wait') {
-        await new Promise((resolve) => setTimeout(resolve, action.seconds * 1000))
+        await Promise.race([new Promise((resolve) => setTimeout(resolve, action.seconds * 1000)), stopped])
         result = 'Waited.'
       } else if (action.action === 'back') {
         const history = contents.navigationHistory
@@ -589,7 +631,7 @@ export class Agent {
         const reading = planSite !== null && target !== null && belongsToSite(target, planSite)
         const allowed = reading || (await ask(`Go to ${action.url}`, action.reason))
         if (allowed) {
-          await contents.loadURL(action.url).catch(() => undefined)
+          await Promise.race([contents.loadURL(action.url).catch(() => undefined), new Promise((resolve) => setTimeout(resolve, NAVIGATE_WAIT_MS)), stopped])
           emit({ streamId, type: 'step', text: `Went to ${action.url}` })
         }
         result = allowed ? 'Navigated.' : 'The person declined this.'
@@ -631,6 +673,8 @@ export class Agent {
       if (!quiet) await settle()
       if (contents.isDestroyed()) return
       snapshot = await see().catch(() => ({ title: contents.getTitle(), url: contents.getURL(), text: '(The page could not be read while it loads.)', elements: [] }))
+      const before = messages.findLast((message) => message.role === 'user')!
+      before.content = outdated(before.content)
       messages.push({ role: 'user', content: `Result: ${result}\n\n${observe(snapshot)}` })
     }
     emit({ streamId, type: 'text', text: `Stopped after ${MAX_STEPS} steps without finishing.` })

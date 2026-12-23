@@ -77,6 +77,16 @@ describe.skipIf(process.platform === 'win32')('installing the AppImage', () => {
     expect(seen.every((progress, index) => index === 0 || progress.progress >= seen[index - 1]!.progress)).toBe(true)
   })
 
+  // Only where /dev/shm is a disk of its own: a move across disks is a copy, which can fail part-way.
+  it.skipIf(!existsSync('/dev/shm') || statSync('/dev/shm').dev === statSync(tmpdir()).dev)('leaves no half copy behind when copying to another disk fails', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'scb-install-'))
+    // Something that can be found but not read, as a file on a failing disk.
+    const appImage = join(mkdtempSync('/dev/shm/scb-install-'), 'scTerra.AppImage')
+    mkdirSync(appImage)
+    await expect(install(installPaths({ APPIMAGE: appImage }, home)!, '1.0.5', () => undefined)).rejects.toThrow()
+    expect(existsSync(join(home, 'Applications', 'scTerra.AppImage.part'))).toBe(false)
+  })
+
   it('says why in plain words', () => {
     expect(installError(Object.assign(new Error('x'), { code: 'ENOSPC' }))).toBe('There isn’t enough space on the disk.')
     expect(installError(Object.assign(new Error('x'), { code: 'EACCES' }))).toContain('wasn’t allowed')

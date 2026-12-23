@@ -14,7 +14,7 @@ const CHECK_EVERY_MS = 4 * 60 * 60_000
 const INSTALL_PAINT_MS = 400
 /** A failed check or download goes again by itself after these waits, so nobody has to restart to get it. */
 export const RETRY_DELAYS_MS = [10_000, 60_000, 5 * 60_000]
-/** A download that hasn't moved for this long is given up on and started again. */
+/** A check that hasn't answered, or a download that hasn't moved, for this long is given up on and started again. */
 export const STALL_MS = 90_000
 
 const LAST_VERSION_KEY = 'app:last-version'
@@ -28,6 +28,7 @@ export const UPDATER_PARTITION = 'electron-updater'
 
 /** Tests serve a release from this computer. */
 const testFeed = () => (process.env.SCB_E2E ? process.env.SCB_UPDATE_URL : undefined)
+const stallMs = () => Number(process.env.SCB_E2E && process.env.SCB_UPDATE_STALL_MS) || STALL_MS
 const delay = (index: number) => (process.env.SCB_E2E && process.env.SCB_UPDATE_RETRY_MS ? Number(process.env.SCB_UPDATE_RETRY_MS) : RETRY_DELAYS_MS[index]!)
 
 /** Squirrel.Mac only installs signed updates, so Macs download and swap themselves in, through macUpdate.ts. */
@@ -232,7 +233,7 @@ export class UpdateService {
     this.set({ phase: 'checking', error: null })
     let available = false
     try {
-      const result = await autoUpdater.checkForUpdates()
+      const result = await this.inTime(autoUpdater.checkForUpdates())
       if (!result) return this.set({ phase: 'idle' })
       available = result.isUpdateAvailable
     } catch (error) {
@@ -244,6 +245,20 @@ export class UpdateService {
     }
     // Macs stage their own download from the update-available event.
     if (installsItself()) await this.downloadUpdate()
+  }
+
+  /**
+   * A server that takes the connection and then says nothing would leave the check going until a
+   * restart: no later check starts while one is under way, and nobody would hear why.
+   */
+  private async inTime<T>(checking: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('ETIMEDOUT')), stallMs())))
+    try {
+      return await Promise.race([checking, late])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   private async downloadUpdate(): Promise<void> {
@@ -264,7 +279,7 @@ export class UpdateService {
   /** Restarts whenever the download moves; if it doesn't for a while, it's cancelled and tried again. */
   private watchStall(): void {
     clearTimeout(this.stallTimer)
-    this.stallTimer = setTimeout(() => this.download?.cancel(), Number(process.env.SCB_E2E && process.env.SCB_UPDATE_STALL_MS) || STALL_MS)
+    this.stallTimer = setTimeout(() => this.download?.cancel(), stallMs())
   }
 
   private fail(error: unknown): void {
@@ -293,6 +308,8 @@ export class UpdateService {
       autoUpdater.setFeedURL({ provider: 'generic', url: feed })
     }
     autoUpdater.on('update-available', (info) => {
+      // An answer to a check that was given up on: the next one asks again, and nothing would follow this.
+      if (this.current.phase !== 'checking') return
       if (installsItself()) this.set({ phase: 'available', version: info.version, percent: null })
       else void this.updateMac(info)
     })
@@ -332,8 +349,11 @@ export class UpdateService {
       return
     }
     this.set({ phase: 'available', version })
+    // Staging starts by clearing the folder, so an update already waiting there (going back a version
+    // while one is ready) is gone: quitting now mustn't swap in what's half unpacked in its place.
+    this.stagedMac = null
     try {
-      this.stagedMac = await stageUpdate(version, file, (percent) => this.set({ phase: 'downloading', percent }), testFeed())
+      this.stagedMac = await stageUpdate(version, file, (percent) => this.set({ phase: 'downloading', percent }), testFeed(), stallMs())
       this.failures = 0
       this.set({ phase: 'ready', version, percent: 100 })
     } catch (error) {

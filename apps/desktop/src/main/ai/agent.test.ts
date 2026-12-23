@@ -118,6 +118,7 @@ describe('agent mode', () => {
       }
     })
     class HTMLSelectElement extends Element {
+      tagName = 'SELECT'
       value = 'xs'
       options = [{ text: 'Small', value: 's' }, { text: 'Large ', value: 'l' }]
     }
@@ -188,6 +189,41 @@ describe('agent mode', () => {
     const keys = contents.sendInputEvent.mock.calls.map(([event]) => event).filter((event) => event.type !== 'mouseMove')
     expect(keys).toEqual([{ type: 'keyDown', keyCode: 'Return' }, { type: 'char', keyCode: '\r' }, { type: 'keyUp', keyCode: 'Return' }])
     expect(events.find((event) => event.type === 'approval')?.text).toBe('Enter "maps" into "Search" and press Enter')
+  })
+
+  it('gives up on a page that never finishes loading, and Stop ends the run meanwhile', async () => {
+    const contents = pageWith(button, { loadURL: () => new Promise(() => undefined) })
+    const agent = new Agent({ chat: async () => '{"action":"navigate","url":"https://slow.example/","reason":"look"}', isSiteOff: () => false })
+    const controller = new AbortController()
+    const run = agent.run('s', 'Look', contents as never, (event) => {
+      if (event.type === 'approval') setTimeout(() => agent.answer(event.approvalId, true), 1)
+    }, controller.signal)
+    setTimeout(() => controller.abort(), 50)
+    const started = Date.now()
+    await run
+    expect(Date.now() - started).toBeLessThan(2000)
+  })
+
+  it('keeps the words of pages it has left, but not their out-of-date elements, so a long run doesn’t grow and grow', async () => {
+    const big = { ...button, elements: Array.from({ length: 200 }, (_, index) => ({ ...button.elements[0]!, ref: index + 1, name: `Item number ${index} in the shop, with a long name` })) }
+    let last: string[] = []
+    let sent = 0
+    const replies = Array.from({ length: 8 }, () => '{"action":"hover","ref":1,"reason":"look"}')
+    const agent = new Agent({ chat: async (messages) => ((last = messages.map((message) => message.content)), (sent = Math.max(sent, last.join('').length)), replies.shift() ?? '{"action":"done","summary":"Done."}'), isSiteOff: () => false })
+    await agent.run('s', 'Find the sale', pageWith(big) as never, () => undefined, new AbortController().signal)
+    expect(last[0]).toContain('My goal: Find the sale')
+    expect(last[0]).toContain('Text:\nItems')
+    expect(last.filter((text) => text.includes('[200] clickable'))).toEqual([last.at(-1)])
+    expect(sent).toBeLessThan(observe(big).length * 2)
+  })
+
+  it('sends nothing of a page on a site with AI off, not even to write the plan', async () => {
+    const asked: string[] = []
+    const agent = new Agent({ chat: async (messages) => (asked.push(messages[0]!.content), 'Plan.'), isSiteOff: () => true, planFirst: () => true })
+    const events: { type: string; text?: string }[] = []
+    await agent.run('s', 'Look', pageWith(button) as never, (event) => events.push(event), new AbortController().signal)
+    expect(asked).toEqual([])
+    expect(events).toEqual([{ streamId: 's', type: 'text', text: 'Stopped: AI is turned off for this site.' }])
   })
 
   it('asks before pressing a key, and stops after three replies that aren’t steps', async () => {

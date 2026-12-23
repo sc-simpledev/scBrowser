@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -146,6 +146,17 @@ describe('commands and rules', () => {
     await coder.run('s', root, 'push', 'ask', emit)
     expect(events.some((event) => event.type === 'approval')).toBe(false)
     expect(seen[1]!.messages.at(-1)!.content).toContain('rule for this project blocks')
+  })
+
+  it('follows a deny rule wherever in a command it comes, in Auto too', async () => {
+    await mkdir(join(root, '.terra'))
+    await writeFile(join(root, '.terra', 'settings.json'), JSON.stringify({ deny: ['touch denied*'] }))
+    for (const command of ['cd . && touch denied.txt', 'true; touch denied.txt', 'touch denied.txt > log', '(CI=1 touch denied.txt)', 'echo $(touch denied.txt)']) {
+      const { coder, seen } = scripted([tool({ tool: 'run', command }), 'Stopped.'])
+      await coder.run('s', root, 'go', 'auto', () => undefined)
+      expect(seen[1]!.messages.at(-1)!.content, command).toContain('A rule for this project blocks that command')
+      await expect(stat(join(root, 'denied.txt')), command).rejects.toThrow()
+    }
   })
 
   it("keeps the project's deny rules in a session's separate copy, without its allow rules", async () => {
