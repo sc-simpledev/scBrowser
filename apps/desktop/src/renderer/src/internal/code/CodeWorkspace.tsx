@@ -2375,8 +2375,8 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
         <BarMenu label="More" icon={<MoreHorizontal size={18} />}>
           {(close) => (
             <>
-              <MenuItem icon={menuIcon(Command)} label="Command palette" hint="Every action, mode and session · Ctrl Shift P" onClick={() => (close(), setPaletteOpen(true))} />
-              {onShowBoard && <MenuItem icon={menuIcon(LayoutGrid)} label="All sessions" hint="A board of what’s working and what needs you" onClick={() => (close(), onShowBoard())} />}
+              <MenuItem icon={menuIcon(Command)} label="Command palette" hint="Every action · Ctrl Shift P" onClick={() => (close(), setPaletteOpen(true))} />
+              {onShowBoard && <MenuItem icon={menuIcon(LayoutGrid)} label="All sessions" hint="What’s working, and what needs you" onClick={() => (close(), onShowBoard())} />}
               <MenuSeparator />
               {/* What only a session has waits for one, rather than sitting greyed out before it starts. */}
               {(title || items.length > 0) && <MenuItem icon={menuIcon(PenLine)} label="Rename" disabled={!title} onClick={() => (close(), setRenaming(true))} />}

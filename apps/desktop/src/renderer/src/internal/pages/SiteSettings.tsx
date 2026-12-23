@@ -146,7 +146,7 @@ export function ForgetOnClose({ settings, update, when = 'quit' }: { settings: S
         <div className="max-w-[68ch] py-2 text-ink-2">
           {when === 'tabs'
             ? 'No sites yet. Pick “When its tabs close” under Forget this site in the padlock, or add one here.'
-            : "No sites yet. You'll be signed out of them each time. To forget a site just once, right-click its page and pick Forget this site."}
+            : "No sites yet. You'll be signed out of them each time. To forget a site just once, right-click its page and pick This site, then Forget this site."}
         </div>
       )}
       {sites.map((site) => (

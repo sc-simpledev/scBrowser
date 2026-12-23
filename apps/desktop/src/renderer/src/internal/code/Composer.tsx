@@ -601,7 +601,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
                 <MenuItem icon={<ImagePlus size={16} />} label="Attach a picture" hint="Or paste or drop one in the box" disabled={images.length >= CODER_MAX_IMAGES} onClick={() => (close(), picker.current?.click())} />
                 <MenuItem icon={<AtSign size={16} />} label="A file or tab" hint="Type @ and part of its name" onClick={() => (close(), begin('@'))} />
                 <MenuSeparator />
-                <MenuItem icon={<SquareTerminal size={16} />} label="Run a command yourself" hint="Start with !, and Terra Code sees what it printed" onClick={() => (close(), begin('!'))} />
+                <MenuItem icon={<SquareTerminal size={16} />} label="Run a command yourself" hint="Start with !" onClick={() => (close(), begin('!'))} />
                 <MenuItem icon={<BookmarkPlus size={16} />} label="Add to TERRA.md" hint="Start with # and a space" onClick={() => (close(), begin('# '))} />
                 <MenuSeparator />
                 <MenuItem icon={<Keyboard size={16} />} label="Keyboard shortcuts" hint="Or ? in an empty box" onClick={() => (close(), setKeysOpen(true), box.current?.focus())} />
@@ -667,8 +667,8 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
           >
             {(close) => (
               <>
-                <MenuLabel>How hard the model thinks before acting. Higher is slower and uses more of your limit.</MenuLabel>
-                {[{ id: null, label: 'Auto', hint: 'Medium for coding, or the model’s own default' }, ...CODER_EFFORTS].map((option) => (
+                <MenuLabel>How hard it thinks. Higher is slower and uses more.</MenuLabel>
+                {[{ id: null, label: 'Auto', hint: 'Medium, or the model’s own default' }, ...CODER_EFFORTS].map((option) => (
                   <MenuItem key={option.label} icon={<EffortBars effort={option.id} />} label={option.label} hint={option.hint} checked={effort === option.id} onClick={() => (close(), onEffort(option.id))} />
                 ))}
               </>

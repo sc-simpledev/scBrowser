@@ -1000,7 +1000,7 @@ export function AssistantPage() {
                 <MenuItem
                   icon={<LayoutTemplate size={16} />}
                   label="Report"
-                  hint="A layout to fill in: a brief, a SWOT, study notes…"
+                  hint="A brief, a SWOT, study notes…"
                   onClick={() => {
                     close()
                     setPicking(false)
@@ -1010,7 +1010,7 @@ export function AssistantPage() {
                 <MenuItem
                   icon={<Layers size={16} />}
                   label="Tabs"
-                  hint="Open tabs to ask about, or research together"
+                  hint="To ask about, or research together"
                   onClick={() => {
                     close()
                     setGallery(false)
@@ -1036,7 +1036,7 @@ export function AssistantPage() {
                 <MenuItem
                   icon={<FileText size={16} />}
                   label="Documents"
-                  hint="PDF, Word, Excel, PowerPoint or text. Or drop them in the box"
+                  hint="PDF, Word, Excel, PowerPoint or text"
                   disabled={documents.length >= MAX_ATTACHED_DOCUMENTS}
                   onClick={() => {
                     close()
@@ -1046,7 +1046,7 @@ export function AssistantPage() {
                 <MenuItem
                   icon={<FolderOpen size={16} />}
                   label={folder ? 'Another folder' : 'Folder'}
-                  hint="A folder of yours to read, sort and make files in"
+                  hint="To read, sort and make files in"
                   onClick={() => {
                     close()
                     void pickFolder()
@@ -1085,7 +1085,7 @@ export function AssistantPage() {
                 <MenuItem
                   icon={<Globe size={16} />}
                   label="Web search"
-                  hint="Searches the web for each message and cites what it found"
+                  hint="For each message, with its sources"
                   trailing={webSearch ? <Check aria-label="On" size={16} className="shrink-0 text-accent" /> : undefined}
                   onClick={() => {
                     close()

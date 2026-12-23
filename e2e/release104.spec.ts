@@ -160,7 +160,7 @@ test('a tab’s page goes into a project, and a page’s highlights go out as Ma
   await keepMenus()
   await h.chrome.evaluate((tab) => void window.scb.invoke('tabs:context-menu', tab), id)
   await expect.poll(() => h.app.evaluate(() => Array.isArray((globalThis as unknown as { lastMenu: unknown }).lastMenu))).toBe(true)
-  await clickMenu(['Add to project', 'Trip'])
+  await clickMenu(['Move or send', 'Add to project', 'Trip'])
   await expect.poll(() => main((g, wanted) => g.scbCore.projects.get(wanted).files.map((file: { name: string }) => file.name), project)).toEqual(['Alpha.md'])
   expect(await main((g, wanted) => g.scbCore.projects.get(wanted).files[0].content as string, project)).toContain('Budget notes: twelve thousand.')
 

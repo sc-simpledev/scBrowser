@@ -167,13 +167,3 @@
   }
 }
 
-/* The sidebar that hides itself slides out from the window's edge when it's revealed. */
-@keyframes sc-sidebar-in {
-  from {
-    opacity: 0;
-    transform: translateX(-10px);
-  }
-}
-.sc-sidebar-reveal {
-  animation: sc-sidebar-in var(--sc-duration-base) ease-out;
-}

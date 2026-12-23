@@ -38,7 +38,16 @@ vi.mock('electron', async () => {
     setZoomFactor() {}
     async executeJavaScript() {}
   }
-  class WebContentsView {
+  class View {
+    addChildView() {}
+    removeChildView() {}
+    private bounds = { x: 0, y: 0, width: 0, height: 0 }
+    setBounds(bounds: { x: number; y: number; width: number; height: number }) {
+      this.bounds = bounds
+    }
+    getBounds = () => this.bounds
+  }
+  class WebContentsView extends View {
     readonly webContents = new FakeContents()
     private visible = true
     setBorderRadius() {}
@@ -46,10 +55,8 @@ vi.mock('electron', async () => {
       this.visible = visible
     }
     getVisible = () => this.visible
-    setBounds() {}
-    getBounds = () => ({ x: 0, y: 0, width: 0, height: 0 })
   }
-  return { app: { getAppMetrics: () => [] }, session: { fromPartition: () => ({}) }, nativeImage: {}, dialog: {}, WebContentsView }
+  return { app: { getAppMetrics: () => [] }, session: { fromPartition: () => ({}) }, nativeImage: {}, dialog: {}, View, WebContentsView }
 })
 
 const { TabManager } = await import('./TabManager')

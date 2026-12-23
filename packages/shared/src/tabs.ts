@@ -157,6 +157,29 @@ export interface PageRect {
   height: number
 }
 
+/** The sidebar that hides, on its way in or out, or lying over the page: how far it reaches into the window. */
+export interface SidebarSlide {
+  edge: number
+  /** Whether it goes over the page, rather than moving it along. */
+  over: boolean
+}
+
+/** A Mac can't show part of a page's view, so there the sidebar always moves the page. */
+export const canCoverPage = (platform: string): boolean => platform !== 'darwin'
+
+/**
+ * Where the page goes while the sidebar slides: `rect` is its place with the sidebar away. The page
+ * keeps its size, so a heavy one isn't laid out again at every step, and `clip` is the part that shows.
+ */
+export function slidePage(rect: PageRect, slide: SidebarSlide | null, clips: boolean): { area: PageRect; clip: PageRect | null } {
+  if (!slide) return { area: rect, clip: null }
+  const right = rect.x + rect.width
+  const edge = Math.min(Math.max(slide.edge, rect.x), right)
+  const shown = { ...rect, x: edge, width: right - edge }
+  if (!clips) return { area: shown, clip: null }
+  return { area: slide.over ? rect : { ...rect, x: edge }, clip: shown }
+}
+
 /** The strip left between the two tabs in split view, where its divider sits. */
 export const SPLIT_GAP = 6
 /** The bar drawn by the browser UI above docked developer tools, holding their title and close button. */

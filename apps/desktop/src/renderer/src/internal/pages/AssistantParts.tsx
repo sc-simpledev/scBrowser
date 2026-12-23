@@ -157,7 +157,7 @@ const CHAT_EFFORT_HINTS: Record<CoderEffort, string> = {
   low: 'A short think for simple questions',
   medium: 'A balance of speed and care',
   high: 'Thinks harder on tricky questions',
-  xhigh: 'Deep work on hard problems. Slower, uses more',
+  xhigh: 'For hard problems. Slower, uses more',
   max: 'As much thought as it takes. Slowest'
 }
 
@@ -179,7 +179,7 @@ export function ThinkingPicker({ effort, onChange }: { effort: CoderEffort | nul
       {(close) => (
         <>
           <MenuLabel>How hard the model thinks before it answers</MenuLabel>
-          {[{ id: null, label: 'Auto', hint: 'Quick answers, with no reasoning shown' }, ...CODER_EFFORTS.map((level) => ({ ...level, hint: CHAT_EFFORT_HINTS[level.id] }))].map((option) => (
+          {[{ id: null, label: 'Auto', hint: 'Quick, with no reasoning shown' }, ...CODER_EFFORTS.map((level) => ({ ...level, hint: CHAT_EFFORT_HINTS[level.id] }))].map((option) => (
             <MenuItem
               key={option.label}
               icon={<EffortBars effort={option.id} />}
@@ -380,10 +380,11 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onExportP
         <Menu
           label={`Options for ${shown}`}
           width="w-56"
+          className="min-w-0"
           trigger={(props) => (
-            <button type="button" {...props} className="flex h-9 min-w-0 items-center gap-1.5 rounded-md px-2.5 font-semibold transition-colors hover:bg-hover aria-expanded:bg-hover">
+            <button type="button" {...props} className="flex h-9 w-full min-w-0 items-center gap-1.5 rounded-md px-2.5 font-semibold transition-colors hover:bg-hover aria-expanded:bg-hover">
               {chat.pinned && <Star aria-label="Starred" size={14} className="shrink-0 fill-current text-accent" />}
-              <span className="max-w-[min(28rem,50vw)] truncate">{shown}</span>
+              <span className="max-w-[min(28rem,50vw)] min-w-0 truncate">{shown}</span>
               <ChevronDown aria-hidden size={16} className="shrink-0" />
             </button>
           )}

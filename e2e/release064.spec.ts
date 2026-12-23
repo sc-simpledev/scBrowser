@@ -135,8 +135,8 @@ test('tabs: Recently closed lists closed tabs to pick from', async () => {
   await main((g, ids: number[]) => ids.forEach((id) => g.scbTabs.close(id)), [beta!, gamma!])
   await captureMenus()
   await h.chrome.evaluate((id) => window.scb.invoke('tabs:context-menu', id), (await snapshot()).activeId)
-  await expect.poll(async () => (await menuRows()).find((row) => row.label === 'Recently closed')?.submenu?.map((row) => row.label)).toEqual(['Gamma page', 'Beta page'])
-  await clickMenuRow(['Recently closed', 'Beta page'])
+  await expect.poll(async () => (await menuRows()).find((row) => row.label === 'All tabs')?.submenu?.find((row) => row.label === 'Recently closed')?.submenu?.map((row) => row.label)).toEqual(['Gamma page', 'Beta page'])
+  await clickMenuRow(['All tabs', 'Recently closed', 'Beta page'])
   await expect(activeTab(h)).toContainText('Beta page')
 })
 

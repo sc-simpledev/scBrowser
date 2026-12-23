@@ -33,6 +33,17 @@ const OWN_ICONS: Record<string, IconName | LucideIcon> = {
   terminal: 'terminal'
 }
 
+/** How long an icon that didn't load isn't asked for again, so a sidebar that comes and goes shows the globe at once. */
+const RETRY_MS = 5 * 60_000
+const failures = new Map<string, number>()
+const failedLately = (url: string) => Date.now() - (failures.get(url) ?? -Infinity) < RETRY_MS
+
+function noteFailure(url: string): void {
+  // The oldest goes, so a long session keeps only so many.
+  if (failures.size >= 500) failures.delete(failures.keys().next().value!)
+  failures.set(url, Date.now())
+}
+
 interface FaviconProps {
   url: string | null
   /** The tab's address, which picks an icon for scTerra's own pages. */
@@ -43,7 +54,7 @@ interface FaviconProps {
 }
 
 export function Favicon({ url, pageUrl, isLoading, small = false }: FaviconProps) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const [failedUrl, setFailedUrl] = useState<string | null>(() => (url && failedLately(url) ? url : null))
 
   if (isLoading) {
     return (
@@ -68,7 +79,12 @@ export function Favicon({ url, pageUrl, isLoading, small = false }: FaviconProps
       src={url}
       alt=""
       draggable={false}
-      onError={() => setFailedUrl(url)}
+      // Drawn with everything round it rather than a frame or two later.
+      decoding="sync"
+      onError={() => {
+        noteFailure(url)
+        setFailedUrl(url)
+      }}
       className={cx('shrink-0 object-contain', small ? 'size-3.5' : 'size-4')}
     />
   )

@@ -49,6 +49,15 @@ export function withoutGreyed(template: MenuItemConstructorOptions[]): MenuItemC
   return kept.filter((item, index) => item.type !== 'separator' || (index > 0 && index < kept.length - 1 && kept[index - 1]!.type !== 'separator'))
 }
 
+/**
+ * Related rows under one, so a long menu stays short enough to read at a glance. What can't be used
+ * just now is left out, one row left is shown by itself rather than behind a submenu, and none is nothing.
+ */
+export function together(label: string, rows: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
+  const kept = withoutGreyed(rows)
+  return kept.length > 1 ? [{ label, submenu: kept }] : kept
+}
+
 /** The usual language first, which also takes a translated page back to the original. */
 function translateRows(actions: BrowserActions): MenuItemConstructorOptions[] {
   const usual = actions.translateLanguage()
@@ -224,55 +233,64 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
               click: () => actions.sendToCode(pageErrorsTask(params.pageURL, pageErrorsOf(contents)))
             }
           ]
-        : []),
-      ...(isWeb(params.pageURL) ? [{ label: 'Ask AI about part of the page…', click: actions.askAboutRegion }] : []),
-      { label: 'Bookmark this page', accelerator: keyFor('bookmark'), registerAccelerator: false, click: actions.toggleBookmark },
-      { label: 'Copy page address', click: () => clipboard.writeText(params.pageURL) },
-      ...(/^(https?|file):/i.test(params.pageURL) ? [{ label: 'Copy as Markdown link', click: () => clipboard.writeText(markdownLink(contents.getTitle() || params.pageURL, params.pageURL)) }] : []),
-      ...(cleanUrl(params.pageURL) !== params.pageURL ? [{ label: 'Copy clean page address', click: () => clipboard.writeText(cleanUrl(params.pageURL)) }] : []),
-      ...(isWeb(params.pageURL) ? [{ label: 'QR code for this page', click: actions.showQr }] : [])
+        : [])
     ])
-    if (isWeb(params.pageURL)) {
-      groups.push([
-        { label: 'Add to reading list', click: actions.addToReadingList },
-        { label: 'Add page to the sidebar', click: actions.addToSidebar },
-        { label: 'Watch for changes', submenu: [
-          { label: 'The whole page', click: () => actions.watchPage(false) },
-          { label: 'Pick a part…', click: () => actions.watchPage(true) },
-          { type: 'separator' },
-          { label: 'Watched pages…', click: () => actions.openPage('watching') }
-        ] },
-        // What changes the site itself, together, so the menu stays short.
-        { label: 'This site', submenu: [
-          { label: 'Hide part of this page…', click: actions.hidePart },
-          ...(actions.hasHiddenParts(params.pageURL) ? [{ label: 'Show hidden parts again', click: actions.showHiddenParts }] : []),
-          { label: 'Change how it looks with AI…', click: actions.tweakSiteHelp },
-          { type: 'separator' },
-          { label: 'Forget this site…', click: () => void actions.forgetSite() }
-        ] }
+    const web = isWeb(params.pageURL)
+    // Grouped by what they're for: keeping the page, passing it on, asking about it, and changing the site.
+    groups.push([
+      ...together('Save for later', [
+        { label: 'Bookmark this page', accelerator: keyFor('bookmark'), registerAccelerator: false, click: actions.toggleBookmark },
+        ...(web
+          ? [
+              { label: 'Add to reading list', click: actions.addToReadingList },
+              { label: 'Add page to the sidebar', click: actions.addToSidebar },
+              { type: 'separator' as const },
+              { label: 'Watch for changes', click: () => actions.watchPage(false) },
+              { label: 'Watch a part of it…', click: () => actions.watchPage(true) },
+              { label: 'Watched pages…', click: () => actions.openPage('watching') }
+            ]
+          : [])
+      ]),
+      ...together('Copy or share', [
+        { label: 'Copy page address', click: () => clipboard.writeText(params.pageURL) },
+        ...(cleanUrl(params.pageURL) !== params.pageURL ? [{ label: 'Copy clean page address', click: () => clipboard.writeText(cleanUrl(params.pageURL)) }] : []),
+        ...(sourcePage ? [{ label: 'Copy as Markdown link', click: () => clipboard.writeText(markdownLink(contents.getTitle() || params.pageURL, params.pageURL)) }] : []),
+        ...(web ? [{ label: 'QR code for this page', click: actions.showQr }] : [])
       ])
-    }
+    ])
     if (sourcePage) {
       groups.push([
         { label: 'Reader view', accelerator: keyFor('reader'), registerAccelerator: false, click: actions.toggleReader },
         { label: 'Read aloud', click: actions.readAloud },
-        {
-          label: 'Summarise page',
-          click: () => actions.askAssistant({ text: summarisePromptFor(params.pageURL), selection: null, includePage: true })
-        },
-        ...(isVideoPage(params.pageURL)
-          ? [
-              {
-                label: 'Make a report from this video',
-                // Its transcript goes along as the page, so the report's times can be jumped to.
-                submenu: ['study', 'brief', 'explainer'].flatMap((id) => {
-                  const preset = presetById(id)
-                  return preset ? [{ label: literal(preset.name), click: () => actions.askAssistant({ text: videoReportPrompt(preset), selection: null, includePage: true }) }] : []
-                })
-              }
-            ]
-          : []),
-        { label: 'Translate page', submenu: translateRows(actions) }
+        { label: 'Translate page', submenu: translateRows(actions) },
+        ...together('Ask AI', [
+          {
+            label: 'Summarise page',
+            click: () => actions.askAssistant({ text: summarisePromptFor(params.pageURL), selection: null, includePage: true })
+          },
+          ...(web ? [{ label: 'Ask about part of the page…', click: actions.askAboutRegion }] : []),
+          ...(isVideoPage(params.pageURL)
+            ? [
+                {
+                  label: 'Make a report from this video',
+                  // Its transcript goes along as the page, so the report's times can be jumped to.
+                  submenu: ['study', 'brief', 'explainer'].flatMap((id) => {
+                    const preset = presetById(id)
+                    return preset ? [{ label: literal(preset.name), click: () => actions.askAssistant({ text: videoReportPrompt(preset), selection: null, includePage: true }) }] : []
+                  })
+                }
+              ]
+            : [])
+        ]),
+        ...(web
+          ? together('This site', [
+              { label: 'Hide part of this page…', click: actions.hidePart },
+              ...(actions.hasHiddenParts(params.pageURL) ? [{ label: 'Show hidden parts again', click: actions.showHiddenParts }] : []),
+              { label: 'Change how it looks with AI…', click: actions.tweakSiteHelp },
+              { type: 'separator' },
+              { label: 'Forget this site…', click: () => void actions.forgetSite() }
+            ])
+          : [])
       ])
     }
   }
@@ -289,11 +307,53 @@ export function popupTabMenu(id: TabId, actions: BrowserActions, window: BaseWin
   const { splitIds, activeId, tabs: open } = tabs.snapshot()
   const tab = open.find((other) => other.id === id)
   const web = !!tab && /^https?:/i.test(tab.url)
+  const others = tabs.groupNames().filter((name) => name !== tab?.group)
+  const short = (name: string) => literal(name.length > 50 ? `${name.slice(0, 49)}…` : name)
+  // What's done most stays in sight; the rest is a step in, under what it's about.
   Menu.buildFromTemplate(withoutGreyed([
-    { label: 'New tab', accelerator: keyFor('new-tab'), registerAccelerator: false, click: () => tabs.create() },
     { label: 'Reload', accelerator: keyFor('reload'), registerAccelerator: false, click: () => tabs.reload(id) },
+    { label: 'Duplicate', click: () => tabs.duplicate(id) },
+    { label: tab?.pinned ? 'Unpin tab' : 'Pin tab', click: () => tabs.setPinned(id, !tab?.pinned) },
+    { label: tab?.muted ? 'Unmute tab' : 'Mute tab', click: () => tabs.setMuted(id, !tab?.muted) },
+    { type: 'separator' },
+    ...together('Group', [
+      { label: 'New group', enabled: !tab?.pinned, click: () => tabs.setGroup([id], tabs.freshGroupName()) },
+      ...(tab?.pinned ? [] : others.map((name) => ({ label: `Add to ${short(name)}`, click: () => tabs.setGroup([id], name) }))),
+      ...(tab?.group ? [{ label: `Remove from ${short(tab.group)}`, click: () => tabs.setGroup([id], null) }] : []),
+      { type: 'separator' },
+      { label: 'Group all tabs by site', click: actions.groupBySite },
+      ...(tabs.groupNames().length > 0 ? [{ label: 'Remove all tab groups', click: () => tabs.clearGroups() }] : [])
+    ]),
+    splitIds.length > 0
+      ? { label: 'End split view', click: () => tabs.endSplit() }
+      : { label: 'Open in split view', enabled: id !== activeId, click: () => tabs.startSplit(id) },
+    ...together('Move or send', [
+      { label: 'New window', click: () => actions.moveTabToWindow(id, 'new') },
+      ...actions.otherWindows().map((other) => ({ label: short(other.title), click: () => actions.moveTabToWindow(id, other.index) })),
+      { type: 'separator' },
+      ...(web && actions.projectTargets().length > 0 ? [{ label: 'Add to project', submenu: actions.projectTargets().map((project) => ({ label: short(project.name), click: () => actions.addTabToProject(id, project.id) })) }] : []),
+      // Through the sync folder: it opens on the other computer the next time that one syncs.
+      ...(web && actions.sendTargets().length > 0 ? [{ label: 'Send to device', submenu: actions.sendTargets().map((device) => ({ label: literal(device.name), click: () => actions.sendTabTo(id, device.id) })) }] : []),
+      {
+        label: 'Open in container',
+        submenu: [
+          ...CONTAINERS.map((container) => ({ label: container.name, click: () => tabs.reopenInContainer(id, container.id) })),
+          { type: 'separator' as const },
+          { label: 'No container', click: () => tabs.reopenInContainer(id, null) }
+        ]
+      }
+    ]),
+    ...together('Put away', [
+      { label: 'Sleep tab', enabled: !tab?.isSleeping && open.length > 1, click: () => tabs.sleep(id) },
+      { label: 'Archive tab', enabled: open.length > 1 && !tab?.pinned, click: () => actions.archiveTab(id) },
+      {
+        label: 'Snooze tab',
+        enabled: open.length > 1 && !tab?.pinned && /^(https?|file):/i.test(tab?.url ?? ''),
+        submenu: SNOOZE_CHOICES.filter((choice) => snoozeUntil(choice, Date.now()) !== null).map((choice) => ({ label: SNOOZE_LABELS[choice], click: () => actions.snoozeTab(id, choice) }))
+      }
+    ]),
     ...(web
-      ? [
+      ? together('This page and site', [
           // For a page that's stuck in a way the page itself can't see: a new view, at the same place.
           { label: 'Restart page', enabled: !tab.isSleeping, click: () => tabs.restart(id) },
           {
@@ -304,75 +364,32 @@ export function popupTabMenu(id: TabId, actions: BrowserActions, window: BaseWin
               checked: tabs.autoReloadOf(id) === minutes,
               click: () => tabs.setAutoReload(id, minutes)
             }))
-          }
-        ]
-      : []),
-    { label: 'Duplicate', click: () => tabs.duplicate(id) },
-    { label: tab?.pinned ? 'Unpin tab' : 'Pin tab', click: () => tabs.setPinned(id, !tab?.pinned) },
-    { type: 'separator' },
-    // Sound and sleep, for this tab and its site.
-    { label: tab?.muted ? 'Unmute tab' : 'Mute tab', click: () => tabs.setMuted(id, !tab?.muted) },
-    ...(web
-      ? [
-          { label: actions.siteMuted(tab!.url) ? 'Unmute site' : 'Mute site', click: () => actions.toggleSiteMute(id) },
-          { label: 'Keep this site awake', type: 'checkbox' as const, checked: actions.siteAwake(tab!.url), click: () => actions.toggleSiteAwake(id) }
-        ]
+          },
+          { type: 'separator' },
+          { label: actions.siteMuted(tab.url) ? 'Unmute site' : 'Mute site', click: () => actions.toggleSiteMute(id) },
+          { label: 'Keep this site awake', type: 'checkbox', checked: actions.siteAwake(tab.url), click: () => actions.toggleSiteAwake(id) }
+        ])
       : []),
     { type: 'separator' },
-    splitIds.length > 0
-      ? { label: 'End split view', click: () => tabs.endSplit() }
-      : { label: 'Open in split view', enabled: id !== activeId, click: () => tabs.startSplit(id) },
-    {
-      label: 'Move to window',
-      submenu: [
-        { label: 'New window', click: () => actions.moveTabToWindow(id, 'new') },
-        ...actions.otherWindows().map((other) => ({ label: literal(other.title.length > 50 ? `${other.title.slice(0, 49)}…` : other.title), click: () => actions.moveTabToWindow(id, other.index) }))
-      ]
-    },
-    ...(web && actions.projectTargets().length > 0
-      ? [{ label: 'Add to project', submenu: actions.projectTargets().map((project) => ({ label: literal(project.name.length > 50 ? `${project.name.slice(0, 49)}…` : project.name), click: () => actions.addTabToProject(id, project.id) })) }]
-      : []),
-    // Through the sync folder: it opens on the other computer the next time that one syncs.
-    ...(web && actions.sendTargets().length > 0
-      ? [{ label: 'Send to device', submenu: actions.sendTargets().map((device) => ({ label: literal(device.name), click: () => actions.sendTabTo(id, device.id) })) }]
-      : []),
-    {
-      label: 'Open in container',
-      submenu: [
-        ...CONTAINERS.map((container) => ({ label: container.name, click: () => tabs.reopenInContainer(id, container.id) })),
-        { type: 'separator' as const },
-        { label: 'No container', click: () => tabs.reopenInContainer(id, null) }
-      ]
-    },
-    { type: 'separator' },
-    {
-      label: 'Snooze tab',
-      enabled: open.length > 1 && !tab?.pinned && /^(https?|file):/i.test(tab?.url ?? ''),
-      submenu: SNOOZE_CHOICES.filter((choice) => snoozeUntil(choice, Date.now()) !== null).map((choice) => ({ label: SNOOZE_LABELS[choice], click: () => actions.snoozeTab(id, choice) }))
-    },
-    { label: 'Sleep tab', enabled: !tab?.isSleeping && open.length > 1, click: () => tabs.sleep(id) },
-    { label: 'Archive tab', enabled: open.length > 1 && !tab?.pinned, click: () => actions.archiveTab(id) },
-    { type: 'separator' },
-    { label: 'Add to new group', enabled: !tab?.pinned, click: () => tabs.setGroup([id], tabs.freshGroupName()) },
-    // Only once there's another group to go to, rather than a greyed row with an empty list.
-    ...(!tab?.pinned && tabs.groupNames().some((name) => name !== tab?.group)
-      ? [{ label: 'Add to group', submenu: tabs.groupNames().filter((name) => name !== tab?.group).map((name) => ({ label: literal(name), click: () => tabs.setGroup([id], name) })) }]
-      : []),
-    ...(tab?.group ? [{ label: 'Remove from group', click: () => tabs.setGroup([id], null) }] : []),
-    { label: 'Group by site', click: actions.groupBySite },
-    ...(tabs.groupNames().length > 0 ? [{ label: 'Remove all tab groups', click: () => tabs.clearGroups() }] : []),
-    { type: 'separator' },
-    {
-      label: 'With AI',
-      submenu: [
-        ...researchRows(tab, open, tabs),
-        { type: 'separator' as const },
-        { label: 'Organise tabs into groups', click: actions.organiseTabs },
-        { label: 'Tidy tab titles', click: actions.tidyTitles },
-        ...(open.some((other) => other.shortTitle) ? [{ label: 'Show full tab titles', click: actions.restoreTitles }] : []),
-        { label: 'Clean up tabs', click: actions.cleanupTabs }
-      ]
-    },
+    ...together('With AI', [
+      ...researchRows(tab, open, tabs),
+      { type: 'separator' },
+      { label: 'Organise tabs into groups', click: actions.organiseTabs },
+      { label: 'Tidy tab titles', click: actions.tidyTitles },
+      ...(open.some((other) => other.shortTitle) ? [{ label: 'Show full tab titles', click: actions.restoreTitles }] : []),
+      { label: 'Clean up tabs', click: actions.cleanupTabs }
+    ]),
+    ...together('All tabs', [
+      { label: 'New tab', accelerator: keyFor('new-tab'), registerAccelerator: false, click: () => tabs.create() },
+      { label: 'Search tabs', accelerator: keyFor('search-tabs'), click: actions.searchTabs },
+      { type: 'separator' },
+      ...closedTabRows(tabs),
+      ...closedGroupRows(actions),
+      { type: 'separator' },
+      { label: 'Copy links of all tabs', click: () => actions.copyTabLinks() },
+      { label: 'Bookmark all tabs…', accelerator: keyFor('bookmark-all-tabs'), click: actions.bookmarkAllTabs },
+      { label: 'Close duplicate tabs', click: actions.closeDuplicates }
+    ]),
     { type: 'separator' },
     { label: 'Close', accelerator: keyFor('close-tab'), registerAccelerator: false, click: () => tabs.close(id) },
     // Pinned tabs stay when the others close, so only unpinned ones count.
@@ -383,14 +400,7 @@ export function popupTabMenu(id: TabId, actions: BrowserActions, window: BaseWin
     { label: actions.verticalTabs() ? 'Close tabs below' : 'Close tabs to the right', enabled: open.slice(open.findIndex((other) => other.id === id) + 1).some((other) => !other.pinned), click: () => {
         const mark = tabs.rememberedCount
         actions.closedMany(tabs.closeAfter(id), tabs.rememberedCount - mark)
-      } },
-    { label: 'Close duplicate tabs', click: actions.closeDuplicates },
-    { label: 'Copy links of all tabs', click: () => actions.copyTabLinks() },
-    { label: 'Bookmark all tabs…', accelerator: keyFor('bookmark-all-tabs'), click: actions.bookmarkAllTabs },
-    { type: 'separator' },
-    ...closedTabRows(tabs),
-    { label: 'Search tabs', accelerator: keyFor('search-tabs'), click: actions.searchTabs },
-    ...closedGroupRows(actions)
+      } }
   ])).popup({ window })
 }
 
@@ -612,13 +622,14 @@ export function popupAppMenu(actions: BrowserActions, bookmarksBarAlways: boolea
     { label: 'New window', accelerator: keyFor('new-window'), click: () => actions.openWindow() },
     { label: 'New private window', accelerator: keyFor('private-window'), click: actions.openPrivateWindow },
     { type: 'separator' },
-    ...closedTabRows(tabs),
-    { label: 'Search tabs', accelerator: keyFor('search-tabs'), click: actions.searchTabs },
-    { type: 'checkbox', label: 'Split view', checked: tabs.snapshot().splitIds.length > 0, enabled: tabs.snapshot().tabs.length > 1, click: () => tabs.toggleSplit() },
-    { type: 'separator' },
+    ...together('Tabs', [
+      { label: 'Search tabs', accelerator: keyFor('search-tabs'), click: actions.searchTabs },
+      ...closedTabRows(tabs),
+      { type: 'separator' },
+      { type: 'checkbox', label: 'Split view', checked: tabs.snapshot().splitIds.length > 0, enabled: tabs.snapshot().tabs.length > 1, click: () => tabs.toggleSplit() }
+    ]),
     { label: 'History', accelerator: keyFor('history'), click: () => actions.openPage('history') },
     { label: 'Downloads', accelerator: keyFor('downloads'), click: () => actions.openPage('downloads') },
-    { label: 'Notifications', submenu: actions.notificationRows() },
     {
       label: 'Bookmarks',
       submenu: [
@@ -644,7 +655,6 @@ export function popupAppMenu(actions: BrowserActions, bookmarksBarAlways: boolea
         { label: 'Briefs', click: () => actions.openPage('briefs') },
         { label: 'Terra Code (beta)', click: () => actions.openCode() },
         { label: 'scTerminal', accelerator: keyFor('terminal'), registerAccelerator: false, click: () => actions.openPage('terminal') },
-        { label: 'Translate page', enabled: onPage, submenu: translateRows(actions) },
         { type: 'separator' },
         { label: 'AI setup', click: () => actions.openPage('ai') }
       ]
@@ -664,26 +674,32 @@ export function popupAppMenu(actions: BrowserActions, bookmarksBarAlways: boolea
       submenu: [
         { label: 'Zoom in', accelerator: keyFor('zoom-in'), click: onActive((id) => tabs.zoomBy(id, 1)) },
         { label: 'Zoom out', accelerator: keyFor('zoom-out'), click: onActive((id) => tabs.zoomBy(id, -1)) },
-        { label: 'Reset', accelerator: keyFor('zoom-reset'), click: onActive((id) => tabs.setZoom(id, 1)) }
+        { label: 'Reset', accelerator: keyFor('zoom-reset'), click: onActive((id) => tabs.setZoom(id, 1)) },
+        { type: 'separator' },
+        { label: 'Full screen', accelerator: keyFor('fullscreen'), click: actions.toggleFullscreen }
       ]
     },
     { label: 'Find in page…', accelerator: keyFor('find'), click: actions.openFind },
-    { label: 'Reader view', accelerator: keyFor('reader'), click: actions.toggleReader },
-    { label: 'Print…', accelerator: keyFor('print'), click: onActive((id) => tabs.print(id)) },
-    { label: 'Screenshot', accelerator: keyFor('screenshot'), click: actions.screenshot },
-    { label: 'Screenshot and mark up…', click: actions.screenshotMarkup },
-    { label: 'Full screen', accelerator: keyFor('fullscreen'), click: actions.toggleFullscreen },
-    { type: 'separator' },
+    ...together('This page', [
+      { label: 'Print…', accelerator: keyFor('print'), click: onActive((id) => tabs.print(id)) },
+      { label: 'Screenshot', accelerator: keyFor('screenshot'), click: actions.screenshot },
+      { label: 'Screenshot and mark up…', click: actions.screenshotMarkup },
+      { type: 'separator' },
+      { label: 'Reader view', accelerator: keyFor('reader'), click: actions.toggleReader },
+      { label: 'Translate page', enabled: onPage, submenu: translateRows(actions) },
+      { type: 'separator' },
+      { label: 'Install this site as an app…', enabled: onPage, click: actions.installApp },
+      { label: 'View page source', accelerator: keyFor('view-source'), enabled: !!active && /^(https?|file):/i.test(effectiveUrl(active.url)), click: actions.viewSource }
+    ]),
     {
       label: 'More tools',
       submenu: [
         { label: 'Command palette', accelerator: keyFor('palette'), click: actions.togglePalette },
         { label: 'Open file…', accelerator: keyFor('open-file'), click: actions.openFile },
-        { label: 'Install this site as an app…', enabled: onPage, click: actions.installApp },
+        { label: 'Notifications', submenu: actions.notificationRows() },
         { type: 'checkbox', label: 'Performance Mode', checked: actions.performanceMode.enabled(), click: actions.performanceMode.toggle },
         { type: 'separator' },
         { label: 'Task Manager', accelerator: keyFor('task-manager'), click: () => actions.openPage('tasks') },
-        { label: 'View page source', accelerator: keyFor('view-source'), enabled: !!active && /^(https?|file):/i.test(effectiveUrl(active.url)), click: actions.viewSource },
         { label: 'Developer tools', accelerator: keyFor('devtools'), click: onActive((id) => tabs.toggleDevTools(id)) }
       ]
     },

@@ -383,7 +383,7 @@ test.describe('addresses and menus', () => {
     await expect(activeTab(h)).toContainText('Alpha page')
     await captureMenu()
     await rightClick({})
-    expect(await menuLabels()).toEqual(expect.arrayContaining(['Back', 'Save page as…', 'Screenshot', 'Bookmark this page', 'Copy page address', 'Reader view', 'Translate page', 'View page source', 'Inspect']))
+    expect(await menuLabels()).toEqual(expect.arrayContaining(['Back', 'Save page as…', 'Screenshot', 'Save for later', 'Copy or share', 'Reader view', 'Translate page', 'Ask AI', 'This site', 'View page source', 'Inspect']))
 
     await rightClick({ linkURL: site.url('/beta'), linkText: 'Beta' })
     expect(await menuLabels()).toEqual(expect.arrayContaining(['Open link in new tab', 'Open link in new window', 'Open link in split view', 'Copy link address', 'Copy link text']))

@@ -196,9 +196,9 @@ function BriefThread({ issue, keep, onState }: { issue: BriefIssue; keep: boolea
       {text}
     </p>
   )
-  const answer = (text: string, sources: CitationSource[] = []) => (
+  const answer = (text: string, sources: CitationSource[] = [], arriving = false) => (
     <div className="select-text">
-      <ReplyMarkdown text={text} onOpenLink={openLink} sources={[...issue.sources, ...sources]} onOpenSource={openSource} />
+      <ReplyMarkdown text={text} onOpenLink={openLink} sources={[...issue.sources, ...sources]} onOpenSource={openSource} arriving={arriving} />
     </div>
   )
   const empty = kept.length === 0 && turns.length === 0
@@ -239,7 +239,7 @@ function BriefThread({ issue, keep, onState }: { issue: BriefIssue; keep: boolea
         {turns.map((turn) => (
           <div key={turn.id} className="flex flex-col gap-3">
             {question(turn.question, turn.web)}
-            {turn.answer !== null && answer(turn.answer, turn.sources)}
+            {turn.answer !== null && answer(turn.answer, turn.sources, true)}
             {turn.answer === null && turn.problem === null && (
               <p role="status" className="flex items-center gap-2 text-ink-2">
                 <Spinner inverse label="Writing" />

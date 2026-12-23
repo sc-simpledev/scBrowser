@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest'
+import { canCoverPage, slidePage } from './tabs'
+
+const page = { x: 6, y: 80, width: 1000, height: 700 }
+
+describe('the page while the sidebar slides (1.2.1)', () => {
+  it('has its own place while nothing slides', () => {
+    expect(slidePage(page, null, true)).toEqual({ area: page, clip: null })
+  })
+
+  it('keeps its place and size under a sidebar that goes over it, with only the rest showing', () => {
+    expect(slidePage(page, { edge: 240, over: true }, true)).toEqual({ area: page, clip: { x: 240, y: 80, width: 766, height: 700 } })
+  })
+
+  it('moves along at the same size beside one that doesn’t, and is cut off where its place ends', () => {
+    expect(slidePage(page, { edge: 240, over: false }, true)).toEqual({ area: { ...page, x: 240 }, clip: { x: 240, y: 80, width: 766, height: 700 } })
+  })
+
+  it('is never cut off outside its place, however far the sidebar reaches', () => {
+    expect(slidePage(page, { edge: 0, over: true }, true).clip).toEqual(page)
+    expect(slidePage(page, { edge: 5000, over: true }, true).clip).toEqual({ x: 1006, y: 80, width: 0, height: 700 })
+  })
+
+  it('makes room instead on a Mac, which can’t show part of a page', () => {
+    expect(['linux', 'win32', 'darwin'].map(canCoverPage)).toEqual([true, true, false])
+    expect(slidePage(page, { edge: 240, over: true }, false)).toEqual({ area: { x: 240, y: 80, width: 766, height: 700 }, clip: null })
+  })
+})

@@ -30,7 +30,7 @@ import { isComposing } from '../../shared/composing'
 
 type Update = (patch: Partial<Settings>) => void
 
-const platform = () => (navigator.userAgent.includes('Mac OS') ? 'darwin' : 'other')
+export const platform = () => (navigator.userAgent.includes('Mac OS') ? 'darwin' : 'other')
 
 /** A web address from what was typed: `example.com` gets https:// in front. */
 export function typedAddress(text: string): string | null {

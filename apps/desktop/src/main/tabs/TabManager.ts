@@ -1,6 +1,7 @@
 import { join } from 'node:path'
-import { app, session, WebContentsView, type AuthInfo, type AuthenticationResponseDetails, type BaseWindow, type Session, type WebContents, type BrowserWindowConstructorOptions } from 'electron'
+import { app, session, View, WebContentsView, type AuthInfo, type AuthenticationResponseDetails, type BaseWindow, type Session, type WebContents, type BrowserWindowConstructorOptions } from 'electron'
 import {
+  canCoverPage,
   containerPartition,
   DEFAULT_WORKSPACE,
   appScheme,
@@ -15,11 +16,13 @@ import {
   SPLIT_GAP,
   DEVTOOLS_BAR,
   SPLIT_RATIO,
+  slidePage,
   splitPanes,
   type CleanupInput,
   type PageRect,
   type SearchEngine,
   type SearchKeyword,
+  type SidebarSlide,
   type TabId,
   type TabSearchRow,
   type TabState,
@@ -237,12 +240,21 @@ export function isAlive(contents: WebContents, wait = ALIVE_MS): Promise<boolean
   return Promise.race([answer, late]).finally(() => clearTimeout(timer))
 }
 
+/** Larger than any window, so `pages` cuts nothing off. */
+const UNCLIPPED: PageRect = { x: 0, y: 0, width: 16384, height: 16384 }
+
 export class TabManager {
+  /**
+   * Every page's view, and its developer tools, inside one view that can cut them off at the sidebar's
+   * edge: nothing the browser's own page draws can go over a page.
+   */
+  private readonly pages = new View()
   private readonly blockedHosts = new Map<TabId, Map<string, number>>()
   private readonly tabs = new Map<TabId, Tab>()
   private order: TabId[] = []
   private activeId: TabId | null = null
   private pageRect: PageRect = { x: 0, y: 0, width: 0, height: 0 }
+  private slide: SidebarSlide | null = null
   private resizing = false
   /** The update screen is up, which pages would draw over. Unlike a drag, picking a tab doesn't end it. */
   private pagesHidden = false
@@ -283,6 +295,8 @@ export class TabManager {
     workspaces: Workspace[] = [DEFAULT_WORKSPACE]
   ) {
     this.workspaces = workspaces
+    this.pages.setBounds(UNCLIPPED)
+    this.window.contentView.addChildView(this.pages)
   }
 
   /** Tabs with their page, as a person can see them. */
@@ -1272,7 +1286,7 @@ export class TabManager {
     const tools = new WebContentsView()
     tools.setVisible(false)
     tab.devTools = tools
-    this.window.contentView.addChildView(tools)
+    this.pages.addChildView(tools)
     this.options.onDevToolsCreated(tools.webContents)
     // Has to be set before it opens, on contents that haven't been anywhere yet.
     contents.setDevToolsWebContents(tools.webContents)
@@ -1298,7 +1312,7 @@ export class TabManager {
   private removeDevTools(tab: Tab, tools: WebContentsView): void {
     if (tab.devTools !== tools) return
     tab.devTools = undefined
-    if (!this.window.isDestroyed()) this.window.contentView.removeChildView(tools)
+    if (!this.window.isDestroyed()) this.pages.removeChildView(tools)
     const contents = tools.webContents as WebContents | undefined
     if (contents && !contents.isDestroyed()) contents.close()
     if (this.window.isDestroyed()) return
@@ -1401,6 +1415,12 @@ export class TabManager {
     this.options.onPageRect?.(rect)
   }
 
+  /** The sidebar that hides is on its way in or out, or lies over the page. */
+  setSidebarSlide(slide: SidebarSlide | null): void {
+    this.slide = slide
+    this.applyBounds()
+  }
+
   get page(): PageRect {
     return this.pageRect
   }
@@ -1416,13 +1436,18 @@ export class TabManager {
     const shownTools = covers ? undefined : this.shownDevTools()
     for (const tab of this.tabs.values()) if (tab.devTools && tab.devTools !== shownTools) tab.devTools.setVisible(false)
     const docked = this.dockedWidth()
-    const area = { ...this.pageRect, width: Math.max(0, this.pageRect.width - (docked > 0 ? docked + SPLIT_GAP : 0)) }
+    const { area: whole, clip } = slidePage(this.pageRect, covers ? null : this.slide, canCoverPage(process.platform))
+    // Views sit inside `pages`, so what's cut off its edges is moved back by as much.
+    const frame = clip ?? UNCLIPPED
+    this.pages.setBounds(frame)
+    const place = (view: WebContentsView | null | undefined, rect: PageRect) => view?.setBounds({ ...rect, x: rect.x - frame.x, y: rect.y - frame.y })
+    const area = { ...whole, width: Math.max(0, whole.width - (docked > 0 ? docked + SPLIT_GAP : 0)) }
     if (shownTools) {
-      shownTools.setBounds({
+      place(shownTools, {
         x: area.x + area.width + SPLIT_GAP,
-        y: this.pageRect.y + DEVTOOLS_BAR,
+        y: whole.y + DEVTOOLS_BAR,
         width: docked,
-        height: Math.max(0, this.pageRect.height - DEVTOOLS_BAR)
+        height: Math.max(0, whole.height - DEVTOOLS_BAR)
       })
       shownTools.setVisible(true)
     }
@@ -1435,13 +1460,13 @@ export class TabManager {
       ] as const) {
         const side = this.tabs.get(id)?.view
         side?.setVisible(true)
-        side?.setBounds(pane.page)
+        place(side, pane.page)
       }
       return
     }
     // Fullscreen video covers the window, so the other half of a split steps aside.
     if (this.split) this.tabs.get(left === this.activeId ? right! : left!)?.view?.setVisible(false)
-    view.setBounds(covers ? { x: 0, y: 0, width, height } : area)
+    place(view, covers ? { x: 0, y: 0, width, height } : area)
   }
 
   get active(): TabState | null {
@@ -1498,7 +1523,9 @@ export class TabManager {
     const id = this.tabIdFor(contents)
     const view = id === null ? undefined : this.tabs.get(id)?.view
     if (!view || !view.getVisible() || (id !== this.activeId && !this.split?.includes(id!))) return null
-    return view.getBounds()
+    const { x, y } = this.pages.getBounds()
+    const bounds = view.getBounds()
+    return { ...bounds, x: bounds.x + x, y: bounds.y + y }
   }
 
   owns(contents: WebContents): boolean {
@@ -1736,7 +1763,7 @@ export class TabManager {
     view.setVisible(false)
     tab.view = view
     tab.state.isSleeping = false
-    this.window.contentView.addChildView(view)
+    this.pages.addChildView(view)
     this.wire(tab, view)
     if (tab.state.muted) view.webContents.setAudioMuted(true)
     this.options.onTabCreated(view.webContents)
@@ -1785,7 +1812,7 @@ export class TabManager {
     this.leaveFullscreen(tab)
     if (tab.devTools) this.removeDevTools(tab, tab.devTools)
     if (!tab.view) return
-    takeOut(this.window, tab.view)
+    takeOut(this.window, tab.view, this.pages)
     const contents = tab.view.webContents as WebContents | undefined
     if (contents && !contents.isDestroyed()) unloadPage(contents)
     tab.view = null

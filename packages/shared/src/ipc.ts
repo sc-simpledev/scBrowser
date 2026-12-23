@@ -31,7 +31,7 @@ import type { Report, ReportFormat, ReportThemeId } from './report'
 import type { ReportPreset } from './reportPresets'
 import type { CardProgress, QuizProgress } from './quiz'
 import type { VpnAddResult, VpnMethod, VpnPingProgress, VpnScope, VpnState, VpnSummary } from './vpn'
-import type { PageRect, TabId, TabsSnapshot, TabTextMatch } from './tabs'
+import type { PageRect, SidebarSlide, TabId, TabsSnapshot, TabTextMatch } from './tabs'
 import type { UpdateState } from './updates'
 import type { DrmStatus, SiteNotification } from './siteContent'
 import type { ClearKind, ClearRange } from './clearData'
@@ -54,6 +54,8 @@ export interface ChromeCommands {
   'tabs:stop': (id: TabId) => void
   'tabs:snapshot': () => TabsSnapshot
   'layout:page-rect': (rect: PageRect) => void
+  /** The sidebar that hides, at each step in or out and while it lies over the page. Null once the page has its own place again. */
+  'layout:sidebar-slide': (slide: SidebarSlide | null) => void
   'history:search': (query: string) => HistoryEntry[]
   'search:suggestions': (query: string) => Promise<string[]>
   /** The address bar's calculator answer. Plain text only, never read back. */
@@ -276,6 +278,8 @@ export interface ChromeEvents {
    * sees a blur that isn't the person moving on to the page: what hides on blur should stay for it.
    */
   'ui:menu-open': boolean
+  /** The pointer is on the page, right by the window's left edge; false once it moves on over the page. */
+  'ui:sidebar-reach': boolean
 }
 
 /** Commands the overlay view sends to the main process. */
@@ -350,6 +354,7 @@ export const COMMAND_CHANNELS = [
   'tabs:stop',
   'tabs:snapshot',
   'layout:page-rect',
+  'layout:sidebar-slide',
   'history:search',
   'search:suggestions',
   'omnibox:copy',
@@ -506,7 +511,8 @@ export const EVENT_CHANNELS = [
   'study:sound',
   'omnibox:answer-action',
   'overlay:clear-tooltip',
-  'ui:menu-open'
+  'ui:menu-open',
+  'ui:sidebar-reach'
 ] as const satisfies readonly EventChannel[]
 
 export const OVERLAY_COMMAND_CHANNELS = ['overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-every', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]

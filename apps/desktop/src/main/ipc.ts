@@ -25,6 +25,7 @@ import {
   type PageRect,
   type SavedTurn,
   type Settings,
+  type SidebarSlide,
   type Suggestion
 } from '@scbrowser/shared'
 import type { BrowserActions } from './actions'
@@ -58,6 +59,9 @@ const isRect = (value: unknown): value is PageRect =>
   typeof value === 'object' &&
   value !== null &&
   ['x', 'y', 'width', 'height'].every((k) => Number.isFinite((value as Record<string, unknown>)[k]))
+
+const isSlide = (value: unknown): value is SidebarSlide =>
+  typeof value === 'object' && value !== null && Number.isFinite((value as SidebarSlide).edge) && typeof (value as SidebarSlide).over === 'boolean'
 
 const noArgs = (args: unknown[]): args is [] => args.length === 0
 const idArg = (args: unknown[]): args is [number] => args.length === 1 && isId(args[0])
@@ -189,6 +193,7 @@ const validators: Validators = {
   'tabs:stop': idArg,
   'tabs:snapshot': noArgs,
   'layout:page-rect': (args): args is [PageRect] => args.length === 1 && isRect(args[0]),
+  'layout:sidebar-slide': (args): args is [SidebarSlide | null] => args.length === 1 && (args[0] === null || isSlide(args[0])),
   'history:search': queryArg,
   'search:suggestions': queryArg,
   'omnibox:copy': (args): args is [string] => args.length === 1 && isShortString(args[0], 200),
@@ -395,6 +400,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
         width: Math.max(0, Math.round(rect.width)),
         height: Math.max(0, Math.round(rect.height))
       }),
+    'layout:sidebar-slide': (slide) => tabs.setSidebarSlide(slide && { edge: Math.round(slide.edge), over: slide.over }),
     'history:search': (query) => history.search(query),
     'search:suggestions': async (query) => {
       const { searchSuggestions, searchEngine } = settings.get()

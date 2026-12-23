@@ -60,8 +60,8 @@ function CodeBlock({ text, children }: { text: string; children: ReactNode }) {
   )
 }
 
-export function ReplyMarkdown({ text, onOpenLink, sources = [], onOpenSource }: { text: string; onOpenLink: (href: string) => void } & Citations) {
-  const linked = onOpenSource ? linkCitations(text, { sources: sources.length, timestamps: sources.some((source) => source.kind === 'transcript') }) : text
+export function ReplyMarkdown({ text, onOpenLink, sources = [], onOpenSource, arriving }: { text: string; onOpenLink: (href: string) => void; /** More of it is still to come. */ arriving?: boolean } & Citations) {
+  const linked = onOpenSource ? linkCitations(text, { sources: sources.length, timestamps: sources.some((source) => source.kind === 'transcript'), arriving }) : text
   return (
     <div className="sc-prose">
       {/*
@@ -619,7 +619,7 @@ const ReplyText = memo(function ReplyText({ text, onOpenLink, onOpenReport, open
   const { before, after, report, writing, unread, draft } = splitReply(text, !streaming)
   return (
     <div className="flex flex-col gap-3">
-      {before && <ReplyMarkdown text={before} onOpenLink={onOpenLink} sources={sources} onOpenSource={onOpenSource} />}
+      {before && <ReplyMarkdown text={before} onOpenLink={onOpenLink} sources={sources} onOpenSource={onOpenSource} arriving={streaming} />}
       {writing && (
         <div className="flex min-h-16 items-center rounded-lg bg-panel px-4">
           <Thinking label={draft ? `Writing “${draft.title}”` : 'Writing a report'} />

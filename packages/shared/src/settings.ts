@@ -99,6 +99,8 @@ export interface Settings {
   verticalTabsCollapsed: boolean
   /** With tabs down the side, the sidebar hides and slides out when the pointer reaches the window's left edge, like Dia. */
   sidebarAutoHide: boolean
+  /** The sidebar that hides goes over the page when it's out, rather than moving it along. */
+  sidebarOverPage: boolean
   /** With tabs down the side, the toolbar hides until the pointer reaches the window's top or Ctrl L, so the page gets the whole height (Arc's and Zen's compact mode). */
   toolbarAutoHide: boolean
   /** The tab sidebar's colour: 'default', or a colour as #rrggbb, mixed into the theme so it suits light and dark. */
@@ -399,6 +401,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tabLayout: 'vertical',
   verticalTabsCollapsed: false,
   sidebarAutoHide: false,
+  sidebarOverPage: false,
   toolbarAutoHide: false,
   sidebarColor: 'default',
   bookmarksBar: 'always',
@@ -556,6 +559,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   tabLayout: (v) => oneOf(v, ['horizontal', 'vertical']),
   verticalTabsCollapsed: (v) => typeof v === 'boolean',
   sidebarAutoHide: (v) => typeof v === 'boolean',
+  sidebarOverPage: (v) => typeof v === 'boolean',
   toolbarAutoHide: (v) => typeof v === 'boolean',
   sidebarColor: (v) => v === 'default' || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)),
   bookmarksBar: (v) => oneOf(v, ['always', 'new-tab', 'bookmarks-page']),

@@ -343,3 +343,92 @@ test('menus scTerra draws in place of the system’s', async () => {
     await close()
   }
 })
+
+/** The browser's other menus, each opened over the window as it would be, and the ones inside pages nothing above reaches. */
+test('the rest of the menus', async () => {
+  test.setTimeout(180_000)
+  mock = await startAiMock()
+  mock.capabilities = { tools: true, vision: true }
+  site = await serveSite(Object.fromEntries([['/', 'Morning news'], ['/b', 'Second page'], ['/c', 'Third page'], ['/d', 'Fourth page']].map(([path, title]) => [path!, titled(title!, '<p>Some words to pick.</p>'.repeat(9))])))
+  h = await launch(undefined, [], { SCTERRA_AI_URL: `${mock.url}/v1` })
+  await size(1320, 860)
+  const invoke = (channel: string, ...args: unknown[]) => h.chrome.evaluate(([name, rest]) => void window.scb.invoke(name as string, ...(rest as unknown[])), [channel, args] as const)
+  await invoke('ai:enable-hosted')
+  await go(h, site.url('/'))
+  for (const path of ['/b', '/c', '/d']) await h.app.evaluate((_, url) => (globalThis as any).scbTabs.create(url, { activate: false }), site.url(path))
+  await wait(700)
+  const ids = await h.app.evaluate(() => (globalThis as any).scbTabs.snapshot().tabs.map((tab: { id: number }) => tab.id)) as number[]
+  await invoke('tabs:set-group', ids[1], 'Research')
+  await invoke('tabs:set-group', ids[2], 'Research')
+  await h.app.evaluate((_, id) => { const { scbTabs } = globalThis as any; scbTabs.close(id) }, ids[3]!)
+  await invoke('bookmarks:toggle', site.url('/'), 'Morning news')
+  await setSetting(h, { saveChats: true, sidebarSites: [{ url: site.url('/b'), title: 'Second page' }] })
+  await wait(500)
+  const overlay = await h.overlay()
+  const picture = async (name: string, page: Page | null) => {
+    await wait(450)
+    const rect = await h.app.evaluate(() => (globalThis as any).scbTabs.page)
+    await h.chrome.screenshot({ path: join(OUT, `${name}.chrome.png`) })
+    await (page ?? h.chrome).screenshot({ path: join(OUT, `${name}.page.png`) })
+    await overlay.screenshot({ path: join(OUT, `${name}.overlay.png`), omitBackground: true })
+    writeFileSync(join(OUT, `${name}.json`), JSON.stringify(page ? rect : null))
+  }
+  const news = await h.page(site.url('/'))
+  const close = async () => {
+    for (let i = 0; i < 2; i++) await overlay.keyboard.press('Escape').catch(() => undefined)
+    await wait(250)
+  }
+  const bookmark = await h.app.evaluate(() => (globalThis as any).scbCore.services.bookmarks.list()[0]?.id)
+  for (const [name, channel, ...args] of [
+    ['page', '', 0],
+    ['tab', 'tabs:context-menu', ids[0]],
+    ['group', 'tabs:group-menu', 'Research'],
+    ['picked', 'tabs:selection-menu', [ids[0], ids[1], ids[2]]],
+    ['address', 'omnibox:context-menu'],
+    ['bookmark', 'bookmarks:context-menu', bookmark],
+    ['vpn', 'vpn:menu', 420, 60],
+    ['study', 'study:menu', 420, 60],
+    ['style', 'ai:style-menu', 420, 60],
+    ['reader', 'reader:menu', 420, 60],
+    ['media', 'media:menu', ids[0], 420, 60],
+    ['sidebar-site', 'sidebar-sites:menu', site.url('/b'), 420, 60],
+    ['profiles', 'profiles:menu', 420, 60]
+  ] as [string, string, ...unknown[]][]) {
+    if (channel) await invoke(channel, ...args)
+    else await news.locator('p').nth(6).click({ button: 'right' })
+    await picture(`rest-${name}`, news)
+    await close()
+  }
+  await h.chrome.getByRole('button', { name: 'Menu' }).click()
+  await picture('rest-more', news)
+  await close()
+
+  // In the assistant, with a project and a reply to have menus on.
+  await go(h, 'sc://assistant')
+  const chat = await h.page('sc://assistant')
+  await chat.evaluate(() => (window as any).scbInternal.invoke('projects:save', { name: 'Trip', instructions: '' }).catch(() => undefined))
+  const box = chat.getByRole('textbox', { name: 'Message the assistant' })
+  mock.queue.push('Here’s a report.\n\n```scterra-report\n' + JSON.stringify({ title: 'Coastal stations', summary: 'Which are still reporting.', theme: 'clean', blocks: [{ type: 'heading', level: 2, text: 'What we found' }, { type: 'paragraph', text: 'Most of it works.' }, { type: 'quiz', items: [{ question: 'How many?', answer: '42' }] }, { type: 'heading', level: 2, text: 'What to do next' }, { type: 'paragraph', text: 'Heat the sensors.' }] }) + '\n```')
+  await box.fill('Report on our stations')
+  await box.press('Enter')
+  await chat.getByText('Heat the sensors.').waitFor()
+  await wait(600)
+  const open = async (name: string, button: ReturnType<Page['getByRole']>) => {
+    await button.click({ timeout: 4000 }).catch((e: Error) => writeFileSync(join(OUT, `rest-chat-${name}.error.txt`), e.message))
+    await shot(chat, `rest-chat-${name}`)
+    await chat.keyboard.press('Escape')
+    await wait(150)
+  }
+  await open('download', chat.getByRole('button', { name: 'Download', exact: true }))
+  await open('report-more', chat.getByRole('button', { name: 'More report actions' }))
+  await open('sections', chat.getByRole('button', { name: 'Sections' }))
+  await chat.getByRole('button', { name: /^Close( report)?$/ }).first().click({ timeout: 3000 }).catch(() => undefined)
+  await wait(300)
+  await open('title', chat.getByRole('button', { name: /^Report on our stations/ }).last())
+  await open('permission', chat.getByRole('button', { name: /^Permissions: / }))
+  await open('thinking', chat.getByRole('button', { name: /^Thinking: / }))
+  await open('model', chat.getByTitle('The model chats use'))
+  await open('retry', chat.getByRole('button', { name: 'Try again with another model' }))
+  await chat.getByText('Report on our stations').first().hover()
+  await open('row', chat.getByRole('button', { name: 'Chat options' }).first())
+})

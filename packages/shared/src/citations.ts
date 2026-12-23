@@ -37,18 +37,22 @@ export const formatTimestamp = (seconds: number) => {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`
 }
 
+/** A citation or time still being written at the end of a reply: `[`, `[1`, `[1, 2`, `[1:2` or `[1: "some wo`. */
+const HALF_CITATION = /[ \t]?\[(?:\d{1,2}[\d\s,:]*(?:["“][^"”\n\]]{0,240}["”]?)?)?$/
+
 /**
  * Turns citations and video times in a reply into Markdown links to our own `#sc-` addresses,
  * which the reply renderer draws as chips. Code is left as it is, and so are numbers past the
- * last page, so a reply that happens to write [3] about something else isn't linked.
+ * last page, so a reply that happens to write [3] about something else isn't linked. While the
+ * reply is `arriving`, a citation that has only half come is held back until it's whole.
  */
-export function linkCitations(text: string, { sources, timestamps }: { sources: number; timestamps: boolean }): string {
+export function linkCitations(text: string, { sources, timestamps, arriving = false }: { sources: number; timestamps: boolean; arriving?: boolean }): string {
   if (sources === 0 && !timestamps) return text
   const parts = text.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/)
   return parts
     .map((part, index) => {
       if (index % 2 === 1) return part
-      let out = part
+      let out = arriving && index === parts.length - 1 ? part.replace(HALF_CITATION, '') : part
       if (sources > 0) {
         out = out.replace(/\[(\d{1,2})\s*:\s*["“]([^"”\n\]]{2,240})["”]\](?!\()/g, (whole, n: string, quote: string) =>
           Number(n) >= 1 && Number(n) <= sources ? `[${n}](${CITE_PREFIX}${n}~${encodeURIComponent(quote.trim().slice(0, MAX_QUOTE))})` : whole

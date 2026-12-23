@@ -116,6 +116,8 @@ import { pluginServers } from './ai/coderPlugins'
 import { extraDirsFor } from './ai/coderDirs'
 import { worktreeProject } from './ai/coderIpc'
 
+/** How far into a page the pointer still brings a hidden sidebar out, in pixels. */
+const SIDEBAR_REACH = 6
 const TABSTRIP_HEIGHT = 44 // keep in sync with --sc-tabstrip-height
 const SLEEP_CHECK_MS = Number(process.env.SCB_E2E && process.env.SCB_SLEEP_CHECK_MS) || 60_000
 const VPN_MENU_ROWS = 15
@@ -248,6 +250,17 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     const color = contents ? pageColours.get(contents) : null
     send('ui:site-colour', color && /^#[0-9a-f]{6,8}$/i.test(color) ? color : null)
   }
+  /**
+   * The strip that brings a hidden sidebar out is 6 pixels wide, and a window that isn't maximized
+   * keeps the outer 5 for resizing it, so there the page's own first few pixels reach it too.
+   */
+  let sidebarReached = false
+  const reachSidebar = (contents: Electron.WebContents, { x }: { x: number }) => {
+    const { tabLayout, sidebarAutoHide } = settings.get()
+    const near = x < SIDEBAR_REACH && tabLayout === 'vertical' && sidebarAutoHide && !window.isMaximized() && !window.isFullScreen() && tabs.shownBounds(contents)?.x === tabs.page.x
+    if (near || sidebarReached) send('ui:sidebar-reach', near)
+    sidebarReached = near
+  }
   const focusOmnibox = () => {
     chromeUi.focus()
     send('ui:focus-omnibox')
@@ -289,7 +302,10 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       attachPageMenu(contents, actions, window, (page, params) => extensions.menuItems(page, params))
       extensions.addTab(contents, window)
       contents.on('input-event', (_event, input) => {
-        if (input.type === 'mouseMove') overlay.clearTooltip()
+        if (input.type === 'mouseMove') {
+          overlay.clearTooltip()
+          reachSidebar(contents, input as Electron.MouseInputEvent)
+        }
         // Typing, scrolling or clicking elsewhere puts the list of logins away. A click into a login field brings it back.
         else if (suggestFor?.contents === contents && (input.type === 'keyDown' || input.type === 'mouseDown' || input.type === 'mouseWheel')) closeSuggest()
       })
@@ -932,7 +948,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         // The side panel has no room for the assistant page's Thinking picker, so its level is chosen here; it's the same setting.
         { type: 'separator' },
         { label: 'Thinking', enabled: false },
-        ...[{ id: null, label: 'Auto: quick answers, with no reasoning shown' }, ...CODER_EFFORTS].map((level) => ({
+        ...[{ id: null, label: 'Auto: quick, with no reasoning shown' }, ...CODER_EFFORTS].map((level) => ({
           label: level.label,
           type: 'radio' as const,
           checked: assistantEffort === level.id,
@@ -1079,7 +1095,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         const list = hiddenElements[site] ?? []
         if (list.length >= MAX_HIDDEN_PER_SITE) return notify(`A site can have ${MAX_HIDDEN_PER_SITE} hidden parts at most`)
         if (!list.includes(selector)) settings.set({ hiddenElements: { ...hiddenElements, [site]: [...list, selector] } })
-        notify('Hidden on this site. Show it again from the page menu')
+        notify('Hidden on this site. Show it again from the page menu, under This site')
       })
     },
     hasHiddenParts: (url) => {
@@ -2129,7 +2145,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       ...list(connections.filter((connection) => connection.groupId === null)),
       ...groups.map((group) => ({ label: literal(group.name), submenu: list(connections.filter((connection) => connection.groupId === group.id)) })),
       { type: 'separator' },
-      { label: 'Ping all', click: () => void pingAll() },
+      // Nothing to check until there's a connection.
+      ...(connections.length > 0 ? [{ label: 'Ping all', click: () => void pingAll() }] : []),
       { label: 'Manage connections…', click: () => actions.openPage('vpn') }
     ]).popup({ window, x: Math.round(x), y: Math.round(y) })
   }

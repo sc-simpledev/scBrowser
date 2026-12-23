@@ -216,7 +216,7 @@ export const CODER_EFFORTS: { id: CoderEffort; label: string; hint: string }[] =
   { id: 'low', label: 'Low', hint: 'Quick answers and small edits' },
   { id: 'medium', label: 'Medium', hint: 'A balance of speed and care' },
   { id: 'high', label: 'High', hint: 'Thinks harder on tricky changes' },
-  { id: 'xhigh', label: 'Extra high', hint: 'Deep work on hard problems. Slower, uses more' },
+  { id: 'xhigh', label: 'Extra high', hint: 'For hard problems. Slower, uses more' },
   { id: 'max', label: 'Max', hint: 'As much thought as it takes. Slowest' }
 ]
 

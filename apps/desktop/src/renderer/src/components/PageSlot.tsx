@@ -149,63 +149,66 @@ export function PageSlot() {
   return (
     // The page meets the toolbar and tabs edge to edge, square at its corners: Electron can round a page's
     // view only at all four alike, which isn't scStudios' shape, and this gives websites the whole space.
-    <div ref={ref} data-testid="page-slot" className={cx('relative min-h-0 min-w-0 flex-1', !splitOn && shownDocked === 0 && 'bg-page')}>
-      {dragPicture && !splitOn && <SplitDropZones picture={dragPicture} width={pagesWidth} height={slotHeight} />}
-      {shownDocked > 0 && (
-        <div className="absolute inset-y-0 right-0" style={{ width: shownDocked + SPLIT_GAP / 2 }}>
-          <div
-            data-testid="devtools-bar"
-            className="absolute right-0 top-0 flex items-center gap-2.5 bg-frame pl-3 pr-1 text-sm text-ink-nav"
-            style={{ width: shownDocked, height: DEVTOOLS_BAR }}
-          >
-            <Code2 size={16} aria-hidden />
-            <span className="flex-1 truncate">Developer tools</span>
-            <IconButton size="sm" label="Close developer tools" onClick={() => void window.scb.invoke('tabs:devtools-close')}>
-              <X size={16} />
-            </IconButton>
-          </div>
-          <ResizeHandle
-            label="Developer tools width"
-            edge="left"
-            width={shownDocked}
-            min={MIN_DOCKED}
-            max={Math.max(MIN_DOCKED, slotWidth - MIN_DOCKED - SPLIT_GAP)}
-            onWidth={setDragDocked}
-            onCommit={(width) => {
-              void window.scb.invoke('tabs:devtools-width', width)
-              setDragDocked(null)
-            }}
-            onDragging={(dragging) => void window.scb.invoke('layout:resizing', dragging)}
-          />
-        </div>
-      )}
-      {splitOn && room > 0 && (
-        <>
-          {sides.map((tab, index) => tab && <SplitCard key={tab.id} tab={tab} rect={panes[index]!.card} active={tab.id === activeId} linked={index === 0 ? linked : null} />)}
-          {/* The handle centres itself on this box's right edge, which is the middle of the gap. */}
-          <div className="pointer-events-none absolute inset-y-0 left-0" style={{ width: panes[0].card.x + panes[0].card.width + SPLIT_GAP / 2 }}>
-            <div aria-hidden className="absolute top-1/2 right-0 h-8 w-0.5 translate-x-1/2 -translate-y-1/2 bg-outline" />
+    <div ref={ref} data-testid="page-slot" className={cx('relative min-h-0 min-w-0 flex-1 overflow-clip', !splitOn && shownDocked === 0 && 'bg-page')}>
+      {/* What goes round the pages moves along with them while the sidebar slides in or out (sidebarSlide.ts). */}
+      <div className="absolute inset-0" style={{ translate: 'var(--sc-page-shift, 0px)' }}>
+        {dragPicture && !splitOn && <SplitDropZones picture={dragPicture} width={pagesWidth} height={slotHeight} />}
+        {shownDocked > 0 && (
+          <div className="absolute inset-y-0 right-0" style={{ width: shownDocked + SPLIT_GAP / 2 }}>
+            <div
+              data-testid="devtools-bar"
+              className="absolute right-0 top-0 flex items-center gap-2.5 bg-frame pl-3 pr-1 text-sm text-ink-nav"
+              style={{ width: shownDocked, height: DEVTOOLS_BAR }}
+            >
+              <Code2 size={16} aria-hidden />
+              <span className="flex-1 truncate">Developer tools</span>
+              <IconButton size="sm" label="Close developer tools" onClick={() => void window.scb.invoke('tabs:devtools-close')}>
+                <X size={16} />
+              </IconButton>
+            </div>
             <ResizeHandle
-              label="Split view divider"
-              edge="right"
-              width={panes[0].card.width}
-              min={Math.round(room * SPLIT_RATIO.min)}
-              max={Math.round(room * SPLIT_RATIO.max)}
-              onWidth={setDragWidth}
+              label="Developer tools width"
+              edge="left"
+              width={shownDocked}
+              min={MIN_DOCKED}
+              max={Math.max(MIN_DOCKED, slotWidth - MIN_DOCKED - SPLIT_GAP)}
+              onWidth={setDragDocked}
               onCommit={(width) => {
-                void window.scb.invoke('tabs:split-ratio', width / room)
-                setDragWidth(null)
+                void window.scb.invoke('tabs:devtools-width', width)
+                setDragDocked(null)
               }}
               onDragging={(dragging) => void window.scb.invoke('layout:resizing', dragging)}
-              onReset={() => {
-                setDragWidth(null)
-                void window.scb.invoke('tabs:split-ratio', SPLIT_RATIO.standard)
-              }}
-              className="pointer-events-auto"
             />
           </div>
-        </>
-      )}
+        )}
+        {splitOn && room > 0 && (
+          <>
+            {sides.map((tab, index) => tab && <SplitCard key={tab.id} tab={tab} rect={panes[index]!.card} active={tab.id === activeId} linked={index === 0 ? linked : null} />)}
+            {/* The handle centres itself on this box's right edge, which is the middle of the gap. */}
+            <div className="pointer-events-none absolute inset-y-0 left-0" style={{ width: panes[0].card.x + panes[0].card.width + SPLIT_GAP / 2 }}>
+              <div aria-hidden className="absolute top-1/2 right-0 h-8 w-0.5 translate-x-1/2 -translate-y-1/2 bg-outline" />
+              <ResizeHandle
+                label="Split view divider"
+                edge="right"
+                width={panes[0].card.width}
+                min={Math.round(room * SPLIT_RATIO.min)}
+                max={Math.round(room * SPLIT_RATIO.max)}
+                onWidth={setDragWidth}
+                onCommit={(width) => {
+                  void window.scb.invoke('tabs:split-ratio', width / room)
+                  setDragWidth(null)
+                }}
+                onDragging={(dragging) => void window.scb.invoke('layout:resizing', dragging)}
+                onReset={() => {
+                  setDragWidth(null)
+                  void window.scb.invoke('tabs:split-ratio', SPLIT_RATIO.standard)
+                }}
+                className="pointer-events-auto"
+              />
+            </div>
+          </>
+        )}
+      </div>
     </div>
   )
 }

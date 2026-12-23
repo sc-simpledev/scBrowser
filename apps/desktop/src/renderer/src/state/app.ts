@@ -3,6 +3,8 @@ import { DEFAULT_SETTINGS, type Bookmark, type BookmarkGroup, type ChromeEvents,
 
 interface AppStore {
   settings: Settings
+  /** Whether `settings` are the person's own yet, and not the defaults the first paint uses. */
+  ready: boolean
   bookmarks: Bookmark[]
   bookmarkGroups: BookmarkGroup[]
   downloads: ChromeEvents['downloads:progress']
@@ -20,6 +22,7 @@ export const COMPACT_QUERY = '(max-width: 759px)'
 
 export const useApp = create<AppStore>(() => ({
   settings: DEFAULT_SETTINGS,
+  ready: false,
   bookmarks: [],
   bookmarkGroups: [],
   downloads: { active: 0, fraction: null },
@@ -35,7 +38,7 @@ export function connectApp(): () => void {
     document.documentElement.dataset.accent = settings.accent
     document.documentElement.toggleAttribute('data-tint', settings.accentTint)
     document.documentElement.toggleAttribute('data-performance', settings.performanceMode)
-    useApp.setState({ settings })
+    useApp.setState({ settings, ready: true })
   }
   const setBookmarks = (bookmarks: Bookmark[]) => useApp.setState({ bookmarks })
   void window.scb.invoke('settings:get').then(setSettings)

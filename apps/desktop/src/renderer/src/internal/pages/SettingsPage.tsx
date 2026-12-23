@@ -15,6 +15,7 @@ import {
   TOOLBAR_ITEMS,
   TOOLBAR_SLOTS,
   TRANSLATE_LANGUAGES,
+  canCoverPage,
   cleanRuleMatch,
   fullToolbarOrder,
   isKeywordWord,
@@ -44,7 +45,7 @@ import { ChangedLately, ChipToggles, Group, JUMP_TO_SETTING, Row, RowSelect, Sea
 import { ForgetOnClose, MiniAppsSection, PageTweaks } from './SiteSettings'
 import { useSlashSearch } from '../useSlashSearch'
 import { SudoLevels, useTerminalSudo } from '../terminal/SudoLevels'
-import { ClearDataPanel, GestureList, HomePageRow, KeyboardPage, SiteList, StartupPages } from './SettingsExtras'
+import { ClearDataPanel, GestureList, HomePageRow, KeyboardPage, platform, SiteList, StartupPages } from './SettingsExtras'
 
 export { SETTINGS_GROUPS } from '../settingsGroups'
 
@@ -495,6 +496,11 @@ function TabsPage({ settings, update }: { settings: Settings; update: Update }) 
         {settings.tabLayout === 'vertical' && (
           <Row setting="sidebarAutoHide" label="Hide the sidebar until the pointer reaches it" hint="The tabs slide out when the pointer touches the window's left edge, and tuck away again when it leaves, like Dia." keywords="auto hide sidebar reveal hover edge dia">
             <Switch label="Hide the sidebar until the pointer reaches it" checked={settings.sidebarAutoHide} onChange={(sidebarAutoHide) => update({ sidebarAutoHide })} />
+          </Row>
+        )}
+        {settings.tabLayout === 'vertical' && settings.sidebarAutoHide && canCoverPage(platform()) && (
+          <Row setting="sidebarOverPage" label="Show it over the page" hint="The page stays where it is and the sidebar covers its left side, rather than moving the page along." keywords="sidebar cover overlap float push over page">
+            <Switch label="Show it over the page" checked={settings.sidebarOverPage} onChange={(sidebarOverPage) => update({ sidebarOverPage })} />
           </Row>
         )}
         {settings.tabLayout === 'vertical' && (
@@ -1082,12 +1088,12 @@ function SitesPage({ settings, update }: { settings: Settings; update: Update })
         <SiteList sites={settings.popupsAllowed} empty="No sites yet. Allow one from the pop-up button in the address bar." onRemove={(site) => update({ popupsAllowed: settings.popupsAllowed.filter((other) => other !== site) })} />
       </Section>
       {settings.awakeSites.length > 0 && (
-        <Section title="Sites kept awake" description="Tabs on these sites never sleep, so mail and chat keep notifying. Keep a site awake from its tab’s menu." keywords="sleep memory saver always active">
+        <Section title="Sites kept awake" description="Tabs on these sites never sleep, so mail and chat keep notifying. Keep a site awake from its tab’s menu, under This page and site." keywords="sleep memory saver always active">
           <SiteList sites={settings.awakeSites} empty="" removeLabel="Let it sleep" onRemove={(site) => update({ awakeSites: settings.awakeSites.filter((other) => other !== site) })} />
         </Section>
       )}
       {settings.mutedSites.length > 0 && (
-        <Section title="Muted sites" description="Every tab on these sites is muted. Mute or unmute a site from its tab’s menu." keywords="sound audio silence">
+        <Section title="Muted sites" description="Every tab on these sites is muted. Mute or unmute a site from its tab’s menu, under This page and site." keywords="sound audio silence">
           <SiteList sites={settings.mutedSites} empty="" removeLabel="Unmute" onRemove={(site) => update({ mutedSites: settings.mutedSites.filter((other) => other !== site) })} />
         </Section>
       )}
