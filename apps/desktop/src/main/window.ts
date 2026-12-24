@@ -1104,10 +1104,11 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       if (!watcher) return notify("Private windows don't watch pages")
       if (!contents || !/^https?:/i.test(url)) return notify('Only websites can be watched')
       const title = contents.getTitle()
+      const { container } = tabs.active!
       void (part ? pickElement(contents, 'watch') : Promise.resolve(null))
         .then(async (selector) => {
           if (part && !selector) return
-          await watcher.add(url, title, selector)
+          await watcher.add(url, title, selector, container)
           notify(selector ? 'Watching that part. You’ll be told when it changes' : 'Watching this page. You’ll be told when it changes')
         })
         .catch((error: Error) => notify(error.message))

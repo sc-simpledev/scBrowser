@@ -669,3 +669,38 @@ test('blurring a screenshot hides big words too, and a finger can draw', async (
   })
   expect(run).toBeGreaterThanOrEqual(20)
 })
+
+test('a page watched from a container is read with its sign-in', async () => {
+  const address = await serve(({ headers }) => html(`<p>${headers.cookie?.includes('signed=in') ? 'Your order has shipped' : 'Sign in to see your order'}</p>`))
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  const watched = () =>
+    h.app.evaluate(() => (globalThis as never as { scbCore: { watcher: { list(): { lastText: string; error: string | null; lastCheckedAt: number | null }[] } } }).scbCore.watcher.list().map(({ lastText, error, lastCheckedAt }) => [lastText, error, lastCheckedAt !== null]))
+  await h.app.evaluate(({ session }, url) => session.fromPartition('persist:container-work').cookies.set({ url, name: 'signed', value: 'in' }), address)
+  // Added as the menu does, with the tab's container.
+  await h.app.evaluate((_, address) => void (globalThis as never as { scbCore: { watcher: { add(url: string, title: string, selector: null, container: string): Promise<unknown> } } }).scbCore.watcher.add(address, 'Order', null, 'work'), address)
+  await expect.poll(watched, { timeout: 15_000 }).toEqual([['Your order has shipped', null, true]])
+})
+
+test('a site that’s been forgotten stays out of history while its tab only sits there', async () => {
+  const address = await serve(({ url }) => html(`<h1>Page ${url}</h1><a href="/next">Next</a><script>history.replaceState({}, '', location.pathname)</script>`))
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, `${address}/first`)
+  const page = await h.page(address)
+  await expect(page.getByRole('heading')).toHaveText('Page /first')
+  const visits = () => h.app.evaluate(() => (globalThis as never as { scbCore: { services: { history: { list(query: string, limit: number, offset: number): { url: string }[] } } } }).scbCore.services.history.list('', 10, 0).map(({ url }) => new URL(url).pathname))
+  await expect.poll(visits).toEqual(['/first'])
+  await h.app.evaluate(() => (globalThis as never as { scbCore: { forgetSite(base: string): Promise<void> } }).scbCore.forgetSite('127.0.0.1'))
+  const again = await h.page(address)
+  await expect(again.getByRole('heading')).toHaveText('Page /first')
+  expect(await visits()).toEqual([])
+  // Used again, it's browsing as before.
+  await h.app.evaluate(() => {
+    const { scbTabs } = globalThis as never as { scbTabs: { active: { id: number }; contentsFor(id: number): Electron.WebContents } }
+    const contents = scbTabs.contentsFor(scbTabs.active.id)
+    for (const type of ['keyDown', 'keyUp'] as const) contents.sendInputEvent({ type, keyCode: 'Tab' })
+    for (const type of ['keyDown', 'char', 'keyUp'] as const) contents.sendInputEvent({ type, keyCode: 'Return' })
+  })
+  await expect.poll(visits).toEqual(['/next'])
+})

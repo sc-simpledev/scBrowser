@@ -628,7 +628,7 @@ function WatchingWidget() {
   return (
     <ListWidget title="Watched pages" count={changed.length > 0 ? `${changed.length} changed` : undefined} empty={empty} more={{ label: changed.length > 0 ? 'See what changed' : 'Open watched pages', page: 'sc://watching' }}>
       {changed.slice(0, 4).map((watch) => (
-        <ListItem key={watch.id} tile={<SiteTile name={watch.title || siteLabel(watch.url)} />} title={watch.title || siteLabel(watch.url)} detail={`Changed ${ago(watch.changedAt ?? Date.now())}${watch.added[0] ? ` · ${watch.added[0]}` : ''}`} onOpen={() => openHere(watch.url)} />
+        <ListItem key={watch.id} tile={<SiteTile name={watch.title || siteLabel(watch.url)} />} title={watch.title || siteLabel(watch.url)} detail={`Changed ${ago(watch.changedAt ?? Date.now())}${watch.added[0] ? ` · ${watch.added[0]}` : ''}`} onOpen={() => (watch.container ? void api().invoke('watch:open', watch.id) : openHere(watch.url))} />
       ))}
     </ListWidget>
   )

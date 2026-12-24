@@ -287,6 +287,8 @@ export class TabManager {
   /** Page loads since the person last navigated the tab themselves, to catch pages that reload without end. */
   private readonly selfLoads = new WeakMap<WebContents, number[]>()
   private readonly leaving = new WeakSet<WebContents>()
+  /** Pages of a site just forgotten, loaded again by scTerra. They aren't visits until someone uses them. */
+  private readonly unvisited = new WeakSet<WebContents>()
   /** Pictures of pages for hover cards, by tab, oldest first. */
   private readonly previews = new Map<TabId, string>()
   /** A Ctrl Tab round in recently used order, while Ctrl is held. */
@@ -1196,6 +1198,7 @@ export class TabManager {
     this.wake(tab)
     const contents = tab.view!.webContents
     this.selfLoads.delete(contents)
+    this.unvisited.delete(contents)
     // A load that fails shows the error page by itself; the promise has nothing more to say.
     void contents.loadURL(this.pageFor(contents, target)).catch(() => undefined)
     contents.focus()
@@ -1225,7 +1228,9 @@ export class TabManager {
 
   private personNavigated(id: TabId): void {
     const contents = this.contents(id)
-    if (contents) this.selfLoads.delete(contents)
+    if (!contents) return
+    this.selfLoads.delete(contents)
+    this.unvisited.delete(contents)
   }
 
   reload(id: TabId, ignoreCache = false): void {
@@ -1295,6 +1300,11 @@ export class TabManager {
       for (const tab of away) {
         if (tab.view || this.tabs.get(tab.state.id) !== tab) continue
         this.wake(tab)
+        const contents = tab.view!.webContents
+        this.unvisited.add(contents)
+        contents.on('input-event', (_event, { type }) => {
+          if (type === 'mouseDown' || type === 'keyDown' || type === 'rawKeyDown' || type === 'gestureTap') this.unvisited.delete(contents)
+        })
         if (this.activeId === tab.state.id || this.split?.includes(tab.state.id)) {
           this.applyBounds()
           tab.view!.setVisible(!this.hidingPages)
@@ -2026,12 +2036,12 @@ export class TabManager {
       this.applySiteMute(tab, url)
       playingSilently = false
       sync({ url, faviconUrl: null, zoomPercent: Math.round(contents.getZoomFactor() * 100), media: null, mediaSpeed: undefined })
-      this.options.onVisit(url)
+      if (!this.unvisited.has(contents)) this.options.onVisit(url)
     })
     contents.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (!isMainFrame) return
       sync({ url })
-      this.options.onVisit(url)
+      if (!this.unvisited.has(contents)) this.options.onVisit(url)
     })
     contents.on('page-title-updated', (_e, title) => {
       // A tidied title stands for the old one only.

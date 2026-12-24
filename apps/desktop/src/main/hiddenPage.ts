@@ -1,16 +1,18 @@
 import { session, WebContentsView, type WebContents } from 'electron'
+import { containerPartition } from '@scbrowser/shared'
 
 const LOAD_TIMEOUT_MS = 30_000
 /** Pages that draw their text with scripts need a moment after loading. */
 const SETTLE_MS = 2500
 
 /**
- * Loads a page out of sight in the person's own session, hands it to `read`, then throws it away.
+ * Loads a page out of sight in the person's own session, or the one of the container it was in, hands it to `read`, then throws it away.
  * It's a view in no window: it never shows, and can't keep scTerra open or appear in window lists.
  * `status` is what the site answered with, such as 200 or 503.
  */
-export async function withHiddenPage<T>(url: string, read: (contents: WebContents, status: number) => Promise<T>): Promise<T> {
-  const view = new WebContentsView({ webPreferences: { session: session.defaultSession, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } })
+export async function withHiddenPage<T>(url: string, read: (contents: WebContents, status: number) => Promise<T>, container: string | null = null): Promise<T> {
+  const from = container ? session.fromPartition(containerPartition(container)) : session.defaultSession
+  const view = new WebContentsView({ webPreferences: { session: from, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } })
   view.setBounds({ x: 0, y: 0, width: 1280, height: 900 })
   const contents = view.webContents
   contents.setAudioMuted(true)
