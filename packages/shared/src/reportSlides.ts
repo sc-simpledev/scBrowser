@@ -15,6 +15,8 @@ export interface SlideLine {
   lead?: string
   bullet?: boolean
   numbered?: boolean
+  /** Its number in its own list, which may have begun on the slide before. */
+  number?: number
   level?: 0 | 1
   bold?: boolean
   italic?: boolean
@@ -40,21 +42,21 @@ function linesOf(block: ReportBlock): SlideLine[] {
     case 'callout':
       return [{ text: block.text, accent: true, bold: true }]
     case 'list':
-      return block.items.map((text) => ({ text, bullet: !block.ordered, numbered: block.ordered }))
+      return block.items.map((text, index) => ({ text, bullet: !block.ordered, numbered: block.ordered, ...(block.ordered ? { number: index + 1 } : {}) }))
     case 'timeline':
       return block.items.map((item) => ({ lead: item.when, text: item.text, bullet: true }))
     case 'cards':
       return block.items.map((item) => ({ lead: item.title, text: item.text, bullet: true }))
     case 'steps':
-      return block.items.map((item) => ({ lead: item.title, text: item.text, numbered: true }))
+      return block.items.map((item, index) => ({ lead: item.title, text: item.text, numbered: true, number: index + 1 }))
     case 'proscons':
       return [
         ...(block.pros.length ? [{ text: 'Pros', bold: true }, ...block.pros.map((text) => ({ text, bullet: true, level: 1 as const }))] : []),
         ...(block.cons.length ? [{ text: 'Cons', bold: true }, ...block.cons.map((text) => ({ text, bullet: true, level: 1 as const }))] : [])
       ]
     case 'quiz':
-      return block.items.flatMap((item) => [
-        { text: item.question, numbered: true },
+      return block.items.flatMap((item, index) => [
+        { text: item.question, numbered: true, number: index + 1 },
         { text: item.answer, bullet: true, level: 1 as const, italic: true }
       ])
     case 'stats':
@@ -63,6 +65,15 @@ function linesOf(block: ReportBlock): SlideLine[] {
     case 'divider':
       return []
   }
+}
+
+/** A line too long for one slide, as several cut between words: past the edge it couldn't be read. */
+function fitting(line: SlideLine): SlideLine[] {
+  if (slideWeight(line) <= LINES_PER_SLIDE) return [line]
+  const room = LINES_PER_SLIDE * CHARS_PER_LINE - (line.lead?.length ?? 0) - 2
+  const cut = line.text.lastIndexOf(' ', room)
+  const at = cut > room / 2 ? cut : room
+  return [{ ...line, text: line.text.slice(0, at) }, ...fitting({ text: line.text.slice(at).trim(), level: line.level, bold: line.bold, italic: line.italic, accent: line.accent })]
 }
 
 /** Splits a report into slides, carrying long sections on to more slides rather than shrinking them. */
@@ -78,6 +89,13 @@ export function reportSlides(report: Report): Slide[] {
     lines = []
     used = 0
     part++
+  }
+  const add = (whole: SlideLine) => {
+    for (const line of fitting(whole)) {
+      if (used + slideWeight(line) > LINES_PER_SLIDE && lines.length > 0) flush()
+      lines.push(line)
+      used += slideWeight(line)
+    }
   }
   for (const block of report.blocks) {
     if (block.type === 'heading' && block.level === 2) {
@@ -97,20 +115,19 @@ export function reportSlides(report: Report): Slide[] {
     }
     if (block.type === 'stats') {
       flush()
-      slides.push({ kind: 'stats', title: part > 0 ? `${title} (continued)` : title, items: block.items.slice(0, 4) })
-      part++
+      for (let start = 0; start < block.items.length; start += 4) {
+        slides.push({ kind: 'stats', title: part > 0 ? `${title} (continued)` : title, items: block.items.slice(start, start + 4) })
+        part++
+      }
       continue
     }
-    for (const line of linesOf(block)) {
-      if (used + slideWeight(line) > LINES_PER_SLIDE && lines.length > 0) flush()
-      lines.push(line)
-      used += slideWeight(line)
-    }
+    linesOf(block).forEach(add)
   }
   flush()
-  if (report.sources?.length) {
-    slides.push({ kind: 'text', title: 'Sources', lines: report.sources.map((source) => ({ lead: `${source.n}.`, text: `${source.title ? `${source.title}, ` : ''}${source.url}` })) })
-  }
+  title = 'Sources'
+  part = 0
+  for (const source of report.sources ?? []) add({ lead: `${source.n}.`, text: `${source.title ? `${source.title}, ` : ''}${source.url}` })
+  flush()
   return slides
 }
 

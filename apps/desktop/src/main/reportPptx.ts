@@ -46,7 +46,7 @@ function paragraph(line: Line, palette: Palette, size: number): string {
   const level = line.level ?? 0
   const indent = line.bullet || line.numbered ? ` marL="${(level + 1) * 342_900}" indent="-285750"` : level ? ` marL="${level * 342_900}"` : ''
   const marker = line.numbered
-    ? `<a:buClr><a:srgbClr val="${palette.accent}"/></a:buClr><a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod"/>`
+    ? `<a:buClr><a:srgbClr val="${palette.accent}"/></a:buClr><a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod"${line.number ? ` startAt="${line.number}"` : ''}/>`
     : line.bullet
       ? `<a:buClr><a:srgbClr val="${palette.accent}"/></a:buClr><a:buFont typeface="Arial"/><a:buChar char="${level ? '–' : '•'}"/>`
       : '<a:buNone/>'

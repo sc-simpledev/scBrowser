@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { Report } from '@scbrowser/shared'
+import { slideWeight, type Report } from '@scbrowser/shared'
 import { reportPptx, reportSlides } from './reportPptx'
 import { parseNotes, speakerNotes } from './reportNotes'
 
@@ -41,6 +41,22 @@ describe('reportPptx', () => {
     const long: Report = { ...SAMPLE, sources: undefined, blocks: [{ type: 'heading', level: 2, text: 'Long' }, { type: 'list', ordered: false, items: Array.from({ length: 30 }, (_, i) => `Point ${i}`) }] }
     const titles = reportSlides(long).map((slide) => ('title' in slide ? slide.title : ''))
     expect(titles.slice(1)).toEqual(['Long', 'Long (continued)', 'Long (continued)'])
+  })
+
+  it('leaves nothing out: every figure, a very long paragraph and a long list of sources each carry on, and numbers go on counting', () => {
+    const figures = Array.from({ length: 6 }, (_, index) => ({ value: `${index}`, label: 'x' }))
+    const words = Array.from({ length: 400 }, (_, index) => `word${index}`).join(' ')
+    const items = Array.from({ length: 20 }, (_, index) => `Step ${index + 1}`)
+    const sources = Array.from({ length: 25 }, (_, index) => ({ n: index + 1, title: `Source ${index + 1}`, url: `https://example.com/${'long-address/'.repeat(8)}${index}` }))
+    const report: Report = { ...SAMPLE, sources, blocks: [{ type: 'stats', items: figures }, { type: 'heading', level: 2, text: 'Words' }, { type: 'paragraph', text: words }, { type: 'heading', level: 2, text: 'Steps' }, { type: 'list', ordered: true, items }] }
+    const slides = reportSlides(report)
+    expect(slides.flatMap((slide) => (slide.kind === 'stats' ? slide.items : []))).toEqual(figures)
+    const texts = slides.flatMap((slide) => (slide.kind === 'text' ? [slide] : []))
+    expect(texts.filter((slide) => slide.title.startsWith('Words')).flatMap((slide) => slide.lines.map((line) => line.text)).join(' ')).toBe(words)
+    expect(texts.filter((slide) => slide.title.startsWith('Steps')).flatMap((slide) => slide.lines.map((line) => line.number))).toEqual(items.map((_, index) => index + 1))
+    expect(texts.filter((slide) => slide.title.startsWith('Sources')).flatMap((slide) => slide.lines)).toHaveLength(25)
+    // No slide holds more than fits on one.
+    for (const slide of texts) expect(slide.lines.reduce((sum, line) => sum + slideWeight(line), 0)).toBeLessThanOrEqual(11)
   })
 
   it('writes a zip with escaped text', () => {
