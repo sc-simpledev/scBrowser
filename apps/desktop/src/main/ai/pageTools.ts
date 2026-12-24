@@ -8,30 +8,39 @@ const TRANSLATE_WORLD = 1004
 const MAX_BATCH_CHARS = 4000
 const MAX_BATCHES = 5
 
+const MAX_TEXTS = 2000
+
+/** The page's words, or null once a translated page has been put back. Code, what a page says to leave, and what someone is writing stay as they are. */
 const COLLECT = `(() => {
-  if (window.__scbOriginal) {
+  // A page that moved on by itself has none of what was translated, so it's a page to translate.
+  if (window.__scbOriginal && [...window.__scbOriginal.keys()].some((node) => node.isConnected)) {
     for (const [node, text] of window.__scbOriginal) node.textContent = text
     window.__scbOriginal = null
     return null
   }
-  const skip = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE', 'TEXTAREA'])
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   const nodes = []
-  while (walker.nextNode() && nodes.length < 2000) {
+  while (nodes.length <= ${MAX_TEXTS} && walker.nextNode()) {
     const node = walker.currentNode
-    if (node.textContent.trim().length > 1 && /\\p{L}/u.test(node.textContent) && !skip.has(node.parentElement?.tagName)) nodes.push(node)
+    const parent = node.parentElement
+    if (node.textContent.trim().length > 1 && /\\p{L}/u.test(node.textContent) && !parent?.isContentEditable && !parent?.closest('script,style,noscript,code,pre,textarea,[translate="no"],.notranslate')) nodes.push(node)
   }
-  window.__scbNodes = nodes
+  const more = nodes.length > ${MAX_TEXTS}
+  window.__scbNodes = nodes.slice(0, ${MAX_TEXTS})
   window.__scbOriginal = new Map()
-  return nodes.map((node) => node.textContent.trim())
+  return { texts: window.__scbNodes.map((node) => node.textContent.trim()), more }
 })()`
 
+/** Puts translated words in, between the spaces that kept them off the link or bold words beside them. False once the page has gone. */
 const apply = (start: number, texts: string[]) => `((start, texts) => {
+  if (!window.__scbNodes) return false
   texts.forEach((text, index) => {
     const node = window.__scbNodes[start + index]
-    window.__scbOriginal.set(node, node.textContent)
-    node.textContent = text
+    const was = node.textContent
+    window.__scbOriginal.set(node, was)
+    node.textContent = /^\\s*/.exec(was)[0] + text.trim() + /\\s*$/.exec(was)[0]
   })
+  return true
 })(${start}, ${JSON.stringify(texts)})`
 
 const run = <T>(contents: WebContents, code: string) =>
@@ -66,26 +75,39 @@ function batches(texts: string[], limits: BatchLimits): { start: number; texts: 
   return result
 }
 
-export type TranslateOutcome = 'restored' | 'translated' | 'partly' | 'failed'
+export type TranslateOutcome = 'restored' | 'translated' | 'partly' | 'failed' | 'busy' | 'gone'
+
+/** Pages being translated: starting again would take the half-translated words for the original. */
+const busy = new WeakSet<WebContents>()
 
 /** Translates the page in place, or restores it if it's already translated. */
 async function translatePage(contents: WebContents, limits: BatchLimits, translate: (texts: string[]) => Promise<string[] | null>): Promise<TranslateOutcome> {
-  const texts = await run<string[] | null>(contents, COLLECT)
-  if (texts === null) return 'restored'
-  const all = batches(texts, limits)
+  if (busy.has(contents)) return 'busy'
+  busy.add(contents)
+  try {
+    return await translateWords(contents, limits, translate)
+  } finally {
+    busy.delete(contents)
+  }
+}
+
+async function translateWords(contents: WebContents, limits: BatchLimits, translate: (texts: string[]) => Promise<string[] | null>): Promise<TranslateOutcome> {
+  const found = await run<{ texts: string[]; more: boolean } | null>(contents, COLLECT)
+  if (found === null) return 'restored'
+  const all = batches(found.texts, limits)
   const chosen = all.slice(0, limits.batches)
   let done = 0
   for (const batch of chosen) {
     const translated = await translate(batch.texts).catch(() => null)
     if (!translated) continue
-    await run(contents, apply(batch.start, translated))
+    if (contents.isDestroyed() || !(await run<boolean>(contents, apply(batch.start, translated)))) return 'gone'
     done++
   }
   if (done === 0) {
     await run(contents, 'window.__scbOriginal = null')
     return 'failed'
   }
-  return done === all.length ? 'translated' : 'partly'
+  return done === all.length && !found.more ? 'translated' : 'partly'
 }
 
 export const togglePageTranslation = (contents: WebContents, ai: AiService, language: string) =>

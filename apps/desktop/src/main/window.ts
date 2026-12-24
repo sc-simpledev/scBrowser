@@ -741,9 +741,11 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       const target = language ?? settings.get().translateTo
       const active = tabs.active
       const contents = active && tabs.contentsFor(active.id)
-      if (!contents || !/^https?:/.test(active.url)) return
+      // Reader view shows the website's own words, so they're translated there too.
+      const url = active && isReaderUrl(active.url) ? effectiveUrl(active.url) : active?.url
+      if (!contents || !url || !/^https?:/.test(url)) return notify('Only web pages can be translated')
       const useAi = settings.get().translateEngine === 'ai'
-      if (useAi && aiStore.disabledHosts().includes(new URL(active.url).host)) return notify('AI is off for this site')
+      if (useAi && aiStore.disabledHosts().includes(new URL(url).host)) return notify('AI is off for this site')
       const toggle = () => (useAi ? togglePageTranslation(contents, ai, target) : togglePageGoogleTranslation(contents, target))
       void runTask('Translating…', async () => {
         let outcome = await toggle()
@@ -751,7 +753,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         if (outcome === 'restored' && translatedInto.get(contents) !== target) outcome = await toggle()
         if (outcome === 'translated' || outcome === 'partly') translatedInto.set(contents, target)
         if (outcome === 'failed') return useAi ? "Couldn't translate this page" : "Google Translate didn't answer. Try again soon"
-        return { restored: 'Showing the original', translated: 'Translated', partly: 'Translated the start of this page' }[outcome]
+        return { restored: 'Showing the original', translated: 'Translated', partly: 'Translated the start of this page', busy: 'Still translating this page', gone: 'The page changed before it was translated' }[outcome]
       })
     },
     rewrite: (contents, text, style) => {

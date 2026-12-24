@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { SPEECH_PIECE } from '@scbrowser/shared'
 
 /** What's being said now, so only one thing speaks at a time and its button knows. */
 let current: string | null = null
@@ -44,7 +45,7 @@ export function useSpeak(key: string): { speaking: boolean; problem: string | nu
       void voicesReady().then((ready) => {
         if (!ready) return setProblem('No text-to-speech voices are installed on this computer.')
         setProblem(null)
-        const pieces = (text.match(/[^.!?\n]{1,220}[.!?\n]*|[.!?\n]+/g) ?? []).map((piece) => piece.trim()).filter(Boolean)
+        const pieces = (text.match(SPEECH_PIECE) ?? []).map((piece) => piece.trim()).filter(Boolean)
         if (pieces.length === 0) return
         current = key
         pieces.forEach((piece, index) => {

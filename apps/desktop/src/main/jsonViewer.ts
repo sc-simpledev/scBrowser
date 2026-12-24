@@ -3,6 +3,8 @@ import { nativeTheme, type WebContents } from 'electron'
 const WORLD = 1023
 /** Bigger documents stay as Chromium shows them: drawing a tree of them would hang the tab. */
 export const MAX_JSON_CHARS = 8_000_000
+/** Of a long list or a big object, how many are drawn before asking for more. */
+const CHILDREN_AT_ONCE = 200
 
 /**
  * Pages that are JSON, shown as a tree that folds, with colours, Raw and Copy, as in Firefox. It
@@ -33,6 +35,7 @@ const CSS = `
     details[open] > summary::before { transform: rotate(90deg); transform-origin: 2px 4px; }
     details > summary:hover { background: var(--hover); }
     .row { padding-left: 16px; border-radius: 0 4px 4px 4px; }
+    .more { margin-left: 16px; color: var(--accent); }
     .row:hover { background: var(--hover); }
     .key { color: var(--key); }
     .string { color: var(--string); word-break: break-word; }
@@ -51,7 +54,9 @@ const SCRIPT = String.raw`((dark) => {
   const raw = pre.textContent || ''
   if (!raw.trim() || raw.length > ${MAX_JSON_CHARS}) return 'skipped'
   let data
-  try { data = JSON.parse(raw) } catch { return 'invalid' }
+  // A number JavaScript can't hold, such as a long id, stays as it was written rather than rounded.
+  const asWritten = (key, value, { source }) => (typeof value === 'number' && String(value) !== source ? JSON.rawJSON(source) : value)
+  try { data = JSON.parse(raw, asWritten) } catch { return 'invalid' }
   globalThis.__scJson = true
 
   const host = document.createElement('scterra-json')
@@ -85,8 +90,10 @@ const SCRIPT = String.raw`((dark) => {
   const rawView = make('pre', 'raw', JSON.stringify(data, null, 2))
   const isLink = (text) => /^https?:\/\/\S+$/.test(text)
   const keyLabel = (key) => (typeof key === 'number' ? make('span', 'hint', key + ': ') : make('span', 'key', JSON.stringify(key) + ': '))
+  const isValue = (item) => item === null || typeof item !== 'object' || JSON.isRawJSON(item)
   const value = (item) => {
     if (item === null) return make('span', 'literal', 'null')
+    if (JSON.isRawJSON(item)) return make('span', 'number', item.rawJSON)
     if (typeof item === 'string') {
       const span = make('span', 'string')
       if (isLink(item)) {
@@ -102,9 +109,9 @@ const SCRIPT = String.raw`((dark) => {
     return make('span', 'literal', String(item))
   }
   const summaryText = (item) => (Array.isArray(item) ? '[' + item.length + (item.length === 1 ? ' item]' : ' items]') : '{' + Object.keys(item).length + (Object.keys(item).length === 1 ? ' key}' : ' keys}'))
-  // Children are drawn when their fold first opens, so a big document stays quick.
+  // Children are drawn when their fold first opens, and some at a time, so a big document stays quick.
   const node = (key, item, depth) => {
-    if (item === null || typeof item !== 'object') {
+    if (isValue(item)) {
       const row = make('div', 'row')
       if (key !== null) row.append(keyLabel(key))
       row.append(value(item))
@@ -115,15 +122,26 @@ const SCRIPT = String.raw`((dark) => {
     if (key !== null) summary.append(keyLabel(key))
     summary.append(make('span', 'hint', summaryText(item)))
     fold.append(summary)
+    const entries = Array.isArray(item) ? item.map((child, index) => [index, child]) : Object.entries(item)
+    const drawFrom = (from) => {
+      for (const [childKey, child] of entries.slice(from, from + ${CHILDREN_AT_ONCE})) fold.append(node(childKey, child, depth + 1))
+      const left = entries.length - from - ${CHILDREN_AT_ONCE}
+      if (left <= 0) return
+      const more = make('button', 'more', 'Show ' + Math.min(left, ${CHILDREN_AT_ONCE}) + ' more of ' + left)
+      more.onclick = () => {
+        more.remove()
+        drawFrom(from + ${CHILDREN_AT_ONCE})
+      }
+      fold.append(more)
+    }
     let drawn = false
     const draw = () => {
       if (drawn) return
       drawn = true
-      const entries = Array.isArray(item) ? item.map((child, index) => [index, child]) : Object.entries(item)
-      for (const [childKey, child] of entries) fold.append(node(childKey, child, depth + 1))
+      drawFrom(0)
     }
     fold.addEventListener('toggle', () => fold.open && draw())
-    if (depth < 2) {
+    if (depth === 0 || (depth === 1 && entries.length <= 100)) {
       fold.open = true
       draw()
     }
@@ -154,10 +172,18 @@ const SCRIPT = String.raw`((dark) => {
     if (top) top.open = true
   }
   copyButton.onclick = () => {
-    navigator.clipboard.writeText(raw).then(() => {
+    const copied = () => {
       copyButton.textContent = 'Copied'
       setTimeout(() => (copyButton.textContent = 'Copy'), 1500)
-    }, () => {})
+    }
+    // Plain http pages, such as a device's on the home network, have no clipboard of their own.
+    if (navigator.clipboard) return navigator.clipboard.writeText(raw).then(copied, () => {})
+    const box = document.createElement('textarea')
+    box.value = raw
+    page.append(box)
+    box.select()
+    if (document.execCommand('copy')) copied()
+    box.remove()
   }
   page.append(bar, tree, rawView)
   root.append(style, page)

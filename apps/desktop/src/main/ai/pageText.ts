@@ -179,7 +179,7 @@ const READER = `(() => {
   ${readabilitySource}
   const article = new Readability(document.cloneNode(true)).parse()
   return article && article.content
-    ? { title: article.title || document.title, byline: article.byline, html: article.content }
+    ? { title: article.title || document.title, byline: article.byline, html: article.content, dir: article.dir || getComputedStyle(document.body).direction, lang: article.lang }
     : null
 })()`
 

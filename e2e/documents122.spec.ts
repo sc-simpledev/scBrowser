@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
 import { startAiMock, type AiMock } from './aiMock'
-import { go, launch, omnibox, shortcut, type Harness } from './app'
+import { go, launch, omnibox, setSetting, shortcut, type Harness } from './app'
 
 let h: Harness
 let server: Server | undefined
@@ -242,4 +242,141 @@ test('a PDF that answers a form, one only sent to its own site, and one with a %
   await page.getByRole('button', { name: 'Statement' }).click()
   await expect(omnibox(h)).toHaveValue(`${address}/statement.pdf`)
   await expect.poll(() => page.evaluate(() => document.contentType)).toBe('application/pdf')
+})
+
+/** What the browser does with the open page. */
+const act = (run: string) =>
+  h.app.evaluate((_, run) => {
+    const { scbActions, scbTabs } = globalThis as never as { scbActions: Record<string, (...args: unknown[]) => unknown>; scbTabs: { active: { id: number }; contentsFor(id: number): unknown } }
+    if (run.startsWith('highlight:')) return void scbActions.highlight!(scbTabs.contentsFor(scbTabs.active.id), run.slice(10))
+    void scbActions[run]!()
+  }, run)
+
+const html = (body: string, attributes = '') => ({ body: `<!doctype html><html ${attributes}><meta charset="utf-8"><title>Page</title>${body}`, type: 'text/html' })
+
+test('a translated page keeps the spaces around its links, its code and what someone is writing', async () => {
+  const cookies: (string | undefined)[] = []
+  let answer: () => void = () => undefined
+  let hold = false
+  // Google's stand-in, which can be made to wait.
+  const google = createServer((request, response) => {
+    let sent = ''
+    request.on('data', (chunk) => (sent += chunk))
+    request.on('end', async () => {
+      cookies.push(request.headers.cookie)
+      if (hold) await new Promise<void>((done) => (answer = done))
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(new URLSearchParams(sent).getAll('q').map((text) => [text.toUpperCase(), 'en'])))
+    })
+  })
+  await new Promise<void>((done) => google.listen(0, '127.0.0.1', done))
+  try {
+    const address = await serve(() => ({
+      ...html(`<script>document.cookie = 'account=me'</script><p id="said">Click <a href="#">here</a> to see <b>more</b> of it</p>
+<pre><code><span>return value</span></code></pre><p translate="no">Brand name</p><div contenteditable>My draft</div>`)
+    }))
+    h = await launch(undefined, [], { SCB_TRANSLATE_URL: `http://127.0.0.1:${(google.address() as AddressInfo).port}` })
+    await go(h, address)
+    const page = await h.page(address)
+    await expect(page).toHaveTitle('Page')
+    await act('translatePage')
+    await expect(page.locator('#said')).toHaveText('CLICK HERE TO SEE MORE OF IT')
+    for (const left of ['return value', 'Brand name', 'My draft']) await expect(page.getByText(left, { exact: true })).toBeVisible()
+    expect(cookies).toEqual([undefined])
+    await act('translatePage')
+    await expect(page.locator('#said')).toHaveText('Click here to see more of it')
+
+    // Asked again while it's still going, it carries on, and the original can still be put back.
+    hold = true
+    await act('translatePage')
+    await expect.poll(() => cookies.length).toBe(2)
+    await act('translatePage')
+    await page.waitForTimeout(200)
+    answer()
+    await expect(page.locator('#said')).toHaveText('CLICK HERE TO SEE MORE OF IT')
+    await act('translatePage')
+    await expect(page.locator('#said')).toHaveText('Click here to see more of it')
+  } finally {
+    google.closeAllConnections()
+    google.close()
+  }
+})
+
+test('reader view lays Arabic out from the right, and knows how long Japanese takes to read', async () => {
+  const address = await serve(({ url }) =>
+    url === '/arabic'
+      ? html(`<article><h1>عنوان المقال</h1>${'<p>هذه فقرة طويلة باللغة العربية تكرر نفسها حتى يعتبرها القارئ مقالا كاملا، وفيها فواصل كثيرة.</p>'.repeat(12)}</article>`, 'dir="rtl" lang="ar"')
+      : html(`<article><h1>記事</h1>${'<p>これは日本語の長い段落です。読み物として認識されるように何度も繰り返されています、句読点もあります。</p>'.repeat(80)}</article>`, 'lang="ja"')
+  )
+  h = await launch()
+  await go(h, `${address}/arabic`)
+  const page = await h.page(address)
+  await expect(page).toHaveTitle('Page')
+  await act('toggleReader')
+  await expect(page.locator('.byline')).toBeVisible()
+  expect(await page.locator('main p').first().evaluate((element) => getComputedStyle(element).direction)).toBe('rtl')
+
+  await go(h, `${address}/japanese`)
+  await expect(page.locator('article')).toBeVisible()
+  await act('toggleReader')
+  await expect(page.locator('.byline')).toContainText('8 min read')
+})
+
+test('highlights are marked across paragraphs, after an İ, and on pages that write themselves once loaded', async () => {
+  const address = await serve(({ url }) =>
+    url === '/late'
+      ? html("<main></main><script>setTimeout(() => (document.querySelector('main').innerHTML = '<p>These words come late</p>'), 1200)</script>")
+      : html('<p>One paragraph ends.</p><p>Another begins in İstanbul.</p><p>The final words here.</p>')
+  )
+  h = await launch()
+  await go(h, address)
+  const page = await h.page(address)
+  await expect(page).toHaveTitle('Page')
+  const marked = () =>
+    h.app.evaluate(() => {
+      const { scbTabs } = globalThis as never as { scbTabs: { active: { id: number }; contentsFor(id: number): Electron.WebContents } }
+      return scbTabs.contentsFor(scbTabs.active.id).executeJavaScriptInIsolatedWorld(1015, [{ code: "[...(CSS.highlights.get('scterra-mark') ?? [])].map(String)" }]) as Promise<string[]>
+    })
+  await act('highlight:paragraph ends.\n\nAnother begins')
+  await expect.poll(marked).toEqual(['paragraph ends.Another begins'])
+  await act('highlight:final words')
+  await expect.poll(marked).toEqual(['final words', 'paragraph ends.Another begins'])
+
+  await go(h, `${address}/late`)
+  await expect(page.getByText('These words come late')).toBeVisible()
+  await act('highlight:words come')
+  await expect.poll(marked).toEqual(['words come'])
+  await page.reload()
+  await expect.poll(marked).toEqual(['words come'])
+})
+
+test('a JSON page shows long numbers as they were written, draws a long list a part at a time, and copies over plain http', async () => {
+  const list = JSON.stringify(Array.from({ length: 60_000 }, (_, id) => ({ id, name: `Item ${id}`, tags: [1, 2] })))
+  const ids = '{"id":1234567890123456789,"price":1.10,"count":2}'
+  const address = await serve(({ url }) => ({ body: url === '/list.json' ? list : ids, type: 'application/json' }))
+  const { port } = new URL(address)
+  h = await launch(undefined, ['--host-resolver-rules=MAP printer.test 127.0.0.1'])
+  await setSetting(h, { httpsOnly: false })
+  await go(h, `http://printer.test:${port}/ids.json`)
+  const page = await h.page('printer.test')
+  await expect(page.locator('scterra-json')).toBeAttached()
+  const devtools = await page.context().newCDPSession(page)
+  await devtools.send('DOM.enable')
+  /** The viewer's shadow root is closed, to the page and to Playwright, so it's read as the developer tools would. */
+  const drawn = async () => {
+    const { nodes } = await devtools.send('DOM.getFlattenedDocument', { depth: -1, pierce: true })
+    return nodes.filter((node) => node.nodeType === 3).map((node) => ({ text: node.nodeValue, parentId: node.parentId! }))
+  }
+  const said = (await drawn()).map(({ text }) => text)
+  for (const number of ['1234567890123456789', '1.10', '2']) expect(said).toContain(number)
+
+  await h.app.evaluate(({ clipboard }) => clipboard.clear())
+  const { model } = await devtools.send('DOM.getBoxModel', { nodeId: (await drawn()).find(({ text }) => text === 'Copy')!.parentId })
+  await page.mouse.click(model.content[0]! + 5, model.content[1]! + 5)
+  await expect.poll(() => h.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(ids)
+
+  const began = Date.now()
+  await go(h, `http://printer.test:${port}/list.json`)
+  await expect(page.locator('scterra-json')).toBeAttached({ timeout: 6000 })
+  await expect.poll(async () => (await drawn()).some(({ text }) => text === 'Show 200 more of 59800')).toBe(true)
+  expect(Date.now() - began).toBeLessThan(6000)
 })
