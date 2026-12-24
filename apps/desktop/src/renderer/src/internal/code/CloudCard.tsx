@@ -106,7 +106,8 @@ export function CloudCard({ run, events, onOpen, onCancel, onPr, onFetch, onStep
             type="button"
             aria-expanded={open}
             onClick={() => {
-              if (!open && events === undefined) onSteps()
+              // Asked again when the log couldn't be read last time.
+              if (!open && !events) onSteps()
               setOpen(!open)
             }}
             className={cx(FOLD, 'text-sm')}

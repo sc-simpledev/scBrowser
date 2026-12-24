@@ -1625,9 +1625,9 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
     if (action === 'continue') {
       void (async () => {
         try {
-          const events = await api().invoke('coder:cloud-events', id, run.id).catch(() => [] as CoderEvent[])
+          const events = await api().invoke('coder:cloud-events', id, run.id).catch(() => null)
           const fetched = await api().invoke('coder:cloud-fetch', id, run.id).then(() => true, () => false)
-          const steps = events.flatMap((event) => (event.type === 'tool' ? [event.summary] : [])).slice(-60)
+          const steps = (events ?? []).flatMap((event) => (event.type === 'tool' ? [event.summary] : [])).slice(-60)
           await api().invoke(
             'coder:note',
             id,
