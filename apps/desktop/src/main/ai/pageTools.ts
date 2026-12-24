@@ -8,9 +8,7 @@ const TRANSLATE_WORLD = 1004
 const MAX_BATCH_CHARS = 4000
 const MAX_BATCHES = 5
 
-/** `run` names this translation, so one it takes over from (another language picked meanwhile) can tell, and stops. */
-const COLLECT = (run: number) => `(() => {
-  window.__scbRun = ${run}
+const COLLECT = `(() => {
   if (window.__scbOriginal) {
     for (const [node, text] of window.__scbOriginal) node.textContent = text
     window.__scbOriginal = null
@@ -28,17 +26,12 @@ const COLLECT = (run: number) => `(() => {
   return nodes.map((node) => node.textContent.trim())
 })()`
 
-/** Puts a batch in the page. False if the page has moved on, or shows the original again. */
-const apply = (run: number, start: number, texts: string[]) => `((start, texts) => {
-  if (window.__scbRun !== ${run} || !window.__scbOriginal) return false
+const apply = (start: number, texts: string[]) => `((start, texts) => {
   texts.forEach((text, index) => {
     const node = window.__scbNodes[start + index]
-    const was = node.textContent
-    window.__scbOriginal.set(node, was)
-    // The spaces round a link or a bold word belong to the text beside it.
-    node.textContent = was.match(/^\\s*/)[0] + text.trim() + was.match(/\\s*$/)[0]
+    window.__scbOriginal.set(node, node.textContent)
+    node.textContent = text
   })
-  return true
 })(${start}, ${JSON.stringify(texts)})`
 
 const run = <T>(contents: WebContents, code: string) =>
@@ -73,15 +66,11 @@ function batches(texts: string[], limits: BatchLimits): { start: number; texts: 
   return result
 }
 
-/** `overtaken`: the page was left, put back or asked for again while this one was at work. */
-export type TranslateOutcome = 'restored' | 'translated' | 'partly' | 'failed' | 'overtaken'
-
-let runs = 0
+export type TranslateOutcome = 'restored' | 'translated' | 'partly' | 'failed'
 
 /** Translates the page in place, or restores it if it's already translated. */
 async function translatePage(contents: WebContents, limits: BatchLimits, translate: (texts: string[]) => Promise<string[] | null>): Promise<TranslateOutcome> {
-  const mine = ++runs
-  const texts = await run<string[] | null>(contents, COLLECT(mine))
+  const texts = await run<string[] | null>(contents, COLLECT)
   if (texts === null) return 'restored'
   const all = batches(texts, limits)
   const chosen = all.slice(0, limits.batches)
@@ -89,11 +78,12 @@ async function translatePage(contents: WebContents, limits: BatchLimits, transla
   for (const batch of chosen) {
     const translated = await translate(batch.texts).catch(() => null)
     if (!translated) continue
-    if (!(await run<boolean>(contents, apply(mine, batch.start, translated)))) return 'overtaken'
+    await run(contents, apply(batch.start, translated))
     done++
   }
   if (done === 0) {
-    return (await run<boolean>(contents, `window.__scbRun === ${mine} && (window.__scbOriginal = null, true)`)) ? 'failed' : 'overtaken'
+    await run(contents, 'window.__scbOriginal = null')
+    return 'failed'
   }
   return done === all.length ? 'translated' : 'partly'
 }

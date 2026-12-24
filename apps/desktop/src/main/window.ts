@@ -750,7 +750,6 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         // Asking for another language takes the page there, by way of the original.
         if (outcome === 'restored' && translatedInto.get(contents) !== target) outcome = await toggle()
         if (outcome === 'translated' || outcome === 'partly') translatedInto.set(contents, target)
-        if (outcome === 'overtaken') return null
         if (outcome === 'failed') return useAi ? "Couldn't translate this page" : "Google Translate didn't answer. Try again soon"
         return { restored: 'Showing the original', translated: 'Translated', partly: 'Translated the start of this page' }[outcome]
       })
@@ -2246,12 +2245,10 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     const { x, y, width, height } = tabs.page
     overlay.showToast(text, x + width - TOAST_POPUP.width - TOAST_POPUP.inset * 2, y + height - TOAST_POPUP.height - TOAST_POPUP.inset * 2, action)
   }
-  /** `task` says how it went, or nothing when something else has said it since. */
-  const runTask = async (working: string, task: () => Promise<string | null>) => {
+  const runTask = async (working: string, task: () => Promise<string>) => {
     notify(working)
     try {
-      const said = await task()
-      if (said) notify(said)
+      notify(await task())
     } catch (error) {
       notify(error instanceof AiError ? error.message : 'That AI task failed')
     }
