@@ -31,6 +31,7 @@ import {
 import { guardPreviewFrames, isPreviewUrl } from '../filePreview'
 import { tabIcon } from '../siteIcons'
 import { runMedia, setMediaSpeed } from '../media'
+import { ACTIVATING_INPUT } from '../presses'
 import { takeOut } from '../takeOut'
 
 /** A tab as saved to disk or held while asleep; `entries` is its back/forward list. */
@@ -67,6 +68,14 @@ interface Tab {
   heardAt?: number
   /** Muted because its site is, not by hand, so leaving the site unmutes it. */
   mutedBySite?: boolean
+  /** Keys were pressed in the page, so it may hold words nobody has sent yet. */
+  typed?: boolean
+  /** The page was let use the camera or microphone, and may still be recording without a sound. */
+  capturing?: boolean
+  /** A page has loaded in it, rather than only a download. */
+  arrived?: boolean
+  /** A forgotten site's page, loaded again by itself: no visit until the person does something in the tab. */
+  unvisited?: boolean
 }
 
 interface TabManagerOptions {
@@ -156,8 +165,17 @@ interface TabManagerOptions {
 const PREVIEW_WIDTH = 552
 const MAX_PREVIEWS = 150
 
-/** Input that counts as the person doing something on the page, as Chromium's user activation does. */
-const ACTIVATING_INPUT = new Set(['mouseDown', 'mouseUp', 'rawKeyDown', 'keyDown', 'char', 'touchStart', 'touchEnd', 'gestureTap', 'gestureTapDown'])
+/**
+ * Whether a page's fields hold words. Search boxes don't count: they keep what was searched for long after
+ * it was, and it's in the address anyway.
+ */
+const HOLDS_WORDS = `(() => {
+  const search = (el) => el.type === 'search' || /^(searchbox|combobox)$/.test(el.getAttribute('role') || '') || /^(q|s|query|search.*)$/i.test(el.name || el.id || '') || !!el.closest('[role=search]')
+  const typed = 'textarea, input:not([type]), input[type=text], input[type=email], input[type=tel], input[type=url], input[type=number]'
+  for (const el of document.querySelectorAll(typed)) if (el.value.trim() && !el.readOnly && !el.disabled && !search(el) && el.getClientRects().length > 0) return true
+  for (const el of document.querySelectorAll('[contenteditable]:not([contenteditable=false])')) if (el.textContent.trim() && !search(el) && el.getClientRects().length > 0) return true
+  return false
+})()`
 
 /** How long a page has to answer before Reload takes it for stuck and starts it again. */
 const ALIVE_MS = 2000
@@ -180,6 +198,10 @@ const isInternal = (url: string) => url.startsWith('sc:')
  */
 const mayOpenInternal = (url: string) => isInternal(url) && !isReaderUrl(url)
 const isSavable = (url: string) => /^(https?|sc|file|chrome-extension):/i.test(url)
+/** Something a page put together itself (`URL.createObjectURL`), which goes when that page does. */
+const isMade = (url: string) => /^blob:https?:/i.test(url)
+/** Pages with nothing to load again: what a page made, and windows a script wrote into. */
+const isUnrepeatable = (url: string) => /^(blob|about):/i.test(url)
 const remembersZoom = (url: string) => /^(https?|file):/i.test(url)
 /** The first-run intro plays again if it was closed partway through, rather than coming back as a tab. */
 const isIntro = (url: string) => url.startsWith('sc://welcome')
@@ -468,7 +490,7 @@ export class TabManager {
     this.previews.delete(id)
     this.blockedHosts.delete(id)
     for (const other of this.tabs.values()) if (other.openedFrom === id) other.openedFrom = undefined
-    if (remember && !isNewTabUrl(tab.state.url)) {
+    if (remember && !isNewTabUrl(tab.state.url) && !isUnrepeatable(tab.state.url)) {
       const saved = this.toSaved(tab)
       this.closed = [saved, ...this.closed].slice(0, CLOSED_TABS_LIMIT)
       this.closedKeys.set(saved, ++this.rememberedTotal)
@@ -504,6 +526,12 @@ export class TabManager {
       const stays = (id: TabId) => !ids.includes(id)
       const next = this.split?.find(stays) ?? visible.slice(at + 1).find(stays) ?? visible.slice(0, at).findLast(stays)
       if (next !== undefined) this.activate(next)
+      // None stays (a group that's all there is, say): no tab is open while they go, so none takes over and loads.
+      else {
+        this.endSplit()
+        this.leaveFullscreen(this.tabs.get(this.activeId)!)
+        this.activeId = null
+      }
     }
     for (const id of ids) this.close(id)
   }
@@ -680,7 +708,7 @@ export class TabManager {
    */
   sleep(id: TabId): boolean {
     const tab = this.tabs.get(id)
-    if (!tab?.view || tab.devTools) return false
+    if (!tab?.view || tab.devTools || isUnrepeatable(tab.state.url)) return false
     if (this.split?.includes(id)) {
       // The other side of split view carries on alone, rather than a neighbour taking over.
       const other = this.split.find((side) => side !== id)!
@@ -1176,7 +1204,7 @@ export class TabManager {
     }
     this.wake(tab)
     const contents = tab.view!.webContents
-    this.selfLoads.delete(contents)
+    this.personNavigated(id)
     // A load that fails shows the error page by itself; the promise has nothing more to say.
     void contents.loadURL(this.pageFor(contents, target)).catch(() => undefined)
     contents.focus()
@@ -1205,6 +1233,8 @@ export class TabManager {
   }
 
   private personNavigated(id: TabId): void {
+    const tab = this.tabs.get(id)
+    if (tab) tab.unvisited = false
     const contents = this.contents(id)
     if (contents) this.selfLoads.delete(contents)
   }
@@ -1275,6 +1305,8 @@ export class TabManager {
       if (this.window.isDestroyed()) return
       for (const tab of away) {
         if (tab.view || this.tabs.get(tab.state.id) !== tab) continue
+        // Its site was just forgotten, history and all, which a page loading by itself mustn't undo.
+        tab.unvisited = true
         this.wake(tab)
         if (this.activeId === tab.state.id || this.split?.includes(tab.state.id)) {
           this.applyBounds()
@@ -1627,7 +1659,7 @@ export class TabManager {
 
   /** What to write to disk so the session can be restored. */
   session(): { tabs: SavedTab[]; activeIndex: number; split: [number, number] | null; splitRatio: number } {
-    const kept = this.order.filter((id) => !isIntro(this.tabs.get(id)!.state.url))
+    const kept = this.order.filter((id) => !isIntro(this.tabs.get(id)!.state.url) && !isUnrepeatable(this.tabs.get(id)!.state.url))
     const left = this.split ? kept.indexOf(this.split[0]) : -1
     const right = this.split ? kept.indexOf(this.split[1]) : -1
     return {
@@ -1661,11 +1693,44 @@ export class TabManager {
       if (tab.state.id === this.activeId || this.split?.includes(tab.state.id) || !tab.view || now - Math.max(tab.lastActiveAt, tab.heardAt ?? 0) < minIdleMs) return false
       // Kept awake by the person: a site they asked for, or a tab reloading itself.
       if (this.autoReloads.has(tab.state.id) || this.options.keepAwake?.(tab.state.url)) return false
+      // Nothing would bring these back: a recording under way, or a page made by another.
+      if (tab.capturing || isUnrepeatable(tab.state.url)) return false
+      if (tab.typed) {
+        this.lookForWords(tab)
+        return false
+      }
       const contents = tab.view.webContents
       if (contents.isLoading() || contents.isCurrentlyAudible() || tab.devTools) return false
       // Sleeping would cut the link between a popup and its opener, which may be mid sign-in.
       const inPopupPair = (tab.openerId !== undefined && this.tabs.get(tab.openerId)?.view) || [...this.tabs.values()].some((other) => other.openerId === tab.state.id && other.view)
       return !inPopupPair
+    })
+  }
+
+  /** Asks a page that was typed in whether the words are still there. Once they're sent or cleared, it can sleep at the next look. */
+  private lookForWords(tab: Tab): void {
+    const contents = tab.view!.webContents
+    void contents.executeJavaScriptInIsolatedWorld(ALIVE_WORLD, [{ code: HOLDS_WORDS }]).then(
+      (holds) => {
+        if (holds === false && tab.view?.webContents === contents) tab.typed = false
+      },
+      () => undefined
+    )
+  }
+
+  /** A page was let use the camera or microphone. Nothing says when it stops, so it stays awake until it's left. */
+  noteCapture(contents: WebContents): void {
+    for (const tab of this.tabs.values()) if (tab.view?.webContents === contents) tab.capturing = true
+  }
+
+  /** A download began in this page. A tab opened only for that has nothing to show, and goes, as in Chrome. */
+  downloadBegan(contents: WebContents): void {
+    const id = this.tabIdFor(contents)
+    const tab = id === null ? undefined : this.tabs.get(id)
+    if (!tab || tab.arrived || tab.saved) return
+    // Not from inside Chromium's own download event, which still has the page in hand.
+    setImmediate(() => {
+      if (!tab.arrived && tab.view?.webContents === contents && !this.window.isDestroyed()) this.close(tab.state.id, { remember: false })
     })
   }
 
@@ -1685,7 +1750,7 @@ export class TabManager {
     for (const tab of [...this.tabs.values()]) {
       if (this.tabs.size <= 1) break
       const { state } = tab
-      if (state.id === this.activeId || this.split?.includes(state.id) || state.pinned || state.audible || now - tab.lastActiveAt < maxIdleMs) continue
+      if (state.id === this.activeId || this.split?.includes(state.id) || state.pinned || state.audible || tab.capturing || tab.typed || now - tab.lastActiveAt < maxIdleMs) continue
       const url = effectiveUrl(state.url)
       if (!/^(https?|file):/i.test(url) || tab.devTools) continue
       const inPopupPair = tab.openerId !== undefined || [...this.tabs.values()].some((other) => other.openerId === state.id)
@@ -1966,7 +2031,11 @@ export class TabManager {
     })
     // Counted from the start: news of the page committing can arrive after its trackers were blocked.
     contents.on('input-event', (_event, input) => {
-      if (ACTIVATING_INPUT.has(input.type)) this.lastPress.set(contents, Date.now())
+      if (ACTIVATING_INPUT.has(input.type)) {
+        this.lastPress.set(contents, Date.now())
+        tab.unvisited = false
+      }
+      if (input.type === 'rawKeyDown' || input.type === 'keyDown' || input.type === 'char') tab.typed = true
     })
     contents.on('did-start-navigation', ({ isMainFrame, isSameDocument, url }) => {
       if (!isMainFrame || isSameDocument) return
@@ -1991,13 +2060,15 @@ export class TabManager {
       if (remembersZoom(url)) contents.setZoomFactor(this.options.zoomFor(url))
       this.applySiteMute(tab, url)
       playingSilently = false
+      tab.arrived = true
+      tab.typed = tab.capturing = false
       sync({ url, faviconUrl: null, zoomPercent: Math.round(contents.getZoomFactor() * 100), media: null, mediaSpeed: undefined })
-      this.options.onVisit(url)
+      if (!tab.unvisited) this.options.onVisit(url)
     })
     contents.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (!isMainFrame) return
       sync({ url })
-      this.options.onVisit(url)
+      if (!tab.unvisited) this.options.onVisit(url)
     })
     contents.on('page-title-updated', (_e, title) => {
       // A tidied title stands for the old one only.
@@ -2118,12 +2189,16 @@ export class TabManager {
       }
       // Sign-in popups often start blank, and are sent on their way once they're open.
       const blank = url === '' || url === 'about:blank'
+      // A file the page made itself (a statement, a picture), which only its own process can show. Chromium
+      // refuses another site's.
+      const made = isMade(url)
       // The pop-up blocker: a website opening windows with no click or key press behind it, as
       // pop-under ads do. The address bar offers what was stopped. Extensions and sc:// pages are trusted.
       const blockedSite = /^https?:/i.test(opener) && disposition !== 'background-tab' && !!this.options.popupsBlocked?.(opener)
       if (blockedSite || (/^https?:/i.test(opener) && !this.pressedRecently(contents) && !this.options.popupsAllowed?.(opener))) {
-        // A blank one is a script's window, given its address once open: there's nothing to offer but the site's permission.
-        const shown = blank ? 'about:blank' : url
+        // A blank one is a script's window, given its address once open, and one the page made may be gone by then:
+        // there's nothing to offer but the site's permission.
+        const shown = blank || made ? 'about:blank' : url
         state.blockedPopups = [...(state.blockedPopups ?? []).filter((other) => other !== shown), shown].slice(-MAX_BLOCKED_POPUPS)
         this.emitChange()
         return { action: 'deny' }
@@ -2131,7 +2206,7 @@ export class TabManager {
       // Chromium itself stops a site from opening extension pages that aren't meant for it.
       // An installed site's own popups stay with it, while links out go to the full browser.
       const leavesApp = !!this.options.appOrigin && !blank && !(URL.canParse(url) && new URL(url).origin === this.options.appOrigin)
-      if (fromPage && !leavesApp && disposition !== 'background-tab' && (blank || /^(https?|chrome-extension):/i.test(url))) {
+      if (fromPage && !leavesApp && disposition !== 'background-tab' && (blank || made || /^(https?|chrome-extension):/i.test(url))) {
         // The real window, rather than a fresh tab at the same address: sign-in popups report
         // back through window.opener, and have to be able to close themselves.
         // It's a tab of its own, and stays when the one that opened it is closed, sleeps or moves to another window.
@@ -2139,7 +2214,7 @@ export class TabManager {
       }
       // Addresses like these have no `origin` to compare, as far as `URL` is concerned.
       const sameExtension = /^chrome-extension:/i.test(url) && /^chrome-extension:/i.test(opener) && URL.canParse(url) && URL.canParse(opener) && new URL(url).host === new URL(opener).host
-      const allowed = /^https?:/i.test(url) || (isInternal(url) && mayOpenInternal(opener)) || sameExtension
+      const allowed = /^https?:/i.test(url) || (made && fromPage) || (isInternal(url) && mayOpenInternal(opener)) || sameExtension
       if (allowed) this.create(url, { activate: disposition !== 'background-tab', afterId: this.afterOpened(state.id), container: state.container, openedFrom: state.id })
       else if (appScheme(url)) this.options.onAppLink(contents, url, opener)
       return { action: 'deny' }

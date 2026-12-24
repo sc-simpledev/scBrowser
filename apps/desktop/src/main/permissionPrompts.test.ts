@@ -56,6 +56,19 @@ describe('permission prompts', () => {
   })
 })
 
+describe('permission prompts asked more than once', () => {
+  it('are all answered by the first answer, in every tab of the site', () => {
+    const contents = page()
+    const elsewhere = page()
+    const { service, shown, ask } = permissions((one) => (one === contents ? 1 : 2))
+    const answers = [ask(contents), ask(contents), ask(elsewhere)]
+    service.decide(shown.at(-1)!.requestId, false)
+    expect(answers).toEqual([[false], [false], [false]])
+    expect(shown.at(-1)).toBeNull()
+    expect([listening(contents), listening(elsewhere)]).toEqual([0, 0])
+  })
+})
+
 describe('permission prompts from the side panel', () => {
   it('show while the site is in the panel, as it has no tab to wait for', () => {
     const contents = page()

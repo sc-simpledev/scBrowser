@@ -55,6 +55,8 @@ interface PermissionServiceOptions {
   protectedContent?: (url: string) => boolean
   /** scTerra's own interface, whose microphone button records only when pressed. */
   isOwnUi?: (contents: WebContents) => boolean
+  /** A page was let use the camera or microphone, so it may be recording from now on. */
+  onCapture?: (contents: WebContents) => void
   /** How notification requests are quieted (Settings › Site permissions). */
   quietMode?: () => 'auto' | 'always' | 'never'
 }
@@ -80,7 +82,11 @@ export class PermissionService {
   /** Applies these rules to a session; containers each have their own. */
   attach(session: Session): void {
     const { repo, options } = this
-    session.setPermissionRequestHandler((contents, permission, respond, details) => {
+    session.setPermissionRequestHandler((contents, permission, answer, details) => {
+      const respond = (allowed: boolean) => {
+        if (allowed && permission === 'media') options.onCapture?.(contents)
+        answer(allowed)
+      }
       if (ALWAYS_ALLOWED.has(permission)) return respond(true)
       // The assistant's microphone button, in scTerra's own interface: sound only, never the camera.
       const media = (details as PermissionRequest & { mediaTypes?: string[] }).mediaTypes ?? []
@@ -149,6 +155,14 @@ export class PermissionService {
     for (const permission of entry.prompt.permissions) this.repo.set(entry.prompt.origin, permission, allow)
     this.drop(entry)
     entry.respond(allow)
+    // A site that asked more than once, or in another tab, has its answer now, and mustn't ask it all again.
+    for (const other of this.pending.filter((p) => p.prompt.origin === entry.prompt.origin)) {
+      const decisions = other.prompt.permissions.map((permission) => this.repo.get(other.prompt.origin, permission))
+      const refused = decisions.includes(false)
+      if (!refused && !decisions.every((decision) => decision === true)) continue
+      this.drop(other)
+      other.respond(!refused)
+    }
   }
 
   /** The crossed bell was pressed: the held request becomes the usual popup. */
