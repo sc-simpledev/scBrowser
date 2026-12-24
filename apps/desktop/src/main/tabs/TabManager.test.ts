@@ -67,7 +67,13 @@ vi.mock('electron', async () => {
 
 const { TabManager } = await import('./TabManager')
 
-function setup(onTabCreated: () => void = () => undefined) {
+/** A page's parts that a test may stand in for. */
+interface FakePage {
+  navigationHistory: { restore: unknown }
+  loadURL: unknown
+}
+
+function setup(onTabCreated: (contents: unknown) => void = () => undefined) {
   const window = {
     contentView: { addChildView: () => undefined, removeChildView: () => undefined },
     getContentBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
@@ -175,6 +181,33 @@ describe('TabManager split view after a restart', () => {
     later.restore(kept, activeIndex, split, splitRatio)
     expect(later.splitPair()!.map((id) => later.snapshot().tabs.find((tab) => tab.id === id)!.url)).toEqual(['https://left.example/', 'https://right.example/'])
     expect([later.active?.url, later.snapshot().splitRatio]).toEqual(['https://right.example/', 0.3])
+  })
+})
+
+describe('TabManager waking a tab', () => {
+  it('leaves the page alone when its load was cut short, by pressing Back, say, and loads it plainly only when its history is no good', async () => {
+    let made: (contents: FakePage) => void = () => undefined
+    const tabs = setup((contents) => made(contents as FakePage))
+    const wake = async (problem: Error) => {
+      const id = tabs.create('https://slow.example/')
+      tabs.create('https://other.example/')
+      tabs.sleep(id)
+      const restored = vi.fn(() => Promise.reject(problem))
+      const loaded = vi.fn(async () => undefined)
+      made = (contents) => {
+        contents.navigationHistory.restore = restored
+        contents.loadURL = loaded
+      }
+      tabs.activate(id)
+      made = () => undefined
+      await vi.waitFor(() => expect(restored).toHaveBeenCalled())
+      await new Promise((done) => setTimeout(done, 0))
+      return loaded.mock.calls
+    }
+    // As Electron says it: another load has started, or the site can't be reached (did-fail-load shows that).
+    expect(await wake(Object.assign(new Error('ERR_ABORTED (-3)'), { errno: -3, code: 'ERR_ABORTED' }))).toEqual([])
+    expect(await wake(Object.assign(new Error('ERR_NAME_NOT_RESOLVED (-105)'), { errno: -105, code: 'ERR_NAME_NOT_RESOLVED' }))).toEqual([])
+    expect(await wake(new Error('Invalid index.'))).toEqual([['https://slow.example/']])
   })
 })
 

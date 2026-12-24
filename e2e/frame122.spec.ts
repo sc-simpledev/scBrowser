@@ -632,3 +632,37 @@ test('link hints, the part picker, the region picker and the JSON view work on p
   await expect.poll(() => inPage(`document.querySelectorAll('scterra-json').length`).catch(() => 0)).toBe(1)
   expect(await refused()).toEqual([])
 })
+
+test('Back in a woken tab that’s still loading goes back, with nothing loaded over it', async () => {
+  let waking = false
+  server = createServer((req, res) => {
+    // The page the tab was on never answers the second time.
+    if (waking && req.url === '/beta') return
+    res.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' }).end(titled(req.url!))
+  })
+  await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done))
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, `${at}/alpha`)
+  await expect(activeTab(h)).toContainText('/alpha')
+  await go(h, `${at}/beta`)
+  await expect(activeTab(h)).toContainText('/beta')
+  waking = true
+  await h.app.evaluate(({ app }) => {
+    const seen = Object.assign(globalThis as unknown as { loads: string[]; scbTabs: { active: { id: number }; create: () => void; sleep: (id: number) => void } }, { loads: [] })
+    const { id } = seen.scbTabs.active
+    seen.scbTabs.create()
+    seen.scbTabs.sleep(id)
+    app.on('web-contents-created', (_event, contents) => {
+      contents.on('did-start-navigation', ({ url }) => void seen.loads.push(new URL(url).pathname))
+      contents.on('did-fail-load', (_failed, code, _why, url) => void seen.loads.push(`${code} ${new URL(url).pathname}`))
+    })
+  })
+  await h.chrome.getByRole('tab', { name: '/beta' }).click()
+  const back = h.chrome.getByRole('button', { name: 'Back' })
+  await expect.poll(() => main((g) => g.loads as string[])).toEqual(['/beta'])
+  await back.click()
+  await expect(activeTab(h)).toContainText('/alpha')
+  expect(await main((g) => g.loads as string[])).toEqual(['/beta', '/alpha'])
+})
