@@ -291,6 +291,50 @@ describe('whole-computer VPN', () => {
     new VpnService({ ...deps, systemProxy: changed.systemProxy })
     expect(changed.restored).toEqual([])
   })
+
+  it.skipIf(process.platform === 'win32')('keeps the person’s own proxy when putting it back fails, and tries again', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'scb-core-'))
+    // Listens where it's told to, as the real core does.
+    writeFileSync(join(dir, 'xray'), `#!${process.execPath}\nlet text = ''; process.stdin.on('data', (data) => (text += data)).on('end', () => { for (const { port } of JSON.parse(text).inbounds) require('node:net').createServer().listen(port, '127.0.0.1') })\n`, { mode: 0o755 })
+    let current = 'theirs'
+    let broken = false
+    const systemProxy: SystemProxy = {
+      read: () => current,
+      apply: ({ socksPort }) => void (current = `ours:${socksPort}`),
+      restore: (saved) => {
+        if (broken) throw new Error('no answer')
+        current = saved
+      },
+      watchForCrash: () => ({ stop: () => undefined })
+    }
+    const { deps } = setup(undefined, { scope: 'computer', method: 'proxy' })
+    const with_ = { ...deps, corePath: () => join(dir, 'xray'), systemProxy }
+    const vpn = new VpnService(with_)
+    await vpn.add(SECRET, null)
+    await vpn.setEnabled(true)
+    expect([vpn.summary().error, vpn.summary().enabled]).toEqual([null, true])
+    broken = true
+    await vpn.setEnabled(false)
+    expect(vpn.summary().error).toContain('couldn')
+    expect(current).toMatch(/^ours/)
+    // On again and off, with the setting still stuck: scTerra's own proxy never becomes "theirs".
+    await vpn.setEnabled(true)
+    vpn.stop()
+    expect(current).toMatch(/^ours/)
+    broken = false
+    new VpnService(with_)
+    expect(current).toBe('theirs')
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('keeps a subscription’s connections when its address answers with something else', async () => {
+    let list = 'trojan://a@one.example:443#One'
+    const { vpn } = setup(async () => list)
+    await vpn.subscribe('https://sub.example/list', 'Nodes')
+    list = '<html><title>Sign in to Hotel Wi-Fi</title></html>'
+    await expect(vpn.refresh(vpn.state().groups[0]!.id)).rejects.toThrow('kept')
+    expect(vpn.state().connections.map((c) => c.name)).toEqual(['One'])
+  })
 })
 
 describe('system proxy commands', () => {

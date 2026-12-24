@@ -451,6 +451,8 @@ export class VpnService {
     const group = this.store.groups.find((candidate) => candidate.id === groupId)
     if (!group?.url) throw new Error('This group has no subscription.')
     const lines = splitVpnLinks(await this.deps.fetchText(group.url))
+    // An empty answer, or a hotel Wi-Fi's sign-in page in its place, mustn't take every connection away.
+    if (!lines.some((line) => parseVpnLink(line)) && this.store.connections.some((connection) => connection.groupId === groupId)) throw new Error('The subscription sent no connections, so the ones you have were kept.')
     const active = this.store.connections.find((connection) => connection.id === this.store.activeId)
     // The one in use stays, so that a refresh doesn't pull it out from under the browser.
     this.store.connections = this.store.connections.filter((connection) => connection.groupId !== groupId || (connection === active && this.enabled))
@@ -942,8 +944,9 @@ export class VpnService {
     const rules = await this.startCore((socksPort) => xrayComputerConfig(link, { socksPort, httpPort }))
     if (cancelled !== this.startRun) throw new Error('Cancelled.')
     const ports: ProxyPorts = { host: '127.0.0.1', httpPort, socksPort: Number(rules.split(':').at(-1)) }
-    // Saved first, so that a crash part way through can still be put right.
-    const before = proxy.read()
+    // Saved first, so that a crash part way through can still be put right. One left from a putting back that
+    // failed is still the person's own: what's set now would be scTerra's, on a port that's gone.
+    const before = this.savedProxy()?.before ?? proxy.read()
     this.deps.kv.set(RESTORE_KEY, JSON.stringify({ before, applied: '' } satisfies SavedProxy))
     proxy.apply(ports)
     this.deps.kv.set(RESTORE_KEY, JSON.stringify({ before, applied: proxy.read() } satisfies SavedProxy))
@@ -953,27 +956,48 @@ export class VpnService {
 
   /** Puts the system proxy back as it was found. Runs at shutdown too, so it can't wait. */
   private releaseSystemProxy(): void {
-    this.proxyWatcher?.stop()
+    // With no watcher nothing of ours is on, unless starting or an earlier putting back failed part way.
+    if (!this.proxyWatcher) return this.recoverSystemProxy()
+    this.proxyWatcher.stop()
     this.proxyWatcher = null
+    const saved = this.savedProxy()
+    if (saved) this.putBack(saved.before)
+  }
+
+  private savedProxy(): SavedProxy | null {
     const saved = this.deps.kv.get(RESTORE_KEY)
-    if (typeof saved !== 'string') return
+    if (typeof saved !== 'string') return null
     try {
-      this.deps.systemProxy?.restore((JSON.parse(saved) as SavedProxy).before)
+      return JSON.parse(saved) as SavedProxy
     } catch {
-      this.error = "Your system proxy couldn't be put back, so check it in your network settings."
-    } finally {
-      this.deps.kv.delete(RESTORE_KEY)
+      return null
     }
   }
 
-  /** After a crash, only undoes our own change: the person may have set something else since. */
-  private recoverSystemProxy(): void {
-    const saved = this.deps.kv.get(RESTORE_KEY)
-    if (typeof saved !== 'string') return
+  /** What was saved stays until it's really back, so the next try (or the next start) can still do it. */
+  private putBack(before: string): void {
+    const { kv, systemProxy } = this.deps
     try {
-      const { before, applied } = JSON.parse(saved) as SavedProxy
+      systemProxy?.restore(before)
+    } catch {
+      this.error = "Your system proxy couldn't be put back, so check it in your network settings."
+      try {
+        // Some of it may be back already, so this is how to tell it's still what scTerra left.
+        if (systemProxy) return kv.set(RESTORE_KEY, JSON.stringify({ before, applied: systemProxy.read() } satisfies SavedProxy))
+      } catch {
+        // It can't even be read, so there's nothing to go by later.
+      }
+    }
+    kv.delete(RESTORE_KEY)
+  }
+
+  /** After a crash or a putting back that failed, only undoes our own change: the person may have set something else since. */
+  private recoverSystemProxy(): void {
+    const saved = this.savedProxy()
+    if (!saved) return this.deps.kv.delete(RESTORE_KEY)
+    try {
       const current = this.deps.systemProxy?.read()
-      if (current !== undefined && (applied === '' || current === applied)) this.deps.systemProxy?.restore(before)
+      if (current !== undefined && (saved.applied === '' || current === saved.applied)) return this.putBack(saved.before)
     } catch {
       // Nothing more can be done, and it shouldn't stop the browser starting.
     }
