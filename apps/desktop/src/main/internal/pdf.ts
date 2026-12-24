@@ -38,6 +38,14 @@ export function pdfSource(contents: WebContents): string | null {
   return /^(https?|file):/i.test(url) ? url : null
 }
 
+/** Saves the PDF this viewer tab is showing. False if it isn't one. */
+export function downloadPdf(contents: WebContents): boolean {
+  const url = pdfSource(contents)
+  const referer = url && openedFrom.get(url)
+  if (url) contents.downloadURL(url, referer ? { headers: { referer } } : {})
+  return !!url
+}
+
 /** Fetched with the tab's own cookies, so signed-in documents work. */
 export async function fetchPdf(session: Session, url: string, most = MAX_BYTES): Promise<Uint8Array<ArrayBuffer> | null> {
   const referer = openedFrom.get(url)

@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { startAiMock, type AiMock } from './aiMock'
 import { go, launch, omnibox, setSetting, shortcut, type Harness } from './app'
@@ -379,4 +382,60 @@ test('a JSON page shows long numbers as they were written, draws a long list a p
   await expect(page.locator('scterra-json')).toBeAttached({ timeout: 6000 })
   await expect.poll(async () => (await drawn()).some(({ text }) => text === 'Show 200 more of 59800')).toBe(true)
   expect(Date.now() - began).toBeLessThan(6000)
+})
+
+test('a link that opens a tab only to fetch a file leaves no empty tab, and a file that’s gone says so', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'scb-downloads-'))
+  const other = join(folder, 'from this site')
+  mkdirSync(other)
+  server = createServer(({ url }, response) => {
+    if (url === '/files') return void response.writeHead(200, { 'content-type': 'text/html' }).end('<title>Files</title><a target="_blank" href="http://127.0.0.1:' + (server!.address() as AddressInfo).port + '/report">Report</a>')
+    response.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="report"' }).end('Figures')
+  })
+  await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done))
+  const { port } = server.address() as AddressInfo
+  h = await launch(undefined, ['--host-resolver-rules=MAP files.test 127.0.0.1'])
+  // The rule is for the site the link was on, which is not where the file is.
+  await setSetting(h, { httpsOnly: false, downloadDir: folder, downloadRules: [{ kind: 'site', match: 'files.test', folder: other }] })
+  await go(h, `http://files.test:${port}/files`)
+  const page = await h.page('files.test')
+  await page.getByRole('link').click()
+  await expect.poll(() => readdirSync(other)).toEqual(['report'])
+  await expect(h.chrome.getByRole('tab')).toHaveCount(1)
+  await expect(h.chrome.getByRole('tab', { selected: true })).toContainText('Files')
+
+  // It came with no ending, and can be given one.
+  await go(h, 'sc://downloads')
+  const downloads = await h.page('sc://downloads')
+  await downloads.getByRole('listitem').hover()
+  await downloads.getByRole('button', { name: 'Rename' }).click()
+  await downloads.getByRole('textbox').fill('Report.txt')
+  await downloads.getByRole('textbox').press('Enter')
+  await expect(downloads.getByText('Report.txt')).toBeVisible()
+  expect(readdirSync(other)).toEqual(['Report.txt'])
+  unlinkSync(join(other, 'Report.txt'))
+  await downloads.getByRole('button', { name: 'Open', exact: true }).click()
+  await expect((await h.overlay()).getByRole('status')).toContainText('Report.txt has been moved or deleted')
+})
+
+test('Save page downloads a PDF, and says when a page couldn’t be saved', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'scb-save-'))
+  // A name with a space, typed as it is.
+  writeFileSync(join(folder, 'tax return.pdf'), pdf([{ width: 600, height: 800, draw: words('Tax', 60, 700) }]))
+  const address = await serve(() => html('<h1>Page</h1>'))
+  h = await launch()
+  await setSetting(h, { downloadDir: folder })
+  await go(h, `file://${folder}/tax return.pdf`)
+  const page = await h.page('sc://pdf')
+  await expect(sheet(page, 1)).toBeVisible()
+  await act('savePage')
+  await expect.poll(() => readdirSync(folder)).toEqual(['tax return (1).pdf', 'tax return.pdf'])
+
+  await go(h, address)
+  await expect(page).toHaveTitle('Page')
+  await h.app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+  }, join(folder, 'tax return.pdf', 'inside a file.html'))
+  await act('savePage')
+  await expect((await h.overlay()).getByRole('status')).toContainText("Couldn't save the page")
 })

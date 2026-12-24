@@ -324,7 +324,9 @@ export class BrowserCore {
       // The window in front shows it: its button appears, and its panel opens.
       started: () => (this.focused() ?? this.browser()).send('downloads:started'),
       changed: () => this.windows.forEach((handle) => handle.refreshDownloads?.()),
-      finished: (info) => (this.focused() ?? this.browser()).downloadFinished?.(info)
+      finished: (info) => (this.focused() ?? this.browser()).downloadFinished?.(info),
+      missing: (info) => (this.focused() ?? this.browser()).actions.notify(`${info.filename} has been moved or deleted`),
+      openedFrom: (contents) => this.ownerOf(contents)?.tabs.leaveForDownload(contents) ?? null
     })
     onQuitting(() => this.downloads.stop())
     this.prepareSession(session.defaultSession)

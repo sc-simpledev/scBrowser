@@ -93,6 +93,7 @@ import { attachPageMenu } from './menus'
 import { literal } from './themedMenus'
 import { Overlay } from './overlay'
 import { extractArticle } from './ai/pageText'
+import { downloadPdf } from './internal/pdf'
 import { storeArticle } from './internal/reader'
 import { currentProfile, DEFAULT_PROFILE } from './profiles'
 import { loadExtraSessions, loadSession } from './session'
@@ -796,8 +797,9 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     savePage: () => {
       const active = tabs.active
       const contents = active && tabs.contentsFor(active.id)
+      if (contents && downloadPdf(contents)) return
       if (!active || !contents || !/^(https?|file):/i.test(contents.getURL())) return notify('Only web pages can be saved')
-      void savePageAs(contents, active.title, settings.get().downloadDir).then((saved) => saved && notify(`Saved ${saved}`))
+      void savePageAs(contents, active.title, settings.get().downloadDir).then((saved) => saved && notify(`Saved ${saved}`), () => notify("Couldn't save the page"))
     },
     clearBrowsingData: () => actions.openPage('settings', 'privacy/clear-data'),
     goHome: () => {

@@ -45,6 +45,8 @@ describe('what the search engine is asked to complete', () => {
     'user:pass@example.com',
     'http://intranet.local/',
     'file:///home/me/tax-return.pdf',
+    'file:///home/me/tax return.pdf',
+    'https://example.com/reset?token=s3cret and more',
     'javascript:alert(document.cookie)',
     'localhost:5173',
     '192.168.1.10/admin',

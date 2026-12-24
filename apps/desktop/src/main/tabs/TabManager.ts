@@ -494,6 +494,24 @@ export class TabManager {
   }
 
   /**
+   * A link can open a new tab and turn out to be a file, which leaves nothing in the tab: it closes, once
+   * the download has begun. Returns the address of the page the link was on, if this is such a tab.
+   */
+  leaveForDownload(contents: WebContents): string | null {
+    const id = this.tabIdFor(contents)
+    const tab = id === null ? undefined : this.tabs.get(id)
+    // A blank window that a page has written in has an address: about:blank.
+    if (id === null || !tab || contents.mainFrame.url) return null
+    setTimeout(() => {
+      if (!this.tabs.has(id) || this.window.isDestroyed()) return
+      if (this.order.length > 1) this.close(id, { remember: false })
+      else this.navigate(id, NEW_TAB_URL)
+    })
+    const opener = tab.openedFrom === undefined ? undefined : this.tabs.get(tab.openedFrom)
+    return opener ? effectiveUrl(opener.state.url) : null
+  }
+
+  /**
    * Closes several. If the open tab is one of them, the nearest that stays takes over first: closed one
    * by one, each sleeping tab next in line would be opened, and its page loaded, only to be closed.
    */

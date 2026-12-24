@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { app, dialog, type WebContents } from 'electron'
 
@@ -33,5 +34,7 @@ export async function savePageAs(contents: WebContents, title: string, folder: s
   })
   if (canceled || !filePath || contents.isDestroyed()) return null
   await contents.savePage(filePath, saveTypeFor(filePath))
+  // Electron says it went well even when nothing could be written there.
+  if (!existsSync(filePath)) throw new Error('The page was not saved.')
   return basename(filePath)
 }

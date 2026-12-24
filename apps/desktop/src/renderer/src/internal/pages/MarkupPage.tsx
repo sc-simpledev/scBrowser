@@ -176,8 +176,8 @@ export function MarkupPage() {
     setSaid(text)
     setTimeout(() => setSaid(null), 2500)
   }
-  const copy = () => void api().invoke('markup:copy', finished()).then((ok) => flash(ok ? 'Copied' : 'Couldn’t copy'))
-  const save = () => void api().invoke('markup:save', finished(), title).then((path) => path && flash(`Saved to ${path.split(/[\\/]/).slice(-2).join('/')}`))
+  const copy = () => void api().invoke('markup:copy', finished()).then((ok) => flash(ok ? 'Copied' : 'Couldn’t copy'), () => flash('Couldn’t copy'))
+  const save = () => void api().invoke('markup:save', finished(), title).then((path) => path && flash(`Saved to ${path.split(/[\\/]/).slice(-2).join('/')}`), () => flash('Couldn’t save it. Check the downloads folder in Settings'))
 
   if (missing)
     return (

@@ -39,7 +39,7 @@ import { isAssistantRequest, isTurns } from './ipc'
 import { saveChatMarkdown, savePdf, saveNote } from './chatExport'
 import { replyNotice } from './ai/replyNotice'
 import { forgetZoom, zoomedSites, zoomSite } from './siteZoom'
-import { allowBasicPdf, fetchPdf, pdfSource } from './internal/pdf'
+import { allowBasicPdf, downloadPdf, fetchPdf, pdfSource } from './internal/pdf'
 import { readFlags, setFlag } from './flags'
 import { listPrinters, printWith } from './printing'
 import { fetchSearchSuggestions } from './omnibox/searchSuggestions'
@@ -382,7 +382,10 @@ export function registerInternalIpc(services: InternalServices): () => void {
       return suggestion
     },
     'downloads:rename': (id, name) => {
-      const clean = safeSuggestedName(text(name, 200), downloads.list().find((download) => download.id === text(id, 64))?.filename ?? '')
+      const typed = text(name, 200)
+      const before = downloads.list().find((download) => download.id === text(id, 64))?.filename ?? ''
+      // A file that came with no ending can be given one.
+      const clean = safeSuggestedName(typed, /\.[a-z0-9]{1,12}$/i.test(before) ? before : typed)
       if (!clean) throw new Error('Use a name with letters or numbers in it.')
       return downloads.rename(text(id, 64), clean)
     },
@@ -1272,10 +1275,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
       const address = caller && pdfSource(caller)
       return address ? fetchPdf(caller!.session, address) : null
     },
-    'pdf:save': () => {
-      const address = caller && pdfSource(caller)
-      if (address) caller!.downloadURL(address)
-    },
+    'pdf:save': () => void (caller && downloadPdf(caller)),
     'pdf:print': async (choice, pageCount) => {
       const contents = caller
       if (!contents || !tabs.tabIdFor(contents)) return null

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { rename } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
-import { app, shell, type DownloadItem, type Session } from 'electron'
+import { app, shell, type DownloadItem, type Session, type WebContents } from 'electron'
 import { canRetryDownload, downloadFolderFor, type DownloadAction, type DownloadInfo } from '@scbrowser/shared'
 import type { SettingsStore } from './settings'
 import type { DownloadsRepo } from './storage/downloads'
@@ -50,12 +50,20 @@ export class DownloadManager {
     private readonly settings: SettingsStore,
     private readonly onProgress: (progress: { active: number; fraction: number | null }) => void,
     /** A download began, and something about one changed, for the toolbar's panel. */
-    private readonly events: { started?: () => void; changed?: () => void; finished?: (info: DownloadInfo) => void } = {}
+    private readonly events: {
+      started?: () => void
+      changed?: () => void
+      finished?: (info: DownloadInfo) => void
+      /** Its file isn't there to open or show any more. */
+      missing?: (info: DownloadInfo) => void
+      /** The address of the page a new tab that only fetched a file was opened from. */
+      openedFrom?: (contents: WebContents) => string | null
+    } = {}
   ) {}
 
   attach(session: Session): void {
     this.defaultSession ??= session
-    session.on('will-download', (_event, item, contents) => this.track(item, contents?.getURL() ?? '', session))
+    session.on('will-download', (_event, item, contents) => this.track(item, (contents && (this.events.openedFrom?.(contents) ?? contents.getURL())) || '', session))
   }
 
   list(): DownloadInfo[] {
@@ -69,6 +77,7 @@ export class DownloadManager {
     if (action === 'pause') live?.item.pause()
     if (action === 'resume' && live?.item.canResume()) live.item.resume()
     if (action === 'cancel') live?.item.cancel()
+    if ((action === 'open' || action === 'show') && info.state === 'completed' && !existsSync(info.path)) return this.events.missing?.(info)
     if (action === 'open' && info.state === 'completed') void shell.openPath(info.path)
     if (action === 'show') shell.showItemInFolder(info.path)
     // One that broke off part way is still Chromium's, which can carry on from there.

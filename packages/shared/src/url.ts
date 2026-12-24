@@ -63,6 +63,8 @@ export function resolveOmniboxInput(raw: string, engine: SearchEngine = DEFAULT_
   const site = keywordSearch(input, keywords)
   if (site) return site.url
 
+  // A file's address is pasted with its spaces as they are.
+  if (/^file:\/\//i.test(input) && URL.canParse(input)) return new URL(input).href
   if (SCHEME.test(input) && !input.includes(' ')) {
     const scheme = input.slice(0, input.indexOf(':') + 1).toLowerCase()
     if (ALLOWED_SCHEMES.has(scheme)) return input
@@ -84,6 +86,7 @@ export function resolveOmniboxInput(raw: string, engine: SearchEngine = DEFAULT_
 export function mayAskForSuggestions(raw: string): boolean {
   const input = raw.trim()
   if (!input || isJavascriptUrl(input) || isTypedAppUrl(input)) return false
+  if (/^(https?|file):\/|^sc:\S/i.test(input)) return false
   if (input.includes(' ')) return true
   if (SCHEME.test(input) && ALLOWED_SCHEMES.has(input.slice(0, input.indexOf(':') + 1).toLowerCase())) return false
   if (LOCALHOST.test(input) || IPV4.test(input)) return false
