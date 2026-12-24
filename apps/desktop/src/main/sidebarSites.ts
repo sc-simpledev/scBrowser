@@ -1,6 +1,7 @@
 import { session, WebContentsView, type BaseWindow, type WebContents } from 'electron'
 import type { PageRect, SidebarSiteState } from '@scbrowser/shared'
 import { isPreviewUrl } from './filePreview'
+import { watchPresses } from './presses'
 import { unloadPage } from './tabs/TabManager'
 import { takeOut } from './takeOut'
 
@@ -15,6 +16,8 @@ interface SidebarHost {
   /** Anything the overlay draws has to stay above the panel. */
   raiseOverlay: () => void
   openTab: (url: string) => void
+  /** Sites the person lets open pop-ups without a click. */
+  popupsAllowed: (url: string) => boolean
   /** Lets the site blocker see the panel's loads, handing anything blocked back to open as a tab. */
   watch: (contents: WebContents, onBlocked: (url: string) => void) => void
 }
@@ -100,8 +103,10 @@ export class SidebarSites {
     contents.on('will-frame-navigate', (event) => {
       if (!event.isMainFrame && (event.url.startsWith('sc:') || isPreviewUrl(event.url))) event.preventDefault()
     })
+    const pressed = watchPresses(contents)
     contents.setWindowOpenHandler(({ url }) => {
-      if (/^https?:/i.test(url)) this.host.openTab(url)
+      // The pop-up blocker's rule, as in a tab.
+      if (/^https?:/i.test(url) && (pressed() || this.host.popupsAllowed(contents.getURL()))) this.host.openTab(url)
       return { action: 'deny' }
     })
     contents.on('render-process-gone', () => this.remove(home))

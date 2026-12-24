@@ -1,6 +1,7 @@
 import { WebContentsView, type BaseWindow, type Input, type Session, type WebContents } from 'electron'
 import { linkPreviewLayout, type LinkPreviewState, type PageRect } from '@scbrowser/shared'
 import { isPreviewUrl } from './filePreview'
+import { watchPresses } from './presses'
 import { takeOut } from './takeOut'
 
 interface PreviewHost {
@@ -13,6 +14,8 @@ interface PreviewHost {
   prepare: (contents: WebContents) => void
   /** Links that want a window of their own, and pages the site blocker stops, go to real tabs. */
   openTab: (url: string, how: 'open' | 'background' | 'split') => void
+  /** Sites the person lets open pop-ups without a click. */
+  popupsAllowed: (url: string) => boolean
   /** Lets the site blocker see this page's loads, as it does for tabs. */
   watch: (contents: WebContents, onBlocked: (url: string) => void) => void
 }
@@ -72,8 +75,10 @@ export class LinkPreview {
     contents.on('will-frame-navigate', (event) => {
       if (!event.isMainFrame && (event.url.startsWith('sc:') || isPreviewUrl(event.url))) event.preventDefault()
     })
+    const pressed = watchPresses(contents)
     contents.setWindowOpenHandler(({ url: target }) => {
-      if (/^https?:/i.test(target)) this.host.openTab(target, 'open')
+      // The pop-up blocker's rule, as in a tab: Shift-clicking a link to an advert mustn't be what opens its pop-ups.
+      if (/^https?:/i.test(target) && (pressed() || this.host.popupsAllowed(contents.getURL()))) this.host.openTab(target, 'open')
       return { action: 'deny' }
     })
     contents.on('render-process-gone', () => {

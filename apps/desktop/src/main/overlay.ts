@@ -515,8 +515,8 @@ export class Overlay {
     contentView.addChildView(this.view)
     if (this.above) contentView.addChildView(this.above)
     if (this.previewView) contentView.addChildView(this.previewView)
-    // An open menu stays over them all.
-    if (this.menu && (this.above || this.previewView)) contentView.addChildView(this.view)
+    // An open menu stays over them all, and a question from a previewed page over that page.
+    if ((this.menu && (this.above || this.previewView)) || (this.permission && this.previewView)) contentView.addChildView(this.view)
   }
 
   setLinkPreview(state: LinkPreviewState | null, view: WebContentsView | null): void {
@@ -533,8 +533,10 @@ export class Overlay {
   }
 
   setPermission(permission: PermissionPopupState | null): void {
+    const changed = !this.permission !== !permission
     this.permission = permission
     this.render()
+    if (changed && this.previewView) this.raise()
   }
 
   /** A note in the corner for a few seconds, with one button when `action` is given (longer then). */

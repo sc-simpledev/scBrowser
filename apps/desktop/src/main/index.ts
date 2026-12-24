@@ -31,7 +31,7 @@ import { webAppUrlFromArgv } from './webApps'
 import { createBrowserWindow } from './window'
 import { isSmokeTest, prepareSmokeTest, runSmokeTest } from './smokeTest'
 import { drmStartup } from './drm'
-import { dropDesktopNameAtExit, selfEnv } from './selfLaunch'
+import { dropDesktopNameAtExit, restartOnQuit, selfEnv } from './selfLaunch'
 import { offerInstall } from './installer'
 
 /** The app used to be called scDelta, and scBrowser before that. Copy that profile on first launch, leaving the original. */
@@ -121,6 +121,14 @@ async function openCode({ folder, task }: { folder: string; task: string }): Pro
   if (info?.isDirectory()) core?.browser().openCode(folder, task)
 }
 
+/**
+ * scTerra was opened again, or given a link, in the seconds this copy takes to close: anything opened in it
+ * would close with it. It starts afresh once this copy has gone, with the last session as well.
+ */
+function startAgainWith(args: string[]): void {
+  restartOnQuit(app, { args })
+}
+
 /** On a Mac, links from other apps arrive as events, and can come before the window exists. */
 const earlyUrls: string[] = []
 
@@ -130,6 +138,7 @@ const earlyUrls: string[] = []
  */
 function openLink(url: string): void {
   if (!core) return void earlyUrls.push(url)
+  if (core.goingAway) return startAgainWith([...(app.isPackaged ? [] : [app.getAppPath()]), ...process.argv.filter((arg) => arg.startsWith('--profile=')), url])
   if (core.services.settings.get().littleWindow && /^https?:/i.test(url)) {
     const little = core.openWindow({ kind: 'app', urls: [url], little: true })
     little.window.focus()
@@ -197,6 +206,11 @@ if (adminAgain) {
 } else {
   app.on('second-instance', (_event, argv, workingDirectory) => {
     if (!core) return
+    // Its folder doesn't come along, so files are given in full, and `scterra code` only opens scTerra.
+    if (core.goingAway) {
+      const code = codeFromArgv(argv, workingDirectory, app.isPackaged ? 1 : 2) !== null
+      return startAgainWith(argv.slice(1).filter((arg, index) => !code || arg.startsWith('--') || (!app.isPackaged && index === 0)).map((arg) => urlsFromArgv([arg], workingDirectory, 0)[0] ?? arg))
+    }
     const code = codeFromArgv(argv, workingDirectory, app.isPackaged ? 1 : 2)
     if (code) {
       const { window } = core.browser()

@@ -23,7 +23,7 @@ import { PermissionService } from './permissions'
 import { PrivacyService } from './privacy/service'
 import { isPrivate } from './private'
 import type { Reporter } from './reporter'
-import { SessionSaver, type SavedSession } from './session'
+import { loadSession, SessionSaver, type SavedSession } from './session'
 import type { SettingsStore } from './settings'
 import { attachShortcuts, setShortcutOverrides } from './shortcuts'
 import { attachPageMenu } from './menus'
@@ -69,6 +69,8 @@ import type { ChromeEvents, EventChannel, ExtensionsPopupState, PageRect, Permis
 /** How often open reading-list pages are checked for how far down they've been read. */
 const READING_PROGRESS_MS = 15_000
 
+/** Lets a page's calls go through the proxy or not at all. */
+const PROXIED_WEBRTC = 'disable_non_proxied_udp'
 const SYNC_FIRST_MS = 20_000
 const SYNC_EVERY_MS = 10 * 60_000
 const WORKSPACES_KEY = 'workspaces'
@@ -108,7 +110,7 @@ export interface BrowserWindowHandle {
   actions: BrowserActions
   send: Send
   showPermission: (prompt: PermissionPrompt | null) => void
-  /** Whether this page is the site showing in the window's side panel. */
+  /** Whether this page is the site showing in the window's side panel, or its link preview: in sight, but no tab. */
   inPanel: (contents: WebContents) => boolean
   raiseOverlay: () => void
   setExtensionFrame: (rect: PageRect | null, view: WebContentsView | null) => void
@@ -163,11 +165,15 @@ export interface WindowOptions {
  */
 export class BrowserCore {
   readonly windows: BrowserWindowHandle[] = []
+  /** Windows closing or closed. */
+  private readonly leaving = new Set<BrowserWindowHandle>()
   /** Windows that come back after a restart. One closed by itself while others stay doesn't. */
   private readonly restorable = new Set<BrowserWindowHandle>()
   private lastFocused: BrowserWindowHandle | null = null
   private quitting = false
   private browserOpened = false
+  /** The first window opens in a workspace that wants the VPN, which is why it's on. */
+  startsForWorkspace = false
   private readonly prepared = new Set<Session>()
   /** Pages outside tabs, like link previews and sidebar sites, that the site blocker still screens. */
   private readonly extraPages = new WeakMap<WebContents, (url: string) => void>()
@@ -240,10 +246,13 @@ export class BrowserCore {
       onExternal: (contents, url, requester) => this.ownerOf(contents)?.actions.openAppLink(url, requester, contents),
       protectedContent: (url) => settings.get().protectedContent && !siteBlocks(settings.get().siteContent, url, 'drm'),
       isOwnUi: (contents) => this.windows.some((handle) => !handle.window.isDestroyed() && handle.window.webContents === contents),
+      onCapture: (contents) => this.ownerOf(contents)?.tabs.noteCapture(contents),
       quietMode: () => settings.get().quietNotificationRequests
     })
     // Clicks and keys in pages, so a request that follows one isn't quieted.
     app.on('web-contents-created', (_event, contents) => {
+      // Every page made while the VPN is on, whatever shows it (see `applyProxy`).
+      if (this.proxyRules) contents.setWebRTCIPHandlingPolicy(PROXIED_WEBRTC)
       contents.on('input-event', (_input, input) => {
         if (input.type === 'mouseDown' || input.type === 'keyDown' || input.type === 'rawKeyDown' || input.type === 'gestureTap') this.permissionService.noteInput(contents)
       })
@@ -321,7 +330,10 @@ export class BrowserCore {
     app.on('quit', () => this.privacyStats?.stop())
     this.downloads = new DownloadManager(services.downloads, settings, (progress) => this.broadcast('downloads:progress', progress), {
       // The window in front shows it: its button appears, and its panel opens.
-      started: () => (this.focused() ?? this.browser()).send('downloads:started'),
+      started: (contents) => {
+        ;(this.focused() ?? this.browser()).send('downloads:started')
+        if (contents) this.ownerOf(contents)?.tabs.downloadBegan(contents)
+      },
       changed: () => this.windows.forEach((handle) => handle.refreshDownloads?.()),
       finished: (info) => (this.focused() ?? this.browser()).downloadFinished?.(info)
     })
@@ -379,9 +391,9 @@ export class BrowserCore {
           await this.applySessionProxy(target)
           await target.closeAllConnections()
         }
-        // WebRTC would otherwise reveal the real address by skipping the proxy.
-        const policy = rules ? 'disable_non_proxied_udp' : 'default'
-        for (const contents of this.allContents()) contents.setWebRTCIPHandlingPolicy(policy)
+        // WebRTC would otherwise reveal the real address by skipping the proxy: in the side panel, link previews
+        // and extensions' pages as much as in tabs.
+        for (const contents of allContents.getAllWebContents()) if (!contents.isDestroyed()) contents.setWebRTCIPHandlingPolicy(rules ? PROXIED_WEBRTC : 'default')
       },
       probeTarget: probeTarget(),
       // Node's own fetch follows the computer's routes rather than the browser's proxy, which is the point.
@@ -399,7 +411,7 @@ export class BrowserCore {
       installed: () => settings.get().vpnInstalled,
       onChange: () => this.broadcast('vpn:changed', this.vpn.summary())
     })
-    // Asked to always connect, nothing goes out until it has.
+    // Asked to always connect, nothing goes out until it has. (`openWindow` does this for a workspace that wants it.)
     if (settings.get().vpnAutoConnect && settings.get().vpnInstalled && !isPrivate) void this.vpn.holdPages().then(() => this.vpn.connectAtStart())
 
     let extensionDisplay = settings.get().extensionDisplay
@@ -783,11 +795,28 @@ export class BrowserCore {
     })
   }
 
+  /**
+   * Starting in a workspace that wants the VPN is as good as switching to it: its tabs wait until it's
+   * connected, as they would with "always connect", rather than going out without it.
+   */
+  private connectForWorkspace(): void {
+    const { kv, settings } = this.services
+    const { startup, vpnAutoConnect, vpnInstalled } = settings.get()
+    if (isPrivate || !vpnInstalled || vpnAutoConnect) return
+    const session = startup === 'restore' ? loadSession(kv) : null
+    const workspaces = this.savedWorkspaces()
+    const id = (session?.tabs[session.activeIndex] ?? session?.tabs[0])?.workspace
+    if (!(workspaces.find((one) => one.id === id) ?? workspaces.find((one) => one.id === DEFAULT_WORKSPACE.id))?.vpn) return
+    this.startsForWorkspace = true
+    void this.vpn.holdPages().then(() => this.vpn.connectAtStart())
+  }
+
   openWindow(options: WindowOptions = {}): BrowserWindowHandle {
     // The first browser window of a run brings back the last session, even if an installed site's came before it.
     const isBrowser = options.kind !== 'app'
     const first = isBrowser && !this.browserOpened
     if (isBrowser) this.browserOpened = true
+    if (first) this.connectForWorkspace()
     return this.openWindowImpl(this, { ...options, first })
   }
 
@@ -864,10 +893,18 @@ export class BrowserCore {
     })
   }
 
+  /** Every window has closed or is closing, so this copy of scTerra is on its way out. */
+  get goingAway(): boolean {
+    return this.leaving.size > 0 && this.windows.every((handle) => this.leaving.has(handle))
+  }
+
   /** The window's `close` event: saves what should come back, which isn't a window closed by itself. */
   closing(handle: BrowserWindowHandle): void {
+    this.leaving.add(handle)
     if (handle.kind !== 'browser') return
     const others = [...this.restorable].filter((other) => other !== handle)
+    // It stays for a moment while its pages unload, and a link opened in it would go with it.
+    if (this.lastFocused === handle) this.lastFocused = others.findLast((other) => !this.leaving.has(other)) ?? handle
     if (!this.quitting && others.length > 0) this.restorable.delete(handle)
     this.saver.flush()
     // The windows go one at a time when quitting, and all of them have just been saved.

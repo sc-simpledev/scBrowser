@@ -1,0 +1,285 @@
+import { existsSync, mkdtempSync } from 'node:fs'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { activeTab, go, launch, serveSite, setSetting, titled, type Harness, type Site } from './app'
+
+/** The browser's frame, 1.2.2: what a hunt through tabs, windows, workspaces, the VPN and site permissions found. */
+let h: Harness
+let site: Site | null = null
+let server: Server | null = null
+
+test.afterEach(async () => {
+  await h?.close().catch(() => undefined)
+  site?.server.close()
+  site = null
+  server?.closeAllConnections()
+  server?.close()
+  server = null
+})
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const main = <T, A = undefined>(fn: (g: any, arg: A) => T, arg?: A) => h.app.evaluate((_, [source, value]) => eval(source as string)(globalThis, value), [fn.toString(), arg] as const) as Promise<Awaited<T>>
+const inPage = (code: string) => main((g, c) => g.scbTabs.contentsFor(g.scbTabs.active.id).executeJavaScript(c, true), code)
+const titles = () => main((g) => g.scbTabs.searchRows().map((row: { title: string }) => row.title) as string[])
+
+/** A real press on something in the open tab, which the pop-up blocker counts, unlike a script's click. */
+const press = (selector: string, button: 'left' | 'middle' = 'left') =>
+  main(
+    async (g, { selector, button }) => {
+      const contents = g.scbTabs.contentsFor(g.scbTabs.active.id)
+      const { x, y, width, height } = await contents.executeJavaScript(`document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().toJSON()`)
+      const at = { x: Math.round(x + width / 2), y: Math.round(y + height / 2), button, clickCount: 1 }
+      contents.sendInputEvent({ type: 'mouseDown', ...at })
+      contents.sendInputEvent({ type: 'mouseUp', ...at })
+    },
+    { selector, button }
+  )
+
+test('a file a page makes itself opens in a new tab, from a button or a link', async () => {
+  // In a button's own handler, `URL` alone is the document's address.
+  const made = `window.URL.createObjectURL(new Blob(['<title>Statement</title>Balance'], { type: 'text/html' }))`
+  site = await serveSite({ '/bank': titled('Bank', `<button onclick="window.open(${made.replaceAll('"', '&quot;')})">Statement</button> <a target="_blank">Same</a><script>document.querySelector('a').href = ${made}</script>`) })
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, site.url('/bank'))
+  await expect(activeTab(h)).toContainText('Bank')
+  const bank = await main((g) => g.scbTabs.active.id as number)
+  for (const [selector, button] of [['button', 'left'], ['a', 'left'], ['a', 'middle']] as const) {
+    await press(selector, button)
+    await expect.poll(titles, `${button} on ${selector}`).toEqual(['Bank', 'Statement'])
+    // A middle click opens it behind.
+    expect(await main((g) => g.scbTabs.active.title)).toBe(button === 'middle' ? 'Bank' : 'Statement')
+    // Nothing could load it again later, so it isn't saved.
+    expect(await main((g) => g.scbTabs.session().tabs.length)).toBe(1)
+    await main((g, keep) => {
+      for (const row of g.scbTabs.searchRows()) if (row.id !== keep) g.scbTabs.close(row.id)
+    }, bank)
+  }
+})
+
+test('a download that asks for a new tab leaves no empty one behind', async () => {
+  site = await serveSite({ '/files': titled('Files', `<a href="/file.txt" target="_blank">Get it</a>`) })
+  h = await launch()
+  await setSetting(h, { httpsOnly: false, downloadDir: mkdtempSync(join(tmpdir(), 'scb-downloads-')) })
+  await go(h, site.url('/files'))
+  await expect(activeTab(h)).toContainText('Files')
+  await press('a')
+  const done = () => main((g) => g.scbCore.downloads.list().map((one: { state: string; path: string }) => [one.state, one.path]) as string[][])
+  await expect.poll(done).toHaveLength(1)
+  await expect.poll(async () => (await done())[0]![0]).toBe('completed')
+  expect(existsSync((await done())[0]![1]!)).toBe(true)
+  await expect.poll(titles).toEqual(['Files'])
+  expect(await main((g) => g.scbTabs.recentlyClosed())).toEqual([])
+  // From another app, or typed: the same, with the page that was open back in front.
+  await main((g, url) => void g.scbTabs.create(url), site.url('/file.txt'))
+  await expect.poll(async () => (await done()).length).toBe(2)
+  await expect.poll(titles).toEqual(['Files'])
+})
+
+test('a tab doesn’t sleep while words typed in it haven’t been sent', async () => {
+  site = await serveSite({ '/form': titled('Form', `<input type="search" aria-label="Search"><textarea></textarea>`) })
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, site.url('/form'))
+  await expect(activeTab(h)).toContainText('Form')
+  const id = await main((g) => g.scbTabs.active.id as number)
+  const page = await h.page('/form')
+  await page.locator('textarea').click()
+  await page.keyboard.type('a long answer')
+  await main((g) => void g.scbTabs.create())
+  const later = async () => {
+    await main((g) => g.scbTabs.sleepIdle(60_000, Date.now() + 3_600_000))
+    // The page is asked, and the answer waits for the next look.
+    await new Promise((done) => setTimeout(done, 300))
+    return main((g, tab) => g.scbTabs.snapshot().tabs.find((one: { id: number }) => one.id === tab).isSleeping as boolean, id)
+  }
+  expect([await later(), await later()]).toEqual([false, false])
+  expect(await page.locator('textarea').inputValue()).toBe('a long answer')
+  // Sent, with only a search left in the page: nothing to lose.
+  await page.locator('textarea').evaluate((field: { value: string }) => (field.value = ''))
+  await page.getByLabel('Search').evaluate((field: { value: string }) => (field.value = 'cats'))
+  await later()
+  expect(await later()).toBe(true)
+})
+
+test('pages in a link preview or the side panel open no windows nobody asked for', async () => {
+  site = await serveSite({ '/start': titled('Start'), '/ad': titled('Ad', `<button onclick="window.open('/wanted')">More</button><script>for (const wait of [50, 400]) setTimeout(() => window.open('/spam'), wait)</script>`), '/spam': titled('Spam'), '/wanted': titled('Wanted') })
+  h = await launch()
+  await setSetting(h, { httpsOnly: false, sidebarSites: [{ url: site.url('/ad'), title: 'Ad' }] })
+  await go(h, site.url('/start'))
+  await expect(activeTab(h)).toContainText('Start')
+  await main((g, url) => g.scbActions.previewLink(url, g.scbTabs.contentsFor(g.scbTabs.active.id)), site.url('/ad'))
+  await expect((await h.overlay()).getByRole('dialog', { name: /^Preview of/ })).toContainText('Ad')
+  await h.chrome.evaluate((url) => window.scb.invoke('sidebar-sites:toggle', url), site.url('/ad'))
+  await new Promise((done) => setTimeout(done, 1500))
+  expect(await titles()).toEqual(['Start'])
+  // One somebody presses for still opens, as a tab.
+  await h.app.evaluate(async ({ webContents }) => {
+    const contents = webContents.getAllWebContents().find((one) => one.getURL().endsWith('/ad'))!
+    const { x, y } = await contents.executeJavaScript(`document.querySelector('button').getBoundingClientRect().toJSON()`)
+    for (const type of ['mouseDown', 'mouseUp'] as const) contents.sendInputEvent({ type, x: Math.round(x + 8), y: Math.round(y + 8), button: 'left', clickCount: 1 })
+  })
+  await expect.poll(titles).toEqual(['Start', 'Wanted'])
+})
+
+test('with the VPN on, calls from the side panel and link previews can’t go round it', async () => {
+  site = await serveSite({ '/start': titled('Start'), '/chat': titled('Chat'), '/link': titled('Link') })
+  h = await launch()
+  await setSetting(h, { httpsOnly: false, sidebarSites: [{ url: site.url('/chat'), title: 'Chat' }] })
+  await go(h, site.url('/start'))
+  await expect(activeTab(h)).toContainText('Start')
+  await h.chrome.evaluate((url) => window.scb.invoke('sidebar-sites:toggle', url), site.url('/chat'))
+  const policies = () => h.app.evaluate(({ webContents }) => Object.fromEntries(webContents.getAllWebContents().filter((one) => /^http:/.test(one.getURL())).map((one) => [new URL(one.getURL()).pathname, one.getWebRTCIPHandlingPolicy()])))
+  await expect.poll(policies).toEqual({ '/start': 'default', '/chat': 'default' })
+  await main(async (g) => {
+    await g.scbVpn.add('http://127.0.0.1:9#Local', null)
+    await g.scbVpn.setEnabled(true)
+  })
+  await main((g, url) => g.scbActions.previewLink(url, g.scbTabs.contentsFor(g.scbTabs.active.id)), site.url('/link'))
+  await expect.poll(policies).toEqual({ '/start': 'disable_non_proxied_udp', '/chat': 'disable_non_proxied_udp', '/link': 'disable_non_proxied_udp' })
+})
+
+test('a page in a link preview can ask for a permission, over the page', async () => {
+  site = await serveSite({ '/start': titled('Start'), '/map': titled('Map', `<script>navigator.geolocation.getCurrentPosition(() => (document.title = 'Found'), (error) => (document.title = 'Refused ' + error.code))</script>`) })
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, site.url('/start'))
+  await expect(activeTab(h)).toContainText('Start')
+  await main((g, url) => g.scbActions.previewLink(url, g.scbTabs.contentsFor(g.scbTabs.active.id)), site.url('/map'))
+  const overlay = await h.overlay()
+  const question = overlay.getByRole('alertdialog').or(overlay.getByRole('dialog', { name: /location/i }))
+  await expect(question.getByRole('button', { name: 'Block' })).toBeVisible()
+  const top = () => main((g) => {
+    const { children } = g.scbTabs.window.contentView
+    return children.at(-1).webContents.getURL().split('/').at(-1) as string
+  })
+  // The question is over the previewed page, which goes back on top once it's answered.
+  await expect.poll(top).toBe('overlay.html')
+  await expect(question.getByRole('button', { name: 'Block' })).toBeEnabled()
+  await question.getByRole('button', { name: 'Block' }).click()
+  await expect(overlay.getByRole('dialog', { name: /^Preview of/ })).toContainText('Refused 1')
+  await expect.poll(top).toBe('map')
+})
+
+test('scTerra opened again, or given a link, as it closes starts again with it', async () => {
+  site = await serveSite({ '/slow': titled('Slow', `<script>addEventListener('beforeunload', () => { const until = Date.now() + 400; while (Date.now() < until); })</script>`), '/link': titled('Link') })
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, site.url('/slow'))
+  await expect(activeTab(h)).toContainText('Slow')
+  const open = (link: string) => h.app.evaluate(({ app }, url) => {
+    const seen = globalThis as unknown as { again?: string[][] }
+    seen.again ??= []
+    app.relaunch = (options) => void seen.again!.push(options?.args ?? [])
+    app.emit('second-instance', {}, ['scterra', app.getAppPath(), url], process.cwd())
+  }, link)
+  // Closing one window of two: the link opens in the one that stays.
+  await main((g) => void g.scbActions.openWindow())
+  await expect.poll(() => main((g) => g.scbCore.windows[1]?.tabs.active?.url)).toContain('sc://newtab')
+  await main((g) => {
+    g.scbCore.windows[0].window.focus()
+    g.scbCore.lastFocused = g.scbCore.windows[0]
+    g.scbCore.windows[0].window.close()
+  })
+  await open(site.url('/link'))
+  await expect.poll(() => main((g) => g.scbCore.windows.map((one: { tabs: { searchRows: () => { title: string }[] } }) => one.tabs.searchRows().map((row) => row.title)))).toEqual([['New tab', 'Link']])
+  // Closing the last: it's asked to start again with the link.
+  const again = await h.app.evaluate(({ app }, [slow, link]) => {
+    const { again, scbCore } = globalThis as unknown as { again: string[][]; scbCore: { windows: { window: { close: () => void }; tabs: { create: (url: string) => number } }[] } }
+    void slow
+    scbCore.windows[0]!.window.close()
+    app.emit('second-instance', {}, ['scterra', app.getAppPath(), link], process.cwd())
+    return again.map((args) => args.slice(1))
+  }, [site.url('/slow'), site.url('/link')] as const)
+  expect(again).toEqual([[site.url('/link')]])
+})
+
+test('a workspace’s VPN: said when it fails, given up when left while connecting, and on from the start', async () => {
+  // TOGGLE.md is asked for as the VPN turns on, so holding its answer back holds the connecting.
+  let hold = false
+  const waiting: (() => void)[] = []
+  server = createServer((_req, res) => {
+    if (hold) waiting.push(() => res.end('on'))
+    else res.end('on')
+  })
+  await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done))
+  const env = { SCB_XRAY: '/nowhere/xray', SCB_VPN_TOGGLE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` }
+  h = await launch(undefined, [], env)
+  await setSetting(h, { startup: 'restore', vpnAutoFastest: false })
+  const vpn = () => main((g) => g.scbVpn.summary() as { enabled: boolean; connecting: boolean })
+  const open = (id: string) => main((g, workspace) => g.scbTabs.switchWorkspace(workspace), id)
+  await main(async (g) => {
+    await g.scbVpn.add('trojan://key@t.example:443#Needs the core', null)
+    g.scbCore.storeWorkspaces([{ id: 'main', name: 'Personal', focus: false }, { id: 'work', name: 'Work', focus: false, vpn: true }])
+  })
+  const overlay = await h.overlay()
+  await open('work')
+  await expect(overlay.getByRole('status')).toHaveText(/Couldn't turn the VPN on for Work/)
+  await open('main')
+
+  await main(async (g) => {
+    await g.scbVpn.add('http://127.0.0.1:9#Local', null)
+    await g.scbVpn.select(g.scbVpn.state().connections[1].id)
+  })
+  hold = true
+  await open('work')
+  await expect.poll(async () => (await vpn()).connecting).toBe(true)
+  await open('main')
+  hold = false
+  waiting.splice(0).forEach((answer) => answer())
+  await expect.poll(vpn).toMatchObject({ enabled: false, connecting: false })
+  await new Promise((done) => setTimeout(done, 500))
+  expect(await vpn()).toMatchObject({ enabled: false, connecting: false })
+
+  await open('work')
+  await expect.poll(vpn).toMatchObject({ enabled: true, connecting: false })
+  const { profile } = h
+  await h.close()
+  h = await launch(profile, [], env)
+  expect(await main((g) => g.scbTabs.workspace.name)).toBe('Work')
+  await expect.poll(vpn).toMatchObject({ enabled: true, connecting: false })
+  await open('main')
+  await expect.poll(vpn).toMatchObject({ enabled: false, connecting: false })
+})
+
+test('a PDF that a form was sent for opens, as asking for its address again wouldn’t bring it', async () => {
+  const asked: string[] = []
+  server = createServer((req, res) => {
+    asked.push(`${req.method} ${req.url}`)
+    if (req.url === '/statement' && req.method === 'POST') {
+      res.writeHead(200, { 'content-type': 'application/pdf' })
+      return res.end('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF')
+    }
+    res.writeHead(req.url === '/form' ? 200 : 405, { 'content-type': 'text/html' })
+    res.end(req.url === '/form' ? titled('Bank', '<form method="post" action="/statement"><button>Statement</button></form>') : 'Method not allowed')
+  })
+  await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done))
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, `${at}/form`)
+  await expect(activeTab(h)).toContainText('Bank')
+  await press('button')
+  await expect.poll(() => main((g) => g.scbTabs.active.url)).toBe(`${at}/statement`)
+  await expect.poll(() => inPage('document.contentType').catch(() => null)).toBe('application/pdf')
+  expect(asked).not.toContain('GET /statement')
+})
+
+test('a site just forgotten stays out of history as its open tab loads again', async () => {
+  site = await serveSite({ '/one': titled('One', `<script>history.replaceState(null, '', '/one#loaded')</script>`), '/two': titled('Two') })
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, site.url('/one'))
+  await expect(activeTab(h)).toContainText('One')
+  const visited = () => main((g) => g.scbCore.services.history.list('', 10, 0).map((entry: { url: string }) => new URL(entry.url).pathname) as string[])
+  await expect.poll(visited).toContain('/one')
+  await main((g) => g.scbCore.forgetSite('127.0.0.1'))
+  await expect.poll(() => inPage('document.readyState').catch(() => null)).toBe('complete')
+  await new Promise((done) => setTimeout(done, 300))
+  expect(await visited()).toEqual([])
+  await go(h, site.url('/two'))
+  await expect.poll(visited).toEqual(['/two'])
+})
