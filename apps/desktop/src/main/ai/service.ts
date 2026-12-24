@@ -401,7 +401,8 @@ export class AiService {
       const chat = (request.model && this.store.provider(request.model.providerId) ? request.model : null) ?? this.store.roles().chat
       if (!chat) throw new AiError('not-found', 'Choose a model in AI setup first.')
       const provider = await this.provider(chat.providerId)
-      const pages = await this.readPages(request, streamId, emit).catch((error: unknown) => {
+      // A page that hangs, a PDF being recognised or a slow search can hold this up for minutes.
+      const pages = await unlessStopped(this.readPages(request, streamId, emit)).catch((error: unknown) => {
         if (error instanceof UnreadablePdfError) throw new AiError('bad-request', error.message)
         throw error
       })
@@ -590,7 +591,8 @@ export class AiService {
     emit({
       streamId,
       type: 'context',
-      title: trimmed.map((page) => page.title).join(', '),
+      // Kept with the chat, which wouldn't save with a title past what it takes.
+      title: trimmed.map((page) => page.title).join(', ').slice(0, 2000),
       truncated: trimmed.some((page) => page.truncated),
       source: trimmed.length === 1 ? trimmed[0]!.source : 'page',
       sources: trimmed.map((page, index) => ({ n: page.id, tabId: found[index]!.tabId, title: page.title, url: page.url, kind: page.source }))

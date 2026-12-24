@@ -136,6 +136,15 @@ describe('stopping before the model is asked (debug pass)', () => {
     expect(events.at(-1)).toEqual({ streamId: 'stream', type: 'done', stopReason: 'cancelled' })
   })
 
+  it('stops at once while a page is still being read or the web searched, however long that takes', async () => {
+    const { ai } = service()
+    model.searching = () => new Promise<never>(() => undefined)
+    setTimeout(() => ai.cancel('stream'), 5)
+    const events = await send(ai, { ...request('ask'), webSearch: true })
+    expect(events).toEqual([{ streamId: 'stream', type: 'done', stopReason: 'cancelled' }])
+    expect(model.requests).toEqual([])
+  })
+
   it('stops at once while an MCP server is still starting, or a tool is still looking something up', async () => {
     const forever = new Promise<never>(() => undefined)
     const { ai } = service(undefined, undefined, { tools: () => forever })
