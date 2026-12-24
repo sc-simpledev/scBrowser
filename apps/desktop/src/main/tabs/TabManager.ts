@@ -503,13 +503,17 @@ export class TabManager {
   leaveForDownload(contents: WebContents): string | null {
     const id = this.tabIdFor(contents)
     const tab = id === null ? undefined : this.tabs.get(id)
-    // A blank window that a page has written in has an address: about:blank.
-    if (id === null || !tab || contents.mainFrame.url) return null
-    setTimeout(() => {
+    // A page that has to work out the address first opens a blank tab, about:blank, and sends it there.
+    const blank = tab?.openedFrom !== undefined && contents.mainFrame.url === 'about:blank'
+    if (id === null || !tab || (contents.mainFrame.url && !blank)) return null
+    const leave = () => {
       if (!this.tabs.has(id) || this.window.isDestroyed()) return
       if (this.order.length > 1) this.close(id, { remember: false })
       else this.navigate(id, NEW_TAB_URL)
-    })
+    }
+    // Unless it wrote something there, which stays.
+    if (blank) void contents.executeJavaScriptInIsolatedWorld(ALIVE_WORLD, [{ code: `!document.body?.innerHTML.trim()` }]).then((empty) => empty === true && contents.mainFrame.url === 'about:blank' && leave(), () => undefined)
+    else setTimeout(leave)
     const opener = tab.openedFrom === undefined ? undefined : this.tabs.get(tab.openedFrom)
     return opener ? effectiveUrl(opener.state.url) : null
   }
