@@ -210,7 +210,8 @@ export interface ChromeCommands {
   /** The new sidebar's: every workspace to switch to, the open one's form and a new one, as a menu at this point. */
   'workspaces:menu': (x: number, y: number) => void
   /** Opens the small form for a workspace, or for a new one when `id` is null. */
-  'workspaces:edit': (id: string | null, x: number, y: number) => void
+  /** `y` is the box's top, or its foot when it opens above a button. */
+  'workspaces:edit': (id: string | null, x: number, y: number, above?: boolean) => void
   /** The open site's controls, under the padlock in the address bar. */
   'site:controls': (x: number, y: number) => void
   /** Changes how a tab's site looks from a plain request, with CSS the AI writes. Returns what to say. */
@@ -349,6 +350,7 @@ export interface OverlayCommands {
   'overlay:workspace-save': (edit: WorkspaceEdit) => void
   'overlay:workspace-remove': (id: string) => void
   'overlay:workspace-close': () => void
+  'overlay:workspace-hours': (shown: boolean) => void
   'overlay:site-action': (action: SiteAction) => void
   'overlay:site-close': () => void
   'overlay:tooltip-clear': () => void
@@ -555,7 +557,7 @@ export const EVENT_CHANNELS = [
   'ui:sidebar-reach'
 ] as const satisfies readonly EventChannel[]
 
-export const OVERLAY_COMMAND_CHANNELS = ['overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-every', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]
+export const OVERLAY_COMMAND_CHANNELS = ['overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-every', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:workspace-hours', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]
 export const OVERLAY_EVENT_CHANNELS = ['overlay:state'] as const satisfies readonly (keyof OverlayEvents)[]
 
 /** A typed `invoke`/`on` pair over a set of command and event channels. */

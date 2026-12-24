@@ -85,7 +85,7 @@ test('sudo can be turned off for scTerminal, and is otherwise the computer’s o
   const picker = page.getByRole('dialog', { name: 'sudo in scTerminal' })
   // Without Remember admin rights, scTerra can't run sudo for you.
   await expect(picker.getByRole('radio', { name: /Don’t ask/ })).toBeDisabled()
-  await expect(picker.getByText('Needs Remember admin rights, in Settings › About.').first()).toBeVisible()
+  await expect(picker.getByText('These need Remember admin rights, in Settings › About.')).toHaveCount(1)
   await picker.getByRole('radio', { name: /^Off/ }).click()
   await expect(page.getByRole('button', { name: 'sudo: off' })).toBeVisible()
   await page.getByLabel('Terminal').locator('.xterm').click()

@@ -446,15 +446,28 @@ export function AssistantPanel() {
                   <MessageCircleDashed size={16} />
                 </IconButton>
               )}
-              <IconButton size="sm" label="New chat" disabled={turns.length === 0} onClick={reset}>
-                <SquarePen size={16} />
-              </IconButton>
+              {/* An empty chat is a new one already, with nothing in it to save. */}
+              {turns.length > 0 && (
+                <IconButton
+                  size="sm"
+                  label="New chat"
+                  onClick={() => {
+                    reset()
+                    // The button goes with the chat it cleared, so the keys move to the box.
+                    inputRef.current?.focus()
+                  }}
+                >
+                  <SquarePen size={16} />
+                </IconButton>
+              )}
               <IconButton size="sm" label="Saved chats" aria-pressed={!!chats} onClick={toggleChats}>
                 <History size={16} />
               </IconButton>
-              <IconButton size="sm" label="Save chat as Markdown" disabled={saved.length === 0 || !!streamId} onClick={() => void window.scb.invoke('chats:export', saved)}>
-                <Download size={16} />
-              </IconButton>
+              {turns.length > 0 && (
+                <IconButton size="sm" label="Save chat as Markdown" disabled={saved.length === 0 || !!streamId} onClick={() => void window.scb.invoke('chats:export', saved)}>
+                  <Download size={16} />
+                </IconButton>
+              )}
             </>
           )}
           {/* The whole assistant page has room for reports, projects and the chat list. */}

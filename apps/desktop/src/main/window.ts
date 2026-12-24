@@ -49,7 +49,6 @@ import {
   DEFAULT_WORKSPACE,
   suggestCleanup,
   TOAST_POPUP,
-  WORKSPACE_POPUP,
   SITE_POPUP,
   siteControlsHeight,
   PERMISSION_LABELS,
@@ -990,13 +989,15 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         })),
         // The side panel has no room for the assistant page's Thinking picker, so its level is chosen here; it's the same setting.
         { type: 'separator' },
-        { label: 'Thinking', enabled: false },
-        ...[{ id: null, label: 'Auto: quick, with no reasoning shown' }, ...CODER_EFFORTS].map((level) => ({
-          label: level.label,
-          type: 'radio' as const,
-          checked: assistantEffort === level.id,
-          click: () => settings.set({ assistantEffort: level.id })
-        }))
+        {
+          label: `Thinking (${CODER_EFFORTS.find((level) => level.id === assistantEffort)?.label ?? 'Auto'})`,
+          submenu: [{ id: null, label: 'Auto', hint: 'quick, with no reasoning shown' }, ...CODER_EFFORTS].map((level) => ({
+            label: level.id === null ? `${level.label}: ${level.hint}` : level.label,
+            type: 'radio' as const,
+            checked: assistantEffort === level.id,
+            click: () => settings.set({ assistantEffort: level.id })
+          }))
+        }
       ]).popup({ window, x: Math.round(x), y: Math.round(y) })
     },
     quit: () => app.quit(),
@@ -1530,9 +1531,14 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     Menu.buildFromTemplate([
       { label: 'Open as tab', click: () => tabs.create(url, { afterId: tabs.active?.id }) },
       { label: 'Reload', click: () => (sidebarSites.state()?.home === url ? sidebarSites.act('reload') : sidebarSites.open(url)) },
-      { type: 'separator' },
-      { label: 'Move up', enabled: index > 0, click: () => move(-1) },
-      { label: 'Move down', enabled: index < sites.length - 1, click: () => move(1) },
+      // One site on its own has nowhere to move.
+      ...(sites.length > 1
+        ? [
+            { type: 'separator' as const },
+            { label: 'Move up', enabled: index > 0, click: () => move(-1) },
+            { label: 'Move down', enabled: index < sites.length - 1, click: () => move(1) }
+          ]
+        : []),
       { type: 'separator' },
       { label: 'Remove from sidebar', click: () => settings.set({ sidebarSites: sites.filter((site) => site.url !== url) }) }
     ]).popup({ window, x: Math.round(x), y: Math.round(y) })
@@ -1584,20 +1590,21 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     core.storeWorkspaces([...tabs.workspaceList(), created])
     tabs.switchWorkspace(created.id)
   }
-  const editWorkspace = (id: string | null, x: number, y: number) => {
+  const editWorkspace = (id: string | null, x: number, y: number, above = false) => {
     const workspace = tabs.workspaceList().find((w) => w.id === id)
-    const { width, height } = window.getContentBounds()
     overlay.openWorkspaceEditor({
       id: workspace?.id ?? null,
       name: workspace?.name ?? '',
       focus: workspace?.focus ?? false,
       schedule: workspace?.schedule ?? null,
+      hours: !!workspace?.schedule,
       vpn: workspace?.vpn ?? false,
       vpnAvailable: !isPrivate && vpn.summary().available,
       vpnInstalled: vpn.installed(),
       canRemove: !!workspace && workspace.id !== DEFAULT_WORKSPACE.id,
-      x: Math.round(Math.max(8, Math.min(width - WORKSPACE_POPUP.width - 8, x))),
-      y: Math.round(Math.max(8, Math.min(height - WORKSPACE_POPUP.height - 8, y)))
+      x,
+      edge: y,
+      above
     })
   }
   /** The new sidebar's workspace menu, from the name at its top: go to another, change this one, or start one. */

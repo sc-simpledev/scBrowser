@@ -56,12 +56,14 @@ export function SudoLevels({ state, onChange, compact = false }: { state: Termin
   }
 
   const mismatch = again.length > 0 && password !== again
+  // The levels that wait for Remember admin rights say so once, under the last of them.
+  const waiting: TerminalSudo[] = state.adminRights ? [] : levels.filter(runsThroughHelper)
   return (
     <div className="flex flex-col gap-1">
       <div role="radiogroup" aria-label="How sudo works in scTerminal" className="flex flex-col gap-0.5">
         {levels.map((level) => {
           const { label, hint, risk } = TERMINAL_SUDO_TEXT[level]
-          const needsRights = runsThroughHelper(level) && !state.adminRights
+          const needsRights = waiting.includes(level)
           const checked = state.level === level
           return (
             <button
@@ -83,7 +85,7 @@ export function SudoLevels({ state, onChange, compact = false }: { state: Termin
                 <span className="block">{label}</span>
                 {!compact && <span className="block text-sm text-ink-2">{hint}</span>}
                 {risk && (checked || !compact) && <span className="block text-sm text-danger">{risk}</span>}
-                {needsRights && <span className="block text-sm text-ink-2">Needs Remember admin rights, in Settings › About.</span>}
+                {level === waiting.at(-1) && <span className="mt-1 block text-sm text-ink-2">{waiting.length > 1 ? 'These need' : 'Needs'} Remember admin rights, in Settings › About.</span>}
               </span>
             </button>
           )

@@ -43,6 +43,9 @@ test('widgets can be added, removed, moved and resized, and stay after a restart
 
   await panel.getByRole('button', { name: 'Remove Quick AI' }).click()
   await expect(page.getByRole('region', { name: 'Quick AI' })).toHaveCount(0)
+  // The ones not on the page wait behind one row, so the background and the clock's options are in reach.
+  await expect(panel.getByRole('button', { name: 'Add Notes' })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Add a widget' }).click()
   await panel.getByRole('button', { name: 'Add Notes' }).click()
   await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toBeVisible()
   await panel.getByRole('button', { name: 'Add Calendar' }).click()

@@ -33,7 +33,7 @@ import {
   type SiteControlsState,
   type SiteAction,
   isSiteAction,
-  PALETTE_POPUP, isWorkspaceSchedule, type PaletteState,
+  PALETTE_POPUP, isWorkspaceSchedule, placeWorkspaceEditor, type PaletteState,
   type MenuPopupState,
   type MenuRow } from '@scbrowser/shared'
 
@@ -227,6 +227,12 @@ export class Overlay {
       this.closeWorkspaceEditor()
     })
     handle('overlay:workspace-close', () => this.closeWorkspaceEditor())
+    handle('overlay:workspace-hours', (shown) => {
+      if (typeof shown !== 'boolean') throw new Error('Invalid arguments')
+      if (!this.workspaceEditor) return
+      this.workspaceEditor = placeWorkspaceEditor({ ...this.workspaceEditor, hours: shown }, this.window.getContentBounds())
+      this.render()
+    })
     handle('overlay:site-action', (action) => {
       if (!isSiteAction(action)) throw new Error('Invalid site action')
       this.hooks.onSiteAction(action)
@@ -458,8 +464,8 @@ export class Overlay {
     this.view.webContents.focus()
   }
 
-  openWorkspaceEditor(editor: WorkspaceEditorState): void {
-    this.workspaceEditor = editor
+  openWorkspaceEditor(editor: Omit<WorkspaceEditorState, 'y'>): void {
+    this.workspaceEditor = placeWorkspaceEditor(editor, this.window.getContentBounds())
     this.render()
     this.view.webContents.focus()
   }

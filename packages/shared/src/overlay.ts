@@ -231,6 +231,11 @@ export interface WorkspaceEditorState {
   /** False after "Remove VPN", which hides the workspace's VPN switch. */
   vpnInstalled?: boolean
   canRemove: boolean
+  /** Whether its days and hours are showing, which they do while it switches to itself. */
+  hours: boolean
+  /** Where the box starts from: its top, or its foot when it opened above a button and grows upwards from it. */
+  edge: number
+  above: boolean
   x: number
   y: number
 }
@@ -404,7 +409,17 @@ export const EXTENSIONS_POPUP = { width: 340, rowHeight: 40, chrome: 106, maxHei
 export const APP_LINK_POPUP = { width: 400, height: 166 }
 export const PASSWORD_POPUP = { width: 392, height: 126, inset: 8 }
 export const CLEANUP_POPUP = { width: 560, height: 480, top: 72 }
-export const WORKSPACE_POPUP = { width: 372, height: 412 }
+export const WORKSPACE_POPUP = { width: 372, base: 258, vpn: 58, hours: 96 }
+
+/** The workspace box is only as tall as what it shows: the VPN switch, and the hours once they're used. */
+export const workspacePopupHeight = ({ hours, vpnInstalled }: Pick<WorkspaceEditorState, 'hours' | 'vpnInstalled'>) => WORKSPACE_POPUP.base + (vpnInstalled === false ? 0 : WORKSPACE_POPUP.vpn) + (hours ? WORKSPACE_POPUP.hours : 0)
+
+/** The box's place for what it shows: against the button it opened from, and inside the window. */
+export function placeWorkspaceEditor(editor: Omit<WorkspaceEditorState, 'y'>, windowSize: { width: number; height: number }): WorkspaceEditorState {
+  const height = workspacePopupHeight(editor)
+  const inside = (at: number, size: number, room: number) => Math.round(Math.max(8, Math.min(room - size - 8, at)))
+  return { ...editor, x: inside(editor.x, WORKSPACE_POPUP.width, windowSize.width), y: inside(editor.above ? editor.edge - height : editor.edge, height, windowSize.height) }
+}
 /** The header above a link preview's page, and how far the card keeps from the page's edges. */
 export const LINK_PREVIEW = { header: 52, inset: 40, maxWidth: 1180, minWidth: 360 }
 
@@ -437,7 +452,7 @@ export function overlayRegions(state: OverlayView): PageRect[] {
     state.extensionsPopup && { ...state.extensionsPopup, width: EXTENSIONS_POPUP.width },
     state.extensionFrame,
     state.cleanup && { ...state.cleanup, ...CLEANUP_POPUP },
-    state.workspaceEditor && { ...state.workspaceEditor, ...WORKSPACE_POPUP },
+    state.workspaceEditor && { ...state.workspaceEditor, width: WORKSPACE_POPUP.width, height: workspacePopupHeight(state.workspaceEditor) },
     state.siteControls && { ...state.siteControls, width: SITE_POPUP.width, height: siteControlsHeight(state.siteControls) },
     state.downloads && { ...state.downloads, width: DOWNLOADS_POPUP.width, height: downloadsPopupHeight(state.downloads) }
   ]

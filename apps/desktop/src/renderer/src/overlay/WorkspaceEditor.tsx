@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, cx, Input, Switch } from '@scbrowser/ui'
-import { DEFAULT_WORKSPACE_SCHEDULE, WORKSPACE_POPUP, type WorkspaceEditorState, type WorkspaceSchedule } from '@scbrowser/shared'
+import { DEFAULT_WORKSPACE_SCHEDULE, WORKSPACE_POPUP, workspacePopupHeight, type WorkspaceEditorState, type WorkspaceSchedule } from '@scbrowser/shared'
 
 /** Monday first, as most calendars here start the week. */
 const DAYS: [number, string, string][] = [
@@ -29,7 +29,7 @@ export function WorkspaceEditor({ editor, x, y }: { editor: WorkspaceEditorState
       role="dialog"
       aria-label={editor.id ? 'Edit workspace' : 'New workspace'}
       className="sc-popup sc-tooltip absolute flex flex-col gap-3.5 p-4"
-      style={{ left: x, top: y, width: WORKSPACE_POPUP.width, height: WORKSPACE_POPUP.height }}
+      style={{ left: x, top: y, width: WORKSPACE_POPUP.width, height: workspacePopupHeight(editor) }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') close()
       }}
@@ -64,37 +64,42 @@ export function WorkspaceEditor({ editor, x, y }: { editor: WorkspaceEditorState
             <div>Switch to it by itself</div>
             <div className="truncate text-xs text-ink-2">At these hours, then back after</div>
           </div>
-          <Switch label="Switch to this workspace on a schedule" checked={scheduled} onChange={setScheduled} />
+          <Switch
+            label="Switch to this workspace on a schedule"
+            checked={scheduled}
+            onChange={(on) => {
+              setScheduled(on)
+              // The box grows to hold the days and hours, which only show while they're used.
+              void window.scbOverlay.invoke('overlay:workspace-hours', on)
+            }}
+          />
         </div>
-        <div className={cx('flex flex-col gap-2 transition-opacity', !scheduled && 'pointer-events-none opacity-60')} aria-disabled={!scheduled}>
-          <div role="group" aria-label="Days" className="flex gap-1">
-            {DAYS.map(([day, letter, full]) => {
-              const on = schedule.days.includes(day)
-              return (
-                <button
-                  key={day}
-                  type="button"
-                  aria-label={full}
-                  aria-pressed={on}
-                  tabIndex={scheduled ? 0 : -1}
-                  onClick={() => setSchedule({ ...schedule, days: on ? schedule.days.filter((other) => other !== day) : [...schedule.days, day] })}
-                  // Full teal only while the schedule is on: switched off, chosen days are pale, waiting to be used.
-                  className={cx(
-                    'h-9 flex-1 rounded-sm text-sm font-medium transition-colors',
-                    on && scheduled ? 'bg-accent text-on-accent' : on ? 'bg-accent-soft text-on-accent-soft' : 'bg-soft text-ink-nav hover:bg-soft-hover'
-                  )}
-                >
-                  {letter}
-                </button>
-              )
-            })}
+        {scheduled && (
+          <div className="flex flex-col gap-2">
+            <div role="group" aria-label="Days" className="flex gap-1">
+              {DAYS.map(([day, letter, full]) => {
+                const on = schedule.days.includes(day)
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-label={full}
+                    aria-pressed={on}
+                    onClick={() => setSchedule({ ...schedule, days: on ? schedule.days.filter((other) => other !== day) : [...schedule.days, day] })}
+                    className={cx('h-9 flex-1 rounded-sm text-sm font-medium transition-colors', on ? 'bg-accent text-on-accent' : 'bg-soft text-ink-nav hover:bg-soft-hover')}
+                  >
+                    {letter}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex items-center gap-2.5 text-sm text-ink-2">
+              <Input aria-label="From" type="time" className="h-10 flex-1" value={schedule.from} onChange={(e) => e.target.value && setSchedule({ ...schedule, from: e.target.value })} />
+              to
+              <Input aria-label="To" type="time" className="h-10 flex-1" value={schedule.to} onChange={(e) => e.target.value && setSchedule({ ...schedule, to: e.target.value })} />
+            </div>
           </div>
-          <div className="flex items-center gap-2.5 text-sm text-ink-2">
-            <Input aria-label="From" type="time" tabIndex={scheduled ? 0 : -1} className="h-10 flex-1" value={schedule.from} onChange={(e) => e.target.value && setSchedule({ ...schedule, from: e.target.value })} />
-            to
-            <Input aria-label="To" type="time" tabIndex={scheduled ? 0 : -1} className="h-10 flex-1" value={schedule.to} onChange={(e) => e.target.value && setSchedule({ ...schedule, to: e.target.value })} />
-          </div>
-        </div>
+        )}
       </div>
       <div className="mt-auto flex justify-between gap-2">
         {editor.canRemove ? (

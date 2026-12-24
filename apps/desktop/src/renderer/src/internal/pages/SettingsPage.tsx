@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, Chip, cx, Icon, Input, Select, Switch } from '@scbrowser/ui'
 import {
   ACCENTS,
@@ -34,14 +34,14 @@ import {
   type UpdateState,
   type WebApp
 } from '@scbrowser/shared'
-import { APPS_CONTROLS, APPS_DISCLAIMER, DEFAULT_BROWSER_BOOST, timesLabel, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
+import { APPS_DISCLAIMER, DEFAULT_BROWSER_BOOST, timesLabel, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
 import { PageHeader } from '../PageHeader'
 import { api, applyPerformance, applyTint } from '../api'
 import { COLOUR_WHEEL, FIRST_OWN_COLOUR } from '../ColorPicker'
 import { ConfirmButton } from '../ConfirmButton'
 import { VPN_INSTALLED_EVENT } from '../VpnInstall'
 import { announceSearching, openSettingsGroup, SETTINGS_GROUPS, useSettingsGroup, type SettingsGroupId } from '../settingsGroups'
-import { ChangedLately, ChipToggles, Group, JUMP_TO_SETTING, Row, RowSelect, Searchable, SearchProvider, searchWords, Section, type SettingJump } from '../settingsParts'
+import { ChangedLately, ChipToggles, Group, JUMP_TO_SETTING, Row, RowSelect, Searchable, SearchProvider, SearchScope, searchWords, Section, type SettingJump } from '../settingsParts'
 import { ForgetOnClose, MiniAppsSection, PageTweaks } from './SiteSettings'
 import { useSlashSearch } from '../useSlashSearch'
 import { SudoLevels, useTerminalSudo } from '../terminal/SudoLevels'
@@ -1328,7 +1328,7 @@ function AppsRow({ on, update }: { on: boolean; update: Update }) {
       label="Let it use apps"
       hint={
         <>
-          When you ask, the assistant can open an app on this computer and click and type in it, with your yes for each app. {APPS_CONTROLS} Stop key: {APPS_STOP_KEY_LABEL}.
+          When you ask, the assistant can open an app on this computer and click and type in it, with your yes for each app. Esc, Stop or {APPS_STOP_KEY_LABEL} ends it at any moment.
           <span className="mt-1.5 block font-medium text-ink">{APPS_DISCLAIMER}</span>
           {unsupported && <span className="mt-1.5 block">{unsupported}</span>}
         </>
@@ -1493,9 +1493,15 @@ function GoBackRow({ busy, onState }: { busy: boolean; onState: (state: UpdateSt
   )
 }
 
+/** What leads a version's notes; the rest, mostly fixes, wait behind a button. */
+const LEADING_NOTES = 5
+
 /** What recent versions brought. Opening it counts as having seen the note after an update. */
 function WhatsNewSection() {
   const [all, setAll] = useState(false)
+  const [whole, setWhole] = useState<string | null>(null)
+  // A search looks through every note, so what it found has to be there to see.
+  const searching = useContext(SearchScope).words.length > 0
   useEffect(() => {
     void api()
       .invoke('updates:state')
@@ -1507,21 +1513,29 @@ function WhatsNewSection() {
   return (
     <div id="whats-new" className="scroll-mt-6 rounded-lg">
       <Section title="What’s new">
-        {shown.map((notes) => (
-          <Searchable key={notes.version} text={`what's new ${notes.version} ${notes.items.join(' ')}`}>
-            <div className="flex flex-col gap-2 py-3">
-              <div className="flex items-baseline gap-2">
-                <span className="font-medium">Version {notes.version}</span>
-                <span className="text-sm text-ink-2">{new Date(notes.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+        {shown.map((notes) => {
+          const cut = !searching && whole !== notes.version && notes.items.length > LEADING_NOTES + 1
+          return (
+            <Searchable key={notes.version} text={`what's new ${notes.version} ${notes.items.join(' ')}`}>
+              <div className="flex flex-col gap-2 py-3">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-medium">Version {notes.version}</span>
+                  <span className="text-sm text-ink-2">{new Date(notes.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                </div>
+                <ul className="flex max-w-[72ch] list-disc flex-col gap-1.5 pl-5 text-ink-2">
+                  {(cut ? notes.items.slice(0, LEADING_NOTES) : notes.items).map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                {cut && (
+                  <button type="button" onClick={() => setWhole(notes.version)} className="sc-link self-start">
+                    {notes.items.length - LEADING_NOTES} more changes in {notes.version}
+                  </button>
+                )}
               </div>
-              <ul className="flex max-w-[72ch] list-disc flex-col gap-1.5 pl-5 text-ink-2">
-                {notes.items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          </Searchable>
-        ))}
+            </Searchable>
+          )
+        })}
         {WHATS_NEW.length > 1 && (
           <div className="-ml-3">
             <Button variant="ghost" onClick={() => setAll(!all)}>

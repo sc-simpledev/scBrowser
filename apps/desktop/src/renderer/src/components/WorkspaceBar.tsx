@@ -1,5 +1,4 @@
 import { Plus } from 'lucide-react'
-import { WORKSPACE_POPUP } from '@scbrowser/shared'
 import { cx, IconButton } from '@scbrowser/ui'
 import { useTabs } from '../state/tabs'
 
@@ -11,7 +10,7 @@ export function WorkspaceBar({ direction, showAdd }: { direction: 'row' | 'colum
   const active = useTabs((s) => s.activeWorkspace)
   const edit = (id: string | null, element: HTMLElement) => {
     const { left, top, bottom } = element.getBoundingClientRect()
-    void window.scb.invoke('workspaces:edit', id, left, direction === 'row' ? top - WORKSPACE_POPUP.height - POPUP_GAP : bottom + POPUP_GAP)
+    void window.scb.invoke('workspaces:edit', id, left, direction === 'row' ? top - POPUP_GAP : bottom + POPUP_GAP, direction === 'row')
   }
   if (!showAdd && workspaces.length < 2) return null
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_OVERLAY, LINK_PREVIEW, linkPreviewLayout, overlayBounds, overlayRegions, type OverlayView } from './overlay'
+import { EMPTY_OVERLAY, LINK_PREVIEW, linkPreviewLayout, overlayBounds, overlayRegions, placeWorkspaceEditor, WORKSPACE_POPUP, workspacePopupHeight, type OverlayView } from './overlay'
 
 const view = (patch: Partial<OverlayView>): OverlayView => ({ ...EMPTY_OVERLAY, permission: null, palette: null, tabSearch: null, appLink: null, extensionsPopup: null, extensionFrame: null, accent: 'teal', performance: false, toast: null, bookmarkEditor: null, auth: null, passwordPrompt: null, passwordSuggest: null, cleanup: null, workspaceEditor: null, linkPreview: null, siteControls: null, downloads: null, ...patch })
 
@@ -70,5 +70,32 @@ describe('Pause all and Resume all (1.1.7)', () => {
     const all = [...Array.from({ length: 7 }, (_, i) => item(String(i), 'progressing')), item('8', 'paused'), item('9', 'completed')]
     expect(downloadsForAll(all, 'pause').map((download) => download.id)).toEqual(['0', '1', '2', '3', '4', '5', '6'])
     expect(downloadsForAll(all, 'resume').map((download) => download.id)).toEqual(['8'])
+  })
+})
+
+describe('the workspace box', () => {
+  const editor = { id: null, name: '', focus: false, schedule: null, hours: false, vpn: false, vpnAvailable: false, vpnInstalled: true, canRemove: false, x: 100, edge: 700, above: true }
+  const room = { width: 1200, height: 800 }
+
+  it('is only as tall as what it shows', () => {
+    expect(workspacePopupHeight({ hours: true, vpnInstalled: true }) - workspacePopupHeight({ hours: false, vpnInstalled: true })).toBe(WORKSPACE_POPUP.hours)
+    expect(workspacePopupHeight({ hours: false, vpnInstalled: false })).toBe(WORKSPACE_POPUP.base)
+  })
+
+  it('grows away from the button it opened from', () => {
+    const foot = (hours: boolean) => {
+      const placed = placeWorkspaceEditor({ ...editor, hours }, room)
+      return placed.y + workspacePopupHeight(placed)
+    }
+    expect(foot(false)).toBe(700)
+    expect(foot(true)).toBe(700)
+    expect(placeWorkspaceEditor({ ...editor, above: false, edge: 40 }, room).y).toBe(40)
+    expect(placeWorkspaceEditor({ ...editor, above: false, edge: 40, hours: true }, room).y).toBe(40)
+  })
+
+  it('stays inside a window too short or narrow for its place', () => {
+    const placed = placeWorkspaceEditor({ ...editor, x: 1190, edge: 200, hours: true }, { width: 1200, height: 420 })
+    expect(placed.y).toBe(8)
+    expect(placed.x).toBe(1200 - WORKSPACE_POPUP.width - 8)
   })
 })

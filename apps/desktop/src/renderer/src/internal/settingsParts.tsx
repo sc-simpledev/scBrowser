@@ -21,7 +21,7 @@ const GroupScope = createContext<{ id: string; register: (key: keyof Settings, o
  * and keywords), and hides itself when they don't hold every word searched for. Sections and pages
  * with nothing left showing are hidden by CSS (`[data-settings-searching]` in internal.css).
  */
-const SearchScope = createContext<{ words: string[]; around: string }>({ words: [], around: '' })
+export const SearchScope = createContext<{ words: string[]; around: string }>({ words: [], around: '' })
 
 /** Each setting's row name and page, noted as rows appear, so Changed lately can name them. */
 export const SETTING_LABELS = new Map<keyof Settings, { label: string; group: string }>()

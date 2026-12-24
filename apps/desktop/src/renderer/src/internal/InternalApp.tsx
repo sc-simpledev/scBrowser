@@ -192,7 +192,8 @@ function PageFrame() {
       <div className="flex h-full">
         {/* The assistant wants the width, and has its own way back to Settings. */}
         {current !== 'assistant' && (
-          <nav aria-label="Browser pages" className="sc-sidebar sc-scroll-quiet shrink-0 overflow-y-auto max-[720px]:w-14 max-[720px]:px-2">
+          // Positioned, as narrow its names are hidden words that would otherwise hang out of it and make the whole page scroll.
+          <nav aria-label="Browser pages" className="sc-sidebar sc-scroll-quiet relative shrink-0 overflow-y-auto max-[720px]:w-14 max-[720px]:px-2">
             {NAV.map(({ label, pages: section }) => (
               <div key={section[0]} className="flex shrink-0 flex-col">
                 {/* Narrow, where only icons fit, the gap alone parts the groups. */}

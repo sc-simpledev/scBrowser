@@ -1107,6 +1107,8 @@ function WidgetRow({ widget, index, last, onMove, onChange, onRemove }: { widget
 function WidgetList({ config, update }: { config: NewTabConfig; update: Update }) {
   const { widgets } = config
   const off = NEW_TAB_WIDGETS.filter(({ id }) => !widgets.some((widget) => widget.id === id))
+  // Put away until asked for: ten widgets you haven't added would push the background and the clock off the panel.
+  const [adding, setAdding] = useState(false)
   const move = (index: number, offset: number) => {
     const next = [...widgets]
     next.splice(index + offset, 0, ...next.splice(index, 1))
@@ -1129,10 +1131,16 @@ function WidgetList({ config, update }: { config: NewTabConfig; update: Update }
           ))}
         </ul>
       )}
-      {off.length > 0 && <h4 className="mt-3 text-sm font-regular text-ink-2">Add a widget</h4>}
+      {off.length > 0 && (
+        <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)} className="-mx-2 flex min-h-11 items-center gap-2 rounded-md px-2 text-left font-medium text-accent-ink hover:bg-hover">
+          <Icon name="plus" size={14} />
+          Add a widget
+          <ChevronDown aria-hidden size={16} className={cx('ml-auto shrink-0 transition-transform', adding && 'rotate-180')} />
+        </button>
+      )}
       {/* The whole row adds it, not only the small + at its end. */}
       <div className="flex flex-col">
-        {off.map(({ id, name }) => (
+        {adding && off.map(({ id, name }) => (
           <button key={id} type="button" aria-label={`Add ${name}`} onClick={() => update({ widgets: [...widgets, { id, size: 'full' }] })} className="-mx-2 flex min-h-10 items-center justify-between gap-2 rounded-md px-2 text-left hover:bg-hover">
             <span className="min-w-0 truncate">{name}</span>
             <span className="grid size-7 shrink-0 place-items-center text-ink-nav">

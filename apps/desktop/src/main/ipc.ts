@@ -325,8 +325,8 @@ const validators: Validators = {
   'workspaces:switch': (args): args is [string] => args.length === 1 && isShortString(args[0], 64),
   'site:controls': (args): args is [number, number] => args.length === 2 && Number.isFinite(args[0]) && Number.isFinite(args[1]),
   'site:tweak': (args): args is [number, string] => args.length === 2 && isId(args[0]) && typeof args[1] === 'string' && args[1].length <= MAX_TWEAK_REQUEST,
-  'workspaces:edit': (args): args is [string | null, number, number] =>
-    args.length === 3 && (args[0] === null || isShortString(args[0], 64)) && Number.isFinite(args[1]) && Number.isFinite(args[2]),
+  'workspaces:edit': (args): args is [string | null, number, number, boolean?] =>
+    (args.length === 3 || (args.length === 4 && typeof args[3] === 'boolean')) && (args[0] === null || isShortString(args[0], 64)) && Number.isFinite(args[1]) && Number.isFinite(args[2]),
   'updates:state': noArgs,
   'updates:install': noArgs,
   'updates:seen': noArgs,
@@ -380,7 +380,7 @@ interface IpcServices {
   extensions: ExtensionManager
   passwords: PasswordVault
   updates: UpdateService
-  editWorkspace: (id: string | null, x: number, y: number) => void
+  editWorkspace: (id: string | null, x: number, y: number, above?: boolean) => void
   workspacesMenu: (x: number, y: number) => void
   /** Tabs that can come back, for the new sidebar. */
   putAway: { today: () => SidebarToday; bringBack: (key: string) => void }
@@ -531,16 +531,13 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
               ...TAB_GROUP_COLOURS.map((colour) => ({ label: TAB_GROUP_COLOUR_NAMES[colour], type: 'radio' as const, checked: colourOf() === colour, click: () => colourGroup(colour) }))
             ]
           },
+          { type: 'separator' },
           {
             label: 'New tab in group',
             click: () => {
               const id = tabs.create()
               if (id !== null && id !== undefined) tabs.setGroup([id], name)
             }
-          },
-          {
-            label: 'Snooze group',
-            submenu: SNOOZE_CHOICES.filter((choice) => choice !== 'site' && snoozeUntil(choice, Date.now()) !== null).map((choice) => ({ label: SNOOZE_LABELS[choice], click: () => actions.snoozeGroup(name, choice) }))
           },
           {
             // The assistant opens with the group's pages already going with the message, to ask about them together.
@@ -552,6 +549,10 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
             }
           },
           { label: 'Copy links', click: () => actions.copyTabLinks(tabs.snapshot().tabs.filter((tab) => tab.group === name).map((tab) => tab.id)) },
+          {
+            label: 'Snooze group',
+            submenu: SNOOZE_CHOICES.filter((choice) => choice !== 'site' && snoozeUntil(choice, Date.now()) !== null).map((choice) => ({ label: SNOOZE_LABELS[choice], click: () => actions.snoozeGroup(name, choice) }))
+          },
           { type: 'separator' },
           { label: 'Ungroup', click: () => tabs.ungroup(name) },
           { label: 'Close group', toolTip: 'Keeps it, to reopen from the tab menu or the archive page', click: () => actions.closeGroup(name, true) },
@@ -684,7 +685,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'permissions:show-quiet': (requestId) => actions.showQuietPermission(requestId),
     'tabs:cleanup': () => actions.cleanupTabs(),
     'workspaces:switch': (id) => tabs.switchWorkspace(id),
-    'workspaces:edit': (id, x, y) => editWorkspace(id, x, y),
+    'workspaces:edit': (id, x, y, above) => editWorkspace(id, x, y, above),
     'workspaces:menu': (x, y) => workspacesMenu(x, y),
     'site:controls': (x, y) => openSiteControls(x, y),
     'site:tweak': (tabId, request) =>
