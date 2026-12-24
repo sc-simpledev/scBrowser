@@ -704,3 +704,21 @@ test('a site that’s been forgotten stays out of history while its tab only sit
   })
   await expect.poll(visits).toEqual(['/next'])
 })
+
+test('the Focus page follows the timer when it’s started and stopped elsewhere', async () => {
+  h = await launch()
+  await go(h, 'sc://focus')
+  const page = await h.page('sc://focus')
+  const study = (run: 'start' | 'stop') =>
+    h.app.evaluate((_, run) => {
+      const { study } = (globalThis as never as { scbCore: { study: { subjects(): { id: string }[]; start(id: string): void; stop(): void } } }).scbCore
+      if (run === 'start') study.start(study.subjects()[0]!.id)
+      else study.stop()
+    }, run)
+  const timer = page.getByRole('region', { name: 'Timer' })
+  await expect(timer.getByRole('button', { name: /^Start/ })).toBeVisible()
+  await study('start')
+  await expect(timer.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await study('stop')
+  await expect(timer.getByRole('button', { name: /^Start/ })).toBeVisible()
+})

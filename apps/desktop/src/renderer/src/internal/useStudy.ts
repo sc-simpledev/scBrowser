@@ -43,7 +43,8 @@ export function useStudy() {
     load()
     const refresh = () => document.visibilityState === 'visible' && load()
     document.addEventListener('visibilitychange', refresh)
-    const timer = setInterval(load, 30_000)
+    // The sidebar, the toolbar and the palette start and stop it too, beside a page that's looked at.
+    const timer = setInterval(refresh, 2000)
     return () => {
       document.removeEventListener('visibilitychange', refresh)
       clearInterval(timer)

@@ -87,6 +87,8 @@ interface SyncDeps {
 const DEVICE_KEY = 'sync:device'
 const OUTBOX_KEY = 'sync:outbox'
 const DEVICES_KEY = 'sync:devices'
+/** Tabs sent here that are leaving the folder, by id, until they've opened. */
+const ARRIVED_KEY = 'sync:arrived'
 
 /**
  * End-to-end encrypted sync through a folder the person already syncs, such as Syncthing or
@@ -122,6 +124,11 @@ export class SyncService {
 
   private get outbox(): Record<string, SentTab> {
     const saved = this.deps.kv.get(OUTBOX_KEY)
+    return saved && typeof saved === 'object' ? (saved as Record<string, SentTab>) : {}
+  }
+
+  private get arrived(): Record<string, SentTab> {
+    const saved = this.deps.kv.get(ARRIVED_KEY)
     return saved && typeof saved === 'object' ? (saved as Record<string, SentTab>) : {}
   }
 
@@ -203,6 +210,8 @@ export class SyncService {
       const self = this.self
       const arrived = Object.entries(merged.sent ?? {}).filter(([, tab]) => tab.to === self)
       for (const [id] of arrived) delete merged.sent![id]
+      // Written down first: if scTerra quits between their leaving the folder and opening, they open next time.
+      if (arrived.length > 0) this.deps.kv.set(ARRIVED_KEY, { ...this.arrived, ...Object.fromEntries(arrived) })
       this.apply(local, merged)
       const temporary = `${path}.${process.pid}.tmp`
       await writeFile(temporary, seal(merged, key, Buffer.from(config.salt, 'base64')))
@@ -215,7 +224,11 @@ export class SyncService {
       if (this.stopped) return this.status()
       // Only now that they're out of the folder do they open: a write that failed leaves them there
       // for the next run, which would otherwise open them a second time.
-      if (arrived.length > 0) this.deps.openSent(arrived.map(([, tab]) => tab))
+      const waiting = Object.values(this.arrived)
+      if (waiting.length > 0) {
+        this.deps.kv.delete(ARRIVED_KEY)
+        this.deps.openSent(waiting)
+      }
       // What was waiting to go is in the folder now.
       const sentNow = new Set(Object.keys(local.sent ?? {}))
       this.deps.kv.set(OUTBOX_KEY, Object.fromEntries(Object.entries(this.outbox).filter(([id]) => !sentNow.has(id))))

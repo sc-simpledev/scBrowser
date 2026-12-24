@@ -73,7 +73,7 @@ function device(folder: string, name = 'Laptop', vault: KeyVault = { encrypt: as
   const history = new HistoryRepo(db)
   const bookmarks = new BookmarksRepo(db)
   const dir = mkdtempSync(join(tmpdir(), 'scb-sync-'))
-  const sync = new SyncService({
+  const deps = {
     kv,
     settings,
     history,
@@ -82,10 +82,13 @@ function device(folder: string, name = 'Laptop', vault: KeyVault = { encrypt: as
     basePath: join(dir, 'base.json'),
     onBookmarksChanged: () => undefined,
     deviceName: () => name,
-    openSent: (tabs) => opened.push(...tabs)
-  })
+    openSent: (tabs: SentTab[]) => void opened.push(...tabs)
+  }
+  const sync = new SyncService(deps)
   const opened: SentTab[] = []
-  return { sync, settings, history, bookmarks, folder, opened, db }
+  /** The next start, with everything it had kept. */
+  const restart = () => new SyncService(deps)
+  return { sync, settings, history, bookmarks, folder, opened, db, restart }
 }
 
 describe('SyncService', () => {
@@ -236,6 +239,32 @@ describe('SyncService', () => {
     expect(two.opened.map((tab) => tab.url)).toEqual(['https://recipe.example/'])
     await two.sync.run()
     expect(two.opened).toHaveLength(1)
+  })
+
+  it('keeps a tab sent here through a quit, or a failed write, just as it left the folder', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'scb-folder-'))
+    const one = device(folder, 'Laptop')
+    const two = device(folder, 'Desktop')
+    await one.sync.enable(folder, PASS)
+    await two.sync.enable(folder, PASS)
+    await one.sync.run()
+    const [target] = one.sync.devices()
+    one.sync.sendTab(target!.id, 'https://recipe.example/', 'Soup')
+    await one.sync.run()
+    writing.during = () => two.sync.stop()
+    await two.sync.run().finally(() => (writing.during = null))
+    expect(two.opened).toEqual([])
+    const again = two.restart()
+    await again.run()
+    expect(two.opened.map((tab) => tab.url)).toEqual(['https://recipe.example/'])
+
+    one.sync.sendTab(target!.id, 'https://bread.example/', 'Bread')
+    await one.sync.run()
+    base.cutShort = true
+    await again.run().finally(() => (base.cutShort = false))
+    await again.run()
+    await again.run()
+    expect(two.opened.map((tab) => tab.url)).toEqual(['https://recipe.example/', 'https://bread.example/'])
   })
 
   it('leaves the database alone once stopped, even mid-write, and still finishes the file', async () => {

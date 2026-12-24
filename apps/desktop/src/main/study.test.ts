@@ -76,6 +76,26 @@ describe('study timer', () => {
     expect(t.said[0]).toContain('away for 6 minutes')
   })
 
+  it('keeps counting a streak longer than the sessions are kept', () => {
+    const t = service()
+    const streak = () => t.study.state().streak
+    for (let day = 0; day < 100; day++) {
+      t.study.start(t.study.subjects()[0]!.id)
+      t.run(60_000)
+      t.study.stop()
+      expect(streak()).toBe(day + 1)
+      t.advance(86_400_000 - 60_000)
+    }
+    // The day after, with nothing yet, it stands; a day missed ends it.
+    expect(streak()).toBe(100)
+    t.advance(86_400_000)
+    expect(streak()).toBe(0)
+    t.study.start(t.study.subjects()[0]!.id)
+    t.run(60_000)
+    t.study.stop()
+    expect(streak()).toBe(1)
+  })
+
   it('leaves out the time the computer was asleep, though someone is there to wake it', () => {
     const t = service()
     t.study.start(t.study.subjects()[0]!.id)
