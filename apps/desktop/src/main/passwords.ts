@@ -469,7 +469,7 @@ export class PasswordVault {
       const existing = contents.logins.find((login) => login.origin === origin && login.username === entry.username)
       // A bad two-step key in the file shouldn't stop the rest importing, so it's just left out.
       const totp = entry.totp ? (parseTotp(entry.totp) ?? existing?.totp) : existing?.totp
-      if (existing?.password === entry.password && totp?.secret === existing.totp?.secret) continue
+      if (existing?.password === entry.password && totp?.secret === existing.totp?.secret && (!entry.note || entry.note === existing.note)) continue
       contents.logins = contents.logins.filter((login) => login !== existing)
       contents.logins.push({ id: existing?.id ?? randomUUID(), origin, username: entry.username, password: entry.password, note: entry.note || existing?.note || '', updatedAt: Date.now(), ...(totp ? { totp } : {}) })
       changed++

@@ -39,6 +39,9 @@ describe('HistoryRepo', () => {
   it('matches titles as well as URLs', () => {
     history.recordVisit('https://news.ycombinator.com/', 'Hacker News', NOW)
     expect(history.search('hacker', 8, NOW).map((e) => e.url)).toEqual(['https://news.ycombinator.com/'])
+    // By its words in any order, some in the address and some in the title.
+    expect(history.search('news  hacker', 8, NOW).map((e) => e.url)).toEqual(['https://news.ycombinator.com/'])
+    expect(history.search('hacker olds', 8, NOW)).toEqual([])
   })
 
   it('ranks address-prefix matches first, then by frecency', () => {

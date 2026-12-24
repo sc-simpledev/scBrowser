@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { availableSources, browserLocations, firefoxProfile, parseChromiumBookmarks, readChromiumHistory, readFirefoxPlaces, readSource } from './browsers'
+import { availableSources, browserLocations, chromiumProfiles, firefoxProfile, parseChromiumBookmarks, readChromiumHistory, readFirefoxPlaces, readSource } from './browsers'
 
 const dir = () => mkdtempSync(join(tmpdir(), 'scb-test-'))
 
@@ -88,6 +88,24 @@ describe('Chromium import', () => {
   })
 })
 
+describe('Chromium profiles', () => {
+  it('offers each profile by its name, and one alone by the browser’s', () => {
+    const root = dir()
+    const chrome = { id: 'chrome', name: 'Chrome', kind: 'chromium' as const, path: join(root, 'Default') }
+    for (const folder of ['Profile 1', 'Guest Profile', 'Profile 3']) mkdirSync(join(root, folder))
+    chromeProfile(join(root, 'Profile 1'))
+    // Someone whose first profile is long gone.
+    expect(chromiumProfiles(chrome).map(({ id, name }) => [id, name])).toEqual([['chrome:Profile 1', 'Chrome']])
+    mkdirSync(join(root, 'Default'))
+    writeFileSync(join(root, 'Default', 'Bookmarks'), '{}')
+    writeFileSync(join(root, 'Local State'), JSON.stringify({ profile: { info_cache: { Default: { name: 'Home' }, 'Profile 1': { name: 'Work' } } } }))
+    const both = chromiumProfiles(chrome)
+    expect(availableSources(both)).toEqual([{ id: 'chrome', name: 'Chrome, Home' }, { id: 'chrome:Profile 1', name: 'Chrome, Work' }])
+    expect(readSource('chrome:Profile 1', both).bookmarks.map((b) => b.title)).toEqual(['Docs', 'Nested'])
+    expect(chromiumProfiles({ ...chrome, path: join(root, 'gone', 'Default') })).toHaveLength(1)
+  })
+})
+
 describe('Firefox import', () => {
   it('finds the default profile', () => {
     const root = dir()
@@ -118,6 +136,13 @@ describe('Firefox import', () => {
 })
 
 describe('browserLocations', () => {
+  it('looks where Flathub and the Snap Store keep a browser, and where Firefox moved to', () => {
+    const paths = browserLocations('linux', '/home/sam', {}).map(({ path }) => path)
+    expect(paths).toContain(join('/home/sam', 'snap', 'chromium', 'common', 'chromium', 'Default'))
+    expect(paths).toContain(join('/home/sam', '.var', 'app', 'org.mozilla.firefox', '.mozilla', 'firefox'))
+    expect(paths).toContain(join('/home/sam', '.config', 'mozilla', 'firefox'))
+  })
+
   it('looks in Application Support on a Mac', () => {
     const support = join('/Users/sam', 'Library', 'Application Support')
     const paths = Object.fromEntries(browserLocations('darwin', '/Users/sam', {}).map(({ id, path }) => [id, path]))

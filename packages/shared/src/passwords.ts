@@ -1,3 +1,5 @@
+import { withScheme } from './url'
+
 /** What the interface sees in lists. The password itself only comes back on request. */
 export interface PasswordSummary {
   id: string
@@ -96,10 +98,9 @@ export const PASSWORD_LOCK_CHOICES = [5, 15, 60, 0] as const
 
 /** The exact site a login belongs to, or null if it isn't a web address. */
 export function originOf(url: string): string | null {
-  const text = url.trim()
-  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`
-  if (!URL.canParse(withScheme)) return null
-  const parsed = new URL(withScheme)
+  const address = withScheme(url.trim())
+  if (!URL.canParse(address)) return null
+  const parsed = new URL(address)
   return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.origin : null
 }
 
@@ -154,7 +155,7 @@ function parseCsv(text: string): string[][] {
   return rows
 }
 
-/** Takes the files Chrome, Edge, Brave, Firefox and Bitwarden export. */
+/** Takes the files other browsers and password managers export, each with its own names for the columns. */
 export function parsePasswordCsv(text: string): PasswordEntry[] {
   const [header, ...rows] = parseCsv(text.replace(/^﻿/, ''))
   if (!header) return []
@@ -163,13 +164,15 @@ export function parsePasswordCsv(text: string): PasswordEntry[] {
   const url = column('url', 'login_uri', 'web site', 'website')
   const username = column('username', 'login_username', 'login name')
   const password = column('password', 'login_password')
-  const note = column('note', 'notes')
-  const totp = column('totp', 'login_totp', 'otpauth')
+  // LastPass calls its notes "extra", and Proton Pass keeps an address signed in with apart from a username.
+  const note = column('note', 'notes', 'extra')
+  const email = column('email')
+  const totp = column('totp', 'login_totp', 'otpauth', 'otpsecret', 'otpurl')
   if (url === -1 || password === -1) return []
   return rows.flatMap((row) => {
     // Bitwarden puts every address of a login in one cell: the first is the site's own.
     const address = (row[url] ?? '').split(/,(?=https?:\/\/)/i)[0]!
-    const entry: PasswordEntry = { url: address, username: row[username] ?? '', password: row[password] ?? '', note: row[note] ?? '' }
+    const entry: PasswordEntry = { url: address, username: row[username] || (row[email] ?? ''), password: row[password] ?? '', note: row[note] ?? '' }
     if (row[totp]?.trim()) entry.totp = row[totp]!.trim()
     return entry.password && originOf(entry.url) ? [entry] : []
   })

@@ -1,6 +1,6 @@
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { isAbsolute, join } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { ImportSource } from '@scbrowser/shared'
 
@@ -55,16 +55,61 @@ export function browserLocations(platform = process.platform, home = homedir(), 
       { id: 'firefox', name: 'Firefox', kind: 'firefox', path: join(support, 'Firefox') }
     ]
   }
-  const config = join(home, '.config')
+  const config = env.XDG_CONFIG_HOME || join(home, '.config')
+  // Browsers from Flathub and the Snap Store keep the same folders inside one of their own.
+  const flatpak = join(home, '.var', 'app')
+  const snap = join(home, 'snap')
   return [
     { id: 'chrome', name: 'Google Chrome', kind: 'chromium', path: join(config, 'google-chrome', 'Default') },
     { id: 'chromium', name: 'Chromium', kind: 'chromium', path: join(config, 'chromium', 'Default') },
     { id: 'edge', name: 'Microsoft Edge', kind: 'chromium', path: join(config, 'microsoft-edge', 'Default') },
     { id: 'brave', name: 'Brave', kind: 'chromium', path: join(config, 'BraveSoftware', 'Brave-Browser', 'Default') },
+    { id: 'chrome-flatpak', name: 'Google Chrome (Flatpak)', kind: 'chromium', path: join(flatpak, 'com.google.Chrome', 'config', 'google-chrome', 'Default') },
+    { id: 'chromium-flatpak', name: 'Chromium (Flatpak)', kind: 'chromium', path: join(flatpak, 'org.chromium.Chromium', 'config', 'chromium', 'Default') },
+    { id: 'chromium-snap', name: 'Chromium (Snap)', kind: 'chromium', path: join(snap, 'chromium', 'common', 'chromium', 'Default') },
+    { id: 'edge-flatpak', name: 'Microsoft Edge (Flatpak)', kind: 'chromium', path: join(flatpak, 'com.microsoft.Edge', 'config', 'microsoft-edge', 'Default') },
+    { id: 'brave-flatpak', name: 'Brave (Flatpak)', kind: 'chromium', path: join(flatpak, 'com.brave.Browser', 'config', 'BraveSoftware', 'Brave-Browser', 'Default') },
+    { id: 'brave-snap', name: 'Brave (Snap)', kind: 'chromium', path: join(snap, 'brave', 'current', '.config', 'BraveSoftware', 'Brave-Browser', 'Default') },
     { id: 'firefox', name: 'Firefox', kind: 'firefox', path: join(home, '.mozilla', 'firefox') },
-    { id: 'firefox-snap', name: 'Firefox (Snap)', kind: 'firefox', path: join(home, 'snap', 'firefox', 'common', '.mozilla', 'firefox') }
+    // Where Firefox puts a new profile from version 147 on.
+    { id: 'firefox-config', name: 'Firefox', kind: 'firefox', path: join(config, 'mozilla', 'firefox') },
+    { id: 'firefox-snap', name: 'Firefox (Snap)', kind: 'firefox', path: join(snap, 'firefox', 'common', '.mozilla', 'firefox') },
+    { id: 'firefox-flatpak', name: 'Firefox (Flatpak)', kind: 'firefox', path: join(flatpak, 'org.mozilla.firefox', '.mozilla', 'firefox') }
   ]
 }
+
+/**
+ * Each profile of a Chromium browser, as someone with one for work and one for home has: `Default`,
+ * then `Profile 1` and so on, by the names they gave them. The first keeps the browser's own id.
+ */
+export function chromiumProfiles(location: BrowserLocation): BrowserLocation[] {
+  const root = dirname(location.path)
+  if (location.kind !== 'chromium' || basename(location.path) !== 'Default' || !existsSync(root)) return [location]
+  const number = (folder: string) => Number(/\d+$/.exec(folder)?.[0] ?? 0)
+  const folders = readdirSync(root)
+    .filter((folder) => /^(Default|Profile \d+)$/.test(folder) && hasChromiumFiles(join(root, folder)))
+    .sort((a, b) => number(a) - number(b))
+  if (folders.length === 0) return [location]
+  const names = profileNames(join(root, 'Local State'))
+  return folders.map((folder) => ({
+    ...location,
+    id: folder === 'Default' ? location.id : `${location.id}:${folder}`,
+    name: folders.length > 1 ? `${location.name}, ${names[folder] ?? folder}` : location.name,
+    path: join(root, folder)
+  }))
+}
+
+function profileNames(file: string): Record<string, string> {
+  try {
+    const { profile } = JSON.parse(readFileSync(file, 'utf8')) as { profile?: { info_cache?: Record<string, { name?: unknown }> } }
+    return Object.fromEntries(Object.entries(profile?.info_cache ?? {}).flatMap(([folder, { name }]) => (typeof name === 'string' && name.trim() ? [[folder, name.trim().slice(0, 60)]] : [])))
+  } catch {
+    return {}
+  }
+}
+
+const hasChromiumFiles = (path: string) => existsSync(join(path, 'History')) || existsSync(join(path, 'Bookmarks'))
+const everyProfile = () => browserLocations().flatMap(chromiumProfiles)
 
 /** The profile Firefox marks as default, else the first listed. */
 export function firefoxProfile(root: string): string | null {
@@ -79,9 +124,9 @@ export function firefoxProfile(root: string): string | null {
   return chosen ? where(chosen) : null
 }
 
-export function availableSources(locations = browserLocations()): ImportSource[] {
+export function availableSources(locations = everyProfile()): ImportSource[] {
   return locations
-    .filter(({ kind, path }) => (kind === 'firefox' ? firefoxProfile(path) !== null : existsSync(join(path, 'History')) || existsSync(join(path, 'Bookmarks'))))
+    .filter(({ kind, path }) => (kind === 'firefox' ? firefoxProfile(path) !== null : hasChromiumFiles(path)))
     .map(({ id, name }) => ({ id, name }))
 }
 
@@ -186,7 +231,7 @@ export function readFirefoxPlaces(file: string): { bookmarks: ImportedBookmark[]
 }
 
 /** Reads one browser's bookmarks and history. Passwords and cookies are never touched. */
-export function readSource(id: string, locations = browserLocations()): { bookmarks: ImportedBookmark[]; history: ImportedVisit[] } {
+export function readSource(id: string, locations = everyProfile()): { bookmarks: ImportedBookmark[]; history: ImportedVisit[] } {
   const location = locations.find((l) => l.id === id)
   if (!location) throw new Error('Unknown browser')
   if (location.kind === 'firefox') {

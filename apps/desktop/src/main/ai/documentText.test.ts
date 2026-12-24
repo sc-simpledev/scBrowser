@@ -37,4 +37,10 @@ describe('documentText', () => {
     const textEdit = String.raw`{\rtf1\ansi\ansicpg1252\cocoartf2761\uc0{\fonttbl\f0\fswiss Helvetica;}\f0 \u26085 \u26412  and caf\'e9}`
     expect(await documentText('note.rtf', bytes(textEdit))).toEqual({ text: '日本 and café' })
   })
+
+  it('keeps RTF’s tabs, table cells, typed punctuation and braces', async () => {
+    // Its own line breaks can come in the middle of a word.
+    const word = String.raw`{\rtf1\ansi\pard A set \{1, 2\} in C:\\temp\\notes, \ldblquote don\rquote t\rdblquote  lo` + '\r\nse it\\par\r\nName\\tab Age\\line Next\\par\r\n\\trowd Item\\cell Cost\\cell\\row}'
+    expect(await documentText('a.rtf', bytes(word))).toEqual({ text: 'A set {1, 2} in C:\\temp\\notes, “don’t” lose it\nName\tAge\nNext\nItem\tCost' })
+  })
 })

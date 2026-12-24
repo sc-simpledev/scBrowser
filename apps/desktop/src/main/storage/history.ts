@@ -18,6 +18,17 @@ const needsFold = (text: string) => /[^\x00-\x7f]/.test(text)
 /** The title as a search compares it. */
 const titleFor = (folded: boolean) => (folded ? `${FOLD}(title)` : 'title')
 
+/** A condition for pages with every one of these words in their title or address, in any order. */
+function everyWord(query: string): { key: string; where: string; patterns: string[] } {
+  const words = query.split(/\s+/).filter(Boolean).slice(0, MAX_WORDS)
+  const matches = words.map((word) => `(url LIKE ? ESCAPE '\\' OR ${titleFor(needsFold(word))} LIKE ? ESCAPE '\\')`)
+  return {
+    key: words.map((word) => (needsFold(word) ? 'f' : 'l')).join(''),
+    where: matches.length > 0 ? `WHERE ${matches.join(' AND ')}` : '',
+    patterns: words.flatMap((word) => Array(2).fill(`%${escapeLike(fold(word))}%`) as string[])
+  }
+}
+
 /** Only real web pages are worth remembering. */
 export const isRecordable = (url: string) => /^https?:\/\//i.test(url)
 
@@ -38,10 +49,9 @@ const toEntry = (row: Row): HistoryEntry => ({
 export class HistoryRepo {
   private readonly upsertVisit: StatementSync
   private readonly setTitle: StatementSync
-  private readonly searchQuery: StatementSync
-  private readonly searchFolded: StatementSync
-  /** The lists asked for so far, by how many words they look for and which of those need folding. */
+  /** The lists and searches asked for so far, by how many words they look for and which of those need folding. */
   private readonly lists = new Map<string, StatementSync>()
+  private readonly searches = new Map<string, StatementSync>()
   private readonly deleteUrl: StatementSync
   private readonly deleteAll: StatementSync
   private readonly importOne: StatementSync
@@ -75,20 +85,6 @@ export class HistoryRepo {
     db.function(FOLD, { deterministic: true }, (value) => (typeof value === 'string' ? fold(value) : value))
     this.deleteUrl = db.prepare(`DELETE FROM history WHERE url = ?`)
     this.deleteAll = db.prepare(`DELETE FROM history`)
-    // Rank by frecency (visits decayed by age in days), boosting entries whose
-    // address — ignoring scheme and "www." — starts with what was typed.
-    const searchSql = (folded: boolean) =>
-      `WITH candidates AS (
-         SELECT *, CASE WHEN substr(bare, 1, 4) = 'www.' THEN substr(bare, 5) ELSE bare END AS address
-         FROM (SELECT *, substr(url, instr(url, '://') + 3) AS bare FROM history)
-         WHERE url LIKE :pattern ESCAPE '\\' OR ${titleFor(folded)} LIKE :pattern ESCAPE '\\'
-       )
-       SELECT url, title, visit_count, last_visit FROM candidates
-       ORDER BY (address LIKE :prefix ESCAPE '\\') DESC,
-                visit_count / (1.0 + (:now - last_visit) / ${DAY_MS}.0) DESC
-       LIMIT :limit`
-    this.searchQuery = db.prepare(searchSql(false))
-    this.searchFolded = db.prepare(searchSql(true))
   }
 
   recordVisit(url: string, title = '', now = Date.now()): void {
@@ -163,15 +159,12 @@ export class HistoryRepo {
 
   /** Pages with every one of these words in their title or address, in any order, newest first. */
   list(query: string, limit: number, offset: number): HistoryEntry[] {
-    const words = query.split(/\s+/).filter(Boolean).slice(0, MAX_WORDS)
-    const key = words.map((word) => (needsFold(word) ? 'f' : 'l')).join('')
+    const { key, where, patterns } = everyWord(query)
     let list = this.lists.get(key)
     if (!list) {
-      const matches = words.map((word) => `(url LIKE ? ESCAPE '\\' OR ${titleFor(needsFold(word))} LIKE ? ESCAPE '\\')`)
-      list = this.db.prepare(`SELECT url, title, visit_count, last_visit FROM history ${matches.length ? `WHERE ${matches.join(' AND ')}` : ''} ORDER BY last_visit DESC LIMIT ? OFFSET ?`)
+      list = this.db.prepare(`SELECT url, title, visit_count, last_visit FROM history ${where} ORDER BY last_visit DESC LIMIT ? OFFSET ?`)
       this.lists.set(key, list)
     }
-    const patterns = words.flatMap((word) => Array(2).fill(`%${escapeLike(fold(word))}%`) as string[])
     return (list.all(...patterns, limit, offset) as unknown as Row[]).map(toEntry)
   }
 
@@ -212,15 +205,29 @@ export class HistoryRepo {
     return [...origins]
   }
 
+  /**
+   * The best pages for what's typed in the address bar, by its words in any order. Ranked by frecency
+   * (visits decayed by age in days), with entries whose address, ignoring scheme and "www.", starts
+   * with what was typed first.
+   */
   search(query: string, limit = 8, now = Date.now()): HistoryEntry[] {
-    const needle = escapeLike(fold(query.trim()))
-    if (!needle) return []
-    const rows = (needsFold(needle) ? this.searchFolded : this.searchQuery).all({
-      pattern: `%${needle}%`,
-      prefix: `${needle}%`,
-      now,
-      limit
-    }) as unknown as Row[]
-    return rows.map(toEntry)
+    const { key, where, patterns } = everyWord(query)
+    if (!where) return []
+    let search = this.searches.get(key)
+    if (!search) {
+      search = this.db.prepare(
+        `WITH candidates AS (
+           SELECT *, CASE WHEN substr(bare, 1, 4) = 'www.' THEN substr(bare, 5) ELSE bare END AS address
+           FROM (SELECT *, substr(url, instr(url, '://') + 3) AS bare FROM history)
+           ${where}
+         )
+         SELECT url, title, visit_count, last_visit FROM candidates
+         ORDER BY (address LIKE ? ESCAPE '\\') DESC,
+                  visit_count / (1.0 + (? - last_visit) / ${DAY_MS}.0) DESC
+         LIMIT ?`
+      )
+      this.searches.set(key, search)
+    }
+    return (search.all(...patterns, `${escapeLike(fold(query.trim()))}%`, now, limit) as unknown as Row[]).map(toEntry)
   }
 }

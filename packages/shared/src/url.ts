@@ -17,6 +17,15 @@ const LOCALHOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i
 const HOST_LIKE = /^[^\s/?#]+\.[a-z]{2,}(:\d+)?([/?#]|$)/i
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?([/?#]|$)/
 
+/**
+ * A web address as typed, with a scheme in front if it has none: https://, or http:// for this computer
+ * and IP addresses, as in the address bar. A name before a port ("router.home:8080") isn't a scheme.
+ */
+export function withScheme(text: string): string {
+  if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text)) return text
+  return `${LOCALHOST.test(text) || IPV4.test(text) ? 'http' : 'https'}://${text}`
+}
+
 /** Schemes that are the browser's own, or that have been used to attack the apps behind them. */
 const NOT_APP_SCHEMES = new Set([
   'http', 'https', 'ws', 'wss', 'ftp', 'ftps', 'sftp', 'file', 'sc', 'about', 'view-source', 'chrome', 'chrome-extension', 'chrome-untrusted', 'devtools',
