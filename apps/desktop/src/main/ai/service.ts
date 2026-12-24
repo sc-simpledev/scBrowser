@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { transcribe, voiceRoute } from './voice'
 import type { AiStore } from './store'
-import { AI_PARTITION } from './hostedFeatures'
+import { AI_PARTITION, fitTools } from './hostedFeatures'
 
 const MAX_OUTPUT_TOKENS = 16_000
 const TASK_OUTPUT_TOKENS = 4_000
@@ -114,7 +114,7 @@ export class AiService {
         },
         chat: async (messages, system, tools, signal, options) => {
           const ref = this.coderRef(options?.model)
-          const stream = (await this.provider(ref.providerId)).chat({ model: ref.model, system, messages, maxTokens: MAX_OUTPUT_TOKENS, signal, tools, ...(options?.effort ? { effort: options.effort } : {}), ...(options?.reasoning ? { reasoning: true } : {}) })
+          const stream = (await this.provider(ref.providerId)).chat({ model: ref.model, system, messages, maxTokens: MAX_OUTPUT_TOKENS, signal, tools: this.store.provider(ref.providerId)?.hosted ? fitTools(tools, this.store.hostedFeatures()) : tools, ...(options?.effort ? { effort: options.effort } : {}), ...(options?.reasoning ? { reasoning: true } : {}) })
           let text = ''
           let thought = ''
           let blocks: unknown[] | undefined
@@ -454,7 +454,8 @@ export class AiService {
         let asked = false
         for (;;) {
           const withTool = toolsHere && !toolsOff && !this.noReportTool.has(key)
-          const tools = withTool ? [REPORT_TOOL, ASK_TOOL, ...(offerExtra ? offered : [])] : []
+          const wanted = withTool ? [REPORT_TOOL, ASK_TOOL, ...(offerExtra ? offered : [])] : []
+          const tools = hosted ? fitTools(wanted, features) : wanted
           const call = reportCallText()
           // Why apps aren't offered, while they could be asked for: off or unsupported here, or no tools for this model at all.
           const appsNote = !offerExtra || appsUnavailable === undefined ? null : appsUnavailable ?? (withTool ? null : hosted ? HOSTED_APPS_NOTE : NO_TOOLS_APPS_NOTE)
