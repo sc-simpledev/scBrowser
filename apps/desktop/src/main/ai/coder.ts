@@ -187,6 +187,8 @@ interface Session {
   moved: Map<string, string>
   /** Every file moved, text or not, by where it is now, with where it was before the session: one change to count, not two. Undo doesn't use it. */
   renamed: Map<string, string>
+  /** Permissions of files that could be run, as they were before the session changed them: one deleted goes back as a script that still runs. */
+  modes: Map<string, number>
   /** Set once a snapshot fails, so a folder too big to scan doesn't slow down every command. */
   noSnapshots: boolean
   /** Its chat was deleted: a run still winding down mustn't save it again, or copy its files. */
@@ -525,6 +527,7 @@ export class Coder {
         opaque: [...session.opaque],
         moved: [...session.moved],
         renamed: [...session.renamed],
+        modes: [...session.modes],
         seen: [...session.seen],
         marks: [...session.marks],
         steps: [...session.steps]
@@ -547,6 +550,7 @@ export class Coder {
       opaque: new Map(),
       moved: new Map(),
       renamed: new Map(),
+      modes: new Map(),
       noSnapshots: false,
       marks: new Map(),
       model: null,
@@ -585,6 +589,7 @@ export class Coder {
     session.opaque = new Map((saved.opaque ?? []).filter(within))
     session.moved = new Map((saved.moved ?? []).filter(([to, from]) => within([to, null]) && within([from, null])))
     session.renamed = new Map((saved.renamed ?? []).filter(([to, from]) => within([to, null]) && within([from, null])))
+    session.modes = new Map((saved.modes ?? []).filter(within))
     session.marks = new Map((saved.marks ?? []).map(([id, mark]) => [id, { ...mark, files: mark.files.filter(within) }]))
     session.steps = new Map((saved.steps ?? []).filter(([, step]) => step.files.every(([full]) => within([full, null]))))
     if (saved.native && !session.native) session.messages = flattenToolTurns(session.messages)
@@ -686,7 +691,9 @@ export class Coder {
         await mkdir(dirname(full), { recursive: true })
         // A link that took its name: written through, it would change the file the link leads to.
         if (await isLink(full)) await unlink(full)
+        const mode = (await there(full)) ? undefined : session.modes.get(full)
         await writeFile(full, bytes)
+        if (mode !== undefined) await chmod(full, mode).catch(() => undefined)
         session.opaque.delete(full)
         handled.push(full)
         restored++
@@ -695,7 +702,7 @@ export class Coder {
       texts.push([full, before])
       handled.push(full)
     }
-    restored += filesIn(await putAllBack(texts, session.renamed), session.renamed)
+    restored += filesIn(await putAllBack(texts, session.renamed, session.modes), session.renamed)
     restored += waiting.length - (await moveAll(waiting)).length
     for (const [to] of moved) session.moved.delete(to)
     for (const [to, from] of [...session.renamed]) if (!only || to === only || from === only) session.renamed.delete(to)
@@ -743,7 +750,7 @@ export class Coder {
         texts.push(target([full, before]))
         if (!then.has(full)) session.originals.delete(full)
       }
-      files += filesIn(await putAllBack(texts, renamedSince), renamedSince)
+      files += filesIn(await putAllBack(texts, renamedSince, session.modes), renamedSince)
       // Steps from after this point no longer match the files.
       session.steps.clear()
     }
@@ -794,7 +801,7 @@ export class Coder {
     // A move is a file gone from one place and new in another.
     const gone = step.files.find(([, before, after]) => before !== null && after === null)
     const made = step.files.find(([, before, after]) => before === null && after !== null)
-    const files = (await putAllBack(step.files.map(([full, before, after]) => [full, redo ? after : before]), gone && made ? [redo ? [gone[0], made[0]] : [made[0], gone[0]]] : [])).size
+    const files = (await putAllBack(step.files.map(([full, before, after]) => [full, redo ? after : before]), gone && made ? [redo ? [gone[0], made[0]] : [made[0], gone[0]]] : [], session.modes)).size
     for (const [full] of step.files) session.seen.delete(full)
     step.undone = !redo
     session.messages.push({ role: 'user', content: redo ? `(The person redid your step "${step.summary}", which they had undone. Read the files again before changing them.)` : `(The person undid your step "${step.summary}". Those files are back as they were before it. Read them again before changing them.)` })
@@ -850,6 +857,7 @@ export class Coder {
       originals: new Map(from.originals),
       moved: new Map(from.moved),
       renamed: new Map(from.renamed),
+      modes: new Map(from.modes),
       introduced: from.introduced,
       seen: new Map(from.seen),
       marks: new Map(structuredClone([...from.marks])),
@@ -1553,7 +1561,7 @@ export class Coder {
   }
 
   /** Records everything a command changed, so it can be reviewed and undone. Returns a note for the model. */
-  private async trackCommand(sessionId: string, session: Session, before: string | null, emit: Emit): Promise<string> {
+  private async trackCommand(sessionId: string, session: Session, before: string | null, startedAt: number, emit: Emit): Promise<string> {
     const { snapshots } = this.deps
     if (session.forgotten) return ''
     if (!snapshots || before === null) {
@@ -1579,9 +1587,10 @@ export class Coder {
     let kept = 0
     // Something changed or went whose earlier version couldn't be kept, being too big or one of too many.
     let lost = false
-    for (const { path, status, wasLink } of found) {
+    for (const { path, status, wasLink, wasProgram } of found) {
       const full = join(session.folder, path)
       const first = session.moved.get(full) ?? full
+      if (wasProgram && !session.originals.has(first)) session.modes.set(first, 0o755)
       if (status === 'deleted' && !left.has(full)) session.moved.delete(full)
       if (status === 'added' || session.originals.has(first)) continue
       const object = `${before}:${path}`
@@ -1597,13 +1606,23 @@ export class Coder {
       session.originals.set(first, text ?? '')
       if (text === null) session.opaque.set(first, object)
     }
+    let movedHere: Set<string> | null = null
+    /**
+     * Whether a new file was there before the command, moved from a folder that's never copied (an ignored
+     * one, or dist): it's older than the command, and comes from none of the files that were copied.
+     */
+    const fromOutside = async (path: string) => {
+      if (await lstat(join(session.folder, path)).then((info) => info.birthtimeMs >= startedAt, () => true)) return false
+      movedHere ??= new Set((await snapshots.moved(sessionId, session.folder, before, after, true)).map(([, to]) => to))
+      return !movedHere.has(path)
+    }
     for (const { path, status } of found) {
       const full = join(session.folder, path)
       if (status !== 'added') continue
       const from = moves.get(full)
       if (from !== undefined && (session.moved.has(from) || !session.originals.has(from) || session.opaque.has(from))) noteMove(session.moved, from, full)
-      // A new file may hold what was lost (a big one changed as it was moved), so undoing mustn't delete it.
-      else if (!lost && !session.originals.has(full)) session.originals.set(full, null)
+      // A new file may hold what was lost (a big one changed as it was moved), or be the only copy of one from outside, so undoing mustn't delete it.
+      else if (!lost && !session.originals.has(full) && !(await fromOutside(path))) session.originals.set(full, null)
     }
     await this.publishChanges(sessionId, emit)
     const names = found.slice(0, 20).map((file) => file.path).join(', ')
@@ -1614,6 +1633,9 @@ export class Coder {
   private async remember(session: Session, full: string): Promise<void> {
     if (session.originals.has(full)) return
     session.originals.set(full, await readFile(full, 'utf8').catch(() => null))
+    const mode = await stat(full).then((info) => info.mode & 0o777, () => 0)
+    if (mode & 0o111) session.modes.set(full, mode)
+    else session.modes.delete(full)
   }
 
   private async publishChanges(sessionId: string, emit: Emit): Promise<void> {
@@ -2077,6 +2099,7 @@ export class Coder {
             const first = await this.jobs.output(sessionId, job.id, 3, signal)
             return report(true, `Started job ${job.id}: ${call.command}\nWhat it printed so far:\n${first}\n\nRead more with {"tool":"output","job":${job.id}}, and stop it with {"tool":"kill","job":${job.id}}.`, false, true)
           }
+          const startedAt = Date.now()
           const before = session.noSnapshots ? null : ((await this.deps.snapshots?.take(sessionId, root)) ?? null)
           if (before === null && this.deps.snapshots) session.noSnapshots = true
           let result: { ok: boolean; output: string }
@@ -2085,7 +2108,7 @@ export class Coder {
             result = await runLive(call.command, call.timeout ? call.timeout * 1000 : undefined)
           } finally {
             // Also when it was stopped halfway, as it may have changed things by then.
-            note = await this.trackCommand(sessionId, session, before, emit).catch(() => '')
+            note = await this.trackCommand(sessionId, session, before, startedAt, emit).catch(() => '')
             session.seen.clear()
           }
           return report(result.ok, result.output + note, false, true)
@@ -2364,10 +2387,11 @@ async function dropLinks(files: [string, string | null][]): Promise<number> {
 
 /**
  * Puts several files back, saying which it changed. A file that moved (`moves`, by where it is, with
- * where it goes) takes its permissions back with it, so a script still runs.
+ * where it goes) takes its permissions back with it, and one that was deleted gets back those in
+ * `kept`, so a script still runs.
  */
-async function putAllBack(files: [string, string | null][], moves: Iterable<[string, string]>): Promise<Set<string>> {
-  const modes = new Map<string, number>()
+async function putAllBack(files: [string, string | null][], moves: Iterable<[string, string]>, kept: Map<string, number>): Promise<Set<string>> {
+  const modes = new Map(kept)
   for (const [from, to] of moves) await stat(from).then((info) => modes.set(to, info.mode & 0o777), () => undefined)
   const written = new Set<string>()
   for (const [full, before] of files) if (await putBack(full, before, modes.get(full))) written.add(full)

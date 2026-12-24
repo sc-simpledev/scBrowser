@@ -1,11 +1,12 @@
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CoderEvent } from '@scbrowser/shared'
 import { Coder } from './coder'
 import { formatterFor } from './coderProject'
-import { CoderCheckpoints } from './coderStorage'
+import { CoderCheckpoints, CoderSnapshots } from './coderStorage'
 import { primeLoginPath } from './coderTools'
 
 /** These steps use POSIX shell commands; on Windows Terra Code's commands go through cmd.exe. */
@@ -142,5 +143,40 @@ describe.skipIf(posixOnly)('a formatter in a folder only the login shell knows',
     vi.stubEnv('PATH', join(root, 'none'))
     await primeLoginPath(async () => `welcome\n__SCTERRA_PATH__/usr/bin:${bin}\n`)
     expect(await formatterFor(root, join(root, 'app.py'))).toMatchObject({ name: 'Ruff', command: `'${join(bin, 'ruff')}' format '${join(root, 'app.py')}'` })
+  })
+})
+
+describe.skipIf(posixOnly)('undoing what a command moved or deleted', () => {
+  const snapshots = () => new CoderSnapshots(join(home, 'snapshots'))
+
+  it('never deletes a file the command moved out of a folder no copy is kept of', async () => {
+    await mkdir(join(root, 'dist'))
+    await writeFile(join(root, 'dist', 'report.txt'), 'the only one\n')
+    // As a file made well before the command was run is.
+    await new Promise((done) => setTimeout(done, 60))
+    const { coder } = scripted([tool({ tool: 'run', command: 'mv dist/report.txt report.txt && echo made > made.txt' }), 'Done.'], { snapshots: snapshots() })
+    await coder.run('s', root, 'move it', 'auto', answering(coder).emit)
+    expect((await coder.changes('s')).map((file) => file.path)).toEqual(['made.txt'])
+    await coder.undo('s')
+    expect(await readFile(join(root, 'report.txt'), 'utf8')).toBe('the only one\n')
+    expect(existsSync(join(root, 'made.txt'))).toBe(false)
+  })
+
+  it('puts a deleted script back as one that still runs, after a restart too', async () => {
+    const executable = async (name: string) => ((await stat(join(root, name))).mode & 0o111) !== 0
+    for (const name of ['one.sh', 'two.sh', 'three.sh']) {
+      await writeFile(join(root, name), `#!/bin/sh\necho ${name}\n`)
+      await chmod(join(root, name), 0o755)
+    }
+    const deps = { snapshots: snapshots(), checkpoints: new CoderCheckpoints(join(home, 'checkpoints')) }
+    const { coder } = scripted([tool({ tool: 'delete', path: 'one.sh' }), tool({ tool: 'run', command: 'rm two.sh' }), tool({ tool: 'delete', path: 'three.sh' }), 'Done.'], deps)
+    const { emit, events } = answering(coder)
+    await coder.run('s', root, 'tidy up', 'auto', emit)
+    expect(existsSync(join(root, 'two.sh'))).toBe(false)
+    const steps = events.flatMap((event) => (event.type === 'tool' ? [event.id] : []))
+    await coder.undoStep('s', steps[2]!)
+    expect(await executable('three.sh')).toBe(true)
+    await scripted([], deps).coder.undo('s')
+    expect([await executable('one.sh'), await executable('two.sh')]).toEqual([true, true])
   })
 })
