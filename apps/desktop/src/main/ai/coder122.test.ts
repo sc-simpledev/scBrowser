@@ -1,10 +1,12 @@
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CoderEvent } from '@scbrowser/shared'
 import { Coder } from './coder'
+import { formatterFor } from './coderProject'
 import { CoderCheckpoints } from './coderStorage'
+import { primeLoginPath } from './coderTools'
 
 /** These steps use POSIX shell commands; on Windows Terra Code's commands go through cmd.exe. */
 const posixOnly = process.platform === 'win32'
@@ -124,5 +126,21 @@ describe('a folder added with /add-dir', () => {
     expect(await reopened.changes('s')).toHaveLength(1)
     expect(await reopened.undo('s')).toBe(1)
     expect(await readFile(join(shared, 'lib.txt'), 'utf8')).toBe('before\n')
+  })
+})
+
+describe.skipIf(posixOnly)('a formatter in a folder only the login shell knows', () => {
+  afterEach(() => (vi.unstubAllEnvs(), primeLoginPath(async () => '')))
+
+  it('is found when scTerra was started from the desktop, as the project’s other tools are', async () => {
+    const bin = join(home, '.local', 'bin')
+    await mkdir(bin, { recursive: true })
+    await writeFile(join(bin, 'ruff'), '#!/bin/sh\n')
+    await chmod(join(bin, 'ruff'), 0o755)
+    await writeFile(join(root, 'pyproject.toml'), '[tool.ruff]\nline-length = 100\n')
+    // What the desktop starts an app with, whatever this machine has.
+    vi.stubEnv('PATH', join(root, 'none'))
+    await primeLoginPath(async () => `welcome\n__SCTERRA_PATH__/usr/bin:${bin}\n`)
+    expect(await formatterFor(root, join(root, 'app.py'))).toMatchObject({ name: 'Ruff', command: `'${join(bin, 'ruff')}' format '${join(root, 'app.py')}'` })
   })
 })

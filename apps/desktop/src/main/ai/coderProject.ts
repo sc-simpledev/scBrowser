@@ -4,6 +4,7 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, sep } from 'node:path'
 import { isMcpServerName, type CoderHookEvent, type CoderSource, type McpServerConfig } from '@scbrowser/shared'
 import { pluginDirs } from './coderPlugins'
+import { findProgram } from './coderTools'
 
 /**
  * What a project (in `.terra/`, or `.claude/` as other agents keep it) and the person (in their own
@@ -271,19 +272,6 @@ export function shellQuote(text: string): string {
   return `'${text.replace(/'/g, `'\\''`)}'`
 }
 
-/** A program on the PATH, found without running anything. */
-function onPath(name: string): string | null {
-  const windows = process.platform === 'win32'
-  for (const dir of (process.env.PATH ?? '').split(windows ? ';' : ':')) {
-    if (!dir) continue
-    for (const candidate of windows ? [`${name}.exe`, `${name}.cmd`] : [name]) {
-      const full = join(dir, candidate)
-      if (existsSync(full)) return full
-    }
-  }
-  return null
-}
-
 /** A formatter the project has installed in node_modules: never fetched, as npx would. */
 function localBin(folder: string, name: string): string | null {
   const full = join(folder, 'node_modules', '.bin', process.platform === 'win32' ? `${name}.cmd` : name)
@@ -326,18 +314,18 @@ export async function formatterFor(folder: string, file: string): Promise<Format
   }
   if (ext === '.py') {
     const pyproject = (await readSmall(join(folder, 'pyproject.toml'))) ?? ''
-    const ruff = onPath('ruff')
+    const ruff = findProgram('ruff')
     if (ruff && (has('ruff.toml') || has('.ruff.toml') || /^\[tool\.ruff/m.test(pyproject))) return make('Ruff', 'ruff', ruff, ['format', '$FILE'])
-    const black = onPath('black')
+    const black = findProgram('black')
     if (black && /^\[tool\.black\]/m.test(pyproject)) return make('Black', 'black', black, ['-q', '$FILE'])
     return null
   }
   if (ext === '.go' && has('go.mod')) {
-    const gofmt = onPath('gofmt')
+    const gofmt = findProgram('gofmt')
     return gofmt ? make('gofmt', 'gofmt', gofmt, ['-w', '$FILE']) : null
   }
   if (ext === '.rs' && has('Cargo.toml')) {
-    const rustfmt = onPath('rustfmt')
+    const rustfmt = findProgram('rustfmt')
     return rustfmt ? make('rustfmt', 'rustfmt', rustfmt, ['--edition', '2021', '$FILE']) : null
   }
   return null
