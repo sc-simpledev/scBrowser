@@ -522,3 +522,35 @@ test('an address as long as a playground’s opens, is suggested, starred and ta
   await page.evaluate((url) => (window as never as { scbInternal: { invoke: (...args: unknown[]) => Promise<void> } }).scbInternal.invoke('history:delete', url), long)
   expect(await main((g) => g.scbCore.services.history.list('', 10, 0).length as number)).toBe(0)
 })
+
+test('a page in the side panel or a link preview that wants a password can be signed in to', async () => {
+  server = createServer((req, res) => {
+    if (req.url === '/start') return void res.writeHead(200, { 'content-type': 'text/html' }).end(titled('Start'))
+    const ok = req.headers.authorization === `Basic ${Buffer.from('sam:secret').toString('base64')}`
+    res.writeHead(ok ? 200 : 401, { 'content-type': 'text/html', ...(ok ? {} : { 'www-authenticate': `Basic realm="${req.url}"` }) }).end(titled(ok ? 'Inside' : 'Kept out'))
+  })
+  await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done))
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  h = await launch()
+  // By another name, as signing in to one page of a site does for its others.
+  const panel = `${at.replace('127.0.0.1', 'localhost')}/panel`
+  await setSetting(h, { httpsOnly: false, sidebarSites: [{ url: panel, title: 'Router' }] })
+  await go(h, `${at}/start`)
+  await expect(activeTab(h)).toContainText('Start')
+  const overlay = await h.overlay()
+  const question = overlay.getByRole('dialog', { name: 'Sign in' })
+  const signIn = async (realm: string) => {
+    await expect(question).toContainText(realm)
+    await question.getByLabel('Username').fill('sam')
+    await question.getByLabel('Password').fill('secret')
+    await question.getByRole('button', { name: 'Sign in' }).click()
+    await expect(question).toHaveCount(0)
+  }
+  await main((g, url) => g.scbActions.previewLink(url, g.scbTabs.contentsFor(g.scbTabs.active.id)), `${at}/preview`)
+  await signIn('/preview')
+  await expect(overlay.getByRole('dialog', { name: /^Preview of/ })).toContainText('Inside')
+  await overlay.getByRole('dialog', { name: /^Preview of/ }).getByRole('button', { name: /close/i }).click()
+  await h.chrome.evaluate((url) => window.scb.invoke('sidebar-sites:toggle', url), panel)
+  await signIn('/panel')
+  await expect.poll(() => h.chrome.evaluate(() => window.scb.invoke('sidebar-sites:state'))).toMatchObject({ title: 'Inside' })
+})

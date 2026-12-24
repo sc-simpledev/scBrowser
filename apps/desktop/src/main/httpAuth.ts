@@ -20,6 +20,8 @@ interface Pending {
 interface HttpAuthOptions {
   tabIdFor: (contents: WebContents) => TabId | null
   activeTabId: () => TabId | null
+  /** A page that isn't a tab but is in sight: the side panel's, or a link preview's. */
+  inPanel?: (contents: WebContents) => boolean
   onPromptChanged: (prompt: AuthPrompt | null) => void
 }
 
@@ -72,7 +74,7 @@ export class HttpAuthService {
 
   refresh(): void {
     const active = this.options.activeTabId()
-    this.options.onPromptChanged(this.pending.find((p) => p.tabId === active)?.prompt ?? null)
+    this.options.onPromptChanged(this.pending.find((p) => (p.tabId === null ? this.options.inPanel?.(p.contents) : p.tabId === active))?.prompt ?? null)
   }
 
   private drop(entry: Pending, refresh = true): void {
