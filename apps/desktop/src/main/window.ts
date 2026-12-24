@@ -2337,7 +2337,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
 
   /** Chromium can refuse a capture until the page has painted, so it's asked to, and tried again. */
   const capturePage = async (contents: Electron.WebContents) => {
-    for (let attempt = 0; attempt < CAPTURE_ATTEMPTS; attempt++) {
+    for (let attempt = 0; attempt < CAPTURE_ATTEMPTS && !contents.isDestroyed(); attempt++) {
       contents.invalidate()
       const image = await contents.capturePage().catch(() => null)
       if (image && !image.isEmpty()) return image
