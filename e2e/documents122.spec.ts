@@ -406,6 +406,8 @@ test('a JSON page shows long numbers as they were written, draws a long list a p
   }
   const said = (await drawn()).map(({ text }) => text)
   for (const number of ['1234567890123456789', '1.10', '2']) expect(said).toContain(number)
+  // Raw is what the site sent, as it's written: once in the page itself, hidden, and once in the viewer.
+  expect(said.filter((text) => text === ids)).toHaveLength(2)
 
   await h.app.evaluate(({ clipboard }) => clipboard.clear())
   const { model } = await devtools.send('DOM.getBoxModel', { nodeId: (await drawn()).find(({ text }) => text === 'Copy')!.parentId })
