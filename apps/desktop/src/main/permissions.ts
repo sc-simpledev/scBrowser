@@ -141,10 +141,14 @@ export class PermissionService {
       if (permission === 'media' && contents && options.isOwnUi?.(contents) && details.mediaType !== 'video') return true
       const wanted = toSitePermissions(permission, details.mediaType ? [details.mediaType] : [])
       const origin = originOf(requestingOrigin)
+      // The names of speakers and headphones, which go with the microphone's, as in Chrome.
+      if ((permission as string) === 'speaker-selection') return !!origin && repo.get(origin, 'microphone') === true
       if (!wanted || !origin) return true
       const decisions = wanted.map((p) => repo.get(origin, p))
-      // Notifications send without a further request, so they need an explicit yes.
-      if (permission === 'notifications') return decisions.every((d) => d === true)
+      // Notifications send without a further request, so they need an explicit yes. So do the names of the
+      // person's cameras and microphones, which any site could otherwise list ("Ana's AirPods"). That's the check
+      // with a `securityOrigin`: the other is a page asking how things stand, and "denied" would stop it asking to use them.
+      if (permission === 'notifications' || (permission === 'media' && details.securityOrigin)) return decisions.every((d) => d === true)
       return !decisions.includes(false)
     })
   }
