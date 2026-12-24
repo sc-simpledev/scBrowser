@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { canGroupTabs, dropSpot, droppedLink, isBookmarkDrop, isBookmarkPlace, MAX_BOOKMARK_URL, tabDragStep } from './dropping'
+import { canGroupTabs, dropSpot, droppedLink, isBookmarkDrop, isBookmarkPlace, tabDragStep } from './dropping'
+import { MAX_ADDRESS_CHARS } from './url'
 import type { TabState } from './tabs'
 
 const tab = (id: number, more: Partial<TabState> = {}) => ({ id, pinned: false, group: null, ...more }) as TabState
@@ -28,7 +29,7 @@ describe('a link dropped on the bookmarks', () => {
     expect(droppedLink({ list: 'about:blank#blocked', plain: '', anchor: null })).toBeNull()
     expect(droppedLink({ list: 'mailto:a@b.dev', plain: 'mailto:a@b.dev', anchor: null })).toBeNull()
     expect(droppedLink({ list: 'sc://newtab/', plain: '', anchor: null })).toBeNull()
-    expect(droppedLink({ list: '', plain: `javascript:${'x'.repeat(MAX_BOOKMARK_URL)}`, anchor: null })).toBeNull()
+    expect(droppedLink({ list: '', plain: `javascript:${'x'.repeat(MAX_ADDRESS_CHARS)}`, anchor: null })).toBeNull()
   })
 
   it('is checked again in the main process', () => {

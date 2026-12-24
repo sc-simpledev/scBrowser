@@ -143,3 +143,11 @@ describe('calculator row', () => {
     expect(first).toMatchObject({ kind: 'navigate', action: { type: 'navigate', url: 'https://github.com/' } })
   })
 })
+
+describe('a page of text pasted into the address bar', () => {
+  it('is a search at once, where trying to read it as a unit conversion froze the window', () => {
+    const started = performance.now()
+    for (const text of ['word '.repeat(12_000), 'a'.repeat(60_000)]) expect(buildSuggestions(text, { tabs: [], history: [], activeTabId: null })[0]).toMatchObject({ id: 'default', kind: 'search' })
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
+})

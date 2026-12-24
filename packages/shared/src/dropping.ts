@@ -1,9 +1,7 @@
 import type { BarItem } from './library'
 import type { TabState } from './tabs'
-import { isJavascriptUrl } from './url'
+import { isJavascriptUrl, MAX_ADDRESS_CHARS } from './url'
 
-/** Scripts kept as bookmarks carry their whole code in their address, so they run long. */
-export const MAX_BOOKMARK_URL = 65_536
 export const MAX_BOOKMARK_TITLE = 1024
 
 export interface DroppedLink {
@@ -17,7 +15,7 @@ export type BookmarkDrop = BarItem | ({ kind: 'link' } & DroppedLink)
 /** Where it was let go: last in a folder (null is the bar), beside something, or on another bookmark, which puts the two in a folder. */
 export type BookmarkPlace = { at: 'end'; folder: number | null } | { at: 'before' | 'after'; item: BarItem } | { at: 'on'; bookmark: number }
 
-export const canBookmark = (url: string) => url.length <= MAX_BOOKMARK_URL && (/^(https?|file):/i.test(url) || /^sc:\/\/(?!newtab)/i.test(url) || isJavascriptUrl(url))
+export const canBookmark = (url: string) => url.length <= MAX_ADDRESS_CHARS && (/^(https?|file):/i.test(url) || /^sc:\/\/(?!newtab)/i.test(url) || isJavascriptUrl(url))
 
 /** `javascript: code` is a script too, but typed that way it reads as a search. */
 const tidyScript = (url: string) => (/^javascript:/i.test(url) ? `javascript:${url.slice('javascript:'.length).replace(/^(\s|%20)+/, '')}` : url)

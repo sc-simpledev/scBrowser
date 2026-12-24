@@ -1,5 +1,8 @@
 export const NEW_TAB_URL = 'sc://newtab'
 
+/** As long an address as Chromium opens. Some pages keep all their work in theirs: code playgrounds, diagrams, whiteboards. */
+export const MAX_ADDRESS_CHARS = 2_000_000
+
 export interface SearchEngine {
   name: string
   /** `%s` is replaced with the encoded query. */

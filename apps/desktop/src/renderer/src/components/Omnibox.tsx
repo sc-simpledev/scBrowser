@@ -74,6 +74,9 @@ function SecurityIcon({ url, editing }: { url: string; editing: boolean }) {
   )
 }
 
+/** Nothing is looked up for more than this, which only a long address pasted in comes to. */
+const MAX_MATCHED_CHARS = 2048
+
 /** History and search-engine matches for the current draft; stale responses are dropped. */
 function useMatches(draft: string | null, scope: OmniboxScope | null) {
   const [history, setHistory] = useState<HistoryEntry[]>([])
@@ -81,7 +84,7 @@ function useMatches(draft: string | null, scope: OmniboxScope | null) {
 
   useEffect(() => {
     const query = draft?.trim() ?? ''
-    if (!query) {
+    if (!query || query.length > MAX_MATCHED_CHARS) {
       setHistory([])
       setPhrases([])
       return

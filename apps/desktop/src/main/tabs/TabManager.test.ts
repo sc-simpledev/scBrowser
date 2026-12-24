@@ -100,7 +100,8 @@ function setup(onTabCreated: () => void = () => undefined) {
     onZoom: noop,
     onWorkspaceChange: noop,
     newTabPage: () => null,
-    onAppLink: noop
+    onAppLink: noop,
+    autoPictureInPicture: () => true
   })
   return tabs
 }
@@ -177,12 +178,42 @@ describe('TabManager split view after a restart', () => {
   })
 })
 
+describe('TabManager leaving a workspace', () => {
+  it('brings a split back when the person comes back, and floats a video playing in it, as opening another tab does', () => {
+    const tabs = setup()
+    tabs.setWorkspaces([{ id: 'main', name: 'Main', focus: false }, { id: 'play', name: 'Play', focus: false }])
+    const [left, right] = ['left', 'right'].map((name) => tabs.create(`https://${name}.example/`))
+    tabs.activate(left!)
+    tabs.startSplit(right!)
+    const page = tabs.contentsFor(left!)! as unknown as { mainFrame: unknown; emit: (event: string, ...args: unknown[]) => void }
+    const asked: string[] = []
+    const frame = { executeJavaScript: async (code: string) => void asked.push(code) }
+    page.mainFrame = { framesInSubtree: [frame], ...frame }
+    page.emit('media-started-playing')
+    page.emit('audio-state-changed', { audible: true })
+    tabs.switchWorkspace('play')
+    expect(tabs.splitPair()).toBeNull()
+    expect(asked.some((code) => code.includes('requestPictureInPicture'))).toBe(true)
+    tabs.switchWorkspace('main')
+    expect([tabs.splitPair(), tabs.active?.id]).toEqual([[left, right], left])
+  })
+})
+
 describe('TabManager sorting tabs into groups', () => {
   it('keeps a group in one piece when a tab left out of the sorting was in it', () => {
     const tabs = setup()
     const [a, b, c] = ['a', 'b', 'c'].map((name) => tabs.create(`https://${name}.example/`))
     tabs.setGroup([c!], 'Work')
     tabs.applyGroups([{ name: 'Work', ids: [a!] }])
+    expect(tabs.snapshot().tabs.map((tab) => [tab.id, tab.group])).toEqual([[a, 'Work'], [c, 'Work'], [b, null]])
+  })
+
+  it('joins a group given the name of another to it, rather than leaving one in two places', () => {
+    const tabs = setup()
+    const [a, b, c] = ['a', 'b', 'c'].map((name) => tabs.create(`https://${name}.example/`))
+    tabs.setGroup([a!], 'Work')
+    tabs.setGroup([c!], 'Later')
+    tabs.renameGroup('Later', 'Work')
     expect(tabs.snapshot().tabs.map((tab) => [tab.id, tab.group])).toEqual([[a, 'Work'], [c, 'Work'], [b, null]])
   })
 })

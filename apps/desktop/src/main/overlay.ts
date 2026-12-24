@@ -26,6 +26,7 @@ import {
   type TabSearchRow,
   type PutAwayTab,
   type TabTextMatch,
+  MAX_ADDRESS_CHARS,
   MAX_TAB_TEXT_QUERY,
   type TabSearchState,
   type WorkspaceEdit,
@@ -154,7 +155,7 @@ export class Overlay {
     route(contents, 'overlay:bookmark-save', (event, edit: unknown) => {
       fromOverlay(event)
       const { id, title, url, groupId } = (edit ?? {}) as BookmarkEdit
-      if (!Number.isInteger(id) || typeof title !== 'string' || title.length > 1024 || typeof url !== 'string' || url.length > 8192) throw new Error('Invalid bookmark')
+      if (!Number.isInteger(id) || typeof title !== 'string' || title.length > 1024 || typeof url !== 'string' || url.length > MAX_ADDRESS_CHARS) throw new Error('Invalid bookmark')
       if (groupId !== null && !Number.isInteger(groupId)) throw new Error('Invalid group')
       const problem = this.hooks.onBookmarkSave({ id, title, url, groupId })
       if (!problem) this.closeBookmarkEditor()
