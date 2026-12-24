@@ -4,6 +4,7 @@ import type { MemoryNote } from './memory'
 import type { CoworkFolder, CoworkOutputs, CoworkPick } from './cowork'
 import type { AiState, AiStatus, AssistantMessage, AssistantEvent, AssistantPrompt, AssistantRequest, ChatSummary, ModelRef, ModelRole, ProviderProtocol, SavedChat, SavedTurn, Skill } from './ai'
 import type { ExtensionInfo, ExtensionPanelState, ExtensionSummary, ImportResult, ImportSource } from './containers'
+import type { BookmarkDrop, BookmarkPlace } from './dropping'
 import type { BarItem, Bookmark, BookmarkGroup, DownloadAction, DownloadInfo, LinkCheck, PermissionDecision, TaskList, WebApp } from './library'
 import type { MessageHit } from './messageSearch'
 import type { ArtifactSummary, Project, ProjectSummary } from './projects'
@@ -117,6 +118,8 @@ export interface ChromeCommands {
   'tabs:sleep': (id: TabId) => boolean
   /** Null takes the tab out of its group. An empty name starts a new group. */
   'tabs:set-group': (id: TabId, name: string | null) => void
+  /** One tab dropped on another, which puts the two in a group. */
+  'tabs:group-with': (id: TabId, other: TabId) => void
   'tabs:rename-group': (from: string, to: string) => void
   /** A new tab at the end of this group. */
   'tabs:create-in-group': (name: string) => void
@@ -131,10 +134,11 @@ export interface ChromeCommands {
   'bookmarks:toggle': (url: string, title: string) => void
   'bookmarks:context-menu': (id: number) => void
   'bookmarks:groups': () => BookmarkGroup[]
-  'bookmarks:arrange': (items: BarItem[]) => void
-  'bookmarks:set-group': (id: number, groupId: number | null) => void
-  'bookmarks:move-group': (id: number, parentId: number | null) => void
-  'bookmarks:group-menu': (id: number, x: number, y: number) => void
+  /** Something dropped on the bookmarks. Gives the folder's id when that made one, for it to be named. */
+  'bookmarks:drop': (dropped: BookmarkDrop, place: BookmarkPlace) => number | null
+  'bookmarks:rename-group': (id: number, name: string) => void
+  /** Gives 'rename' when that was picked, which happens in place. */
+  'bookmarks:group-menu': (id: number, x: number, y: number) => 'rename' | null
   /** Adds the page if needed, then opens the name editor beside the star. */
   'bookmarks:edit-page': (url: string, title: string) => void
   'settings:get': () => Settings
@@ -416,6 +420,7 @@ export const COMMAND_CHANNELS = [
   'tabs:selection-menu',
   'tabs:sleep',
   'tabs:set-group',
+  'tabs:group-with',
   'tabs:rename-group',
   'tabs:create-in-group',
   'tabs:pin',
@@ -426,9 +431,8 @@ export const COMMAND_CHANNELS = [
   'bookmarks:toggle',
   'bookmarks:context-menu',
   'bookmarks:groups',
-  'bookmarks:arrange',
-  'bookmarks:set-group',
-  'bookmarks:move-group',
+  'bookmarks:drop',
+  'bookmarks:rename-group',
   'bookmarks:group-menu',
   'bookmarks:edit-page',
   'settings:get',
@@ -593,6 +597,8 @@ export interface InternalCommands {
   /** Starts dragging a finished download's file, to drop into another app. */
   'downloads:drag': (id: string) => void
   'bookmarks:list': () => Bookmark[]
+  /** Something dropped on the page of bookmarks. Gives the folder's id when that made one. */
+  'bookmarks:drop': (dropped: BookmarkDrop, place: BookmarkPlace) => number | null
   'bookmarks:rename': (id: number, title: string) => void
   'bookmarks:remove': (id: number) => void
   /** Asks each address whether it still answers, for the tidy-up. */
@@ -1179,6 +1185,7 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'startup:open-tabs',
   'downloads:drag',
   'bookmarks:list',
+  'bookmarks:drop',
   'bookmarks:rename',
   'bookmarks:remove',
   'bookmarks:check-links',

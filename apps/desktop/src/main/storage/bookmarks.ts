@@ -1,5 +1,5 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
-import { folderItems, type BarItem, type Bookmark, type BookmarkGroup } from '@scbrowser/shared'
+import { folderItems, type BarItem, type Bookmark, type BookmarkDrop, type BookmarkGroup, type BookmarkPlace } from '@scbrowser/shared'
 
 const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host : '')
 
@@ -165,7 +165,63 @@ export class BookmarksRepo {
 
   /** Saves a new order for the bar, or for what's in one group. */
   arrange(items: BarItem[]): void {
-    this.together(() => items.forEach(({ kind, id }, position) => (kind === 'group' ? this.setGroupPosition : this.setPosition).run(position, id)))
+    this.together(() => this.order(items))
+  }
+
+  private order(items: BarItem[]): void {
+    items.forEach(({ kind, id }, position) => (kind === 'group' ? this.setGroupPosition : this.setPosition).run(position, id))
+  }
+
+  /** Bookmarks an address, or finds the bookmark that already has it. */
+  keep(url: string, title: string, now = Date.now()): number {
+    const existing = this.findQuery.get(url) as { id: number } | undefined
+    return existing?.id ?? Number(this.insert.run(url, title, now, this.next()).lastInsertRowid)
+  }
+
+  /** Something dropped on the bookmarks: a link is kept first. */
+  drop(dropped: BookmarkDrop, place: BookmarkPlace): number | null {
+    return this.place(dropped.kind === 'link' ? { kind: 'bookmark', id: this.keep(dropped.url, dropped.title) } : dropped, place)
+  }
+
+  /**
+   * Puts a bookmark or folder where it was dropped. One bookmark on another makes a folder of the
+   * two in its place, and that folder's id comes back for it to be named.
+   */
+  place(moved: BarItem, place: BookmarkPlace): number | null {
+    return this.together(() => {
+      const bookmarks = this.list()
+      const groups = this.groups()
+      const known = ({ kind, id }: BarItem) => (kind === 'group' ? groups : bookmarks).some((item) => item.id === id)
+      const same = (a: BarItem, b: BarItem) => a.kind === b.kind && a.id === b.id
+      if (!known(moved)) return null
+      if (place.at === 'on') {
+        const target = bookmarks.find((bookmark) => bookmark.id === place.bookmark)
+        if (!target || moved.kind !== 'bookmark' || moved.id === target.id) return null
+        // Folders sync by name, where two of one name are one folder.
+        const taken = new Set(groups.map((group) => group.name))
+        let name = 'New folder'
+        for (let n = 2; taken.has(name); n++) name = `New folder ${n}`
+        const folder = Number(this.insertGroup.run(name, target.position, target.groupId).lastInsertRowid)
+        this.setGroup_.run(folder, 0, target.id)
+        this.setGroup_.run(folder, 1, moved.id)
+        return folder
+      }
+      if (place.at !== 'end' && (same(moved, place.item) || !known(place.item))) return null
+      const parent =
+        place.at === 'end'
+          ? groups.some((group) => group.id === place.folder) ? place.folder : null
+          : place.item.kind === 'group' ? groups.find((group) => group.id === place.item.id)!.parentId : bookmarks.find((bookmark) => bookmark.id === place.item.id)!.groupId
+      if (moved.kind === 'bookmark') this.setGroup(moved.id, parent)
+      else this.moveGroup(moved.id, parent)
+      if (place.at === 'end') return null
+      const items: BarItem[] = folderItems(this.list(), this.groups(), parent).map(({ kind, item }) => ({ kind, id: item.id }))
+      // A folder dropped beside something inside itself stays where it was.
+      if (!items.some((item) => same(item, moved))) return null
+      const others = items.filter((item) => !same(item, moved))
+      others.splice(others.findIndex((item) => same(item, place.item)) + (place.at === 'after' ? 1 : 0), 0, moved)
+      this.order(others)
+      return null
+    })
   }
 
   /** Adds the URL, or removes it if it's already bookmarked. */

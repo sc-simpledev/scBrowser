@@ -1,11 +1,11 @@
 import { Moon, Volume2, VolumeX, X } from 'lucide-react'
-import { type CSSProperties, useCallback, useEffect, useRef } from 'react'
+import { type CSSProperties, type DragEvent, useCallback, useEffect, useRef } from 'react'
 import { cx } from '@scbrowser/ui'
-import { CONTAINERS, containerColour, isNewTabUrl, type TabState } from '@scbrowser/shared'
+import { canGroupTabs, CONTAINERS, containerColour, isNewTabUrl, tabDragStep, type TabState } from '@scbrowser/shared'
 import { useApp } from '../state/app'
 import { useOverlay } from '../state/overlay'
 import { useTabs } from '../state/tabs'
-import { endTabDrag, pressTab, startTabDrag } from '../state/tabDrag'
+import { endTabDrag, holdOnto, letGoOf, pressTab, startTabDrag, useTabDrag } from '../state/tabDrag'
 import { Favicon } from './Favicon'
 
 const fullTitle = (tab: TabState) => tab.title || (isNewTabUrl(tab.url) ? 'New tab' : tab.url)
@@ -145,6 +145,21 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
   const card = useHoverCard(tab, side || previews, side ? 'right' : 'below', previews)
   // Picked with Ctrl or Shift, along with others.
   const picked = useTabs((s) => s.selected.length > 1 && s.selected.includes(tab.id))
+  // Another tab is held on this one, to go in a group with it.
+  const joining = useTabDrag((s) => s.onto === tab.id)
+  const draggedOver = (e: DragEvent) => {
+    if (draggingId === null) return
+    e.preventDefault()
+    if (draggingId === tab.id) return holdOnto(null)
+    const rect = e.currentTarget.getBoundingClientRect()
+    // Pinned side tabs sit in rows, where it's across that counts.
+    const along = side && !(tab.pinned && layout === 'vertical') ? (e.clientY - rect.top) / rect.height : (e.clientX - rect.left) / rect.width
+    const dragged = useTabs.getState().tabs.find((other) => other.id === draggingId)
+    const from = Number(e.currentTarget.closest('[role="tablist"]')?.querySelector(`[data-tab-id="${draggingId}"]`)?.getAttribute('data-index'))
+    const step = tabDragStep(canGroupTabs(dragged, tab), from, index, along)
+    holdOnto(step === 'group' ? tab.id : null)
+    if (step === 'move') void window.scb.invoke('tabs:move', draggingId, index)
+  }
 
   return (
     <div
@@ -169,16 +184,16 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
       }}
       onPointerEnter={(e) => card.show(e.currentTarget)}
       onPointerLeave={card.hide}
-      onDragOver={(e) => {
+      // Coming in counts as well as moving: a pointer that stops as it arrives sends no more moves.
+      onDragEnter={draggedOver}
+      onDragOver={draggedOver}
+      onDragLeave={(e) => {
+        if (draggingId !== null && !e.currentTarget.contains(e.relatedTarget as Node | null)) letGoOf(tab.id)
+      }}
+      onDrop={(e) => {
         if (draggingId === null) return
         e.preventDefault()
-        if (draggingId === tab.id) return
-        // Reorder once the pointer passes the middle of the tab it's moving over.
-        const rect = e.currentTarget.getBoundingClientRect()
-        // Pinned side tabs sit in rows, where it's across that counts.
-        const past = side && !(tab.pinned && layout === 'vertical') ? e.clientY - rect.top > rect.height / 2 : e.clientX - rect.left > rect.width / 2
-        const from = Number(e.currentTarget.closest('[role="tablist"]')?.querySelector(`[data-tab-id="${draggingId}"]`)?.getAttribute('data-index'))
-        if ((from < index && past) || (from > index && !past)) void window.scb.invoke('tabs:move', draggingId, index)
+        if (joining) void window.scb.invoke('tabs:group-with', draggingId, tab.id)
       }}
       data-tab-id={tab.id}
       data-index={index}
@@ -206,6 +221,7 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
       }}
       data-picked={picked || undefined}
       data-active={active || undefined}
+      data-joining={joining || undefined}
       data-grouped={(grouped && layout === 'vertical' && !tab.pinned) || undefined}
       style={{
         ...(inset > 0 ? { marginLeft: inset, width: `calc(100% - ${inset}px)` } : {}),
@@ -227,10 +243,10 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
         layout === 'vertical' && tab.pinned && !active && 'bg-tile hover:bg-soft-hover',
         layout === 'rail' && 'size-9 shrink-0 justify-center self-center',
         draggingId === tab.id && 'opacity-50',
-        picked && 'outline-2 -outline-offset-2 outline-accent',
+        (picked || joining) && 'outline-2 -outline-offset-2 outline-accent',
         active
           ? 'sc-open font-semibold'
-          : picked
+          : picked || joining
             ? 'bg-accent-soft text-on-accent-soft'
             : split
               ? 'bg-hover text-ink'

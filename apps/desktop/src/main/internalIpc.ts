@@ -15,7 +15,7 @@ import { disableWindowsAdmin, enableWindowsAdmin, windowsAdminRights } from './w
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { documentText } from './ai/documentText'
-import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, isPrintDocument, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
+import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, isPrintDocument, MAX_BOOKMARK_URL, isBookmarkDrop, isBookmarkPlace, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
 import type { AiService } from './ai/service'
 import type { BrowserCore } from './browserCore'
 import type { BrowserActions } from './actions'
@@ -305,6 +305,12 @@ export function registerInternalIpc(services: InternalServices): () => void {
       setRecordingShortcut(caller, on === true)
     },
     'bookmarks:list': () => bookmarks.list(),
+    'bookmarks:drop': (dropped, place) => {
+      if (!isBookmarkDrop(dropped) || !isBookmarkPlace(place)) throw new Error('Not something to bookmark')
+      const folder = bookmarks.drop(dropped, place)
+      onBookmarksChanged()
+      return folder
+    },
     'bookmarks:rename': (id, title) => {
       bookmarks.rename(int(id), text(title, 1024))
       onBookmarksChanged()
@@ -318,7 +324,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
       return checkLinks(urls.slice(0, MAX_LINKS_CHECKED).map((url) => text(url)))
     },
     'bookmarks:edit': (id, title, url) => {
-      const address = text(url)
+      const address = text(url, MAX_BOOKMARK_URL)
       if (!/^(https?|file|javascript):/i.test(address)) throw new Error('Use a web address.')
       bookmarks.edit(int(id), text(title, 1024), address)
       onBookmarksChanged()

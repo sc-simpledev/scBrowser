@@ -574,6 +574,17 @@ export class TabManager {
     return `Group ${number}`
   }
 
+  /** One tab dropped on another: it joins the other's group, or the two start one where the other is. */
+  groupWith(id: TabId, other: TabId): void {
+    const dropped = this.tabs.get(id)?.state
+    const target = this.tabs.get(other)?.state
+    if (!dropped || !target || id === other || dropped.pinned || target.pinned || dropped.workspace !== target.workspace) return
+    if (target.group) return this.setGroup([id], target.group)
+    this.order.splice(this.order.indexOf(id), 1)
+    this.order.splice(this.order.indexOf(other) + 1, 0, id)
+    this.setGroup([other, id], this.freshGroupName())
+  }
+
   /**
    * Puts tabs in a group, or takes them out with null. Joining a group that already has tabs
    * moves them to its end, so a group's tabs always sit together.

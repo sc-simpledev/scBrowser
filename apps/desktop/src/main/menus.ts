@@ -556,19 +556,25 @@ function folderRows(id: number, bookmarks: Bookmark[], groups: BookmarkGroup[], 
 }
 
 /** A folder drops down from the bar. Native menus draw above pages. */
-export function popupBookmarkGroup(group: BookmarkGroup, hooks: BookmarkMenuHooks, open: (url: string) => void, x: number, y: number): void {
+/** Gives 'rename' when that was picked: the name is changed where it's shown. */
+export function popupBookmarkGroup(group: BookmarkGroup, hooks: BookmarkMenuHooks, open: (url: string) => void, x: number, y: number): Promise<'rename' | null> {
   const { repo, actions, window } = hooks
   const bookmarks = repo.list()
   // Scripts run on the open page, so opening a whole folder leaves them out.
   const items = bookmarks.filter((bookmark) => bookmark.groupId === group.id && !isJavascriptUrl(bookmark.url))
-  Menu.buildFromTemplate([
-    ...folderRows(group.id, bookmarks, repo.groups(), open),
-    ...(items.length > 1
-      ? [{ type: 'separator' as const }, { label: `Open all ${items.length}`, click: () => items.forEach((bookmark) => actions.tabs.create(bookmark.url)) }]
-      : []),
-    { type: 'separator' },
-    { label: 'Manage folders…', click: () => actions.openPage('bookmarks') }
-  ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+  return new Promise((resolve) => {
+    let picked: 'rename' | null = null
+    Menu.buildFromTemplate([
+      ...folderRows(group.id, bookmarks, repo.groups(), open),
+      ...(items.length > 1
+        ? [{ type: 'separator' as const }, { label: `Open all ${items.length}`, click: () => items.forEach((bookmark) => actions.tabs.create(bookmark.url)) }]
+        : []),
+      { type: 'separator' },
+      { label: 'Rename folder', click: () => (picked = 'rename') },
+      { label: 'Manage folders…', click: () => actions.openPage('bookmarks') }
+      // The callback can come before the click it's about.
+    ]).popup({ window, x: Math.round(x), y: Math.round(y), callback: () => setTimeout(() => resolve(picked), 0) })
+  })
 }
 
 /** What doesn't fit on the bookmarks bar. Folders open as submenus. */

@@ -4,54 +4,19 @@ import { cx, Icon, IconButton, Tooltip, type IconName } from '@scbrowser/ui'
 import { NO_SWIPE, swiped, tabRuns, type BriefSummary, type TabRun, type TabState } from '@scbrowser/shared'
 import { useApp } from '../../state/app'
 import { useSidebarView, type SidebarView } from '../../state/sidebarView'
-import { besideTab, endTabDrag, useTabDrag } from '../../state/tabDrag'
+import { linkEffect } from '../../shared/droppedLinks'
+import { carriesLink, useLinkDrag } from '../../state/linkDrag'
+import { besideTab, putTabBack, useTabDrag } from '../../state/tabDrag'
 import { useTabs } from '../../state/tabs'
+import { useTabDrop } from '../../state/useTabDrop'
 import { NowPlaying } from '../NowPlaying'
 import { SidebarTimer } from '../SidebarTimer'
 import { Tab } from '../Tab'
 import { TabGroupHeader } from '../TabGroupHeader'
+import { dropBookmark, tabAsLink } from '../useBookmarkDrops'
 import { useVerticalBookmarks, VerticalBookmarks } from '../VerticalBookmarks'
 import { SidebarPanel } from './SidebarPanel'
 import { useGlide, useSlideBetween } from './useGlide'
-
-/**
- * A place to drop a tab on, and whether one is over it, for it to say so. It says yes as the tab comes
- * in as well as while it moves: a pointer that stops the moment it arrives moves no more, and the drop
- * would be turned away. The drag is ended by hand, as a tab that leaves its place takes the end of the
- * drag with it, and the page would stay away.
- */
-function useTabDrop(act: (tab: TabState) => void) {
-  const [over, setOver] = useState(false)
-  const dragging = useTabDrag((s) => s.id !== null)
-  useEffect(() => {
-    if (!dragging) setOver(false)
-  }, [dragging])
-  const take = (e: DragEvent) => {
-    if (useTabDrag.getState().id === null) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    setOver(true)
-  }
-  return {
-    over: over && dragging,
-    dragging,
-    drops: {
-      onDragEnter: take,
-      onDragOver: take,
-      onDragLeave: (e: DragEvent) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false)
-      },
-      onDrop: (e: DragEvent) => {
-        const { id } = useTabDrag.getState()
-        const tab = useTabs.getState().tabs.find((one) => one.id === id)
-        if (!tab) return
-        e.preventDefault()
-        act(tab)
-        endTabDrag()
-      }
-    }
-  }
-}
 
 /** The workspace's name, which opens the menu of them all, with search and folding the sidebar away beside it. */
 function Top({ onCollapse }: { onCollapse: () => void }) {
@@ -87,35 +52,42 @@ function Top({ onCollapse }: { onCollapse: () => void }) {
   )
 }
 
-/** New tab, always in reach above the tabs. While a tab is dragged it's the place to pin it, or to let go of a pinned one. */
-function NewTabRow() {
+/**
+ * Where to let go of a tab to pin it, or to unpin a pinned one: only there while one is dragged, at the
+ * foot with the other places to drop it, clear of the tabs so one moved to the end isn't pinned by accident.
+ */
+function PinDrop() {
   const dragged = useTabDrag((s) => s.id)
   const tab = useTabs((s) => s.tabs.find((one) => one.id === dragged))
   const { over, drops } = useTabDrop(({ id, pinned }) => void window.scb.invoke('tabs:pin', id, !pinned))
-  if (tab) {
-    const Mark = tab.pinned ? PinOff : Pin
-    return (
-      <div
-        data-testid="pin-drop"
-        {...drops}
-        className={cx('flex h-9 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-on-accent-soft transition-colors', over ? 'bg-track' : 'bg-accent-soft')}
-      >
-        <span className="grid size-5 shrink-0 place-items-center">
-          <Mark aria-hidden size={16} />
-        </span>
-        <span className="truncate">{tab.pinned ? 'Drop here to unpin' : 'Drop here to pin'}</span>
-      </div>
-    )
-  }
+  if (!tab) return null
+  const Mark = tab.pinned ? PinOff : Pin
   return (
-    <div className="group/new flex shrink-0 items-center gap-0.5 rounded-md transition-colors hover:bg-hover focus-within:bg-hover">
+    <div
+      data-testid="pin-drop"
+      {...drops}
+      className={cx('flex h-9 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-on-accent-soft transition-colors', over ? 'bg-track' : 'bg-accent-soft')}
+    >
+      <span className="grid size-5 shrink-0 place-items-center">
+        <Mark aria-hidden size={16} />
+      </span>
+      <span className="truncate">{tab.pinned ? 'Drop here to unpin' : 'Drop here to pin'}</span>
+    </div>
+  )
+}
+
+/** New tab, right under the last tab and never scrolled away. */
+function NewTabRow() {
+  const dragging = useTabDrag((s) => s.id !== null)
+  return (
+    <div className={cx('group/new flex shrink-0 items-center gap-0.5 rounded-md transition-[background-color,opacity] hover:bg-hover focus-within:bg-hover', dragging && 'opacity-35')}>
       <button type="button" aria-label="New tab" onClick={() => void window.scb.invoke('tabs:create')} className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-left text-ink-nav">
         <span className="grid size-5 shrink-0 place-items-center">
           <Plus aria-hidden size={18} />
         </span>
         <span className="truncate">New tab</span>
       </button>
-      {/* The two that work on the tabs below stay out of sight until the pointer or keyboard is here. */}
+      {/* The two that work on the tabs above stay out of sight until the pointer or keyboard is here. */}
       <div className="flex items-center gap-0.5 pr-1 opacity-0 transition-opacity group-focus-within/new:opacity-100 group-hover/new:opacity-100 [@media(hover:none)]:opacity-100">
         <IconButton size="sm" label="Clean up tabs" onClick={() => void window.scb.invoke('tabs:cleanup')}>
           <BrushCleaning size={16} />
@@ -223,15 +195,11 @@ function TabList() {
   return (
     <div role="tablist" aria-label="Tabs" aria-orientation="vertical" className="flex min-h-0 flex-1 flex-col gap-1.5">
       <PinnedTiles draggingId={draggingId} onDragState={setDraggingId} />
-      <NewTabRow />
       <div
         ref={list}
-        // Like Firefox, double-clicking the empty space opens a new tab.
-        onDoubleClick={(e) => {
-          if (e.target === e.currentTarget) void window.scb.invoke('tabs:create')
-        }}
-        // Its scrollbar takes the sidebar's own margin, so the rows line up with what's above and below them.
-        className="sc-scroll-quiet relative -mr-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [scrollbar-gutter:stable]"
+        // As tall as its tabs, so New tab comes straight after them, until there are more than fit. Its
+        // scrollbar takes the sidebar's own margin, so the rows line up with what's above and below them.
+        className="sc-scroll-quiet relative -mr-2 flex min-h-0 shrink flex-col gap-0.5 overflow-y-auto [scrollbar-gutter:stable] empty:hidden"
       >
         {runs.map((run, index) =>
           run.group ? (
@@ -241,6 +209,10 @@ function TabList() {
           )
         )}
       </div>
+      <NewTabRow />
+      {/* Like Firefox, double-clicking the empty space opens a new tab. */}
+      <div data-testid="empty-space" className="min-h-0 flex-1" onDoubleClick={() => void window.scb.invoke('tabs:create')} />
+      <PinDrop />
     </div>
   )
 }
@@ -267,19 +239,47 @@ function DockButton({ id, label, icon, dot }: { id: Exclude<SidebarView, 'tabs'>
   }, [taken])
   const takes = id === 'reading' || id === 'bookmarks'
   const keep = (tab: TabState) => {
+    putTabBack()
+    const link = tabAsLink(tab)
     if (id === 'reading') void window.scb.invoke('reading:add-tab', tab.id)
-    // Pressing its star again would take the bookmark away, so one that's there is left.
-    else if (/^(https?|file):/i.test(tab.url) && !useApp.getState().bookmarks.some((bookmark) => bookmark.url === tab.url)) void window.scb.invoke('bookmarks:toggle', tab.url, tab.title)
-    setTaken(/^(https?|file):/i.test(tab.url))
+    else if (link) void window.scb.invoke('bookmarks:drop', link, { at: 'end', folder: null })
+    setTaken(id === 'reading' ? /^(https?|file):/i.test(tab.url) : link !== null)
   }
   const { over, dragging, drops } = useTabDrop(keep)
+  // Bookmarks takes a link from a page as well.
+  const [linkHere, setLinkHere] = useState(false)
+  const linkOver = useLinkDrag((s) => s.over) && id === 'bookmarks'
+  useEffect(() => {
+    if (!linkOver) setLinkHere(false)
+  }, [linkOver])
+  const overLink = (e: DragEvent) => {
+    if (!carriesLink(e.dataTransfer)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = linkEffect(e.dataTransfer)
+    setLinkHere(true)
+  }
+  const links = {
+    onDragEnter: (e: DragEvent) => (carriesLink(e.dataTransfer) ? overLink(e) : drops.onDragEnter(e)),
+    onDragOver: (e: DragEvent) => (carriesLink(e.dataTransfer) ? overLink(e) : drops.onDragOver(e)),
+    onDragLeave: (e: DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setLinkHere(false)
+      drops.onDragLeave(e)
+    },
+    onDrop: (e: DragEvent) => {
+      if (!carriesLink(e.dataTransfer)) return drops.onDrop(e)
+      e.preventDefault()
+      setLinkHere(false)
+      setTaken(true)
+      void dropBookmark(e.dataTransfer, { at: 'end', folder: null })
+    }
+  }
   return (
-    <span {...(takes ? drops : {})} className={cx('flex min-w-0 flex-1 rounded-sm transition-opacity', dragging && !takes && 'opacity-35', over && 'outline-2 outline-accent')}>
+    <span {...(id === 'bookmarks' ? links : takes ? drops : {})} className={cx('flex min-w-0 flex-1 rounded-sm transition-opacity', dragging && !takes && 'opacity-35', (over || linkHere) && 'outline-2 outline-accent')}>
       <IconButton
         label={dot ? `${label}: a new brief` : label}
         aria-pressed={open}
         onClick={() => useSidebarView.getState().show(id)}
-        className={cx('relative h-8 w-auto min-w-0 flex-1 shrink rounded-sm', dragging && takes && 'bg-accent-soft text-on-accent-soft')}
+        className={cx('relative h-8 w-auto min-w-0 flex-1 shrink rounded-sm', ((dragging && takes) || linkOver) && 'bg-accent-soft text-on-accent-soft')}
       >
         <Icon name={taken ? 'tick' : icon} />
         {dot && <span aria-hidden className="absolute top-1 right-[calc(50%-14px)] size-2 rounded-xs bg-accent" />}
@@ -372,7 +372,7 @@ function useWorkspaceSwipe() {
 
 /**
  * The new sidebar (sc://flags, New sidebar): pinned tabs as tiles that stay put, groups on cards, New
- * tab always in reach, and a dock of lists that open here instead of over the page. Dragging a tab
+ * tab under the last tab, and a dock of lists that open here instead of over the page. Dragging a tab
  * turns its parts into places to drop it. Folded to a rail it's the usual one.
  */
 export function NewSidebar({ onCollapse }: { onCollapse: () => void }) {

@@ -4,6 +4,7 @@ import { cx } from '@scbrowser/ui'
 import type { TabState } from '@scbrowser/shared'
 import { isComposing } from '../shared/composing'
 import { useApp } from '../state/app'
+import { useTabDrop } from '../state/useTabDrop'
 import { Favicon } from './Favicon'
 
 /** How many of a folded group's tabs show as icons after its name. */
@@ -31,6 +32,8 @@ export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: Tab
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   // Enter or Escape takes the box away, and its blur can follow: only the first of them counts.
   const finished = useRef(false)
+  // A tab let go on the name joins the group, the only way in while it's folded. On a card, the card's own top takes it.
+  const { over, drops } = useTabDrop((tab) => !tab.pinned && tab.group !== name && void window.scb.invoke('tabs:set-group', tab.id, name))
 
   const startRename = () => {
     clearTimeout(pending.current)
@@ -82,6 +85,7 @@ export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: Tab
   return (
     <button
       type="button"
+      {...(layout === 'card' ? {} : drops)}
       aria-expanded={!collapsed}
       aria-label={`${name} group, ${count} ${count === 1 ? 'tab' : 'tabs'}`}
       title={collapsed ? `${name}: ${count} ${count === 1 ? 'tab' : 'tabs'}` : name}
@@ -97,6 +101,7 @@ export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: Tab
       }}
       className={cx(
         'sc-no-drag flex shrink-0 items-center gap-1.5 rounded-sm transition-colors hover:bg-hover',
+        over && layout !== 'card' && 'outline-2 -outline-offset-2 outline-accent',
         // On a card of the new sidebar it's the card's title, and gives the button beside it its room.
         layout === 'card' ? 'h-8 min-w-0 flex-1 shrink! px-2 text-left text-sm font-medium text-ink-nav' : 'text-xs text-ink-2',
         layout === 'card' ? '' : layout === 'vertical' ? 'mt-1.5 h-7.5 w-full px-2' : cx('mx-1 h-7.5 shrink-0 bg-hover px-2.5 text-ink-nav hover:bg-press', collapsed ? 'max-w-52' : 'max-w-36')

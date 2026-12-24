@@ -1,4 +1,4 @@
-import { presetById, presetPrompt } from '@scbrowser/shared'
+import { folderItems, barItems, presetById, presetPrompt } from '@scbrowser/shared'
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BookmarksRepo } from './bookmarks'
@@ -23,6 +23,67 @@ describe('BookmarksRepo', () => {
     expect(repo.list().map((b) => b.title)).toEqual(['A'])
     repo.toggle('https://a.dev/', 'A')
     expect(repo.list()).toEqual([])
+  })
+})
+
+describe('things dropped on the bookmarks', () => {
+  const three = () => {
+    const repo = new BookmarksRepo(db)
+    const [a, b, c] = ['a', 'b', 'c'].map((name) => repo.keep(`https://${name}.dev/`, name.toUpperCase()))
+    const bar = () => barItems(repo.list(), repo.groups()).map((entry) => (entry.kind === 'group' ? `[${entry.item.name}]` : entry.item.title))
+    const inside = (folder: number | null) => folderItems(repo.list(), repo.groups(), folder).map((entry) => (entry.kind === 'group' ? `[${entry.item.name}]` : entry.item.title))
+    return { repo, a: a!, b: b!, c: c!, bar, inside }
+  }
+  const mark = (id: number) => ({ kind: 'bookmark' as const, id })
+
+  it('finds the bookmark an address already has, rather than taking it away', () => {
+    const { repo, a, bar } = three()
+    expect(repo.keep('https://a.dev/', 'Another name')).toBe(a)
+    expect(bar()).toEqual(['A', 'B', 'C'])
+  })
+
+  it('puts one beside another, at either side', () => {
+    const { repo, a, b, c, bar } = three()
+    repo.place(mark(c), { at: 'before', item: mark(a) })
+    expect(bar()).toEqual(['C', 'A', 'B'])
+    repo.place(mark(c), { at: 'after', item: mark(b) })
+    expect(bar()).toEqual(['A', 'B', 'C'])
+    // On itself, nothing.
+    repo.place(mark(a), { at: 'after', item: mark(a) })
+    expect(bar()).toEqual(['A', 'B', 'C'])
+  })
+
+  it('makes a folder of two in the place of the one dropped on, with a name of its own', () => {
+    const { repo, a, b, c, bar, inside } = three()
+    const folder = repo.place(mark(c), { at: 'on', bookmark: a })
+    expect(bar()).toEqual(['[New folder]', 'B'])
+    expect(inside(folder)).toEqual(['A', 'C'])
+    // Folders of one name sync as one, so the next is told apart. Inside a folder, it's made in there.
+    const nested = repo.place(mark(c), { at: 'on', bookmark: a })
+    expect(inside(folder)).toEqual(['[New folder 2]'])
+    expect(inside(nested)).toEqual(['A', 'C'])
+    expect(repo.place(mark(b), { at: 'on', bookmark: b })).toBeNull()
+    expect(repo.place({ kind: 'group', id: folder! }, { at: 'on', bookmark: b })).toBeNull()
+  })
+
+  it('moves into and out of folders, and never puts a folder inside itself', () => {
+    const { repo, a, b, bar, inside } = three()
+    const folder = repo.addGroup('Work')
+    const deeper = repo.addGroup('Deeper', folder)
+    repo.place(mark(a), { at: 'end', folder })
+    expect(inside(folder)).toEqual(['[Deeper]', 'A'])
+    // Beside something in a folder is in that folder.
+    repo.place(mark(b), { at: 'before', item: mark(a) })
+    expect(inside(folder)).toEqual(['[Deeper]', 'B', 'A'])
+    repo.place(mark(a), { at: 'end', folder: null })
+    expect(bar()).toEqual(['C', '[Work]', 'A'])
+    repo.place({ kind: 'group', id: folder }, { at: 'end', folder: deeper })
+    repo.place({ kind: 'group', id: folder }, { at: 'before', item: mark(b) })
+    expect(bar()).toEqual(['C', '[Work]', 'A'])
+    // A folder that's gone by the time of the drop: the bar.
+    repo.place(mark(b), { at: 'end', folder: 9999 })
+    expect(bar()).toEqual(['C', '[Work]', 'A', 'B'])
+    expect(repo.place(mark(9999), { at: 'end', folder: null })).toBeNull()
   })
 })
 

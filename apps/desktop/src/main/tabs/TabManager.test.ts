@@ -251,6 +251,42 @@ describe('TabManager groups with one name in two workspaces', () => {
   })
 })
 
+describe('TabManager dropping one tab on another', () => {
+  const four = () => {
+    const tabs = setup()
+    const ids = ['a', 'b', 'c', 'd'].map((name) => tabs.create(`https://${name}.dev/`))
+    const shown = () => tabs.snapshot().tabs.filter((tab) => ids.includes(tab.id)).map((tab) => `${'abcd'[ids.indexOf(tab.id)]}${tab.group ? `:${tab.group}` : ''}`)
+    return { tabs, ids: ids as [number, number, number, number], shown }
+  }
+
+  it('starts a group of the two, where the one dropped on is', () => {
+    const { tabs, ids, shown } = four()
+    tabs.groupWith(ids[0], ids[2])
+    expect(shown()).toEqual(['b', 'c:Group 1', 'a:Group 1', 'd'])
+  })
+
+  it('joins the group the other is in, leaving its own', () => {
+    const { tabs, ids, shown } = four()
+    tabs.setGroup([ids[0], ids[1]], 'Work')
+    tabs.setGroup([ids[2]], 'Trip')
+    tabs.groupWith(ids[1], ids[2])
+    expect(shown()).toEqual(['a:Work', 'c:Trip', 'b:Trip', 'd'])
+    // Out of a group on to a tab with none: a new one, never the old one's name.
+    tabs.groupWith(ids[0], ids[3])
+    expect(shown()).toEqual(['c:Trip', 'b:Trip', 'd:Group 1', 'a:Group 1'])
+  })
+
+  it('leaves pinned tabs, and a tab on itself, alone', () => {
+    const { tabs, ids, shown } = four()
+    tabs.setPinned(ids[0], true)
+    tabs.groupWith(ids[0], ids[1])
+    tabs.groupWith(ids[1], ids[0])
+    tabs.groupWith(ids[2], ids[2])
+    tabs.groupWith(ids[2], 9999)
+    expect(shown()).toEqual(['a', 'b', 'c', 'd'])
+  })
+})
+
 describe('TabManager undoing a close', () => {
   it('brings back the tab a note names, even after others closed', () => {
     const tabs = setup()

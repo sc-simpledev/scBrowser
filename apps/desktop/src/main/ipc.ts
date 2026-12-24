@@ -7,9 +7,13 @@ import {
   engineById,
   isCitationSource,
   isPlan,
+  isBookmarkDrop,
+  isBookmarkPlace,
   isCitationTarget,
   isChatImage,
+  isJavascriptUrl,
   isOmniboxScope,
+  MAX_BOOKMARK_URL,
   MAX_CHAT_IMAGES,
   MAX_MENTIONED_TABS,
   MAX_SUGGESTIONS,
@@ -19,6 +23,8 @@ import {
   type BriefSummary,
   type StudySummary,
   type Bookmark,
+  type BookmarkDrop,
+  type BookmarkPlace,
   type ChromeCommands,
   type CommandChannel,
   type OverlayState,
@@ -190,7 +196,7 @@ const validators: Validators = {
   'tabs:close': idArg,
   'tabs:activate': idArg,
   'tabs:navigate': (args): args is [number, string] =>
-    args.length === 2 && isId(args[0]) && typeof args[1] === 'string' && args[1].length <= 8192,
+    args.length === 2 && isId(args[0]) && typeof args[1] === 'string' && (args[1].length <= 8192 || (args[1].length <= MAX_BOOKMARK_URL && isJavascriptUrl(args[1]))),
   'tabs:back': idArg,
   'tabs:forward': idArg,
   'tabs:reload': idArg,
@@ -236,6 +242,7 @@ const validators: Validators = {
   'tabs:context-menu': idArg,
   'tabs:selection-menu': (args): args is [number[]] => args.length === 1 && Array.isArray(args[0]) && args[0].length >= 1 && args[0].length <= 500 && args[0].every(isId),
   'tabs:sleep': idArg,
+  'tabs:group-with': (args): args is [number, number] => args.length === 2 && isId(args[0]) && isId(args[1]),
   'tabs:set-group': (args): args is [number, string | null] => args.length === 2 && isId(args[0]) && (args[1] === null || isShortString(args[1], 60)),
   'tabs:create-in-group': (args): args is [string] => args.length === 1 && isShortString(args[0], 60),
   'tabs:pin': (args): args is [number, boolean] => args.length === 2 && isId(args[0]) && typeof args[1] === 'boolean',
@@ -268,14 +275,9 @@ const validators: Validators = {
   'extensions:panel-rect': (args): args is [PageRect] => args.length === 1 && isRect(args[0]),
   'extensions:panel-toggle': (args): args is [string] => args.length === 1 && isShortString(args[0], 64),
   'extensions:panel-close': noArgs,
-  'bookmarks:move-group': (args): args is [number, number | null] => args.length === 2 && isId(args[0]) && (args[1] === null || isId(args[1])),
   'vpn:menu': (args): args is [number, number] => args.length === 2 && typeof args[0] === 'number' && typeof args[1] === 'number',
-  'bookmarks:arrange': (args): args is [BarItem[]] =>
-    args.length === 1 &&
-    Array.isArray(args[0]) &&
-    args[0].length <= 10_000 &&
-    args[0].every((item: BarItem) => record(item) && (item.kind === 'bookmark' || item.kind === 'group') && isId(item.id)),
-  'bookmarks:set-group': (args): args is [number, number | null] => args.length === 2 && isId(args[0]) && (args[1] === null || isId(args[1])),
+  'bookmarks:drop': (args): args is [BookmarkDrop, BookmarkPlace] => args.length === 2 && isBookmarkDrop(args[0]) && isBookmarkPlace(args[1]),
+  'bookmarks:rename-group': (args): args is [number, string] => args.length === 2 && isId(args[0]) && isShortString(args[1], 80) && args[1].trim() !== '',
   'bookmarks:group-menu': (args): args is [number, number, number] => args.length === 3 && isId(args[0]) && typeof args[1] === 'number' && typeof args[2] === 'number',
   'bookmarks:edit-page': (args): args is [string, string] => args.length === 2 && isShortString(args[0]) && isShortString(args[1]),
   'settings:get': noArgs,
@@ -485,6 +487,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'tabs:context-menu': (id) => popupTabMenu(id, actions, window),
     'tabs:selection-menu': (ids) => popupSelectionMenu(ids, actions, window, () => !chromeUi.isDestroyed() && chromeUi.send('tabs:selection-done')),
     'tabs:sleep': (id) => tabs.sleep(id),
+    'tabs:group-with': (id, other) => tabs.groupWith(id, other),
     'tabs:set-group': (id, name) => tabs.setGroup([id], name === '' ? tabs.freshGroupName() : name),
     'tabs:create-in-group': (name) => tabs.setGroup([tabs.create()], name),
     'tabs:pin': (id, pinned) => tabs.setPinned(id, pinned),
@@ -598,16 +601,13 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
       extensions.setPanelBounds({ x: Math.round(x), y: Math.round(y), width: Math.max(0, Math.round(width)), height: Math.max(0, Math.round(height)) }, window),
     'extensions:panel-toggle': (id) => extensions.togglePanel(id),
     'extensions:panel-close': () => extensions.closePanel(),
-    'bookmarks:move-group': (id, parentId) => {
-      bookmarks.moveGroup(id, parentId)
+    'bookmarks:drop': (dropped, place) => {
+      const folder = bookmarks.drop(dropped, place)
       onBookmarksChanged()
+      return folder
     },
-    'bookmarks:arrange': (items) => {
-      bookmarks.arrange(items)
-      onBookmarksChanged()
-    },
-    'bookmarks:set-group': (id, groupId) => {
-      bookmarks.setGroup(id, groupId)
+    'bookmarks:rename-group': (id, name) => {
+      bookmarks.renameGroup(id, name.trim())
       onBookmarksChanged()
     },
     'bookmarks:group-menu': (id, x, y) => {
@@ -615,7 +615,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
       const open = (url: string) => {
         if (tabs.active) actions.openAddress(tabs.active.id, url)
       }
-      if (group) popupBookmarkGroup(group, menuHooks, open, x, y)
+      return group ? popupBookmarkGroup(group, menuHooks, open, x, y) : null
     },
     'bookmarks:edit-page': (url, title) => {
       if (!bookmarks.has(url)) {

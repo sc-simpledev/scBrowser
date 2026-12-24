@@ -16,6 +16,7 @@ import { VerticalTabs } from './components/VerticalTabs'
 import { connectApp, useApp } from './state/app'
 import { connectAssistant } from './state/assistant'
 import { connectFrame } from './state/frame'
+import { connectLinkDrag } from './state/linkDrag'
 import { connectOverlay, overlayTooltipHost } from './state/overlay'
 import { connectTabs } from './state/tabs'
 import { playChime } from './shared/chime'
@@ -28,6 +29,7 @@ export function App() {
   useEffect(connectApp, [])
   useEffect(connectOverlay, [])
   useEffect(connectFrame, [])
+  useEffect(connectLinkDrag, [])
   useEffect(connectAssistant, [])
   useEffect(() => window.scb.on('study:sound', ({ sound, volume }) => playChime(sound, volume)), [])
   const vertical = useApp((s) => s.settings.tabLayout === 'vertical')

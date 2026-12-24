@@ -2,7 +2,7 @@ import { ArrowDownAZ, CalendarArrowDown, ChevronRight, Ellipsis, FileDown, FileU
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSlashSearch } from '../useSlashSearch'
 import { Button, cx, Icon, IconButton, Input, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
-import { duplicateBookmarks, folderTree, type Bookmark, type BookmarkGroup, type LinkCheck } from '@scbrowser/shared'
+import { dropSpot, duplicateBookmarks, folderTree, type BarItem, type Bookmark, type BookmarkDrop, type BookmarkGroup, type BookmarkPlace, type LinkCheck } from '@scbrowser/shared'
 import { api } from '../api'
 import { Card } from '../Card'
 import { PageActions } from '../PageHeader'
@@ -13,13 +13,105 @@ import { CARD_ROW, LIST, LIST_LABEL, ON_HOVER, ROW, ROW_LINK, ROW_META, ROW_TEXT
 import { ON_LIT_ROW, RowButtons } from '../RowButtons'
 import { SiteTile } from '../SiteTile'
 import { isComposing } from '../../shared/composing'
+import { hasLink, linkEffect, linkIn } from '../../shared/droppedLinks'
 
 /** An address without the parts everyone knows: the scheme, "www." and a lone trailing slash. */
 const shortAddress = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
 
 const howMany = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
-function BookmarkRow({ bookmark, groups, path, reload }: { bookmark: Bookmark; groups: BookmarkGroup[]; /** Its folder, shown in search results where folders aren't. */ path?: string; reload: () => void }) {
+type Spot = 'before' | 'on' | 'after'
+
+/**
+ * Dragging on this page: a row by its link, or a link from another page, which this one can be beside
+ * in split view. Rows are links themselves, so what's dropped is read the same way for both.
+ */
+function useDrops(reload: () => void) {
+  const [dragging, setDragging] = useState<number | null>(null)
+  const [target, setTarget] = useState<{ item: BarItem; spot: Spot } | 'page' | null>(null)
+  /** A folder just made by a drop, which opens with its name to fill in. */
+  const [naming, setNaming] = useState<number | null>(null)
+  const drop = (data: DataTransfer, place: BookmarkPlace) => {
+    const link = dragging === null ? linkIn(data) : null
+    const dropped: BookmarkDrop | null = dragging !== null ? { kind: 'bookmark', id: dragging } : link && { kind: 'link', ...link }
+    setTarget(null)
+    setDragging(null)
+    if (!dropped) return
+    void api()
+      .invoke('bookmarks:drop', dropped, place)
+      .then((folder) => {
+        setNaming(folder)
+        reload()
+      })
+  }
+  const latest = useRef({ drop, own: false })
+  latest.current = { drop, own: dragging !== null }
+  // Anywhere else on the page is the end of the list, for a link from elsewhere. A row let go there stays where it was.
+  useEffect(() => {
+    const over = (e: DragEvent) => {
+      if (latest.current.own) return setTarget(null)
+      if (!hasLink(e.dataTransfer)) return
+      e.preventDefault()
+      e.dataTransfer!.dropEffect = linkEffect(e.dataTransfer!)
+      setTarget('page')
+    }
+    const dropped = (e: DragEvent) => {
+      if (latest.current.own || !hasLink(e.dataTransfer)) return
+      e.preventDefault()
+      latest.current.drop(e.dataTransfer!, { at: 'end', folder: null })
+    }
+    const left = (e: DragEvent) => e.relatedTarget === null && setTarget(null)
+    const ended = () => {
+      setTarget(null)
+      setDragging(null)
+    }
+    window.addEventListener('dragover', over)
+    window.addEventListener('drop', dropped)
+    window.addEventListener('dragleave', left)
+    window.addEventListener('dragend', ended)
+    return () => {
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('drop', dropped)
+      window.removeEventListener('dragleave', left)
+      window.removeEventListener('dragend', ended)
+    }
+  }, [])
+  const props = (item: BarItem) => {
+    const over = (e: React.DragEvent) => {
+      if (!hasLink(e.dataTransfer)) return
+      e.preventDefault()
+      e.stopPropagation()
+      e.dataTransfer.dropEffect = linkEffect(e.dataTransfer)
+      if (item.kind === 'bookmark' && item.id === dragging) return setTarget(null)
+      const box = e.currentTarget.getBoundingClientRect()
+      const along = (e.clientY - box.top) / box.height
+      setTarget({ item, spot: item.kind === 'group' ? 'on' : dropSpot(dragging !== null ? 'bookmark' : 'link', 'bookmark', along) })
+    }
+    return {
+      onDragStart: () => item.kind === 'bookmark' && setDragging(item.id),
+      onDragEnter: over,
+      onDragOver: over,
+      onDrop: (e: React.DragEvent) => {
+        if (!hasLink(e.dataTransfer)) return
+        e.preventDefault()
+        e.stopPropagation()
+        const spot = target && target !== 'page' && target.item.kind === item.kind && target.item.id === item.id ? target.spot : null
+        if (spot) drop(e.dataTransfer, item.kind === 'group' ? { at: 'end', folder: item.id } : spot === 'on' ? { at: 'on', bookmark: item.id } : { at: spot, item })
+      }
+    }
+  }
+  /** Filled for on it, or a line at that side of it. */
+  const mark = (item: BarItem) => {
+    if (!target || target === 'page' || target.item.kind !== item.kind || target.item.id !== item.id) return undefined
+    if (target.spot === 'on') return 'bg-accent-soft outline-2 -outline-offset-2 outline-accent'
+    return cx("before:absolute before:inset-x-0 before:h-0.5 before:bg-accent before:content-['']", target.spot === 'before' ? 'before:-top-0.5' : 'before:-bottom-0.5')
+  }
+  return { props, mark, naming, overPage: target === 'page' }
+}
+
+type Drops = ReturnType<typeof useDrops>
+
+function BookmarkRow({ bookmark, groups, path, drops, reload }: { bookmark: Bookmark; groups: BookmarkGroup[]; /** Its folder, shown in search results where folders aren't. */ path?: string; /** Left out in search results, which have no order to change. */ drops?: Drops; reload: () => void }) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState('')
   const [url, setUrl] = useState('')
@@ -62,8 +154,9 @@ function BookmarkRow({ bookmark, groups, path, reload }: { bookmark: Bookmark; g
     )
   }
 
+  const item: BarItem = { kind: 'bookmark', id: bookmark.id }
   return (
-    <li className={ROW}>
+    <li className={cx(ROW, drops?.mark(item))} {...drops?.props(item)}>
       <SiteTile name={name} icon={bookmark.icon} />
       <span className={ROW_TEXT}>
         <a href={bookmark.url} className={cx(ROW_LINK, ROW_TITLE)}>
@@ -170,15 +263,16 @@ function NameField({ value, label, onDone }: { value: string; label: string; onD
 }
 
 /** A folder's row: click to fold it away, double-click to rename it, and a menu for the rest. */
-function FolderRow({ group, groups, count, folded, onFold, onAddInside, reload }: { group: BookmarkGroup; groups: BookmarkGroup[]; count: number; folded: boolean; onFold: () => void; onAddInside: () => void; reload: () => void }) {
-  const [renaming, setRenaming] = useState(false)
+function FolderRow({ group, groups, count, folded, drops, onFold, onAddInside, reload }: { group: BookmarkGroup; groups: BookmarkGroup[]; count: number; folded: boolean; drops: Drops; onFold: () => void; onAddInside: () => void; reload: () => void }) {
+  const [renaming, setRenaming] = useState(drops.naming === group.id)
+  const item: BarItem = { kind: 'group', id: group.id }
   const tile = (
     <IconTile>
       <Folder size={18} />
     </IconTile>
   )
   return (
-    <div className={ROW}>
+    <div className={cx(ROW, drops.mark(item))} {...drops.props(item)}>
       {renaming ? (
         <>
           {tile}
@@ -282,7 +376,7 @@ function FolderRow({ group, groups, count, folded, onFold, onAddInside, reload }
 }
 
 /** A folder and, set in under it, the folders and bookmarks inside. */
-function FolderSection({ group, groups, bookmarks, folded, onFold, reload }: { group: BookmarkGroup; groups: BookmarkGroup[]; bookmarks: Bookmark[]; folded: Set<number>; onFold: (id: number) => void; reload: () => void }) {
+function FolderSection({ group, groups, bookmarks, folded, drops, onFold, reload }: { group: BookmarkGroup; groups: BookmarkGroup[]; bookmarks: Bookmark[]; folded: Set<number>; drops: Drops; onFold: (id: number) => void; reload: () => void }) {
   const [adding, setAdding] = useState(false)
   const inside = bookmarks.filter((bookmark) => bookmark.groupId === group.id)
   const children = groups.filter((child) => child.parentId === group.id)
@@ -294,6 +388,7 @@ function FolderSection({ group, groups, bookmarks, folded, onFold, reload }: { g
         groups={groups}
         count={countIn(group, groups, bookmarks)}
         folded={closed}
+        drops={drops}
         onFold={() => onFold(group.id)}
         onAddInside={() => {
           // Its box is inside the folder, so a folded one opens.
@@ -322,14 +417,14 @@ function FolderSection({ group, groups, bookmarks, folded, onFold, reload }: { g
           {inside.length > 0 && (
             <ul className={LIST}>
               {inside.map((bookmark) => (
-                <BookmarkRow key={bookmark.id} bookmark={bookmark} groups={groups} reload={reload} />
+                <BookmarkRow key={bookmark.id} bookmark={bookmark} groups={groups} drops={drops} reload={reload} />
               ))}
             </ul>
           )}
           {children.map((child) => (
-            <FolderSection key={child.id} group={child} groups={groups} bookmarks={bookmarks} folded={folded} onFold={onFold} reload={reload} />
+            <FolderSection key={child.id} group={child} groups={groups} bookmarks={bookmarks} folded={folded} drops={drops} onFold={onFold} reload={reload} />
           ))}
-          {inside.length === 0 && children.length === 0 && !adding && <p className="px-2 pt-1 pb-3 text-sm text-ink-2">Move a bookmark here with its folder button, or drag one onto this folder on the bar.</p>}
+          {inside.length === 0 && children.length === 0 && !adding && <p className="px-2 pt-1 pb-3 text-sm text-ink-2">Drag a bookmark onto the folder, or move one here with its folder button.</p>}
         </div>
       )}
     </section>
@@ -352,6 +447,7 @@ export function BookmarksPage() {
     void api().invoke('bookmarks:list').then(setBookmarks)
     void api().invoke('bookmarks:groups').then(setGroups)
   }, [])
+  const drops = useDrops(load)
   // Read again on coming back: pages are bookmarked, and the bar rearranged, from other tabs.
   useEffect(() => {
     load()
@@ -396,7 +492,7 @@ export function BookmarksPage() {
             </Button>
           }
         >
-          Press <kbd className="sc-kbd">Ctrl</kbd> <kbd className="sc-kbd">D</kbd> on any page to bookmark it. You can also bring bookmarks from another browser in Settings, or from a file.
+          Press <kbd className="sc-kbd">Ctrl</kbd> <kbd className="sc-kbd">D</kbd> on any page to bookmark it, or drag a link up to the bar. You can also bring bookmarks from another browser in Settings, or from a file.
         </EmptyState>
         {fileNote && <FileNote {...fileNote} />}
       </>
@@ -500,20 +596,19 @@ export function BookmarksPage() {
       ) : (
         <div className="flex flex-col">
           <p className={cx(LIST_LABEL, 'pb-1.5')}>
-            {howMany(all.length, 'bookmark')}
-            {groups.length > 0 && `, ${howMany(groups.length, 'folder')}`}
+            {drops.overPage ? 'Let go to bookmark it' : `${howMany(all.length, 'bookmark')}${groups.length > 0 ? `, ${howMany(groups.length, 'folder')}` : ''}`}
           </p>
           {groups
             .filter((group) => group.parentId === null)
             .map((group) => (
-              <FolderSection key={group.id} group={group} groups={groups} bookmarks={all} folded={folded} onFold={fold} reload={load} />
+              <FolderSection key={group.id} group={group} groups={groups} bookmarks={all} folded={folded} drops={drops} onFold={fold} reload={load} />
             ))}
           {loose.length > 0 && (
             <section aria-label="Not in a folder" className={cx('flex flex-col', groups.length > 0 && 'pt-6')}>
               {groups.length > 0 && <h2 className={cx(LIST_LABEL, 'pb-1.5')}>Not in a folder</h2>}
               <ul className={LIST}>
                 {loose.map((bookmark) => (
-                  <BookmarkRow key={bookmark.id} bookmark={bookmark} groups={groups} reload={load} />
+                  <BookmarkRow key={bookmark.id} bookmark={bookmark} groups={groups} drops={drops} reload={load} />
                 ))}
               </ul>
             </section>
