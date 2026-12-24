@@ -122,3 +122,27 @@ test('ping passes a working connection and fails one that accepts but carries no
   await expect(row('Refused')).toContainText('Not working')
   silent.close()
 })
+
+test('a core left running by a crash ends at the next start', async () => {
+  const running = (pid: number) => {
+    try {
+      return process.kill(pid, 0)
+    } catch {
+      return false
+    }
+  }
+  const core = () => h.app.evaluate(() => (globalThis as unknown as { scbCore: { services: { kv: { get: (key: string) => unknown } } } }).scbCore.services.kv.get('vpn:core') as number | undefined)
+  await h.app.evaluate(async (_electron, link) => {
+    const { scbVpn } = globalThis as unknown as { scbVpn: { add: (links: string, group: null) => Promise<unknown>; setEnabled: (on: boolean) => Promise<unknown> } }
+    await scbVpn.add(link, null)
+    await scbVpn.setEnabled(true)
+  }, `vless://${UUID}@127.0.0.1:${ports.vless}?type=tcp#Local`)
+  const pid = (await core())!
+  expect(running(pid)).toBe(true)
+  h.app.process().kill('SIGKILL')
+  await new Promise((r) => setTimeout(r, 1000))
+  expect(running(pid)).toBe(true)
+  h = await launch(h.profile)
+  await expect.poll(() => running(pid)).toBe(false)
+  expect(await core()).toBeUndefined()
+})

@@ -24,6 +24,7 @@ import { TUN_OFF_REASON, TUN_SWITCHED_NOTE, TUN_TOGGLE_EVERY_MS, type TunCheck,
   type VpnState,
   type VpnSummary
 } from '@scbrowser/shared'
+import { endLeftoverCore } from './leftoverCore'
 import type { KeyVault } from './sync'
 import type { ProxyPorts, SystemProxy } from './systemProxy'
 import type { Tunnel, TunnelHandle } from './tun'
@@ -59,6 +60,8 @@ const HOLD_RULE = 'socks5://127.0.0.1:9'
 const FASTEST_LIMIT = 300
 /** What the system proxy was before we changed it, so it survives a crash. */
 const RESTORE_KEY = 'vpn:system-proxy'
+/** The process running the core, to end it next time if scTerra crashes. */
+const CORE_KEY = 'vpn:core'
 const MAX_CONNECTIONS = 20_000
 const PING_TIMEOUT_MS = 3000
 const PING_AT_ONCE = 128
@@ -306,6 +309,9 @@ export class VpnService {
 
   constructor(private readonly deps: VpnDeps) {
     this.recoverSystemProxy()
+    const left = this.deps.kv.get(CORE_KEY)
+    this.deps.kv.delete(CORE_KEY)
+    if (typeof left === 'number') void endLeftoverCore(left)
     this.ready = this.load().then((store) => {
       this.store = store
       this.deps.onChange()
@@ -1049,6 +1055,7 @@ export class VpnService {
     if (cancelled !== this.startRun) throw new Error('Cancelled.')
     const core = spawn(path, ['run', '-c', 'stdin:'], { stdio: ['pipe', 'pipe', 'pipe'] })
     this.core = core
+    if (core.pid) this.deps.kv.set(CORE_KEY, core.pid)
     let output = ''
     // Xray reports a refused config on stdout.
     const collect = (data: Buffer) => (output = (output + data.toString()).slice(-400))
@@ -1058,6 +1065,7 @@ export class VpnService {
     core.on('exit', () => {
       if (this.core !== core) return
       this.core = null
+      this.deps.kv.delete(CORE_KEY)
       // The browser's proxy stays pointed at the closed port, so pages fail rather than leaking
       // out directly. Other apps go back to normal, as they'd otherwise lose the internet.
       const covered = this.proxyWatcher !== null
@@ -1083,7 +1091,9 @@ export class VpnService {
   private stopCore(): void {
     const core = this.core
     this.core = null
-    core?.kill()
+    if (!core) return
+    core.kill()
+    this.deps.kv.delete(CORE_KEY)
   }
 
   private async stopEverything(): Promise<void> {

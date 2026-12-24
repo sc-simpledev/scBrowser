@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer as createHttp } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -60,6 +60,28 @@ describe('VpnService', () => {
     expect(vpn.summary()).toMatchObject({ available: true, enabled: true })
     await vpn.setEnabled(false)
     expect(proxies).toEqual(['socks5://p.example:1080', null])
+  })
+
+  it.skipIf(process.platform === 'win32')('ends a core left running by a crash, and nothing else that has its number by now', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'scb-core-'))
+    const core = join(folder, 'xray')
+    writeFileSync(core, '#!/bin/sh\nsleep 30\n', { mode: 0o755 })
+    const { kv, deps } = setup()
+    const start = async (program: string, args: string[]) => {
+      const child = spawn(program, args, { stdio: 'ignore' })
+      const ended = new Promise<string>((resolve) => child.once('exit', (_code, signal) => resolve(String(signal))))
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      kv.set('vpn:core', child.pid)
+      const vpn = new VpnService(deps)
+      const outcome = await Promise.race([ended, new Promise<string>((resolve) => setTimeout(() => resolve('running'), 1500))])
+      expect(kv.get('vpn:core')).toBeUndefined()
+      child.kill()
+      vpn.stop()
+      return outcome
+    }
+    expect(await start(core, ['run', '-c', 'stdin:'])).toBe('SIGTERM')
+    expect(await start('sleep', ['30'])).toBe('running')
+    rmSync(folder, { recursive: true, force: true })
   })
 
   it('says so when the core is missing, and stays off', async () => {
