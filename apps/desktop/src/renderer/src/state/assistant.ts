@@ -30,7 +30,7 @@ export interface Turn extends SavedTurn {
   /** A picture the person sent with this message. Kept for the conversation, not saved with the chat. */
   image?: string
   /** What the person did with the reply's offer to remember something. */
-  remembered?: 'kept' | 'dismissed'
+  remembered?: 'kept' | 'dismissed' | 'full'
   /** Said once above this reply: that the assistant may use apps. Not saved. */
   notice?: 'apps'
   /** The model couldn't answer and is asked again shortly (1.2.2). */
@@ -207,8 +207,9 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
   },
 
   settleRemember: (index, keep, text) => {
-    set((s) => ({ turns: s.turns.map((turn, at) => (at === index ? { ...turn, remembered: keep ? 'kept' : 'dismissed' } : turn)) }))
-    if (keep) void window.scb.invoke('memory:add', text)
+    const settle = (remembered: Turn['remembered']) => set((s) => ({ turns: s.turns.map((turn, at) => (at === index ? { ...turn, remembered } : turn)) }))
+    if (keep) void window.scb.invoke('memory:add', text).then((note) => settle(note ? 'kept' : 'full'))
+    else settle('dismissed')
   },
 
   toggleChats: () => {

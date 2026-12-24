@@ -66,3 +66,15 @@ describe('a prompt from a menu', () => {
     expect(useAssistant.getState().turns).toEqual([])
   })
 })
+
+it('says a note wasn’t kept when there’s no room for it, rather than that it was', async () => {
+  useAssistant.setState({ turns: [{ role: 'user', content: 'Hi' }, { role: 'assistant', content: 'Hello' }] })
+  answers['memory:add'] = null
+  useAssistant.getState().settleRemember(1, true, 'Likes short answers')
+  await settled()
+  expect(useAssistant.getState().turns[1]!.remembered).toBe('full')
+  answers['memory:add'] = { id: 'n1', text: 'Likes short answers', createdAt: 1 }
+  useAssistant.getState().settleRemember(1, true, 'Likes short answers')
+  await settled()
+  expect(useAssistant.getState().turns[1]!.remembered).toBe('kept')
+})

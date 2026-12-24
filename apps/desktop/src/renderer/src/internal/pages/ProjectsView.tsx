@@ -127,8 +127,17 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
   const [instructions, setInstructions] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [dropping, setDropping] = useState(false)
-  const load = useCallback(() => void api().invoke('projects:get', id).then(setProject), [id])
+  const [gone, setGone] = useState(false)
+  const load = useCallback(() => void api().invoke('projects:get', id).then((found) => (setProject(found), setGone(!found))), [id])
   useEffect(load, [load])
+  // Deleted in another tab, or an old address kept as a bookmark.
+  if (gone)
+    return (
+      <div className="flex flex-col items-start gap-4">
+        <p>This project isn’t here any more. It may have been deleted; its chats are kept.</p>
+        <Button onClick={onBack}>All projects</Button>
+      </div>
+    )
   if (!project) return null
   const save = (patch: { name?: string; description?: string; instructions?: string }) =>
     void api()

@@ -7,6 +7,8 @@ export interface MemoryNote {
 
 export const MAX_MEMORY_NOTES = 100
 export const MAX_MEMORY_CHARS = 500
+/** Said instead of "Remembered" when there's no room for another. */
+export const MEMORY_FULL = 'Your notes are full. Remove some in AI setup, under Memory.'
 
 /** What's added to the system prompt. Empty when there's nothing to say. */
 export function memoryPrompt(notes: Pick<MemoryNote, 'text'>[]): string {

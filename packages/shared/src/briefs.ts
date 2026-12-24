@@ -276,6 +276,9 @@ export function speechText(markdown: string): string {
     .trim()
 }
 
+/** Words to say aloud, in those pieces. */
+export const speechPieces = (text: string): string[] => (text.match(SPEECH_PIECE) ?? []).map((piece) => piece.trim()).filter(Boolean)
+
 /** A title from the topic when none is given: "Research the latest AI news" becomes "Latest AI news". */
 export function briefTitle(topic: string): string {
   const words = briefQuery(topic)
