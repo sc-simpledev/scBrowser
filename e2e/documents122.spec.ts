@@ -476,3 +476,78 @@ test('History goes back past its first 200 pages, and a login’s note keeps its
   const [login] = (await passwords.evaluate(() => (window as never as { scbInternal: { invoke(channel: string): Promise<{ note: string }[]> } }).scbInternal.invoke('passwords:list'))) as { note: string }[]
   expect(login!.note.split('\n').slice(0, 3)).toEqual(['Recovery codes!', '1111-aaaa', '2222-bbbb'])
 })
+
+test('a blocked site can’t carry on in a tab that was already open, nor past its minute', async () => {
+  const address = await serve(() => html('<title>Videos</title><h1>Video 1</h1><button onclick="history.pushState({}, \'\', \'/two\'); document.querySelector(\'h1\').textContent = \'Video 2\'">Next</button>'))
+  h = await launch()
+  const rule = { id: 'r', domain: '127.0.0.1', when: 'focus', days: [], start: '09:00', end: '17:00' }
+  await setSetting(h, { blocker: { enabled: true, rules: [rule], messages: [], categories: [], categoryMode: 'off', allowlist: [] } })
+  await go(h, `${address}/one`)
+  const page = await h.page(address)
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByRole('heading')).toHaveText('Video 2')
+  await setSetting(h, { focusMode: true })
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByText('This site is blocked during Focus Mode')).toBeVisible()
+
+  // A minute, without the wait for it.
+  await h.app.evaluate(() => {
+    const real = globalThis.setTimeout
+    globalThis.setTimeout = ((run: () => void, ms: number) =>
+      real(
+        ms >= 60_000 && ms < 61_000
+          ? () => {
+              ;(globalThis as never as { scbCore: { blocker: { passes: Map<string, number> } } }).scbCore.blocker.passes.clear()
+              run()
+            }
+          : run,
+        ms >= 60_000 && ms < 61_000 ? 1500 : ms
+      )) as typeof setTimeout
+  })
+  await page.getByRole('button', { name: 'One more minute' }).click()
+  await page.getByRole('button', { name: 'Open for one minute' }).click({ timeout: 8000 })
+  await expect(page.getByRole('heading')).toHaveText('Video 1')
+  await expect(page.getByText('This site is blocked during Focus Mode')).toBeVisible()
+})
+
+test('Settings and Archived tabs say when something can’t be done', async () => {
+  h = await launch()
+  await go(h, 'sc://settings/#ai')
+  const settings = await h.page('sc://settings')
+  // Turning apps back on goes through the warning, from Reset as from the switch.
+  await setSetting(h, { appControl: false })
+  await settings.reload()
+  const asked = await h.app.evaluateHandle(({ dialog }) => {
+    const answers = { response: 1, asked: 0 }
+    dialog.showMessageBox = (async () => (answers.asked++, { response: answers.response, checkboxChecked: false })) as never
+    return answers
+  })
+  const apps = settings.getByRole('switch', { name: 'Let it use apps' })
+  await settings.getByRole('button', { name: 'Reset Let it use apps to default' }).click()
+  await expect.poll(() => asked.evaluate((answers) => answers.asked)).toBe(1)
+  await expect(apps).not.toBeChecked()
+  await asked.evaluate((answers) => void (answers.response = 0))
+  await settings.getByRole('button', { name: 'Reset Let it use apps to default' }).click()
+  await expect(apps).toBeChecked()
+  await settings.reload()
+  await expect(apps).toBeChecked()
+
+  await go(h, 'sc://archive')
+  const archive = await h.page('sc://archive')
+  await archive.getByRole('textbox', { name: 'Name for this set of tabs' }).fill('Morning')
+  await archive.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(archive.getByRole('alert')).toHaveText('No web pages are open to save.')
+})
+
+test('an import from another browser that fails says so', async () => {
+  test.skip(process.platform !== 'linux', 'Where the other browser is, by HOME')
+  const home = mkdtempSync(join(tmpdir(), 'scb-home-'))
+  const chrome = join(home, '.config', 'google-chrome', 'Default')
+  mkdirSync(chrome, { recursive: true })
+  writeFileSync(join(chrome, 'Bookmarks'), 'cut off half w')
+  h = await launch(undefined, [], { HOME: home })
+  await go(h, 'sc://settings/#data')
+  const settings = await h.page('sc://settings')
+  await settings.getByRole('button', { name: 'Import', exact: true }).first().click()
+  await expect(settings.getByRole('alert')).toContainText('Couldn’t read Google Chrome’s files')
+})

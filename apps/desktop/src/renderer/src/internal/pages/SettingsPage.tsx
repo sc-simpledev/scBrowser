@@ -335,6 +335,8 @@ export function SettingsPage() {
     void api().invoke('settings:set', patch)
   }
   const reset = (key: keyof Settings) => {
+    // Apps come back on only through the main process's warning, as from their own switch.
+    if (key === 'appControl') return void api().invoke('apps:enable').then((on) => on && setSettings((current) => current && { ...current, appControl: true }))
     const value = DEFAULT_SETTINGS[key]
     // Some settings also change how this page looks, straight away.
     if (key === 'accent') document.documentElement.dataset.accent = value as Settings['accent']
@@ -1162,6 +1164,7 @@ function DataPage({ settings, update }: { settings: Settings; update: Update }) 
   const [sources, setSources] = useState<ImportSource[]>([])
   const [imported, setImported] = useState<Record<string, ImportResult>>({})
   const [importing, setImporting] = useState<string | null>(null)
+  const [importProblem, setImportProblem] = useState<string | null>(null)
   const [profiles, setProfiles] = useState<{ current: string; names: string[] }>({ current: '', names: [] })
   const [newProfile, setNewProfile] = useState('')
   useEffect(() => {
@@ -1181,9 +1184,11 @@ function DataPage({ settings, update }: { settings: Settings; update: Update }) 
               disabled={importing !== null}
               onClick={() => {
                 setImporting(source.id)
+                setImportProblem(null)
                 void api()
                   .invoke('import:run', source.id)
                   .then((result) => setImported((all) => ({ ...all, [source.id]: result })))
+                  .catch(() => setImportProblem(`Couldn’t read ${source.name}’s files. Close it and try again.`))
                   .finally(() => setImporting(null))
               }}
             >
@@ -1191,6 +1196,7 @@ function DataPage({ settings, update }: { settings: Settings; update: Update }) 
             </Button>
           </Row>
         ))}
+        {importProblem && <Row label={importProblem} tone="danger" />}
       </Section>
       <Section title="Profiles" description="Each profile has its own tabs, history, bookmarks and logins." keywords="accounts people work personal">
         {profiles.names.map((name) => (

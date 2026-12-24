@@ -5,7 +5,7 @@ import { KeyValueRepo } from './storage/kv'
 import { TabArchive } from './tabArchive'
 import { ClosedGroups } from './closedGroups'
 import { ReadingList } from './readingList'
-import { MAX_READING_ITEMS } from '@scbrowser/shared'
+import { MAX_CLOSED_GROUPS, MAX_READING_ITEMS } from '@scbrowser/shared'
 
 vi.mock('electron', () => ({}))
 const { HighlightStore } = await import('./highlights')
@@ -73,6 +73,17 @@ describe('closed tab groups', () => {
     sets.add('Morning', [tab('https://a.com/')], 1)
     sets.add('Morning', [tab('https://b.com/')], 2)
     expect(sets.list().map((set) => set.closedAt)).toEqual([2])
+  })
+
+  it('keeps a saved set’s id when it’s saved over, and never drops one to make room', () => {
+    const sets = new ClosedGroups(kv(), 'tabs:saved-sets')
+    // Its timetable opens it by this id.
+    const first = sets.add('Set 0', [tab('https://a.com/')])!
+    expect(sets.add('Set 0', [tab('https://b.com/')])?.id).toBe(first.id)
+    for (let i = 1; i < MAX_CLOSED_GROUPS; i++) sets.add(`Set ${i}`, [tab('https://a.com/')])
+    expect(() => sets.add('One too many', [tab('https://a.com/')])).toThrow('Remove one')
+    expect(sets.list()).toHaveLength(MAX_CLOSED_GROUPS)
+    expect(sets.add('Set 0', [tab('https://c.com/')])?.id).toBe(first.id)
   })
 })
 

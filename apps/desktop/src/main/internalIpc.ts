@@ -7,7 +7,7 @@ import type { CoderServer } from './ai/coderServer'
 import type { CoderGithub } from './ai/coderGithub'
 import type { CoderTrust } from './ai/coderTrust'
 import { speakerNotes } from './reportNotes'
-import { artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCUMENT_BYTES, isCodeChat, projectPrompt, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport } from '@scbrowser/shared'
+import { GRACE_PASS_MS, artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCUMENT_BYTES, isCodeChat, projectPrompt, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport } from '@scbrowser/shared'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, Notification, session, shell, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { adminRights, disableAdminRights, enableAdminRights } from './adminRights'
@@ -823,6 +823,8 @@ export function registerInternalIpc(services: InternalServices): () => void {
       if (!blocker.takeGrace(address)) throw new Error('Wait a moment longer.')
       core.study?.noteGaveIn()
       tabs.navigate(id, address)
+      // The minute is up on a page left open, too.
+      setTimeout(() => core.screenOpenPages(new URL(address).hostname), GRACE_PASS_MS + 100)
     },
     'blocker:leave': () => {
       const id = caller && tabs.tabIdFor(caller)

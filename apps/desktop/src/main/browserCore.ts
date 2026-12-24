@@ -244,6 +244,11 @@ export class BrowserCore {
     })
     // Clicks and keys in pages, so a request that follows one isn't quieted.
     app.on('web-contents-created', (_event, contents) => {
+      // The next video or post on many sites is a change of address the page makes itself, which asks
+      // for nothing: a site already open when Focus Mode began carried on as if it weren't blocked.
+      contents.on('did-navigate-in-page', async (_navigation, url, isMainFrame) => {
+        if (isMainFrame && (await this.screenOpenPage(contents))) this.study?.noteDistraction(url)
+      })
       contents.on('input-event', (_input, input) => {
         if (input.type === 'mouseDown' || input.type === 'keyDown' || input.type === 'rawKeyDown' || input.type === 'gestureTap') this.permissionService.noteInput(contents)
       })
@@ -991,6 +996,21 @@ export class BrowserCore {
       if (contents) return contents
     }
     return undefined
+  }
+
+  /** Asks again about the page a tab already has open, and shows the block page if it's blocked by now. */
+  private async screenOpenPage(contents: WebContents): Promise<boolean> {
+    if (contents.isDestroyed() || !this.ownerOf(contents)) return false
+    const url = contents.getURL()
+    const reason = await this.blocker.screen(url)
+    if (!reason || contents.isDestroyed() || contents.getURL() !== url) return false
+    void contents.loadURL(this.blocker.pageFor(url, reason)).catch(() => undefined)
+    return true
+  }
+
+  /** The same, for every tab on a site. */
+  screenOpenPages(host: string): void {
+    for (const contents of this.allContents()) if (URL.canParse(contents.getURL()) && new URL(contents.getURL()).hostname === host) void this.screenOpenPage(contents)
   }
 
   allContents(): WebContents[] {

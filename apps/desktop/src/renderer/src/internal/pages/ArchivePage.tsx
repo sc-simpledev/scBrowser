@@ -11,6 +11,7 @@ import { IconTile } from '../IconTile'
 import { CARD_ROW, LIST, LIST_LABEL, ROW, ROW_LINK, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
 import { ON_LIT_ROW, RowButtons } from '../RowButtons'
 import { SiteTile } from '../SiteTile'
+import { cleanError } from '../useStudy'
 import { siteLabel } from '../../shared/urls'
 
 const dayLabel = (time: number) => new Date(time).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -87,6 +88,7 @@ function SavedTabSets() {
   const [routines, setRoutines] = useState<Routine[]>([])
   const [workspaces, setWorkspaces] = useState<{ id: string; name: string }[]>([])
   const [editing, setEditing] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
   const load = useCallback(() => {
     void api().invoke('tabsets:list').then(setSets)
     void api().invoke('settings:get').then((settings) => setRoutines(settings.routines))
@@ -110,8 +112,15 @@ function SavedTabSets() {
         onSubmit={(e) => {
           e.preventDefault()
           if (!name.trim()) return
-          void api().invoke('tabsets:save', name).then(load)
-          setName('')
+          setProblem(null)
+          void api()
+            .invoke('tabsets:save', name)
+            .then((saved) => {
+              if (!saved) return setProblem('No web pages are open to save.')
+              setName('')
+              load()
+            })
+            .catch((error: unknown) => setProblem(cleanError(error)))
         }}
       >
         <Input aria-label="Name for this set of tabs" className="min-w-0 flex-1" maxLength={80} placeholder="Save the open tabs as…" value={name} onChange={(e) => setName(e.target.value)} />
@@ -119,6 +128,11 @@ function SavedTabSets() {
           Save
         </Button>
       </form>
+      {problem && (
+        <p role="alert" className="sc-error mt-0">
+          {problem}
+        </p>
+      )}
       {sets.length > 0 && (
         <ul className="flex flex-col">
           {sets.map((set) => {

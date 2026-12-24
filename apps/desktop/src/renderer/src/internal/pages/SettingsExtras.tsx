@@ -32,11 +32,11 @@ type Update = (patch: Partial<Settings>) => void
 
 export const platform = () => (navigator.userAgent.includes('Mac OS') ? 'darwin' : 'other')
 
-/** A web address from what was typed: `example.com` gets https:// in front. */
+/** A web address from what was typed: `example.com` gets https:// in front, and `localhost:3000`, whose name isn't a scheme, http://. */
 export function typedAddress(text: string): string | null {
   const trimmed = text.trim()
   if (!trimmed) return null
-  const address = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`
+  const address = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(trimmed) ? trimmed : `${/^(localhost|127\.0\.0\.1)(:|\/|$)/i.test(trimmed) ? 'http' : 'https'}://${trimmed}`
   return isWebAddress(address) ? address : null
 }
 

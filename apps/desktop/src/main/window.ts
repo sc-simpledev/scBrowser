@@ -1879,8 +1879,12 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       if (both.length !== 2) return notify('Only web pages can be saved as a pair')
       const short = (title: string) => (title.length > 30 ? `${title.slice(0, 29).trimEnd()}…` : title)
       const name = `${short(both[0]!.title || both[0]!.url)} + ${short(both[1]!.title || both[1]!.url)}`
-      core.tabSets.add(name, both.map((tab) => ({ url: tab.url, title: tab.title, container: tab.container })), Date.now(), true)
-      notify('Saved this split view. Open it again from Archived tabs')
+      try {
+        core.tabSets.add(name, both.map((tab) => ({ url: tab.url, title: tab.title, container: tab.container })), Date.now(), true)
+        notify('Saved this split view. Open it again from Archived tabs')
+      } catch (error) {
+        notify((error as Error).message)
+      }
     },
     'research-tabs': () => {
       const picked = tabs.snapshot().tabs.filter((tab) => /^https?:/i.test(tab.url)).slice(0, MAX_MENTIONED_TABS)
