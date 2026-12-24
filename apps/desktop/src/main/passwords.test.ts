@@ -250,6 +250,8 @@ describe('password helpers', () => {
   it('generates the requested length, differently each time', () => {
     const random = (values: Uint32Array) => void crypto.getRandomValues(values)
     expect(generatePassword(random)).toHaveLength(20)
+    for (let i = 0; i < 300; i++) for (const kind of [/[a-z]/, /[A-Z]/, /\d/, /[^a-zA-Z\d]/]) expect(generatePassword(random, 12)).toMatch(kind)
+    expect(generatePassword(random, 40, { digits: false, symbols: false })).toMatch(/^[a-zA-Z]{40}$/)
     expect(generatePassword(random)).not.toBe(generatePassword(random))
   })
 })

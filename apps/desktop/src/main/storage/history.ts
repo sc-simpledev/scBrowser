@@ -2,6 +2,8 @@ import type { DatabaseSync, StatementSync } from 'node:sqlite'
 import { belongsToSite, type HistoryEntry } from '@scbrowser/shared'
 
 const DAY_MS = 86_400_000
+/** Words of a search that count; past a few, the rest say little. */
+const MAX_WORDS = 8
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`)
 
@@ -38,8 +40,8 @@ export class HistoryRepo {
   private readonly setTitle: StatementSync
   private readonly searchQuery: StatementSync
   private readonly searchFolded: StatementSync
-  private readonly listQuery: StatementSync
-  private readonly listFolded: StatementSync
+  /** The lists asked for so far, by how many words they look for and which of those need folding. */
+  private readonly lists = new Map<string, StatementSync>()
   private readonly deleteUrl: StatementSync
   private readonly deleteAll: StatementSync
   private readonly importOne: StatementSync
@@ -71,12 +73,6 @@ export class HistoryRepo {
     )
     this.setTitle = db.prepare(`UPDATE history SET title = ? WHERE url = ?`)
     db.function(FOLD, { deterministic: true }, (value) => (typeof value === 'string' ? fold(value) : value))
-    const listSql = (folded: boolean) =>
-      `SELECT url, title, visit_count, last_visit FROM history
-       WHERE url LIKE :pattern ESCAPE '\\' OR ${titleFor(folded)} LIKE :pattern ESCAPE '\\'
-       ORDER BY last_visit DESC LIMIT :limit OFFSET :offset`
-    this.listQuery = db.prepare(listSql(false))
-    this.listFolded = db.prepare(listSql(true))
     this.deleteUrl = db.prepare(`DELETE FROM history WHERE url = ?`)
     this.deleteAll = db.prepare(`DELETE FROM history`)
     // Rank by frecency (visits decayed by age in days), boosting entries whose
@@ -165,10 +161,18 @@ export class HistoryRepo {
     }
   }
 
+  /** Pages with every one of these words in their title or address, in any order, newest first. */
   list(query: string, limit: number, offset: number): HistoryEntry[] {
-    const needle = query.trim()
-    const pattern = `%${escapeLike(fold(needle))}%`
-    return ((needsFold(needle) ? this.listFolded : this.listQuery).all({ pattern, limit, offset }) as unknown as Row[]).map(toEntry)
+    const words = query.split(/\s+/).filter(Boolean).slice(0, MAX_WORDS)
+    const key = words.map((word) => (needsFold(word) ? 'f' : 'l')).join('')
+    let list = this.lists.get(key)
+    if (!list) {
+      const matches = words.map((word) => `(url LIKE ? ESCAPE '\\' OR ${titleFor(needsFold(word))} LIKE ? ESCAPE '\\')`)
+      list = this.db.prepare(`SELECT url, title, visit_count, last_visit FROM history ${matches.length ? `WHERE ${matches.join(' AND ')}` : ''} ORDER BY last_visit DESC LIMIT ? OFFSET ?`)
+      this.lists.set(key, list)
+    }
+    const patterns = words.flatMap((word) => Array(2).fill(`%${escapeLike(fold(word))}%`) as string[])
+    return (list.all(...patterns, limit, offset) as unknown as Row[]).map(toEntry)
   }
 
   delete(url: string): void {

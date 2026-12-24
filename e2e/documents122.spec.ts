@@ -439,3 +439,40 @@ test('Save page downloads a PDF, and says when a page couldn’t be saved', asyn
   await act('savePage')
   await expect((await h.overlay()).getByRole('status')).toContainText("Couldn't save the page")
 })
+
+test('History goes back past its first 200 pages, and a login’s note keeps its lines', async () => {
+  h = await launch()
+  await h.app.evaluate(() => {
+    const { scbCore } = globalThis as never as { scbCore: { services: { history: { recordVisit(url: string, title: string, at: number): void } } } }
+    for (let i = 0; i < 450; i++) scbCore.services.history.recordVisit(`https://site${i}.example/`, `Visit number ${i}`, Date.now() - i * 60_000)
+  })
+  await go(h, 'sc://history')
+  const history = await h.page('sc://history')
+  const rows = history.getByRole('link', { name: /^Visit number/ })
+  await expect(rows).toHaveCount(200)
+  await history.getByRole('button', { name: 'Show older pages' }).click()
+  await expect(rows).toHaveCount(400)
+  await history.getByRole('button', { name: 'Show older pages' }).click()
+  await expect(rows).toHaveCount(450)
+  await expect(history.getByRole('button', { name: 'Show older pages' })).toHaveCount(0)
+  await history.getByRole('textbox', { name: 'Search history' }).fill('449 number')
+  await expect(rows).toHaveCount(1)
+
+  await go(h, 'sc://passwords')
+  const passwords = await h.page('sc://passwords')
+  await passwords.evaluate(async () => {
+    const api = (window as never as { scbInternal: { invoke(channel: string, ...args: unknown[]): Promise<unknown> } }).scbInternal
+    await api.invoke('passwords:create', 'a long master password')
+    await api.invoke('passwords:save', { url: 'https://example.com', username: 'me', password: 'secret-Words-9', note: `Recovery codes\n1111-aaaa\n2222-bbbb\n${'x'.repeat(1500)}` })
+  })
+  await passwords.reload()
+  await passwords.getByRole('listitem').hover()
+  await passwords.getByRole('button', { name: 'Edit login' }).click()
+  const note = passwords.getByRole('textbox', { name: 'Note' })
+  await note.press('End')
+  await note.pressSequentially('!')
+  await passwords.getByRole('button', { name: 'Save' }).click()
+  await expect(passwords.getByRole('textbox', { name: 'Note' })).toHaveCount(0)
+  const [login] = (await passwords.evaluate(() => (window as never as { scbInternal: { invoke(channel: string): Promise<{ note: string }[]> } }).scbInternal.invoke('passwords:list'))) as { note: string }[]
+  expect(login!.note.split('\n').slice(0, 3)).toEqual(['Recovery codes!', '1111-aaaa', '2222-bbbb'])
+})

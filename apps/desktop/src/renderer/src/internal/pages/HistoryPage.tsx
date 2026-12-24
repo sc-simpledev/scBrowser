@@ -65,13 +65,28 @@ export function HistoryPage() {
 
   /** The search the rows are for, which trails the box by a moment. */
   const listed = useRef(query)
+  /** How many pages back it goes, and whether there may be more. The AI's own matches are all there is. */
+  const wanted = useRef(PAGE_SIZE)
+  const [more, setMore] = useState(false)
   const load = useCallback(() => {
-    void api()
-      .invoke('history:list', query, PAGE_SIZE, 0)
-      .then((entries) => {
-        listed.current = query
-        setEntries(entries)
-      })
+    void (async () => {
+      const entries: HistoryEntry[] = []
+      const { current: most } = wanted
+      // As many at a time as are handed over at once.
+      while (entries.length < most) {
+        const next = await api().invoke('history:list', query, PAGE_SIZE, entries.length)
+        entries.push(...next)
+        if (next.length < PAGE_SIZE) break
+      }
+      // The search changed meanwhile, and its own answer is on the way.
+      if (searched.current !== query) return
+      listed.current = query
+      setMore(entries.length >= most)
+      setEntries(entries)
+    })()
+  }, [query])
+  useEffect(() => {
+    wanted.current = PAGE_SIZE
   }, [query])
   useEffect(load, [load])
   // Pages visited in other tabs meanwhile show on coming back. A search stays as it was, as the AI may have found it.
@@ -119,6 +134,7 @@ export function HistoryPage() {
                     setAsking(false)
                     // The search changed while the model thought: what it found is for words no longer there.
                     if (searched.current !== asked) return
+                    setMore(false)
                     if (matches) setEntries(matches)
                     else setNote("Couldn't search with AI. Check AI setup.")
                   })
@@ -129,7 +145,7 @@ export function HistoryPage() {
           )}
         </div>
         <PageActions>
-          <ConfirmButton disabled={entries.length === 0} confirmLabel="Clear everything?" onConfirm={() => void api().invoke('history:clear').then(load)}>
+          <ConfirmButton disabled={entries.length === 0 && !query} confirmLabel="Clear everything?" onConfirm={() => void api().invoke('history:clear').then(load)}>
             Clear all
           </ConfirmButton>
         </PageActions>
@@ -225,6 +241,17 @@ export function HistoryPage() {
           </ul>
         </section>
       ))}
+      {more && (
+        <Button
+          className="self-start"
+          onClick={() => {
+            wanted.current += PAGE_SIZE
+            load()
+          }}
+        >
+          Show older pages
+        </Button>
+      )}
     </>
   )
 }

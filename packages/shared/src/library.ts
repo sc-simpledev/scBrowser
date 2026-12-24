@@ -148,6 +148,9 @@ export interface BackgroundTask {
   page: string
 }
 
+/** How many links are checked at once; a long list goes in parts. */
+export const MAX_LINKS_CHECKED = 500
+
 /** Whether a bookmarked page still answers, from the tidy-up on sc://bookmarks. */
 export interface LinkCheck {
   url: string

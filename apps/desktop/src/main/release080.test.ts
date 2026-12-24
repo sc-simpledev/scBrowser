@@ -102,6 +102,7 @@ describe('bookmark tidy-up', () => {
       'https://ok.example/': async () => new Response(null, { status: 200 }),
       'https://gone.example/': async () => new Response(null, { status: 404 }),
       'https://nohead.example/': async () => new Response(null, { status: 405 }),
+      'https://headless.example/': async () => new Response(null, { status: 404 }),
       'https://nosuch.example/': async () => {
         throw new TypeError('fetch failed', { cause: new Error('net::ERR_NAME_NOT_RESOLVED') })
       },
@@ -112,11 +113,11 @@ describe('bookmark tidy-up', () => {
     const asked: string[] = []
     const results = await checkLinks([...Object.keys(answers), 'javascript:alert(1)', 'https://ok.example/'], async (url, init) => {
       asked.push(`${init.method} ${url}`)
-      if (url === 'https://nohead.example/' && init.method === 'GET') return new Response(null, { status: 200 })
+      if (['https://nohead.example/', 'https://headless.example/'].includes(url) && init.method === 'GET') return new Response(null, { status: 200 })
       return answers[url]!()
     })
     const state = Object.fromEntries(results.map((result) => [result.url, result.state]))
-    expect(state).toEqual({ 'https://ok.example/': 'ok', 'https://gone.example/': 'dead', 'https://nohead.example/': 'ok', 'https://nosuch.example/': 'dead', 'https://slow.example/': 'unknown' })
+    expect(state).toEqual({ 'https://ok.example/': 'ok', 'https://gone.example/': 'dead', 'https://nohead.example/': 'ok', 'https://headless.example/': 'ok', 'https://nosuch.example/': 'dead', 'https://slow.example/': 'unknown' })
     expect(asked).toContain('GET https://nohead.example/')
     expect(asked.some((line) => line.includes('javascript:'))).toBe(false)
   })

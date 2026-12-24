@@ -15,7 +15,7 @@ import { disableWindowsAdmin, enableWindowsAdmin, windowsAdminRights } from './w
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { documentText } from './ai/documentText'
-import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
+import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, MAX_LINKS_CHECKED, MAX_LOGIN_NOTE, parsePasswordCsv, isHttpUrl, isPrintChoice, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
 import type { AiService } from './ai/service'
 import type { BrowserCore } from './browserCore'
 import type { BrowserActions } from './actions'
@@ -71,7 +71,7 @@ import { extractContext } from './ai/pageText'
 import { trimPage, withContext } from '@scbrowser/ai'
 import type { PasswordVault } from './passwords'
 import { useVpnForAi, xrayPath, type VpnService } from './vpn'
-import { checkLinks, MAX_LINKS_CHECKED } from './linkCheck'
+import { checkLinks } from './linkCheck'
 
 import { endTask, taskList } from './tasks'
 import { restartOnQuit } from './selfLaunch'
@@ -319,8 +319,12 @@ export function registerInternalIpc(services: InternalServices): () => void {
     },
     'bookmarks:edit': (id, title, url) => {
       const address = text(url)
-      if (!/^(https?|file|javascript):/i.test(address)) throw new Error('Use a web address.')
-      bookmarks.edit(int(id), text(title, 1024), address)
+      if (!/^(https?|file|javascript):/i.test(address) || !URL.canParse(address)) throw new Error('Enter a full web address, like https://example.com.')
+      try {
+        bookmarks.edit(int(id), text(title, 1024), address)
+      } catch {
+        throw new Error('Another bookmark already has this address.')
+      }
       onBookmarksChanged()
     },
     'bookmarks:set-group': (id, groupId) => {
@@ -850,7 +854,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
         url: text(url, 2048),
         username: text(username, 1024),
         password: text(password, 4096),
-        note: text(note, 1024),
+        note: text(note, MAX_LOGIN_NOTE),
         ...(totp === undefined ? {} : { totp: text(totp, 2048) })
       })
     },
@@ -864,7 +868,9 @@ export function registerInternalIpc(services: InternalServices): () => void {
       const picked = await dialog.showOpenDialog(window as Electron.BrowserWindow, { properties: ['openFile'], filters: [{ name: 'CSV', extensions: ['csv'] }] })
       const path = picked.filePaths[0]
       if (picked.canceled || !path) return null
-      return passwords.importCsv(await readFile(path, 'utf8'))
+      const file = await readFile(path, 'utf8')
+      if (parsePasswordCsv(file).length === 0) throw new Error('There are no logins in that file. Export them as CSV from the other browser or password manager, and pick that.')
+      return passwords.importCsv(file)
     },
     'passwords:export': async () => {
       const result = await dialog.showSaveDialog(window as Electron.BrowserWindow, { defaultPath: 'scTerra passwords.csv', filters: [{ name: 'CSV', extensions: ['csv'] }] })
