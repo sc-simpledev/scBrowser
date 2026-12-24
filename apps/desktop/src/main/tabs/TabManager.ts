@@ -125,6 +125,8 @@ interface TabManagerOptions {
   /** The intro covers the window, or no longer does. What's drawn over pages, such as a site in the side panel, steps aside. */
   onImmersive?: (immersive: boolean) => void
   engine: () => SearchEngine
+  /** A name was typed with neither https:// nor http://, so https:// is a guess. */
+  onGuessedHttps?: (url: string) => void
   /** Builds the error page address for a failed load. */
   errorUrl: (url: string, reason: string) => string
   /** Called before a session is first used, so it gets the same protections as the default one. */
@@ -1202,6 +1204,7 @@ export class TabManager {
       if (empty) this.close(id)
       return
     }
+    if (target === `https://${input.trim()}`) this.options.onGuessedHttps?.(target)
     this.wake(tab)
     const contents = tab.view!.webContents
     this.personNavigated(id)

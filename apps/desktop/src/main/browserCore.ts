@@ -47,6 +47,7 @@ import { PrivacyStats } from './privacyStats'
 import { onBannerRejected } from './cookieBanners'
 import { Onboarding } from './onboarding'
 import { readResult, webContext } from './ai/webSearch'
+import { SUGGESTIONS_PARTITION } from './omnibox/searchSuggestions'
 import { pdfPageUrl } from './internal/pdf'
 import type { BookmarksRepo } from './storage/bookmarks'
 import type { ChatsRepo } from './storage/chats'
@@ -827,7 +828,7 @@ export class BrowserCore {
       this.lastFocused ??= handle
     }
     handle.window.on('focus', () => {
-      if (handle.kind === 'browser') this.lastFocused = handle
+      if (handle.kind === 'browser' && !this.leaving.has(handle)) this.lastFocused = handle
     })
   }
 
@@ -1108,7 +1109,7 @@ export class BrowserCore {
 
   /** Every session whose requests follow the VPN. The updater's is made with the same options electron-updater uses. */
   private routedSessions(): Session[] {
-    return [...this.prepared, session.fromPartition(AI_PARTITION), session.fromPartition(UPDATER_PARTITION, { cache: false })]
+    return [...this.prepared, session.fromPartition(AI_PARTITION), session.fromPartition(SUGGESTIONS_PARTITION), session.fromPartition(UPDATER_PARTITION, { cache: false })]
   }
 
   private applySessionProxy(target: Session): Promise<void> {

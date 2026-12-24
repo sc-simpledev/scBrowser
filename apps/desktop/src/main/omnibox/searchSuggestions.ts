@@ -1,7 +1,9 @@
 import { session } from 'electron'
-import { mayAskForSuggestions, type EngineOption } from '@scbrowser/shared'
+import { mayAskForSuggestions, searchAddress, type EngineOption } from '@scbrowser/shared'
 
 const TIMEOUT_MS = 1500
+/** Its session, which the VPN has to reach as well: what's typed goes through it. */
+export const SUGGESTIONS_PARTITION = 'scb-search-suggestions'
 
 let inFlight: AbortController | null = null
 
@@ -20,8 +22,8 @@ export async function fetchSearchSuggestions(query: string, engine: EngineOption
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
   try {
     const response = await session
-      .fromPartition('scb-search-suggestions')
-      .fetch(engine.suggestTemplate.replace('%s', encodeURIComponent(trimmed)), { signal: controller.signal })
+      .fromPartition(SUGGESTIONS_PARTITION)
+      .fetch(searchAddress(engine.suggestTemplate, trimmed), { signal: controller.signal })
     if (!response.ok) return []
     const body: unknown = await response.json()
     // Response shape: ["query", ["suggestion", ...]]

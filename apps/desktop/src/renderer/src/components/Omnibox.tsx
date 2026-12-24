@@ -296,7 +296,11 @@ export function Omnibox() {
       if (action.type === 'copy') void window.scb.invoke('omnibox:copy', action.text)
       else if (action.type === 'switch-tab') void window.scb.invoke('tabs:activate', action.tabId)
       else if (action.type === 'ask-page') void window.scb.invoke('ai:open-assistant', action.text)
-      else void window.scb.invoke('tabs:navigate', tab.id, action.url)
+      else {
+        // A name with no https:// goes as it was typed, so scTerra knows that part was a guess.
+        const name = draftNow.current.draft?.trim() ?? ''
+        void window.scb.invoke('tabs:navigate', tab.id, action.url === `https://${name}` ? name : action.url)
+      }
       reset()
       inputRef.current?.blur()
     },

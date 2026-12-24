@@ -63,6 +63,7 @@ import {
   summarisePromptFor,
   isNewTabUrl,
   sleepMinutes,
+  searchAddress,
   settingCommandPatch,
   SETTING_COMMANDS,
   type Bookmark,
@@ -446,6 +447,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     },
     newTabPage: (target): string | null => extensions.newTabPage(target),
     engine: () => engineById(settings.get().searchEngine),
+    onGuessedHttps: (url) => privacy.guessedHttps(url),
     keywords: () => settings.get().searchKeywords,
     autoPictureInPicture: () => settings.get().autoPictureInPicture,
     tabPreviews: () => settings.get().tabPreviews,
@@ -695,7 +697,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       if (active && /^(https?|file):/i.test(url)) tabs.create(`view-source:${url}`, { afterId: active.id, container: active.container })
     },
     searchWeb: (text) => {
-      const address = engineById(settings.get().searchEngine).template.replace('%s', encodeURIComponent(text))
+      const address = searchAddress(engineById(settings.get().searchEngine).template, text)
       tabs.create(address, { afterId: tabs.active?.id, container: tabs.active?.container })
     },
     spellCheck: {

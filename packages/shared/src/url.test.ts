@@ -10,17 +10,31 @@ describe('resolveOmniboxInput', () => {
     ['127.0.0.1:8080/api', 'http://127.0.0.1:8080/api'],
     ['192.168.1.10', 'http://192.168.1.10'],
     ['sc://settings', 'sc://settings'],
-    ['  example.com  ', 'https://example.com']
+    ['  example.com  ', 'https://example.com'],
+    // Copied from a document or a file manager, spaces and all.
+    ['https://example.com/My Files/a b.pdf', 'https://example.com/My%20Files/a%20b.pdf'],
+    ['file:///home/me/My Notes.html', 'file:///home/me/My%20Notes.html'],
+    ['/home/me/100% #1.html', 'file:///home/me/100%25%20%231.html'],
+    ['C:\\Users\\me\\My page.html', 'file:///C:/Users/me/My%20page.html'],
+    // A computer on the local network, and names in other alphabets.
+    ['nas:5000/admin', 'http://nas:5000/admin'],
+    ['президент.рф', 'https://президент.рф'],
+    ['xn--d1abbgf6aiiy.xn--p1ai/news', 'https://xn--d1abbgf6aiiy.xn--p1ai/news'],
+    ['例子.中国', 'https://例子.中国']
   ])('treats %s as a URL', (input, expected) => {
     expect(resolveOmniboxInput(input)).toBe(expected)
   })
 
-  it.each(['how do browsers work', 'electron', 'example.com is down', 'javascript: the good parts'])(
+  it.each(['how do browsers work', 'electron', 'example.com is down', 'javascript: the good parts', 'https://example.com is down', 'note:milk', 'and/or', '/r/browsers', 'привет.как дела', 'привет.как'])(
     'searches for %s',
     (input) => {
       expect(resolveOmniboxInput(input)).toBe(`https://www.google.com/search?q=${encodeURIComponent(input)}`)
     }
   )
+
+  it('searches for text cut off in the middle of an emoji', () => {
+    expect(resolveOmniboxInput('launch day \ud83d')).toBe('https://www.google.com/search?q=launch%20day%20%EF%BF%BD')
+  })
 
   it('opens a new tab page for empty input', () => {
     expect(resolveOmniboxInput('   ')).toBe(NEW_TAB_URL)
@@ -50,6 +64,12 @@ describe('what the search engine is asked to complete', () => {
     '192.168.1.10/admin',
     'sc://settings',
     'mailto:someone@example.com',
+    'https://example.com/My Files/reset?token=s3cret',
+    'file:///home/me/tax return.pdf',
+    '/home/me/tax return.pdf',
+    '~/tax return.pdf',
+    'C:\\Users\\me\\tax return.pdf',
+    'nas:5000/admin',
     '   '
   ])('keeps %s on this computer', (input) => {
     expect(mayAskForSuggestions(input)).toBe(false)

@@ -181,6 +181,13 @@ export class PrivacyService {
     return this.upgraded.get(url) ?? null
   }
 
+  /** Plain HTTP is offered if this fails, as for an upgrade: the person never said which it was. */
+  guessedHttps(url: string): void {
+    if (!URL.canParse(url)) return
+    const { href } = new URL(url)
+    this.rememberUpgrade(href, href.replace(/^https:/, 'http:'))
+  }
+
   allowHttp(url: string): void {
     if (URL.canParse(url)) this.httpAllowed.add(new URL(url).host)
   }
