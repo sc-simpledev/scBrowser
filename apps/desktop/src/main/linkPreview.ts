@@ -1,5 +1,5 @@
 import { WebContentsView, type BaseWindow, type Input, type Session, type WebContents } from 'electron'
-import { linkPreviewLayout, type LinkPreviewState, type PageRect } from '@scbrowser/shared'
+import { effectiveUrl, linkPreviewLayout, type LinkPreviewState, type PageRect } from '@scbrowser/shared'
 import { isPreviewUrl } from './filePreview'
 import { watchPresses } from './presses'
 import { takeOut } from './takeOut'
@@ -16,6 +16,8 @@ interface PreviewHost {
   openTab: (url: string, how: 'open' | 'background' | 'split') => void
   /** Sites the person lets open pop-ups without a click. */
   popupsAllowed: (url: string) => boolean
+  /** The page that says why another didn't load. */
+  errorUrl: (url: string, reason: string) => string
   /** Lets the site blocker see this page's loads, as it does for tabs. */
   watch: (contents: WebContents, onBlocked: (url: string) => void) => void
 }
@@ -27,6 +29,8 @@ interface PreviewHost {
 export class LinkPreview {
   private view: WebContentsView | null = null
   private state: LinkPreviewState | null = null
+  /** A page has loaded in it, rather than only a download. */
+  private arrived = false
 
   constructor(private readonly host: PreviewHost) {}
 
@@ -44,6 +48,7 @@ export class LinkPreview {
     const view = new WebContentsView({ webPreferences: { session, sandbox: true, contextIsolation: true, nodeIntegration: false } })
     const contents = view.webContents
     this.view = view
+    this.arrived = false
     view.setBackgroundColor('#ffffff')
     this.host.window.contentView.addChildView(view)
     this.host.prepare(contents)
@@ -56,8 +61,15 @@ export class LinkPreview {
     }
     contents.on('page-title-updated', (_event, title) => update({ title }))
     contents.on('did-start-loading', () => update({ loading: true }))
-    contents.on('did-stop-loading', () => update({ loading: false, url: contents.getURL() || this.state?.url }))
-    contents.on('did-navigate', (_event, address) => update({ url: address }))
+    contents.on('did-stop-loading', () => update({ loading: false, url: effectiveUrl(contents.getURL()) || this.state?.url }))
+    contents.on('did-navigate', (_event, address) => {
+      if (this.view === view) this.arrived = true
+      update({ url: effectiveUrl(address) })
+    })
+    // Without this it stays white, with nothing said. -3 is a load given up for another.
+    contents.on('did-fail-load', (_event, code, reason, failed, isMainFrame) => {
+      if (isMainFrame && code !== -3 && /^https?:/i.test(failed)) void contents.loadURL(this.host.errorUrl(failed, reason)).catch(() => undefined)
+    })
     contents.on('did-navigate-in-page', (_event, address, isMainFrame) => isMainFrame && update({ url: address }))
     contents.on('before-input-event', (event, input: Input) => {
       if (input.type === 'keyDown' && input.key === 'Escape') {
@@ -118,9 +130,14 @@ export class LinkPreview {
 
   /** Turns it into a real tab at the address it's on now, and closes the preview. */
   promote(how: 'open' | 'background' | 'split', address?: string): void {
-    const url = address ?? (this.view?.webContents.getURL() || this.state?.url)
+    const url = address ?? (effectiveUrl(this.view?.webContents.getURL() ?? '') || this.state?.url)
     this.close()
     if (url && /^https?:/i.test(url)) this.host.openTab(url, how)
+  }
+
+  /** The link was a download: there's no page to show. */
+  downloadBegan(): void {
+    if (!this.arrived) setImmediate(() => !this.arrived && this.close())
   }
 
   close(): void {

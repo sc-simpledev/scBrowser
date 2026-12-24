@@ -113,6 +113,8 @@ export interface BrowserWindowHandle {
   showPermission: (prompt: PermissionPrompt | null) => void
   /** Whether this page is the site showing in the window's side panel, or its link preview: in sight, but no tab. */
   inPanel: (contents: WebContents) => boolean
+  /** A download began in this page. A tab or link preview opened only for that goes. */
+  downloadBegan: (contents: WebContents) => void
   raiseOverlay: () => void
   setExtensionFrame: (rect: PageRect | null, view: WebContentsView | null) => void
   openExtensionsPopup: (popup: ExtensionsPopupState, refresh?: boolean) => void
@@ -333,7 +335,7 @@ export class BrowserCore {
       // The window in front shows it: its button appears, and its panel opens.
       started: (contents) => {
         ;(this.focused() ?? this.browser()).send('downloads:started')
-        if (contents) this.ownerOf(contents)?.tabs.downloadBegan(contents)
+        if (contents) this.windows.forEach((handle) => handle.downloadBegan(contents))
       },
       changed: () => this.windows.forEach((handle) => handle.refreshDownloads?.()),
       finished: (info) => (this.focused() ?? this.browser()).downloadFinished?.(info)

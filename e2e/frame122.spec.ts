@@ -184,6 +184,46 @@ test('popups come back after one that couldn’t be drawn', async () => {
   await expect(overlay.getByRole('combobox')).toBeVisible()
 })
 
+test('a window closed with a link preview open is gone for good', async () => {
+  site = await serveSite({ '/start': titled('Start'), '/link': titled('Link') })
+  h = await launch()
+  const errors: string[] = []
+  h.app.process().stderr?.on('data', (data: Buffer) => String(data).includes('Uncaught') && errors.push(String(data)))
+  await setSetting(h, { httpsOnly: false })
+  await main((g, url) => void g.scbActions.openWindow(url), site.url('/start'))
+  await expect.poll(() => main((g) => g.scbCore.windows[1]?.tabs.active?.title)).toBe('Start')
+  await main((g, url) => {
+    const { actions, tabs, window } = g.scbCore.windows[1]
+    actions.previewLink(url, tabs.contentsFor(tabs.active.id))
+    // Something else drawn over the page as well, which is still there as the preview goes.
+    actions.notify('Link copied')
+    window.close()
+  }, site.url('/link'))
+  await expect.poll(() => main((g) => g.scbCore.windows.length)).toBe(1)
+  expect(errors).toEqual([])
+})
+
+test('a link preview or side panel says when its page doesn’t load, and one opened for a download goes', async () => {
+  site = await serveSite({ '/start': titled('Start') })
+  const dead = 'http://127.0.0.1:9/'
+  h = await launch()
+  await setSetting(h, { httpsOnly: false, sidebarSites: [{ url: dead, title: 'Dead' }], downloadDir: mkdtempSync(join(tmpdir(), 'scb-downloads-')) })
+  await go(h, site.url('/start'))
+  await expect(activeTab(h)).toContainText('Start')
+  const card = (await h.overlay()).getByRole('dialog', { name: /^Preview of/ })
+  const preview = (url: string) => main((g, link) => g.scbActions.previewLink(link, g.scbTabs.contentsFor(g.scbTabs.active.id)), url)
+  await preview(dead)
+  await expect((await h.page('sc://error')).getByRole('heading', { name: 'This page didn’t load' })).toBeVisible()
+  // It still goes by the address that was asked for.
+  await expect(card).toHaveAccessibleName('Preview of 127.0.0.1:9')
+  await preview(site.url('/file.txt'))
+  await expect.poll(() => main((g) => g.scbCore.downloads.list().length)).toBe(1)
+  await expect(card).toHaveCount(0)
+  await h.chrome.evaluate((url) => window.scb.invoke('sidebar-sites:toggle', url), dead)
+  await expect((await h.page('sc://error')).getByRole('heading', { name: 'This page didn’t load' })).toBeVisible()
+  expect(await h.chrome.evaluate(() => window.scb.invoke('sidebar-sites:state'))).toMatchObject({ url: dead, home: dead })
+})
+
 test('a page in a link preview can ask for a permission, over the page', async () => {
   site = await serveSite({ '/start': titled('Start'), '/map': titled('Map', `<script>navigator.geolocation.getCurrentPosition(() => (document.title = 'Found'), (error) => (document.title = 'Refused ' + error.code))</script>`) })
   h = await launch()

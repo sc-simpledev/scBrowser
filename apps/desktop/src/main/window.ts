@@ -1502,6 +1502,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       if (how === 'split') tabs.startSplit(id)
     },
     popupsAllowed,
+    // No offer of plain HTTP, which only a tab's page can take up.
+    errorUrl: (url, reason) => errorPageUrl(url, reason),
     watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
   })
   const sidebarSites = new SidebarSites({
@@ -1518,6 +1520,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     raiseOverlay: () => overlay.raise(),
     openTab: (url) => tabs.create(url, { afterId: tabs.active?.id }),
     popupsAllowed,
+    // No offer of plain HTTP, which only a tab's page can take up.
+    errorUrl: (url, reason) => errorPageUrl(url, reason),
     watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
   })
   const addSidebarSite = () => {
@@ -2383,6 +2387,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     actions,
     send,
     showPermission,
+    downloadBegan: (contents) => (preview.owns(contents) ? preview.downloadBegan() : tabs.downloadBegan(contents)),
     inPanel: (contents) => sidebarSites.shows(contents) || preview.owns(contents),
     raiseOverlay: () => overlay.raise(),
     setExtensionFrame: (rect, view) => overlay.setExtensionFrame(rect, view),
@@ -2588,6 +2593,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     if (!isApp) kv.set(WINDOW_KEY, { bounds: boundsToSave(), maximized: window.isMaximized() } satisfies SavedWindow)
     // Pages run their unload handlers before the window goes, as they would in any browser: some
     // sites only write a sign-in back to storage then. The window steps out of sight meanwhile.
+    preview.close()
     sidebarSites.destroy()
     const sessions = tabs.unloadPages()
     if (sessions.length === 0) return

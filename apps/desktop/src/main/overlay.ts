@@ -605,7 +605,8 @@ export class Overlay {
   }
 
   private render(): void {
-    if (this.destroyed) return
+    // What's drawn here can still be taken back as the window goes, and asking a closed window its size throws.
+    if (this.destroyed || this.window.isDestroyed()) return
     const bounds = overlayBounds(this.current())
     if (!bounds) {
       this.view.setVisible(false)
