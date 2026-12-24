@@ -15,6 +15,13 @@ import { siteLabel } from '../../shared/urls'
 function MarkRow({ highlight, reload }: { highlight: Highlight; reload: () => void }) {
   const [note, setNote] = useState(highlight.note)
   const [noting, setNoting] = useState(!!highlight.note)
+  // Closing the tab while typing never leaves the box, so the note is saved then too.
+  useEffect(() => {
+    if (note === highlight.note) return
+    const save = () => void api().invoke('highlights:note', highlight.id, note)
+    addEventListener('pagehide', save)
+    return () => removeEventListener('pagehide', save)
+  }, [note, highlight])
   return (
     // In under the page's name, past its tile.
     <li className="group relative ml-11 flex items-start gap-3 rounded-md px-2 py-2 hover:bg-panel focus-within:bg-panel">
