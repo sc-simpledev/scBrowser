@@ -3,6 +3,7 @@ import { isCompactCommand, isHttpUrl, withSummary, MAX_CHAT_IMAGES, MAX_TWEAK_RE
 import { useTabs } from './tabs'
 import { useApp } from './app'
 import { CHAT_NOT_SAVED, SEND_FAILED, STOP_NOTES } from '../shared/stopNotes'
+import { caughtUp, knownChat, type KnownChat } from '../shared/savedChat'
 
 /** In split view the page being read is both halves, so the other one goes along with the active one. */
 export function splitPartner(activeId: number | null, splitIds: number[]): number | null {
@@ -216,7 +217,9 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
   openChat: (id) => {
     get().stop()
     void window.scb.invoke('chats:get', id).then((chat) => {
-      if (chat) set({ turns: chat.turns, chatId: chat.id, chats: null, report: null, streamId: null, selection: null, usage: NO_USAGE, summary: null, temporary: false, approval: null, mentions: [], compacting: false })
+      if (!chat) return
+      known = knownChat(chat.id, chat.turns)
+      set({ turns: chat.turns, chatId: chat.id, chats: null, report: null, streamId: null, selection: null, usage: NO_USAGE, summary: null, temporary: false, approval: null, mentions: [], compacting: false })
     })
   },
 
@@ -324,6 +327,24 @@ function withPictures(turns: Turn[]) {
   return turns.map(({ role, content, image }, index) => ({ role, content, ...(image && pictured.includes(index) ? { images: [image] } : {}) }))
 }
 
+/** The open chat as last saved or read here. */
+let known: KnownChat | null = null
+
+/** Takes on what was said in the same chat in a tab since, or the next save from here would drop it. */
+async function catchUp() {
+  const idle = () => {
+    const { chatId, streamId, compacting } = useAssistant.getState()
+    return !streamId && !compacting && chatId !== null && chatId === known?.id
+  }
+  if (!idle()) return
+  const chat = await window.scb.invoke('chats:get', known!.id)
+  if (!chat || !idle() || chat.id !== known!.id) return
+  const saved = knownChat(chat.id, chat.turns)
+  if (saved.turns === known!.turns) return
+  known = saved
+  useAssistant.setState((s) => ({ turns: caughtUp(s.turns, chat.turns), summary: null }))
+}
+
 function saveChat() {
   const { chatId, turns, temporary } = useAssistant.getState()
   if (temporary) return
@@ -344,9 +365,11 @@ function saveChat() {
       ...(truncated === undefined ? {} : { truncated })
     }))
   if (chatId && saved.length > 0)
-    void window.scb.invoke('chats:save', chatId, saved).catch(() =>
-      // Said under the newest reply, so a chat that stopped saving doesn't go unnoticed.
-      useAssistant.setState((s) => ({ turns: s.turns.map((turn, index) => (index === s.turns.length - 1 && turn.role === 'assistant' && !turn.note ? { ...turn, note: CHAT_NOT_SAVED } : turn)) }))
+    void window.scb.invoke('chats:save', chatId, saved).then(
+      () => (known = knownChat(chatId, saved)),
+      () =>
+        // Said under the newest reply, so a chat that stopped saving doesn't go unnoticed.
+        useAssistant.setState((s) => ({ turns: s.turns.map((turn, index) => (index === s.turns.length - 1 && turn.role === 'assistant' && !turn.note ? { ...turn, note: CHAT_NOT_SAVED } : turn)) }))
     )
 }
 
@@ -401,7 +424,12 @@ export function connectAssistant(): () => void {
   const { toggle, applyPrompt } = useAssistant.getState()
   const setStatus = (status: AiStatus) => useAssistant.setState({ status })
   void window.scb.invoke('ai:status').then(setStatus)
+  // Back from a tab, where this chat may have gone on.
+  const back = () => void catchUp()
+  window.addEventListener('focus', back)
   const unsubscribers = [
+    () => window.removeEventListener('focus', back),
+    useTabs.subscribe((now, before) => now.activeId !== before.activeId && back()),
     window.scb.on('ai:changed', setStatus),
     window.scb.on('ai:event', onEvent),
     window.scb.on('ui:assistant-toggle', toggle),

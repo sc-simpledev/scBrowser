@@ -33,6 +33,7 @@ import { ProjectsView } from './ProjectsView'
 import { ArtifactsView } from './ArtifactsView'
 import { pasteCleanly } from '../../shared/pasteCleanly'
 import { isComposing } from '../../shared/composing'
+import { caughtUp, knownChat, type KnownChat } from '../../shared/savedChat'
 
 interface Turn extends SavedTurn {
   /** Tools it used for this reply, in words: searches, pages read, MCP tools. */
@@ -58,12 +59,16 @@ const isKept = (turn: Turn) => (!!turn.content && !turn.error) || !!turn.outputs
 const toSave = (turns: Turn[]) =>
   turns
     .filter(isKept)
-    .map(({ role, content, sources, plan, thinking, images, pictures, outputs, model }) => {
+    // A chat begun in the side panel keeps what the panel saved with it: the page each reply read.
+    .map(({ role, content, pageTitle, source, truncated, sources, plan, thinking, images, pictures, outputs, model }) => {
       const photos = images?.length ?? pictures ?? 0
       return {
         role,
         content,
         ...(model ? { model } : {}),
+        ...(pageTitle === undefined ? {} : { pageTitle }),
+        ...(source === undefined ? {} : { source }),
+        ...(truncated === undefined ? {} : { truncated }),
         ...(sources ? { sources } : {}),
         ...(plan ? { plan } : {}),
         ...(outputs ? { outputs } : {}),
@@ -176,11 +181,15 @@ export function AssistantPage() {
     temporaryRef.current = on
     setTemporaryState(on)
   }
+  /** The chat as last saved or read here. */
+  const known = useRef<KnownChat | null>(null)
   /** Keeps the chat as it is now, unless it's temporary. */
   const saveChat = useCallback((saved: SavedTurn[]) => {
-    if (temporaryRef.current || !chatId.current) return
+    const id = chatId.current
+    if (temporaryRef.current || !id) return
     void api()
-      .invoke('chats:save', chatId.current, saved)
+      .invoke('chats:save', id, saved)
+      .then(() => (known.current = knownChat(id, saved)))
       .then(() => void api().invoke('chats:list').then(setChats))
       // Said, so a chat that stopped saving doesn't go unnoticed until it's looked for.
       .catch(() => setNotice(CHAT_NOT_SAVED))
@@ -583,6 +592,9 @@ export function AssistantPage() {
           send(REPAIR_PROMPT, [], [], current.findLast((turn) => turn.role === 'assistant')?.via)
           return
         }
+        const last = current.at(-1)
+        // Stopped before a word of it came: the reply it would have replaced stays saved.
+        if (replacing.current && last && !isKept(last)) return
         replacing.current = false
         const saved = toSave(current)
         if (saved.length > 0) saveChat(saved)
@@ -607,6 +619,7 @@ export function AssistantPage() {
           const chat = await api().invoke('chats:get', chatId.current)
           void api().invoke('chats:designs', chatId.current).then((saved) => !cancelled && setDesigns(saved))
           if (chat && !cancelled) {
+            known.current = knownChat(chat.id, chat.turns)
             setTurns(chat.turns)
             // It carries on in the folder it worked in, if that's still there.
             void api().invoke('cowork:for-chat', chatId.current).then((found) => {
@@ -647,6 +660,28 @@ export function AssistantPage() {
       cancelled = true
     }
   }, [send, showReport, showFile, setTurns])
+
+  // Back from the side panel or another tab, where the same chat may have gone on: the next save from here would drop that.
+  useEffect(() => {
+    const idle = () => !streamRef.current && !replacing.current && known.current !== null && known.current.id === chatId.current
+    const back = async () => {
+      if (document.visibilityState !== 'visible' || !idle()) return
+      const chat = await api().invoke('chats:get', known.current!.id)
+      if (!chat || !idle() || chat.id !== known.current!.id) return
+      const saved = knownChat(chat.id, chat.turns)
+      if (saved.turns === known.current!.turns) return
+      known.current = saved
+      summary.current = null
+      setTurns(caughtUp(turnsRef.current, chat.turns))
+    }
+    const onBack = () => void back()
+    addEventListener('focus', onBack)
+    document.addEventListener('visibilitychange', onBack)
+    return () => {
+      removeEventListener('focus', onBack)
+      document.removeEventListener('visibilitychange', onBack)
+    }
+  }, [setTurns])
 
   /** The conversation as last drawn: opening a saved chat, or coming back from Code or Projects, draws it anew. */
   const drawnLog = useRef<HTMLDivElement | null>(null)
