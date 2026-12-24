@@ -921,7 +921,8 @@ export interface InternalCommands {
   'coder:worktree-info': (sessionId: string) => CoderWorktree | null
   /** Merges the worktree's branch into the branch it came from. Returns what git said. */
   'coder:worktree-merge': (sessionId: string) => string
-  'coder:worktree-remove': (sessionId: string) => void
+  /** True once the folder is gone; false when another session copied from this one still works in it, so it was left. */
+  'coder:worktree-remove': (sessionId: string) => boolean
   /** A commit message for the session's changes, written by the quick model. */
   'coder:commit-message': (sessionId: string) => string
   /** Commits the session's changes (or everything, with `all`), on a new branch if one is named. */

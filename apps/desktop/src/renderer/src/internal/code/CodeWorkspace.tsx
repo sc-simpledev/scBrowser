@@ -2259,7 +2259,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
           if (action === 'coder:worktree-remove') {
             setWorktree(null)
             newSession()
-            note('Removed the separate copy.')
+            note(said ? 'Removed the separate copy.' : 'Left the separate copy. Another session copied from this one still works in it.')
           } else note(said ? `Merged into ${worktree?.base}: ${String(said).split('\n')[0]}` : `Merged into ${worktree?.base}.`)
         },
         (error: Error) => note(cleanError(error.message), true)

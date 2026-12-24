@@ -752,11 +752,15 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       coderOnly()
       const id = text(sessionId, 64)
       const found = worktreeOf(id)
-      if (!found) return
-      if (ai.coder.runningSessions().includes(id)) throw new Error('Stop Terra Code before removing its copy.')
-      await removeWorktree(found.project, found)
+      if (!found) return true
+      const running = ai.coder.runningSessions()
+      if (running.includes(id)) throw new Error('Stop Terra Code before removing its copy.')
+      // A session copied from this one works in the same folder: it stays until the last of them is done with it.
+      const shared = Object.entries(worktrees()).some(([other, worktree]) => other !== id && worktree.path === found.path && (running.includes(other) || chats.getCode(other) !== null))
+      if (!shared) await removeWorktree(found.project, found)
       setWorktree(id, null)
       ai.coder.reset(id)
+      return !shared
     },
     'coder:commit-message': async (sessionId) => {
       coderOnly()
