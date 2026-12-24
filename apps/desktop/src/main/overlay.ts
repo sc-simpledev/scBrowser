@@ -379,8 +379,10 @@ export class Overlay {
   }
 
   setAuth(auth: AuthPopupState | null): void {
+    const changed = !this.auth !== !auth
     this.auth = auth
     this.render()
+    if (changed && this.previewView) this.raise()
     if (auth) this.view.webContents.focus()
   }
 
@@ -402,8 +404,10 @@ export class Overlay {
   }
 
   setAppLink(prompt: AppLinkPromptState | null): void {
+    const changed = !this.appLink !== !prompt
     this.appLink = prompt
     this.render()
+    if (changed && this.previewView) this.raise()
   }
 
   /** Pressing the button again closes it: the list has just gone, as the press took its focus. */
@@ -523,7 +527,7 @@ export class Overlay {
     if (this.above) contentView.addChildView(this.above)
     if (this.previewView) contentView.addChildView(this.previewView)
     // An open menu stays over them all, and a question from a previewed page over that page.
-    if ((this.menu && (this.above || this.previewView)) || (this.permission && this.previewView)) contentView.addChildView(this.view)
+    if ((this.menu && (this.above || this.previewView)) || ((this.permission || this.auth || this.appLink) && this.previewView)) contentView.addChildView(this.view)
   }
 
   setLinkPreview(state: LinkPreviewState | null, view: WebContentsView | null): void {

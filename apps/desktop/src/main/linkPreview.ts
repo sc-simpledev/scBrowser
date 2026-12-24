@@ -1,5 +1,5 @@
 import { WebContentsView, type BaseWindow, type Input, type Session, type WebContents } from 'electron'
-import { effectiveUrl, linkPreviewLayout, type LinkPreviewState, type PageRect } from '@scbrowser/shared'
+import { appScheme, effectiveUrl, linkPreviewLayout, type LinkPreviewState, type PageRect } from '@scbrowser/shared'
 import { isPreviewUrl } from './filePreview'
 import { watchPresses } from './presses'
 import { takeOut } from './takeOut'
@@ -16,6 +16,8 @@ interface PreviewHost {
   openTab: (url: string, how: 'open' | 'background' | 'split') => void
   /** Sites the person lets open pop-ups without a click. */
   popupsAllowed: (url: string) => boolean
+  /** A link that belongs to another app, such as a mail address. */
+  onAppLink: (contents: WebContents, url: string) => void
   /** The page that says why another didn't load. */
   errorUrl: (url: string, reason: string) => string
   /** Lets the site blocker see this page's loads, as it does for tabs. */
@@ -79,7 +81,9 @@ export class LinkPreview {
     })
     // The same walls a tab has: no scTerra pages, no previews of the assistant's files.
     contents.on('will-navigate', (event) => {
-      if (!/^https?:/i.test(event.url)) event.preventDefault()
+      if (/^https?:/i.test(event.url)) return
+      event.preventDefault()
+      if (appScheme(event.url)) this.host.onAppLink(contents, event.url)
     })
     contents.on('will-redirect', (event) => {
       if (!/^https?:/i.test(event.url)) event.preventDefault()
@@ -91,6 +95,7 @@ export class LinkPreview {
     contents.setWindowOpenHandler(({ url: target }) => {
       // The pop-up blocker's rule, as in a tab: Shift-clicking a link to an advert mustn't be what opens its pop-ups.
       if (/^https?:/i.test(target) && (pressed() || this.host.popupsAllowed(contents.getURL()))) this.host.openTab(target, 'open')
+      else if (appScheme(target)) this.host.onAppLink(contents, target)
       return { action: 'deny' }
     })
     contents.on('render-process-gone', () => {

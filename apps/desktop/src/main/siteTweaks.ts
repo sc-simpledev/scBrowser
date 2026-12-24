@@ -43,13 +43,20 @@ const PICKER = (tip: string) => String.raw`new Promise((resolve) => {
   const host = document.createElement('scterra-picker')
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; cursor: crosshair; display: block;'
   const root = host.attachShadow({ mode: 'closed' })
-  root.innerHTML = '<style>' +
+  // Not as markup, which the page's own rules (its Content Security Policy, as on YouTube) can refuse here too.
+  const style = new CSSStyleSheet()
+  style.replaceSync(
     '.box { position: fixed; pointer-events: none; box-sizing: border-box; border: 2px solid ' + ACCENT + '; outline: 1px solid #fff; background: rgb(27 116 121 / 0.14); border-radius: 0 4px 4px 4px; display: none; }' +
     '.tag { position: fixed; pointer-events: none; font: 500 14px/22px ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff; background: ' + ACCENT + '; padding: 0 7px; border-radius: 0 4px 4px 4px; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: none; }' +
-    '.tip { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); font: 15px/20px system-ui, sans-serif; color: #fff; background: #14201f; border: 1px solid rgb(255 255 255 / 0.25); padding: 9px 14px; border-radius: 0 12px 12px 12px; text-wrap: balance; pointer-events: none; }' +
-    '</style><div class="box"></div><div class="tag"></div><div class="tip">' + ${JSON.stringify(tip)} + '</div>'
-  const box = root.querySelector('.box')
-  const tag = root.querySelector('.tag')
+    '.tip { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); font: 15px/20px system-ui, sans-serif; color: #fff; background: #14201f; border: 1px solid rgb(255 255 255 / 0.25); padding: 9px 14px; border-radius: 0 12px 12px 12px; text-wrap: balance; pointer-events: none; }')
+  root.adoptedStyleSheets = [style]
+  const [box, tag, note] = ['box', 'tag', 'tip'].map((name) => {
+    const part = document.createElement('div')
+    part.className = name
+    root.append(part)
+    return part
+  })
+  note.textContent = ${JSON.stringify(tip)}
   let chain = []
   let depth = 0
   // Names a build tool made up, like css-1x2y3z, change between visits, so they're left out.

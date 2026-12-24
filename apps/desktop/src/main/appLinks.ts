@@ -14,7 +14,8 @@ interface Pending {
 interface AppLinkHooks {
   show: (prompt: Omit<AppLinkPromptState, 'x' | 'y'> | null) => void
   notify: (text: string) => void
-  activeContents: () => WebContents | undefined
+  /** The open tab's page, or one in the side panel or a link preview. */
+  inSight: (contents: WebContents) => boolean
 }
 
 const webOrigin = (url: string | null): string | null => {
@@ -37,7 +38,7 @@ export class AppLinks {
     const scheme = appScheme(url)
     if (!scheme) return
     // A tab in the background can't put a question in front of the one being used.
-    if (contents && contents !== this.hooks.activeContents()) return
+    if (contents && !this.hooks.inSight(contents)) return
     const appName = app.getApplicationNameForProtocol(url)
     if (!appName) {
       if (!contents) this.hooks.notify(`No app here opens ${scheme}: links`)
@@ -70,9 +71,9 @@ export class AppLinks {
     this.hooks.show(null)
   }
 
-  /** Called when the person moves to another tab. */
+  /** Called when the person moves to another tab, or the side panel shows something else. */
   activeChanged(): void {
-    if (this.pending?.contents && this.pending.contents !== this.hooks.activeContents()) this.dismiss()
+    if (this.pending?.contents && !this.hooks.inSight(this.pending.contents)) this.dismiss()
   }
 
   private watch(contents: WebContents | null, origin: string | null): () => void {

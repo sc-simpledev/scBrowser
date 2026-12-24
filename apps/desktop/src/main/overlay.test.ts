@@ -197,4 +197,11 @@ describe('menus drawn in the overlay', () => {
     expect(onPick).toHaveBeenCalledWith(null)
     expect(menuOpenIn(window as never)).toBe(false)
   })
+
+  it('takes back a link preview as the window goes, whatever else is drawn', () => {
+    const { overlay, state } = makeOverlay()
+    overlay.showToast('Link copied', 10, 10)
+    state.closed = true
+    expect(() => overlay.setLinkPreview(null, null)).not.toThrow()
+  })
 })

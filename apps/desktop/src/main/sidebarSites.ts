@@ -1,5 +1,5 @@
 import { session, WebContentsView, type BaseWindow, type WebContents } from 'electron'
-import { effectiveUrl, type PageRect, type SidebarSiteState } from '@scbrowser/shared'
+import { appScheme, effectiveUrl, type PageRect, type SidebarSiteState } from '@scbrowser/shared'
 import { isPreviewUrl } from './filePreview'
 import { watchPresses } from './presses'
 import { unloadPage } from './tabs/TabManager'
@@ -18,6 +18,8 @@ interface SidebarHost {
   openTab: (url: string) => void
   /** Sites the person lets open pop-ups without a click. */
   popupsAllowed: (url: string) => boolean
+  /** A link that belongs to another app, such as a mail address. */
+  onAppLink: (contents: WebContents, url: string) => void
   /** The page that says why another didn't load. */
   errorUrl: (url: string, reason: string) => string
   /** Lets the site blocker see the panel's loads, handing anything blocked back to open as a tab. */
@@ -101,7 +103,9 @@ export class SidebarSites {
     })
     // A panel keeps to the web: no scTerra pages, and no previews of the assistant's files.
     contents.on('will-navigate', (event) => {
-      if (!/^https?:/i.test(event.url)) event.preventDefault()
+      if (/^https?:/i.test(event.url)) return
+      event.preventDefault()
+      if (appScheme(event.url)) this.host.onAppLink(contents, event.url)
     })
     contents.on('will-redirect', (event) => {
       if (!/^https?:/i.test(event.url)) event.preventDefault()
@@ -113,6 +117,7 @@ export class SidebarSites {
     contents.setWindowOpenHandler(({ url }) => {
       // The pop-up blocker's rule, as in a tab.
       if (/^https?:/i.test(url) && (pressed() || this.host.popupsAllowed(contents.getURL()))) this.host.openTab(url)
+      else if (appScheme(url)) this.host.onAppLink(contents, url)
       return { action: 'deny' }
     })
     contents.on('render-process-gone', () => this.remove(home))

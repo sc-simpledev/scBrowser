@@ -522,3 +522,113 @@ test('an address as long as a playground’s opens, is suggested, starred and ta
   await page.evaluate((url) => (window as never as { scbInternal: { invoke: (...args: unknown[]) => Promise<void> } }).scbInternal.invoke('history:delete', url), long)
   expect(await main((g) => g.scbCore.services.history.list('', 10, 0).length as number)).toBe(0)
 })
+
+test('a page in the side panel or a link preview that wants a password can be signed in to', async () => {
+  server = createServer((req, res) => {
+    if (req.url === '/start') return void res.writeHead(200, { 'content-type': 'text/html' }).end(titled('Start'))
+    const ok = req.headers.authorization === `Basic ${Buffer.from('sam:secret').toString('base64')}`
+    res.writeHead(ok ? 200 : 401, { 'content-type': 'text/html', ...(ok ? {} : { 'www-authenticate': `Basic realm="${req.url}"` }) }).end(titled(ok ? 'Inside' : 'Kept out'))
+  })
+  await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done))
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  h = await launch()
+  // By another name, as signing in to one page of a site does for its others.
+  const panel = `${at.replace('127.0.0.1', 'localhost')}/panel`
+  await setSetting(h, { httpsOnly: false, sidebarSites: [{ url: panel, title: 'Router' }] })
+  await go(h, `${at}/start`)
+  await expect(activeTab(h)).toContainText('Start')
+  const overlay = await h.overlay()
+  const question = overlay.getByRole('dialog', { name: 'Sign in' })
+  const signIn = async (realm: string) => {
+    await expect(question).toContainText(realm)
+    await question.getByLabel('Username').fill('sam')
+    await question.getByLabel('Password').fill('secret')
+    await question.getByRole('button', { name: 'Sign in' }).click()
+    await expect(question).toHaveCount(0)
+  }
+  await main((g, url) => g.scbActions.previewLink(url, g.scbTabs.contentsFor(g.scbTabs.active.id)), `${at}/preview`)
+  await signIn('/preview')
+  await expect(overlay.getByRole('dialog', { name: /^Preview of/ })).toContainText('Inside')
+  await overlay.getByRole('dialog', { name: /^Preview of/ }).getByRole('button', { name: /close/i }).click()
+  await h.chrome.evaluate((url) => window.scb.invoke('sidebar-sites:toggle', url), panel)
+  await signIn('/panel')
+  await expect.poll(() => h.chrome.evaluate(() => window.scb.invoke('sidebar-sites:state'))).toMatchObject({ title: 'Inside' })
+})
+
+test('a mail address pressed in the side panel or a link preview asks to open the mail app', async () => {
+  const mail = (name: string) => titled(name, `<a id="write" href="mailto:sam@example.com">Write</a><a id="blank" target="_blank" href="mailto:kim@example.com">Write too</a>`)
+  site = await serveSite({ '/start': titled('Start'), '/panel': mail('Panel'), '/look': mail('Look') })
+  h = await launch()
+  await h.app.evaluate(({ app, shell }) => {
+    app.getApplicationNameForProtocol = () => 'Letters'
+    const seen = Object.assign(globalThis as unknown as { opened: string[] }, { opened: [] })
+    shell.openExternal = async (url) => void seen.opened.push(url)
+  })
+  await setSetting(h, { httpsOnly: false, sidebarSites: [{ url: site.url('/panel'), title: 'Panel' }] })
+  await go(h, site.url('/start'))
+  await expect(activeTab(h)).toContainText('Start')
+  const overlay = await h.overlay()
+  const question = overlay.getByRole('dialog').filter({ hasText: 'Letters' }).or(overlay.getByRole('alertdialog').filter({ hasText: 'Letters' }))
+  const ask = async (path: string, link: string, choice: string) => {
+    // Playwright's own click waits for the page a link leads to, and this one leads to none.
+    await (await h.page(path)).evaluate((selector) => document.querySelector<HTMLElement>(selector)!.click(), link)
+    await expect(question).toBeVisible()
+    await question.getByRole('button', { name: choice, exact: true }).click()
+    await expect(question).toHaveCount(0)
+  }
+  await main((g, url) => g.scbActions.previewLink(url, g.scbTabs.contentsFor(g.scbTabs.active.id)), site.url('/look'))
+  await ask('/look', '#write', 'Open')
+  await ask('/look', '#blank', 'Cancel')
+  await overlay.getByRole('dialog', { name: /^Preview of/ }).getByRole('button', { name: /close/i }).click()
+  await h.chrome.evaluate((url) => window.scb.invoke('sidebar-sites:toggle', url), site.url('/panel'))
+  await ask('/panel', '#blank', 'Open')
+  expect(await main((g) => g.opened as string[])).toEqual(['mailto:sam@example.com', 'mailto:kim@example.com'])
+})
+
+test('link hints, the part picker, the region picker and the JSON view work on pages with strict rules of their own', async () => {
+  server = createServer((req, res) => {
+    // As YouTube has it for markup, and GitHub's API for everything.
+    if (req.url === '/data.json') return void res.writeHead(200, { 'content-type': 'application/json', 'content-security-policy': "default-src 'none'" }).end('{"a":[1,2]}')
+    const links = Array.from({ length: 20 }, (_, i) => `<a href="/n${i}">${i}</a> `).join('')
+    res.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': "default-src 'none'; style-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'" }).end(titled(req.url!, `<div>${links}</div><footer id="foot">Foot</footer>`))
+  })
+  await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done))
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, `${at}/start`)
+  await expect(activeTab(h)).toContainText('/start')
+  // What the page's rules refuse is said in its console.
+  await main((g) => {
+    g.refused = [] as string[]
+    g.scbTabs.contentsFor(g.scbTabs.active.id).on('console-message', (event: { message: string }) => g.refused.push(event.message))
+  })
+  const refused = () => main((g) => g.refused as string[])
+  const key = (keyCode: string) =>
+    main((g, code) => {
+      const contents = g.scbTabs.contentsFor(g.scbTabs.active.id)
+      for (const type of ['keyDown', 'char', 'keyUp']) contents.sendInputEvent({ type, keyCode: code })
+    }, keyCode)
+  const hosts = () => inPage('document.documentElement.lastElementChild.tagName')
+  await main((g) => void g.scbActions.linkHints())
+  await expect.poll(hosts).toBe('DIV')
+  await key('s')
+  await key('d')
+  await expect(activeTab(h)).toContainText('/n2')
+
+  const command = (id: string) => h.overlay().then((overlay) => overlay.evaluate((one) => void (window as never as { scbOverlay: { invoke: (...args: unknown[]) => void } }).scbOverlay.invoke('overlay:palette-run', one), id))
+  await command('hide-part')
+  await expect.poll(hosts).toBe('SCTERRA-PICKER')
+  await press('#foot')
+  await expect.poll(() => main((g) => JSON.stringify(g.scbCore.services.settings.get().hiddenElements) as string)).toContain('#foot')
+
+  await command('ask-region')
+  await expect.poll(hosts).toBe('DIV')
+  await key('Escape')
+  await expect.poll(hosts).not.toBe('DIV')
+  expect(await refused()).toEqual([])
+
+  await go(h, `${at}/data.json`)
+  await expect.poll(() => inPage(`document.querySelectorAll('scterra-json').length`).catch(() => 0)).toBe(1)
+  expect(await refused()).toEqual([])
+})

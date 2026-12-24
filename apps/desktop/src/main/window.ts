@@ -1375,11 +1375,22 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     const { x, y, width } = tabs.page
     overlay.setAuth(prompt && { ...prompt, x: x + Math.max(0, (width - AUTH_POPUP.width) / 2), y: y + 48 })
   }
+  const inPanel = (contents: Electron.WebContents) => sidebarSites.shows(contents) || preview.owns(contents)
   const httpAuth = new HttpAuthService({
     tabIdFor: (contents) => tabs.tabIdFor(contents),
     activeTabId: () => tabs.active?.id ?? null,
+    inPanel,
     onPromptChanged: showAuth
   })
+  /** The side panel's pages and link previews, which aren't tabs, have the browser's keys, menu and sign-in box as well. */
+  const preparePanel = (contents: Electron.WebContents) => {
+    attachShortcuts(contents, actions)
+    attachPageMenu(contents, actions, window, (page, params) => extensions.menuItems(page, params))
+    contents.on('login', (event, details, info, respond) => {
+      event.preventDefault()
+      httpAuth.ask(contents, details, info, respond)
+    })
+  }
   const overlay = new Overlay(
     window,
     (index) => send('omnibox:pick', index),
@@ -1498,33 +1509,32 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     window,
     page: () => tabs.page,
     show: (state, view) => overlay.setLinkPreview(state, view),
-    prepare: (contents) => {
-      attachShortcuts(contents, actions)
-      attachPageMenu(contents, actions, window, (page, params) => extensions.menuItems(page, params))
-    },
+    prepare: preparePanel,
     openTab: (url, how) => {
       const id = tabs.create(url, { activate: how !== 'background', afterId: tabs.active?.id, container: previewContainer })
       if (how === 'split') tabs.startSplit(id)
     },
     popupsAllowed,
+    onAppLink: (contents, url) => appLinks.request(url, contents.getURL(), contents),
     // No offer of plain HTTP, which only a tab's page can take up.
     errorUrl: (url, reason) => errorPageUrl(url, reason),
     watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
   })
   const sidebarSites = new SidebarSites({
     window,
-    prepare: (contents) => {
-      attachShortcuts(contents, actions)
-      attachPageMenu(contents, actions, window, (page, params) => extensions.menuItems(page, params))
-    },
+    prepare: preparePanel,
     onState: (state) => {
       send('sidebar-sites:changed', state)
       // What the site asks for shows while it does.
-      if (!window.isDestroyed()) permissionService.refresh()
+      if (window.isDestroyed()) return
+      permissionService.refresh()
+      httpAuth.refresh()
+      appLinks.activeChanged()
     },
     raiseOverlay: () => overlay.raise(),
     openTab: (url) => tabs.create(url, { afterId: tabs.active?.id }),
     popupsAllowed,
+    onAppLink: (contents, url) => appLinks.request(url, contents.getURL(), contents),
     // No offer of plain HTTP, which only a tab's page can take up.
     errorUrl: (url, reason) => errorPageUrl(url, reason),
     watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
@@ -2407,7 +2417,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     send,
     showPermission,
     downloadBegan: (contents) => (preview.owns(contents) ? preview.downloadBegan() : tabs.downloadBegan(contents)),
-    inPanel: (contents) => sidebarSites.shows(contents) || preview.owns(contents),
+    inPanel,
     raiseOverlay: () => overlay.raise(),
     setExtensionFrame: (rect, view) => overlay.setExtensionFrame(rect, view),
     openExtensionsPopup: (popup, refresh) => overlay.openExtensionsPopup(popup, refresh),
@@ -2520,7 +2530,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   const appLinks = new AppLinks(core.services.permissions, {
     show: (prompt) => overlay.setAppLink(prompt && { ...prompt, x: tabs.page.x + 8, y: tabs.page.y + 8 }),
     notify: (text) => notify(text),
-    activeContents: () => (tabs.active ? tabs.contentsFor(tabs.active.id) : undefined)
+    inSight: (contents) => (!!tabs.active && tabs.contentsFor(tabs.active.id) === contents) || inPanel(contents)
   })
   chromeUi.once('did-finish-load', () => send('privacy:changed', privacy.offHosts()))
 

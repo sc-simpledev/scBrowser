@@ -58,9 +58,11 @@ const SCRIPT = `(() => {
   const host = document.createElement('div')
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none'
   const shadow = host.attachShadow({ mode: 'closed' })
-  const style = document.createElement('style')
-  style.textContent = '.h{position:fixed;transform:translate(-2px,-2px);padding:0 4px;border-radius:0 4px 4px 4px;background:#14201f;color:#fff;font:600 14px/18px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-transform:uppercase;border:1px solid rgba(255,255,255,.35)}.h b{color:#82948f;font-weight:600}.h.x{display:none}'
-  shadow.append(style)
+  // A sheet of its own and parts made one by one: the page's own rules (its Content Security Policy, as on
+  // GitHub, YouTube and most banks) hold here too, and refuse a style element and markup given as text.
+  const style = new CSSStyleSheet()
+  style.replaceSync('.h{position:fixed;transform:translate(-2px,-2px);padding:0 4px;border-radius:0 4px 4px 4px;background:#14201f;color:#fff;font:600 14px/18px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-transform:uppercase;border:1px solid rgba(255,255,255,.35)}.h b{color:#82948f;font-weight:600}.h.x{display:none}')
+  shadow.adoptedStyleSheets = [style]
   const hints = found.map((target, index) => {
     const tag = document.createElement('span')
     tag.className = 'h'
@@ -106,7 +108,9 @@ const SCRIPT = `(() => {
       hint.tag.classList.toggle('x', !fits)
       if (fits) {
         left++
-        hint.tag.innerHTML = '<b>' + typed.toUpperCase() + '</b>' + hint.label.slice(typed.length).toUpperCase()
+        const done = document.createElement('b')
+        done.textContent = typed.toUpperCase()
+        hint.tag.replaceChildren(done, hint.label.slice(typed.length).toUpperCase())
       }
     }
     const exact = hints.find((hint) => hint.label === typed)
