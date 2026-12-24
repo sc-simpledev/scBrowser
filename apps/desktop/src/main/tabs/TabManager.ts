@@ -27,11 +27,11 @@ import {
   type TabSearchRow,
   type TabState,
   type TabsSnapshot,
-  type Workspace, PDF_PAGE_URL, MAX_BLOCKED_POPUPS, POPUP_GRACE_MS } from '@scbrowser/shared'
+  type Workspace, PDF_PAGE_URL, MAX_BLOCKED_POPUPS } from '@scbrowser/shared'
 import { guardPreviewFrames, isPreviewUrl } from '../filePreview'
 import { tabIcon } from '../siteIcons'
 import { runMedia, setMediaSpeed } from '../media'
-import { ACTIVATING_INPUT } from '../presses'
+import { ACTIVATING_INPUT, watchPresses } from '../presses'
 import { takeOut } from '../takeOut'
 
 /** A tab as saved to disk or held while asleep; `entries` is its back/forward list. */
@@ -318,8 +318,8 @@ export class TabManager {
   private stepping = false
   /** Whether each page's last search matched case, to know when it changed. */
   private readonly findCase = new WeakMap<WebContents, boolean>()
-  /** When the person last clicked or pressed a key in each page, for the pop-up blocker. */
-  private readonly lastPress = new WeakMap<WebContents, number>()
+  /** Whether the person clicked or pressed a key in each page a moment ago, for the pop-up blocker. */
+  private readonly presses = new WeakMap<WebContents, () => boolean>()
 
   constructor(
     private readonly window: BaseWindow,
@@ -2106,11 +2106,9 @@ export class TabManager {
       }
     })
     // Counted from the start: news of the page committing can arrive after its trackers were blocked.
+    this.presses.set(contents, watchPresses(contents))
     contents.on('input-event', (_event, input) => {
-      if (ACTIVATING_INPUT.has(input.type)) {
-        this.lastPress.set(contents, Date.now())
-        tab.unvisited = false
-      }
+      if (ACTIVATING_INPUT.has(input.type)) tab.unvisited = false
       if (input.type === 'rawKeyDown' || input.type === 'keyDown' || input.type === 'char') tab.typed = true
     })
     contents.on('did-start-navigation', ({ isMainFrame, isSameDocument, url }) => {
@@ -2398,7 +2396,7 @@ export class TabManager {
   }
 
   private pressedRecently(contents: WebContents): boolean {
-    return Date.now() - (this.lastPress.get(contents) ?? 0) < POPUP_GRACE_MS
+    return this.presses.get(contents)?.() ?? false
   }
 
   /** Opens a pop-up the blocker stopped, as a tab beside the page that asked for it. */
