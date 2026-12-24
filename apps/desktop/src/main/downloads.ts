@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { rename } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
-import { app, shell, type DownloadItem, type Session } from 'electron'
+import { app, shell, type DownloadItem, type Session, type WebContents } from 'electron'
 import { canRetryDownload, downloadFolderFor, type DownloadAction, type DownloadInfo } from '@scbrowser/shared'
 import type { SettingsStore } from './settings'
 import type { DownloadsRepo } from './storage/downloads'
@@ -50,12 +50,12 @@ export class DownloadManager {
     private readonly settings: SettingsStore,
     private readonly onProgress: (progress: { active: number; fraction: number | null }) => void,
     /** A download began, and something about one changed, for the toolbar's panel. */
-    private readonly events: { started?: () => void; changed?: () => void; finished?: (info: DownloadInfo) => void } = {}
+    private readonly events: { started?: (contents?: WebContents) => void; changed?: () => void; finished?: (info: DownloadInfo) => void } = {}
   ) {}
 
   attach(session: Session): void {
     this.defaultSession ??= session
-    session.on('will-download', (_event, item, contents) => this.track(item, contents?.getURL() ?? '', session))
+    session.on('will-download', (_event, item, contents) => this.track(item, contents?.getURL() ?? '', session, contents))
   }
 
   list(): DownloadInfo[] {
@@ -128,7 +128,7 @@ export class DownloadManager {
     this.report()
   }
 
-  private track(item: DownloadItem, pageUrl: string, session?: Session): void {
+  private track(item: DownloadItem, pageUrl: string, session?: Session, contents?: WebContents): void {
     const { downloadDir, askWhereToSave, downloadRules } = this.settings.get()
     // Fetched again with Try again: it goes back to the folder it was going to, without asking.
     // The item has the address it ended up at, so one that redirects is found by where it began.
@@ -160,7 +160,7 @@ export class DownloadManager {
     this.live.set(info.id, live)
     if (session) this.sessions.set(info.id, session)
     this.update(live)
-    this.events.started?.()
+    this.events.started?.(contents)
 
     item.on('updated', (_event, state) => {
       if (live.gone) return

@@ -1,6 +1,7 @@
+import { FLAGS_FILE, readFlags } from './flags'
 import { selfEnv } from './selfLaunch'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { app } from 'electron'
@@ -59,11 +60,13 @@ function watchForExit(dir: string): void {
   }).unref()
 }
 
-/** Bookmarks and settings come along. AI keys, history, extensions and saved logins don't. */
+/** Bookmarks, settings and flags come along. AI keys, history, extensions and saved logins don't. */
 export function openPrivateWindow(settings: Settings, bookmarks: Bookmark[]): void {
   const dir = mkdtempSync(join(tmpdir(), PREFIX))
   const seed: Seed = { settings, bookmarks: bookmarks.map(({ url, title, icon }) => ({ url, title, icon })) }
   writeFileSync(join(dir, SEED), JSON.stringify(seed), { mode: 0o600 })
+  // Read before anything is drawn: someone who needs the graphics card off would get a blank window.
+  writeFileSync(join(dir, FLAGS_FILE), JSON.stringify(readFlags()))
   const args = [...(app.isPackaged ? [] : [app.getAppPath()]), `${FLAG}${dir}`]
   spawn(process.execPath, args, { detached: true, stdio: 'ignore', env: selfEnv() }).unref()
 }
@@ -105,14 +108,23 @@ const running = (pid: number) => {
   }
 }
 
+/** Longer than a private window takes to start and say it's there. */
+const SETTING_UP_MS = 10 * 60_000
+
 /** Clears anything left by a private window that crashed, or lost a race with its own shutdown. */
 export function sweepPrivate(): void {
   for (const name of readdirSync(tmpdir()).filter((entry) => entry.startsWith(PREFIX))) {
     const dir = join(tmpdir(), name)
+    let owner: number | null = null
     try {
-      if (!running(Number(readFileSync(join(dir, PID), 'utf8')))) rmSync(dir, { recursive: true, force: true })
+      owner = Number(readFileSync(join(dir, PID), 'utf8'))
     } catch {
-      // A folder still being set up has no owner yet, so the next launch deals with it.
+      // Still being set up, or its window never started, and then the bookmarks it was given are still in it.
+    }
+    try {
+      if (owner === null ? Date.now() - statSync(dir).mtimeMs > SETTING_UP_MS : !running(owner)) rmSync(dir, { recursive: true, force: true })
+    } catch {
+      // Gone already, or another account's.
     }
   }
 }

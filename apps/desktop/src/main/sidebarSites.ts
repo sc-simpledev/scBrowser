@@ -1,6 +1,7 @@
 import { session, WebContentsView, type BaseWindow, type WebContents } from 'electron'
-import type { PageRect, SidebarSiteState } from '@scbrowser/shared'
+import { effectiveUrl, type PageRect, type SidebarSiteState } from '@scbrowser/shared'
 import { isPreviewUrl } from './filePreview'
+import { watchPresses } from './presses'
 import { unloadPage } from './tabs/TabManager'
 import { takeOut } from './takeOut'
 
@@ -15,6 +16,10 @@ interface SidebarHost {
   /** Anything the overlay draws has to stay above the panel. */
   raiseOverlay: () => void
   openTab: (url: string) => void
+  /** Sites the person lets open pop-ups without a click. */
+  popupsAllowed: (url: string) => boolean
+  /** The page that says why another didn't load. */
+  errorUrl: (url: string, reason: string) => string
   /** Lets the site blocker see the panel's loads, handing anything blocked back to open as a tab. */
   watch: (contents: WebContents, onBlocked: (url: string) => void) => void
 }
@@ -40,7 +45,7 @@ export class SidebarSites {
   state(): SidebarSiteState | null {
     const contents = this.shown ? this.loaded.get(this.shown)?.view.webContents : undefined
     if (!this.shown || !contents || contents.isDestroyed()) return null
-    return { url: contents.getURL() || this.shown, home: this.shown, title: contents.getTitle(), canGoBack: contents.navigationHistory.canGoBack(), loading: contents.isLoading() }
+    return { url: effectiveUrl(contents.getURL()) || this.shown, home: this.shown, title: contents.getTitle(), canGoBack: contents.navigationHistory.canGoBack(), loading: contents.isLoading() }
   }
 
   owns(contents: WebContents): boolean {
@@ -90,6 +95,10 @@ export class SidebarSites {
       if (this.shown === home) this.publish()
     }
     for (const event of ['did-start-loading', 'did-stop-loading', 'page-title-updated', 'did-navigate', 'did-navigate-in-page'] as const) contents.on(event as 'did-stop-loading', publish)
+    // Without this it stays white, with nothing said, as when the computer starts before its Wi-Fi does. -3 is a load given up for another.
+    contents.on('did-fail-load', (_event, code, reason, failed, isMainFrame) => {
+      if (isMainFrame && code !== -3 && /^https?:/i.test(failed)) void contents.loadURL(this.host.errorUrl(failed, reason)).catch(() => undefined)
+    })
     // A panel keeps to the web: no scTerra pages, and no previews of the assistant's files.
     contents.on('will-navigate', (event) => {
       if (!/^https?:/i.test(event.url)) event.preventDefault()
@@ -100,8 +109,10 @@ export class SidebarSites {
     contents.on('will-frame-navigate', (event) => {
       if (!event.isMainFrame && (event.url.startsWith('sc:') || isPreviewUrl(event.url))) event.preventDefault()
     })
+    const pressed = watchPresses(contents)
     contents.setWindowOpenHandler(({ url }) => {
-      if (/^https?:/i.test(url)) this.host.openTab(url)
+      // The pop-up blocker's rule, as in a tab.
+      if (/^https?:/i.test(url) && (pressed() || this.host.popupsAllowed(contents.getURL()))) this.host.openTab(url)
       return { action: 'deny' }
     })
     contents.on('render-process-gone', () => this.remove(home))
@@ -159,9 +170,13 @@ export class SidebarSites {
     const contents = this.shown ? this.loaded.get(this.shown)?.view.webContents : undefined
     if (!contents || contents.isDestroyed()) return
     if (action === 'back' && contents.navigationHistory.canGoBack()) contents.navigationHistory.goBack()
-    else if (action === 'reload') contents.reload()
-    else if (action === 'open-tab') {
+    else if (action === 'reload') {
       const url = contents.getURL()
+      // The page that didn't load, rather than the one that says so.
+      if (effectiveUrl(url) === url) contents.reload()
+      else void contents.loadURL(effectiveUrl(url)).catch(() => undefined)
+    } else if (action === 'open-tab') {
+      const url = effectiveUrl(contents.getURL())
       this.close()
       if (/^https?:/i.test(url)) this.host.openTab(url)
     }

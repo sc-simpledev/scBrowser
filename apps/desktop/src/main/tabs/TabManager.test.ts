@@ -146,6 +146,47 @@ describe('TabManager split view and sleep', () => {
   })
 })
 
+describe('TabManager split view with a pair left earlier', () => {
+  it('doesn’t bring that pair back around a tab that’s being put to sleep', () => {
+    const tabs = setup()
+    const [left, right] = [tabs.create('https://left.example/'), tabs.create('https://right.example/')]
+    tabs.startSplit(left)
+    // A new tab parks the pair, and is put beside one of them instead.
+    const other = tabs.create('https://other.example/')
+    tabs.startSplit(left)
+    tabs.activate(left)
+    tabs.close(other)
+    expect(tabs.active?.id).toBe(left)
+    expect(tabs.sleep(left)).toBe(true)
+    expect([tabs.active?.id, tabs.splitPair()]).toEqual([right, null])
+  })
+})
+
+describe('TabManager split view after a restart', () => {
+  it('has each page on the side it was, whichever was open', () => {
+    const tabs = setup()
+    const [left, right] = [tabs.create('https://left.example/'), tabs.create('https://right.example/')]
+    tabs.splitWith(right, 'right', left)
+    tabs.setSplitRatio(0.3)
+    expect([tabs.splitPair(), tabs.active?.id]).toEqual([[left, right], right])
+    const { tabs: kept, activeIndex, split, splitRatio } = tabs.session()
+    const later = setup()
+    later.restore(kept, activeIndex, split, splitRatio)
+    expect(later.splitPair()!.map((id) => later.snapshot().tabs.find((tab) => tab.id === id)!.url)).toEqual(['https://left.example/', 'https://right.example/'])
+    expect([later.active?.url, later.snapshot().splitRatio]).toEqual(['https://right.example/', 0.3])
+  })
+})
+
+describe('TabManager sorting tabs into groups', () => {
+  it('keeps a group in one piece when a tab left out of the sorting was in it', () => {
+    const tabs = setup()
+    const [a, b, c] = ['a', 'b', 'c'].map((name) => tabs.create(`https://${name}.example/`))
+    tabs.setGroup([c!], 'Work')
+    tabs.applyGroups([{ name: 'Work', ids: [a!] }])
+    expect(tabs.snapshot().tabs.map((tab) => [tab.id, tab.group])).toEqual([[a, 'Work'], [c, 'Work'], [b, null]])
+  })
+})
+
 describe('TabManager archiving', () => {
   it('leaves tabs archived for being unused out of Reopen closed tab', () => {
     const tabs = setup()
@@ -211,6 +252,22 @@ describe('TabManager closing several tabs', () => {
       tabs.reopenClosedMany(5 - remain.length)
       expect(left(tabs).filter((name) => !remain.includes(name))).toEqual(['a', 'b', 'c', 'd', 'e'].filter((name) => !remain.includes(name)))
     }
+  })
+})
+
+describe('TabManager closing every tab there is', () => {
+  it('loads none of the sleeping ones on the way, and leaves a new tab', () => {
+    let loaded = 0
+    const tabs = setup(() => loaded++)
+    const one = (name: string) => ({ url: `https://${name}.example/`, title: name, faviconUrl: null, container: null, group: 'G', pinned: false, workspace: 'main', entries: [{ url: `https://${name}.example/`, title: name }], entryIndex: 0 }) as never
+    tabs.restore([one('a'), one('b'), one('c'), one('d')], 1)
+    tabs.closeGroup('G')
+    expect(tabs.snapshot().tabs.map((tab) => tab.url)).toEqual(['sc://newtab'])
+    expect(tabs.active?.url).toBe('sc://newtab')
+    // The one that was open, and the new one.
+    expect(loaded).toBe(2)
+    tabs.reopenClosedMany(4)
+    expect(tabs.snapshot().tabs.map((tab) => tab.title)).toEqual(['', 'a', 'b', 'c', 'd'])
   })
 })
 
@@ -457,6 +514,41 @@ describe('TabManager putting tabs to sleep', () => {
     }
   })
 
+  it('leaves a page alone while words typed in it are still there, and one that’s recording', async () => {
+    const tabs = setup()
+    const [form, call] = [tabs.create('https://form.example/'), tabs.create('https://call.example/')]
+    tabs.create('https://open.example/')
+    const page = tabs.contentsFor(form)! as unknown as { executeJavaScriptInIsolatedWorld: () => Promise<boolean> }
+    let words = true
+    page.executeJavaScriptInIsolatedWorld = async () => words
+    says(tabs, form, 'input-event', { type: 'char' })
+    tabs.noteCapture(tabs.contentsFor(call)!)
+    const later = async () => {
+      tabs.sleepIdle(HALF_HOUR, Date.now() + 2 * HALF_HOUR)
+      await new Promise((done) => setTimeout(done, 0))
+      return [form, call].map((id) => tabs.contentsFor(id) !== undefined)
+    }
+    expect([await later(), await later()]).toEqual([[true, true], [true, true]])
+    expect(tabs.archiveIdle(0, Date.now() + 1000)).toEqual([])
+    // Sent, and the call left: the next look finds nothing to keep it for, and the one after lets it sleep.
+    words = false
+    says(tabs, call, 'did-navigate', 'https://call.example/bye')
+    expect(await later()).toEqual([true, false])
+    expect(await later()).toEqual([false, false])
+  })
+
+  it('keeps a page that nothing could load again, and doesn’t save it for later', () => {
+    const tabs = setup()
+    const made = tabs.create('blob:https://bank.example/0b1f')
+    tabs.create('https://open.example/')
+    tabs.sleepIdle(0, Date.now() + 1000)
+    expect(tabs.sleep(made)).toBe(false)
+    expect(tabs.contentsFor(made)).toBeDefined()
+    expect(tabs.session().tabs.map((tab) => tab.url)).toEqual(['https://open.example/'])
+    tabs.close(made)
+    expect(tabs.recentlyClosed()).toEqual([])
+  })
+
   it('forgets that a page had stopped answering, as the one that loads next hasn’t', () => {
     const tabs = setup()
     const stuck = tabs.create('https://stuck.example/')
@@ -467,6 +559,22 @@ describe('TabManager putting tabs to sleep', () => {
     tabs.sleep(stuck)
     tabs.activate(stuck)
     expect(state().unresponsive).toBeFalsy()
+  })
+})
+
+describe('TabManager loading a forgotten site’s page again', () => {
+  it('notes no visit until the person does something there', () => {
+    const tabs = setup()
+    const visits: string[] = []
+    option(tabs, { onVisit: (url: string) => visits.push(url) })
+    const id = tabs.create('https://site.example/')
+    tabs.putAway((url) => url.startsWith('https://site.example/'))()
+    says(tabs, id, 'did-navigate', 'https://site.example/')
+    says(tabs, id, 'did-navigate-in-page', 'https://site.example/#top', true)
+    expect(visits).toEqual([])
+    says(tabs, id, 'input-event', { type: 'mouseDown' })
+    says(tabs, id, 'did-navigate', 'https://site.example/next')
+    expect(visits).toEqual(['https://site.example/next'])
   })
 })
 

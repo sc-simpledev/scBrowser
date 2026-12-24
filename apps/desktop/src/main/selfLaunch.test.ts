@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { noHandles, restartOnQuit, startAfter } from './selfLaunch'
+import { noHandles, relaunchWithoutDesktopName, restartOnQuit, startAfter } from './selfLaunch'
 
 let folder: string
 beforeEach(() => {
@@ -34,6 +34,20 @@ describe.skipIf(process.platform !== 'linux')('starting again', () => {
       if (fd !== '7') writeFileSync(join(folder, 'fdinfo', fd), `pos:\t0\nflags:\t${flags}\nmnt_id:\t25\n`)
     }
     expect(noHandles(9, folder)).toEqual(['ignore', 'ignore', 'ignore', 9, 'ignore', 'ignore', 9])
+  })
+
+  it('starts the new copy without CHROME_DESKTOP, which it would end at once with', () => {
+    vi.stubEnv('CHROME_DESKTOP', 'scterra.desktop')
+    const given: (string | undefined)[] = []
+    // Electron hands on the environment as this is called, whatever changes before the app has closed.
+    const app = { relaunch: () => void given.push(process.env.CHROME_DESKTOP), once: vi.fn() }
+    relaunchWithoutDesktopName(app)
+    restartOnQuit(app, {}, '')
+    app.relaunch()
+    expect(given).toEqual([undefined, undefined])
+    // This copy may not close after all, and its notifications go by it.
+    expect(process.env.CHROME_DESKTOP).toBe('scterra.desktop')
+    vi.unstubAllEnvs()
   })
 
   it('leaves everything but an AppImage to Electron', () => {

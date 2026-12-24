@@ -3,7 +3,7 @@ import type { Bookmark } from './library'
 import type { SuggestionSourceId } from './settings'
 import type { TabId, TabState } from './tabs'
 import { convertUnits } from './units'
-import { DEFAULT_SEARCH_ENGINE, isNewTabUrl, keywordNamed, keywordSearch, resolveOmniboxInput, type SearchEngine, type SearchKeyword } from './url'
+import { DEFAULT_SEARCH_ENGINE, isNewTabUrl, keywordNamed, keywordSearch, resolveOmniboxInput, searchAddress, type SearchEngine, type SearchKeyword } from './url'
 
 export interface HistoryEntry {
   url: string
@@ -67,7 +67,7 @@ export const MAX_SUGGESTIONS = 8
 const MAX_TABS = 2
 const MAX_SEARCH_SUGGESTIONS = 4
 
-const searchUrl = (query: string, engine: SearchEngine) => engine.template.replace('%s', encodeURIComponent(query))
+const searchUrl = (query: string, engine: SearchEngine) => searchAddress(engine.template, query)
 
 const matches = (needle: string, ...haystacks: string[]) => haystacks.some((h) => h.toLowerCase().includes(needle))
 

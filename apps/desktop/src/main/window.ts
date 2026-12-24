@@ -62,11 +62,13 @@ import {
   summarisePromptFor,
   isNewTabUrl,
   sleepMinutes,
+  searchAddress,
   settingCommandPatch,
   SETTING_COMMANDS,
   type Bookmark,
   type PermissionPrompt,
   type TabId,
+  type Workspace,
   type WorkspaceEdit
 } from '@scbrowser/shared'
 import type { BrowserActions } from './actions'
@@ -205,6 +207,10 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     if (found && /^(https?|file):/i.test(found.url)) tabs.create(found.url, { container: found.container })
   }
   const ownerOf = (id: TabId) => core.windows.find((handle) => handle.tabs.searchRows().some((row) => row.id === id)) ?? { tabs, window }
+  const popupsAllowed = (url: string) => {
+    const host = siteOf(url)
+    return !!host && settings.get().popupsAllowed.some((allowed) => host === allowed || host.endsWith(`.${allowed}`))
+  }
   const { privacy, downloads, blocker, vpn, sync, passwords, updates, extensions, permissionService } = core
   const kind = options.kind ?? 'browser'
   const isApp = kind === 'app'
@@ -282,8 +288,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   /** Its interface has loaded, and the tabs it opens with are there. */
   let opened = false
   const opensWith = [...(options.urls ?? [])]
-  /** The VPN was turned on by switching into a workspace that wants it. */
-  let vpnByWorkspace = false
+  /** The VPN was turned on by switching into, or starting in, a workspace that wants it. */
+  let vpnByWorkspace = !!options.first && core.startsForWorkspace
   const tabs = new TabManager(window, {
     otherWindow: isApp ? (url, container) => core.browser().tabs.create(url, { container }) : undefined,
     appOrigin: isApp && options.urls?.[0] ? new URL(options.urls[0]).origin : undefined,
@@ -325,7 +331,6 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         // Typing, scrolling or clicking elsewhere puts the list of logins away. A click into a login field brings it back.
         else if (suggestFor?.contents === contents && (input.type === 'keyDown' || input.type === 'mouseDown' || input.type === 'mouseWheel')) closeSuggest()
       })
-      if (vpn.summary().enabled) contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
       contents.on('did-finish-load', () => {
         watchTab(contents)
         watchLoginFields(contents)
@@ -441,6 +446,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     },
     newTabPage: (target): string | null => extensions.newTabPage(target),
     engine: () => engineById(settings.get().searchEngine),
+    onGuessedHttps: (url) => privacy.guessedHttps(url),
     keywords: () => settings.get().searchKeywords,
     autoPictureInPicture: () => settings.get().autoPictureInPicture,
     tabPreviews: () => settings.get().tabPreviews,
@@ -457,10 +463,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       kv.set(ZOOM_KEY, Math.abs(factor - settings.get().defaultZoom / 100) < 0.001 ? others : { ...others, [zoomSite(url)]: factor })
     },
     fontSizes: () => ({ defaultFontSize: settings.get().fontSize, minimumFontSize: settings.get().minimumFontSize }),
-    popupsAllowed: (url) => {
-      const host = siteOf(url)
-      return !!host && settings.get().popupsAllowed.some((allowed) => host === allowed || host.endsWith(`.${allowed}`))
-    },
+    popupsAllowed,
     popupsBlocked: (url) => siteBlocks(settings.get().siteContent, url, 'popups'),
     siteMuted: (url) => {
       const host = siteOf(url)
@@ -468,17 +471,26 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     },
     onWorkspaceChange: (next, previous) => {
       if (next.focus !== previous?.focus) settings.set({ focusMode: next.focus })
-      // A workspace that wants the VPN turns it on, and leaving it turns off only what it turned on.
-      if (isPrivate || vpn.state().connections.length === 0) return
-      if (next.vpn && !vpn.summary().enabled) {
-        vpnByWorkspace = true
-        void vpn.turnOn().then(() => notify(`VPN on for ${next.name}`)).catch(() => notify(`Couldn't turn the VPN on for ${next.name}`))
-      } else if (!next.vpn && previous?.vpn && vpnByWorkspace && vpn.summary().enabled) {
-        vpnByWorkspace = false
-        void vpn.setEnabled(false).then(() => notify('VPN off')).catch(() => notify('Couldn’t turn the VPN off'))
-      }
+      followWorkspaceVpn(next)
     }
   }, core.savedWorkspaces())
+
+  /** A workspace that wants the VPN turns it on. One that doesn't turns off only what another turned on, even while that's still connecting. */
+  const followWorkspaceVpn = ({ name, vpn: wanted }: Workspace) => {
+    if (isPrivate || vpn.state().connections.length === 0) return
+    if (wanted && !vpn.summary().enabled) {
+      vpnByWorkspace = true
+      void vpn.turnOn().then(() => {
+        // Left again before it connected.
+        if (!vpnByWorkspace) return
+        vpnByWorkspace = vpn.summary().enabled
+        notify(vpnByWorkspace ? `VPN on for ${name}` : `Couldn't turn the VPN on for ${name}`)
+      })
+    } else if (!wanted && vpnByWorkspace) {
+      vpnByWorkspace = false
+      void vpn.setEnabled(false).then(() => notify('VPN off')).catch(() => notify('Couldn’t turn the VPN off'))
+    }
+  }
 
   /** Puts a tab's page on the reading list. The tab stays as it is. */
   const saveForLater = (tab: TabState | null) => {
@@ -684,7 +696,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       if (active && /^(https?|file):/i.test(url)) tabs.create(`view-source:${url}`, { afterId: active.id, container: active.container })
     },
     searchWeb: (text) => {
-      const address = engineById(settings.get().searchEngine).template.replace('%s', encodeURIComponent(text))
+      const address = searchAddress(engineById(settings.get().searchEngine).template, text)
       tabs.create(address, { afterId: tabs.active?.id, container: tabs.active?.container })
     },
     spellCheck: {
@@ -1490,6 +1502,9 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       const id = tabs.create(url, { activate: how !== 'background', afterId: tabs.active?.id, container: previewContainer })
       if (how === 'split') tabs.startSplit(id)
     },
+    popupsAllowed,
+    // No offer of plain HTTP, which only a tab's page can take up.
+    errorUrl: (url, reason) => errorPageUrl(url, reason),
     watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
   })
   const sidebarSites = new SidebarSites({
@@ -1505,6 +1520,9 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     },
     raiseOverlay: () => overlay.raise(),
     openTab: (url) => tabs.create(url, { afterId: tabs.active?.id }),
+    popupsAllowed,
+    // No offer of plain HTTP, which only a tab's page can take up.
+    errorUrl: (url, reason) => errorPageUrl(url, reason),
     watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
   })
   const addSidebarSite = () => {
@@ -1579,10 +1597,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     if (!title) return
     if (id) {
       core.storeWorkspaces(tabs.workspaceList().map((workspace) => (workspace.id === id ? { ...workspace, name: title, focus, schedule, vpn: wantsVpn } : workspace)))
-      if (id === tabs.workspace.id && wantsVpn && !isPrivate && vpn.state().connections.length > 0 && !vpn.summary().enabled) {
-        vpnByWorkspace = true
-        void vpn.turnOn().catch(() => undefined)
-      }
+      if (id === tabs.workspace.id) followWorkspaceVpn(tabs.workspace)
       if (id === tabs.workspace.id && focus !== settings.get().focusMode) settings.set({ focusMode: focus })
       return
     }
@@ -2333,7 +2348,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
 
   /** Chromium can refuse a capture until the page has painted, so it's asked to, and tried again. */
   const capturePage = async (contents: Electron.WebContents) => {
-    for (let attempt = 0; attempt < CAPTURE_ATTEMPTS; attempt++) {
+    for (let attempt = 0; attempt < CAPTURE_ATTEMPTS && !contents.isDestroyed(); attempt++) {
       contents.invalidate()
       const image = await contents.capturePage().catch(() => null)
       if (image && !image.isEmpty()) return image
@@ -2383,7 +2398,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     actions,
     send,
     showPermission,
-    inPanel: (contents) => sidebarSites.shows(contents),
+    downloadBegan: (contents) => (preview.owns(contents) ? preview.downloadBegan() : tabs.downloadBegan(contents)),
+    inPanel: (contents) => sidebarSites.shows(contents) || preview.owns(contents),
     raiseOverlay: () => overlay.raise(),
     setExtensionFrame: (rect, view) => overlay.setExtensionFrame(rect, view),
     openExtensionsPopup: (popup, refresh) => overlay.openExtensionsPopup(popup, refresh),
@@ -2588,6 +2604,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     if (!isApp) kv.set(WINDOW_KEY, { bounds: boundsToSave(), maximized: window.isMaximized() } satisfies SavedWindow)
     // Pages run their unload handlers before the window goes, as they would in any browser: some
     // sites only write a sign-in back to storage then. The window steps out of sight meanwhile.
+    preview.close()
     sidebarSites.destroy()
     const sessions = tabs.unloadPages()
     if (sessions.length === 0) return

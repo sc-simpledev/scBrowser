@@ -14,8 +14,22 @@ export const DEFAULT_SEARCH_ENGINE: SearchEngine = {
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i
 const ALLOWED_SCHEMES = new Set(['http:', 'https:', 'file:', 'sc:', 'about:', 'view-source:', 'chrome-extension:'])
 const LOCALHOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i
-const HOST_LIKE = /^[^\s/?#]+\.[a-z]{2,}(:\d+)?([/?#]|$)/i
+/** Endings in other alphabets, which are domains rather than the next sentence of a search typed with no space. */
+const OTHER_ENDINGS = 'xn--[a-z0-9-]+|рф|рус|дети|сайт|онлайн|орг|ком|москва|укр|бел|срб|мкд|мон|қаз|бг|ею|ελ|ευ|հայ|გე|ישראל|קום|ایران|امارات|السعودية|مصر|عمان|قطر|تونس|المغرب|الجزائر|الاردن|فلسطين|پاکستان|भारत|ভারত|বাংলা|ไทย|中国|中國|香港|台湾|台灣|澳門|新加坡|公司|网络|網路|网址|在线|中文网|商城|集团|みんな|コム|한국|닷컴|닷넷'
+const HOST_LIKE = new RegExp(`^[^\\s/?#]+\\.(?:[a-z]{2,}|${OTHER_ENDINGS})(:\\d+)?([/?#]|$)`, 'iu')
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?([/?#]|$)/
+/** A computer on the local network by its name alone, which only a port tells from a word: `nas:5000`. */
+const NAMED_PORT = /^[a-z0-9][a-z0-9-]*:\d{2,5}([/?#]|$)/i
+/** An address given in full, whose path may have spaces in it, as copied from a file manager or a document. */
+const WHOLE_ADDRESS = /^(?:https?:\/\/[^\s/?#]+[/?#]|file:\/\/)/i
+/** A file on this computer by its path: `C:\\…`, or a folder every Linux or Mac has. */
+const FILE_PATH = /^(?:[a-z]:[\\/]|\/(?:home|Users|root|tmp|var|etc|usr|opt|mnt|media|srv|run|Volumes|Applications)\/)/i
+
+/** Half of an emoji, as in text cut off at a length, makes `encodeURIComponent` throw. */
+const wellFormed = (text: string) => text.replace(/\p{Surrogate}/gu, '\ufffd')
+
+/** A path as the address of its file. */
+const fileAddress = (path: string) => `file:///${encodeURI(path.replaceAll('\\', '/').replace(/^\//, '')).replaceAll('#', '%23').replaceAll('?', '%3F')}`
 
 /** Schemes that are the browser's own, or that have been used to attack the apps behind them. */
 const NOT_APP_SCHEMES = new Set([
@@ -63,17 +77,22 @@ export function resolveOmniboxInput(raw: string, engine: SearchEngine = DEFAULT_
   const site = keywordSearch(input, keywords)
   if (site) return site.url
 
+  if (WHOLE_ADDRESS.test(input) && URL.canParse(input)) return input.replaceAll(' ', '%20')
+  if (FILE_PATH.test(input)) return fileAddress(wellFormed(input))
   if (SCHEME.test(input) && !input.includes(' ')) {
     const scheme = input.slice(0, input.indexOf(':') + 1).toLowerCase()
     if (ALLOWED_SCHEMES.has(scheme)) return input
     // "localhost:3000" parses as scheme "localhost:" — fall through to host handling.
   }
 
-  if (!input.includes(' ') && (LOCALHOST.test(input) || IPV4.test(input))) return `http://${input}`
+  if (!input.includes(' ') && (LOCALHOST.test(input) || IPV4.test(input) || NAMED_PORT.test(input))) return `http://${input}`
   if (!input.includes(' ') && HOST_LIKE.test(input)) return `https://${input}`
 
-  return engine.template.replace('%s', encodeURIComponent(input))
+  return searchAddress(engine.template, input)
 }
+
+/** A search's address. */
+export const searchAddress = (template: string, query: string) => template.replace('%s', encodeURIComponent(wellFormed(query)))
 
 /**
  * Whether typed text may go to the search engine for completions while it's typed: a search, or a
@@ -83,10 +102,10 @@ export function resolveOmniboxInput(raw: string, engine: SearchEngine = DEFAULT_
  */
 export function mayAskForSuggestions(raw: string): boolean {
   const input = raw.trim()
-  if (!input || isJavascriptUrl(input) || isTypedAppUrl(input)) return false
+  if (!input || isJavascriptUrl(input) || isTypedAppUrl(input) || WHOLE_ADDRESS.test(input) || /^(?:[a-z]:)?[\\/]|^~\//i.test(input)) return false
   if (input.includes(' ')) return true
   if (SCHEME.test(input) && ALLOWED_SCHEMES.has(input.slice(0, input.indexOf(':') + 1).toLowerCase())) return false
-  if (LOCALHOST.test(input) || IPV4.test(input)) return false
+  if (LOCALHOST.test(input) || IPV4.test(input) || NAMED_PORT.test(input)) return false
   return !HOST_LIKE.test(input) || /^[^/?#@:]+$/.test(input)
 }
 
@@ -176,7 +195,7 @@ export function keywordSearch(raw: string, keywords: readonly SearchKeyword[]): 
   const keyword = keywords.find((entry) => entry.keyword.toLowerCase() === word)
   if (!keyword) return null
   const query = match[2]!.trim()
-  return { keyword, query, url: keyword.template.replace('%s', encodeURIComponent(query)) }
+  return { keyword, query, url: searchAddress(keyword.template, query) }
 }
 
 /** The keyword typed on its own, so the address bar can say what a space and a search would do. */

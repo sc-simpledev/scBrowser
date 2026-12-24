@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { BROWSER_FLAGS } from '@scbrowser/shared'
 
-const path = () => join(app.getPath('userData'), 'flags.json')
+export const FLAGS_FILE = 'flags.json'
+const path = () => join(app.getPath('userData'), FLAGS_FILE)
 
 /** Kept in a plain file because flags must apply before the database or app are ready. */
 export function readFlags(): string[] {
@@ -18,7 +19,10 @@ export function readFlags(): string[] {
 export function setFlag(id: string, enabled: boolean): void {
   if (!BROWSER_FLAGS.some((flag) => flag.id === id)) throw new Error('Unknown flag')
   const others = readFlags().filter((flag) => flag !== id)
-  writeFileSync(path(), JSON.stringify(enabled ? [...others, id] : others))
+  // Beside it first, so scTerra ending part way (many flags are followed by a restart) can't leave half a file, which reads as no flags.
+  const partial = `${path()}.partial`
+  writeFileSync(partial, JSON.stringify(enabled ? [...others, id] : others))
+  renameSync(partial, path())
 }
 
 /** What a new profile starts with: the aurora behind new tabs, so a first window isn't bare. */

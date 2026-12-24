@@ -21,9 +21,22 @@ export function selfLauncher(execPath = process.execPath, appImage = process.env
   return execPath
 }
 
-/** A restart (app.relaunch) starts the new copy as the app exits, with the environment as it is then. */
-export function dropDesktopNameAtExit(on: (event: 'will-quit', listener: () => void) => void): void {
-  if (process.platform === 'linux') on('will-quit', () => void delete process.env.CHROME_DESKTOP)
+/**
+ * A restart (app.relaunch, which electron-updater calls as well) passes on the environment as it is at that
+ * moment, not as the app exits, so CHROME_DESKTOP is out of it for the call. With it the new copy ended as it began.
+ */
+export function relaunchWithoutDesktopName(app: Pick<Restartable, 'relaunch'>): void {
+  if (process.platform !== 'linux') return
+  const relaunch = app.relaunch.bind(app)
+  app.relaunch = (options) => {
+    const { CHROME_DESKTOP: name } = process.env
+    delete process.env.CHROME_DESKTOP
+    try {
+      relaunch(options)
+    } finally {
+      if (name !== undefined) process.env.CHROME_DESKTOP = name
+    }
+  }
 }
 
 /** O_CLOEXEC on Linux, which Node has no name for: a file that isn't passed on to what's started. */

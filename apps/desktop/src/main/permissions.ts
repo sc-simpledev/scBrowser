@@ -55,6 +55,8 @@ interface PermissionServiceOptions {
   protectedContent?: (url: string) => boolean
   /** scTerra's own interface, whose microphone button records only when pressed. */
   isOwnUi?: (contents: WebContents) => boolean
+  /** A page was let use the camera or microphone, so it may be recording from now on. */
+  onCapture?: (contents: WebContents) => void
   /** How notification requests are quieted (Settings › Site permissions). */
   quietMode?: () => 'auto' | 'always' | 'never'
 }
@@ -80,7 +82,11 @@ export class PermissionService {
   /** Applies these rules to a session; containers each have their own. */
   attach(session: Session): void {
     const { repo, options } = this
-    session.setPermissionRequestHandler((contents, permission, respond, details) => {
+    session.setPermissionRequestHandler((contents, permission, answer, details) => {
+      const respond = (allowed: boolean) => {
+        if (allowed && permission === 'media') options.onCapture?.(contents)
+        answer(allowed)
+      }
       if (ALWAYS_ALLOWED.has(permission)) return respond(true)
       // The assistant's microphone button, in scTerra's own interface: sound only, never the camera.
       const media = (details as PermissionRequest & { mediaTypes?: string[] }).mediaTypes ?? []
@@ -135,10 +141,14 @@ export class PermissionService {
       if (permission === 'media' && contents && options.isOwnUi?.(contents) && details.mediaType !== 'video') return true
       const wanted = toSitePermissions(permission, details.mediaType ? [details.mediaType] : [])
       const origin = originOf(requestingOrigin)
+      // The names of speakers and headphones, which go with the microphone's, as in Chrome.
+      if ((permission as string) === 'speaker-selection') return !!origin && repo.get(origin, 'microphone') === true
       if (!wanted || !origin) return true
       const decisions = wanted.map((p) => repo.get(origin, p))
-      // Notifications send without a further request, so they need an explicit yes.
-      if (permission === 'notifications') return decisions.every((d) => d === true)
+      // Notifications send without a further request, so they need an explicit yes. So do the names of the
+      // person's cameras and microphones, which any site could otherwise list ("Ana's AirPods"). That's the check
+      // with a `securityOrigin`: the other is a page asking how things stand, and "denied" would stop it asking to use them.
+      if (permission === 'notifications' || (permission === 'media' && details.securityOrigin)) return decisions.every((d) => d === true)
       return !decisions.includes(false)
     })
   }
@@ -149,6 +159,14 @@ export class PermissionService {
     for (const permission of entry.prompt.permissions) this.repo.set(entry.prompt.origin, permission, allow)
     this.drop(entry)
     entry.respond(allow)
+    // A site that asked more than once, or in another tab, has its answer now, and mustn't ask it all again.
+    for (const other of this.pending.filter((p) => p.prompt.origin === entry.prompt.origin)) {
+      const decisions = other.prompt.permissions.map((permission) => this.repo.get(other.prompt.origin, permission))
+      const refused = decisions.includes(false)
+      if (!refused && !decisions.every((decision) => decision === true)) continue
+      this.drop(other)
+      other.respond(!refused)
+    }
   }
 
   /** The crossed bell was pressed: the held request becomes the usual popup. */
