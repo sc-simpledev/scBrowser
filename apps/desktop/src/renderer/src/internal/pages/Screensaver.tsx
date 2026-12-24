@@ -17,7 +17,9 @@ const SETTLE_MS = 400
 export function useScreensaver(): boolean {
   const [on, setOn] = useState(false)
   useEffect(() => {
-    const start = () => {
+    const start = (asked: Event) => {
+      // Says it was heard, or it's asked again.
+      asked.preventDefault()
       setOn(true)
       document.documentElement.requestFullscreen().catch(() => setOn(false))
     }

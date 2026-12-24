@@ -118,6 +118,11 @@ import { pluginServers } from './ai/coderPlugins'
 import { extraDirsFor } from './ai/coderDirs'
 import { worktreeProject } from './ai/coderIpc'
 
+/** Asks the new tab for its screensaver until it takes it: one that just opened may not be listening yet. */
+const START_SCREENSAVER = `(async () => {
+  for (let tries = 0; tries < 30 && window.dispatchEvent(new Event('scb-screensaver', { cancelable: true })); tries++) await new Promise((done) => setTimeout(done, 100))
+})()`
+
 /** How far into a page the pointer still brings a hidden sidebar out, in pixels. */
 const SIDEBAR_REACH = 6
 const TABSTRIP_HEIGHT = 44 // keep in sync with --sc-tabstrip-height
@@ -1992,7 +1997,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     'chat-artifacts': () => freshAssistant('?view=artifacts'),
     'chat-projects': () => freshAssistant('?view=projects'),
     // The new tab page does it by itself, as a video would: it asks for the whole screen, and Escape gives it back.
-    screensaver: onActive((id) => canScreensave() && void tabs.contentsFor(id)?.executeJavaScript("window.dispatchEvent(new Event('scb-screensaver'))", true).catch(() => undefined)),
+    screensaver: onActive((id) => canScreensave() && void tabs.contentsFor(id)?.executeJavaScript(START_SCREENSAVER, true).catch(() => undefined)),
     fullscreen: actions.toggleFullscreen,
     devtools: onActive((id) => tabs.toggleDevTools(id))
   }

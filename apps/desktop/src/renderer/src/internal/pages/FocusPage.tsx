@@ -1,5 +1,5 @@
 import { ChevronDown, Pencil, Square, Volume2, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, cx, Icon, IconButton, Input, Notice, Segmented, Select, Switch } from '@scbrowser/ui'
 import {
   DEFAULT_STUDY_PREFS,
@@ -382,8 +382,9 @@ export function FocusPage() {
     if (subject) void update(api().invoke('study:start', subject.id))
   }, [state, update])
 
-  // Like other timer apps: Space starts and stops, B takes a break. Not while typing in a box.
-  useEffect(() => {
+  // Like other timer apps: Space starts and stops, B takes a break. Not while typing in a box. In place as soon as the
+  // buttons they stand for are drawn, or a quick press was missed.
+  useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
       const target = event.target as HTMLElement | null

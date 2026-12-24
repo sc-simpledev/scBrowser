@@ -124,7 +124,8 @@ test('Terra Code says what a run changed even when the model ends without a word
     await review.getByRole('button', { name: 'Put all back' }).click()
     await review.getByRole('button', { name: 'Put all back' }).click()
     await expect.poll(() => existsSync(join(folder, 'beach.jpg')) && readFileSync(join(folder, 'beach.jpg')).equals(photo)).toBe(true)
-    expect(readFileSync(join(folder, 'notes.txt'), 'utf8')).toBe('hello\n')
+    // The files go back one after another.
+    await expect.poll(() => existsSync(join(folder, 'notes.txt')) && readFileSync(join(folder, 'notes.txt'), 'utf8')).toBe('hello\n')
     expect(existsSync(join(folder, 'Pictures/beach.jpg'))).toBe(false)
   } finally {
     rmSync(folder, { recursive: true, force: true })
