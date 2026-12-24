@@ -442,14 +442,18 @@ export class TabManager {
 
   /** Adds saved tabs without loading them; only the one that gets activated wakes up. */
   restore(saved: SavedTab[], activeIndex: number, split: [number, number] | null = null, splitRatio?: number): void {
-    if (splitRatio) this.splitRatio = clampSplitRatio(splitRatio)
     const known = (id: string | undefined) => this.workspaces.some((w) => w.id === id)
     const ids = saved.map((tab) => this.addTab(tab.url, { ...tab, workspace: known(tab.workspace) ? tab.workspace : DEFAULT_WORKSPACE.id }).state.id)
     const active = ids[activeIndex] ?? ids[0]
     if (active === undefined) return
     this.activate(active)
     const other = split?.map((index) => ids[index]).find((id) => id !== active)
-    if (other !== undefined && split!.some((index) => ids[index] === active) && this.visible.includes(other)) this.startSplit(other)
+    if (other === undefined || !split!.some((index) => ids[index] === active) || !this.visible.includes(other)) return
+    this.startSplit(other)
+    // As they sat, whichever side was open, with the divider where it was.
+    this.split = [ids[split![0]]!, ids[split![1]]!]
+    if (splitRatio) this.splitRatio = clampSplitRatio(splitRatio)
+    this.applyBounds()
   }
 
   /** Tabs that reload themselves every few minutes, by id, with how often. */
@@ -557,6 +561,8 @@ export class TabManager {
       })
     )
     this.order = [...grouped, ...this.order.filter((id) => !grouped.includes(id))]
+    // A tab left out of the sorting may have been in a group of the same name.
+    this.settleGroups()
     this.settlePinned()
     this.emitChange()
   }
@@ -1027,6 +1033,8 @@ export class TabManager {
     const other = this.tabs.get(id)
     if (this.activeId === null || id === this.activeId || !other) return
     if (this.split) this.endSplit()
+    // A pair left earlier is no longer waiting: when this one ends, it would come back at once.
+    this.parked = null
     this.split = [this.activeId, id]
     // The same two sites side by side again: the divider goes back where it was left.
     const remembered = this.options.pairRatio?.(this.tabs.get(this.activeId)?.state.url ?? '', other.state.url)

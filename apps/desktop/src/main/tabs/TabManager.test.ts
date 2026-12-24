@@ -146,6 +146,47 @@ describe('TabManager split view and sleep', () => {
   })
 })
 
+describe('TabManager split view with a pair left earlier', () => {
+  it('doesn’t bring that pair back around a tab that’s being put to sleep', () => {
+    const tabs = setup()
+    const [left, right] = [tabs.create('https://left.example/'), tabs.create('https://right.example/')]
+    tabs.startSplit(left)
+    // A new tab parks the pair, and is put beside one of them instead.
+    const other = tabs.create('https://other.example/')
+    tabs.startSplit(left)
+    tabs.activate(left)
+    tabs.close(other)
+    expect(tabs.active?.id).toBe(left)
+    expect(tabs.sleep(left)).toBe(true)
+    expect([tabs.active?.id, tabs.splitPair()]).toEqual([right, null])
+  })
+})
+
+describe('TabManager split view after a restart', () => {
+  it('has each page on the side it was, whichever was open', () => {
+    const tabs = setup()
+    const [left, right] = [tabs.create('https://left.example/'), tabs.create('https://right.example/')]
+    tabs.splitWith(right, 'right', left)
+    tabs.setSplitRatio(0.3)
+    expect([tabs.splitPair(), tabs.active?.id]).toEqual([[left, right], right])
+    const { tabs: kept, activeIndex, split, splitRatio } = tabs.session()
+    const later = setup()
+    later.restore(kept, activeIndex, split, splitRatio)
+    expect(later.splitPair()!.map((id) => later.snapshot().tabs.find((tab) => tab.id === id)!.url)).toEqual(['https://left.example/', 'https://right.example/'])
+    expect([later.active?.url, later.snapshot().splitRatio]).toEqual(['https://right.example/', 0.3])
+  })
+})
+
+describe('TabManager sorting tabs into groups', () => {
+  it('keeps a group in one piece when a tab left out of the sorting was in it', () => {
+    const tabs = setup()
+    const [a, b, c] = ['a', 'b', 'c'].map((name) => tabs.create(`https://${name}.example/`))
+    tabs.setGroup([c!], 'Work')
+    tabs.applyGroups([{ name: 'Work', ids: [a!] }])
+    expect(tabs.snapshot().tabs.map((tab) => [tab.id, tab.group])).toEqual([[a, 'Work'], [c, 'Work'], [b, null]])
+  })
+})
+
 describe('TabManager archiving', () => {
   it('leaves tabs archived for being unused out of Reopen closed tab', () => {
     const tabs = setup()
