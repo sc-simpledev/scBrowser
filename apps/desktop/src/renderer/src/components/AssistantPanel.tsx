@@ -307,6 +307,8 @@ export function AssistantPanel() {
   // Another chat brings back what was left typed in it; what was typed here waits for this one.
   useEffect(() => {
     if (draftChat.current === chatId) return
+    // A new chat's first message (a starter, or a question from a menu) gives it a name: what's being typed stays.
+    if (draftChat.current === null && useAssistant.getState().streamId) return void (draftChat.current = chatId)
     const before = draftChat.current ?? 'new'
     if (draftRef.current.trim()) drafts.set(before, draftRef.current)
     else drafts.delete(before)

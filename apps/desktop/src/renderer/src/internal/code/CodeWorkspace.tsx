@@ -1352,7 +1352,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
   const [cloudPr, setCloudPr] = useState(true)
   const [commands, setCommands] = useState<CoderExtension[]>([])
   const [worktree, setWorktree] = useState<CoderWorktree | null>(null)
-  const [seed, setSeed] = useState<{ text: string; at: number } | null>(null)
+  const [seed, setSeed] = useState<{ text: string; images?: string[]; at: number } | null>(null)
   // What scTerminal handed over (Ask Terra Code, or `terra` in the shell): put in the box, never sent by itself.
   useEffect(() => {
     const url = new URL(location.href)
@@ -1625,9 +1625,9 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
     if (action === 'continue') {
       void (async () => {
         try {
-          const events = await api().invoke('coder:cloud-events', id, run.id).catch(() => [] as CoderEvent[])
+          const events = await api().invoke('coder:cloud-events', id, run.id).catch(() => null)
           const fetched = await api().invoke('coder:cloud-fetch', id, run.id).then(() => true, () => false)
-          const steps = events.flatMap((event) => (event.type === 'tool' ? [event.summary] : [])).slice(-60)
+          const steps = (events ?? []).flatMap((event) => (event.type === 'tool' ? [event.summary] : [])).slice(-60)
           await api().invoke(
             'coder:note',
             id,
@@ -1686,7 +1686,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
     void api()
       .invoke('coder:rewind', session.current, turnId, what)
       .then(
-        async ({ task, files }) => {
+        async ({ task, files, images }) => {
           const changed = await api().invoke('coder:changes', session.current)
           const filesBack = `${files} ${files === 1 ? 'file is' : 'files are'} back as ${files === 1 ? 'it was' : 'they were'}`
           setState((current) => {
@@ -1695,9 +1695,11 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
             const at = current.items.findIndex((item) => item.kind === 'task' && item.turnId === turnId)
             const kept = at === -1 ? current.items : current.items.slice(0, at)
             const said = what === 'conversation' ? 'Went back in the conversation. The files stay as they are.' : files ? `Rewound: ${filesBack}.` : 'Rewound the conversation.'
-            return { ...current, items: [...kept, { kind: 'note', text: said, error: false }], changes: changed, todo: [], run: null }
+            const back = current.items[at]
+            const lost = back?.kind === 'task' && back.pictures && !images?.length ? ` The ${back.pictures === 1 ? 'picture' : 'pictures'} it came with ${back.pictures === 1 ? 'isn’t' : 'aren’t'} kept any more: attach ${back.pictures === 1 ? 'it' : 'them'} again.` : ''
+            return { ...current, items: [...kept, { kind: 'note', text: said + lost, error: false }], changes: changed, todo: [], run: null }
           })
-          if (what !== 'code') setSeed({ text: task, at: Date.now() })
+          if (what !== 'code') setSeed({ text: task, images, at: Date.now() })
         },
         (error: Error) => note(cleanError(error.message), true)
       )

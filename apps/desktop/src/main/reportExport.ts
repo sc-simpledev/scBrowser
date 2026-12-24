@@ -70,9 +70,12 @@ function readSources(content: string): { n: number; title: string; url: string }
   }
 }
 
+/** A safe file name from a report's title. Marks stay with their letters: Hindi's and Thai's vowels are marks. */
+export const reportFileName = (title: string) => title.replace(/[^\p{L}\p{M}\p{N} ._-]/gu, '').trim() || 'Report'
+
 /** Asks where to save, then writes the report. `content` is HTML for PDF and HTML, Markdown for Markdown, and the report's JSON for Word and PowerPoint. */
 export async function saveReport(window: BaseWindow, name: string, format: ReportFormat, content: string, complete?: Complete): Promise<boolean> {
-  const title = name.replace(/[^\p{L}\p{M}\p{N} ._-]/gu, '').trim() || 'Report'
+  const title = reportFileName(name)
   const { extension, label } = REPORT_FORMATS[format]
   const result = await dialog.showSaveDialog(window as BrowserWindow, {
     defaultPath: `${title}.${extension}`,

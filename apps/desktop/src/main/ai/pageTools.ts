@@ -10,8 +10,13 @@ const MAX_BATCHES = 5
 
 const MAX_TEXTS = 2000
 
-/** The page's words, or null once a translated page has been put back. Code, what a page says to leave, and what someone is writing stay as they are. */
-const COLLECT = `(() => {
+/**
+ * The page's words, or null once a translated page has been put back. Code, what a page says to leave, and what someone is
+ * writing stay as they are. `run` names this translation, so one it takes over from (another language picked
+ * meanwhile) can tell, and stops.
+ */
+const COLLECT = (run: number) => `(() => {
+  window.__scbRun = ${run}
   // A page that moved on by itself has none of what was translated, so it's a page to translate.
   if (window.__scbOriginal && [...window.__scbOriginal.keys()].some((node) => node.isConnected)) {
     for (const [node, text] of window.__scbOriginal) node.textContent = text
@@ -31,9 +36,9 @@ const COLLECT = `(() => {
   return { texts: window.__scbNodes.map((node) => node.textContent.trim()), more }
 })()`
 
-/** Puts translated words in, between the spaces that kept them off the link or bold words beside them. False once the page has gone. */
-const apply = (start: number, texts: string[]) => `((start, texts) => {
-  if (!window.__scbNodes) return false
+/** Puts translated words in, between the spaces that kept them off the link or bold words beside them. False if the page has moved on, or shows the original again. */
+const apply = (run: number, start: number, texts: string[]) => `((start, texts) => {
+  if (window.__scbRun !== ${run} || !window.__scbOriginal) return false
   texts.forEach((text, index) => {
     const node = window.__scbNodes[start + index]
     const was = node.textContent
@@ -75,24 +80,15 @@ function batches(texts: string[], limits: BatchLimits): { start: number; texts: 
   return result
 }
 
-export type TranslateOutcome = 'restored' | 'translated' | 'partly' | 'failed' | 'busy' | 'gone'
+/** `overtaken`: the page was left, put back or asked for again while this one was at work. */
+export type TranslateOutcome = 'restored' | 'translated' | 'partly' | 'failed' | 'overtaken'
 
-/** Pages being translated: starting again would take the half-translated words for the original. */
-const busy = new WeakSet<WebContents>()
+let runs = 0
 
 /** Translates the page in place, or restores it if it's already translated. */
 async function translatePage(contents: WebContents, limits: BatchLimits, translate: (texts: string[]) => Promise<string[] | null>): Promise<TranslateOutcome> {
-  if (busy.has(contents)) return 'busy'
-  busy.add(contents)
-  try {
-    return await translateWords(contents, limits, translate)
-  } finally {
-    busy.delete(contents)
-  }
-}
-
-async function translateWords(contents: WebContents, limits: BatchLimits, translate: (texts: string[]) => Promise<string[] | null>): Promise<TranslateOutcome> {
-  const found = await run<{ texts: string[]; more: boolean } | null>(contents, COLLECT)
+  const mine = ++runs
+  const found = await run<{ texts: string[]; more: boolean } | null>(contents, COLLECT(mine))
   if (found === null) return 'restored'
   const all = batches(found.texts, limits)
   const chosen = all.slice(0, limits.batches)
@@ -100,12 +96,11 @@ async function translateWords(contents: WebContents, limits: BatchLimits, transl
   for (const batch of chosen) {
     const translated = await translate(batch.texts).catch(() => null)
     if (!translated) continue
-    if (contents.isDestroyed() || !(await run<boolean>(contents, apply(batch.start, translated)))) return 'gone'
+    if (contents.isDestroyed() || !(await run<boolean>(contents, apply(mine, batch.start, translated)))) return 'overtaken'
     done++
   }
   if (done === 0) {
-    await run(contents, 'window.__scbOriginal = null')
-    return 'failed'
+    return (await run<boolean>(contents, `window.__scbRun === ${mine} && (window.__scbOriginal = null, true)`)) ? 'failed' : 'overtaken'
   }
   return done === all.length && !found.more ? 'translated' : 'partly'
 }
@@ -129,6 +124,7 @@ export async function rewriteSelection(contents: WebContents, ai: AiService, tex
   if (!rewritten || contents.isDestroyed()) return false
   const current = await contents.executeJavaScript(SELECTED)
   if (current !== text) return false
-  await contents.insertText(rewritten)
+  // A space picked up at either end, as a double-click does on Windows, still parts it from the words beside it.
+  await contents.insertText(/^\s*/.exec(text)![0] + rewritten + /\s*$/.exec(text)![0])
   return true
 }

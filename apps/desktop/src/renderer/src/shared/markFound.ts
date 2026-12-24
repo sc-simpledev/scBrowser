@@ -2,6 +2,12 @@
 const HIGHLIGHT = 'sc-found'
 const SHOWN_MS = 4000
 
+/** In small letters, but every one in the place it had: `toLowerCase` makes two of some, such as the Turkish İ. */
+export function smallInPlace(text: string): string {
+  const small = text.toLowerCase()
+  return small.length === text.length ? small : [...text].map((letter) => (letter.toLowerCase().length === letter.length ? letter.toLowerCase() : letter)).join('')
+}
+
 /**
  * Scrolls to the first of `items` holding every one of `words` and marks those words for a few
  * seconds, without touching the page's elements (the CSS Custom Highlight API). False if none holds them.
@@ -19,7 +25,7 @@ export function markFound(items: Iterable<Element>, words: string[]): boolean {
   const ranges: Range[] = []
   const walker = document.createTreeWalker(found, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const text = (node.textContent ?? '').toLowerCase()
+    const text = smallInPlace(node.textContent ?? '')
     for (const word of wanted) {
       for (let at = text.indexOf(word); at !== -1 && ranges.length < 200; at = text.indexOf(word, at + word.length)) {
         const range = new Range()

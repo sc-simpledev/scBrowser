@@ -641,7 +641,7 @@ export class ChatTools {
       }
       if (use.name === HISTORY_TOOL.name) {
         if (!this.host.history || !(this.host.historyAllowed?.() ?? false)) return done('Looking through history is turned off in Settings.')
-        const words = (typeof input.words === 'string' ? input.words : '').toLowerCase().split(/\s+/).map((word) => word.replace(/[^\p{L}\p{N}._-]/gu, '')).filter((word) => word.length > 1).slice(0, 8)
+        const words = (typeof input.words === 'string' ? input.words : '').toLowerCase().split(/\s+/).map((word) => word.replace(/[^\p{L}\p{M}\p{N}._-]/gu, '')).filter((word) => word.length > 1).slice(0, 8)
         if (!words.length) return done('Give a few words to look for.')
         const days = typeof input.days === 'number' && Number.isFinite(input.days) ? Math.max(0, Math.min(3650, Math.round(input.days))) : 0
         step(`Looked through your history for “${words.join(' ')}”`)

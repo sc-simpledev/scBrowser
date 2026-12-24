@@ -37,13 +37,13 @@ interface FakeGithub {
   url: string
   server: Server
   calls: { method: string; path: string; body: unknown; auth: string }[]
+  routes: [string, RegExp, unknown, number?][]
 }
 
 /** Enough of GitHub's API for connecting, the github tool and a cloud run that finishes straight away. */
 async function startGithub(): Promise<FakeGithub> {
   const keys = nacl.box.keyPair()
-  const fake: FakeGithub = { url: '', server: null!, calls: [] }
-  const routes: [string, RegExp, unknown, number?][] = [
+  const routes: FakeGithub['routes'] = [
     ['GET', /^\/user$/, { login: 'tester' }],
     ['GET', /^\/repos\/me\/project\/issues/, [{ number: 4, title: 'Flaky login test', state: 'open', url: 'x', node_id: 'y' }]],
     ['GET', /^\/repos\/me\/project$/, { default_branch: 'main', permissions: { push: true } }],
@@ -59,6 +59,7 @@ async function startGithub(): Promise<FakeGithub> {
     ['DELETE', /^\/repos\/me\/project\/git\/refs\/heads\//, '', 204],
     ['POST', /^\/repos\/me\/project\/pulls$/, { html_url: 'https://github.com/me/project/pull/7' }, 201]
   ]
+  const fake: FakeGithub = { url: '', server: null!, calls: [], routes }
   fake.server = createServer((req, res) => {
     const chunks: Buffer[] = []
     req.on('data', (chunk: Buffer) => chunks.push(chunk))
@@ -249,4 +250,14 @@ test('GitHub connects with a token, Terra Code looks at issues, and a cloud run 
   expect(github!.calls.some((call) => call.method === 'PUT' && call.path.endsWith('/SCTERRA_AI_KEY'))).toBe(true)
   expect(JSON.stringify(github!.calls.filter((call) => call.method !== 'PUT'))).not.toContain('test-key-not-real')
   expect(github!.calls.some((call) => call.method === 'POST' && call.path.endsWith('/pulls'))).toBe(true)
+
+  // A log that couldn't be read is asked for again the next time its steps are opened.
+  const steps = card.getByRole('button', { name: 'Steps it took' })
+  await steps.click()
+  await expect(card).toContainText('GitHub didn’t give the log back.')
+  await steps.click()
+  const step = (event: object) => `2026-01-01T00:00:00Z [scterra-event] ${JSON.stringify(event)}`
+  github!.routes.push(['GET', /\/actions\/runs\/99\/jobs$/, { jobs: [{ id: 5 }] }], ['GET', /\/actions\/jobs\/5\/logs$/, step({ type: 'tool', id: 't1', tool: 'bash', summary: 'Run npm test' })])
+  await steps.click()
+  await expect(card).toContainText('Run npm test')
 })

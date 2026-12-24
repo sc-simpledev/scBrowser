@@ -12,5 +12,9 @@ describe('cleanPasted', () => {
   })
   it('drops invisible characters and extra blank lines', () => {
     expect(cleanPasted('a​b c\r\n\r\n\r\n\r\nd  \n')).toBe('ab c\n\nd\n')
+    expect(cleanPasted('\u200dwater\u200cmark\u200d \u200ced')).toBe('watermark ed')
+  })
+  it('keeps the joiners that Persian, Hindi and emoji are written with', () => {
+    for (const text of ['می\u200cخواهم', 'क्\u200dष', '👨\u200d👩\u200d👧 home', '🏳️\u200d🌈']) expect(cleanPasted(text)).toBe(text)
   })
 })

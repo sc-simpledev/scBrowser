@@ -200,7 +200,8 @@ export function templateFrom(report: Report, name: string): ReportPreset {
   }
   if (opening.length) parts.push(`Open with ${opening.join(', then ')}.`)
   if (sections.length) parts.push(`Then these sections, in order: ${sections.map((part) => `"${part.title}"${part.blocks.length ? ` with ${part.blocks.join(', then ')}` : ''}`).join('; ')}. Keep the section names, changing them only where the topic needs it.`)
-  const clean = name.trim().slice(0, 60) || report.kind || report.title.slice(0, 60)
+  // The name goes to the model between "quotes" on one line, and a name with either in it isn't taken.
+  const clean = (name.trim() || report.kind || report.title).replace(/\s+/g, ' ').replaceAll('"', "'").slice(0, 60)
   return {
     id: `${CUSTOM_PRESET_PREFIX}${Date.now().toString(36)}`,
     name: clean,

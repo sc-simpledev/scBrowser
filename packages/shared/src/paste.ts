@@ -20,7 +20,9 @@ export function cleanPasted(text: string): string {
   const looksLikeCode = /```|<\/?[a-z][\w-]*[\s>]/i.test(text)
   let out = looksLikeCode ? text : text.replace(ENTITY, (whole, entity: string) => decode(entity) ?? whole)
   out = out
-    .replace(/[​-‍⁠﻿]/g, '')
+    .replace(/[\u200b\u2060\ufeff]/g, '')
+    // The joiners spell words in Persian and Hindi and hold emoji such as a family together; after a plain letter they're only litter.
+    .replace(/(^|[\x00-\x7f])[\u200c\u200d]+/g, '$1')
     .replace(/ /g, ' ')
     .replace(/\r\n?/g, '\n')
     .replace(/[ \t]+\n/g, '\n')
