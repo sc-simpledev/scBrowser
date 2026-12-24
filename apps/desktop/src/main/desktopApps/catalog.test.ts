@@ -47,6 +47,13 @@ describe('installed apps', () => {
     expect(findApp(apps, 'nothing like it')).toBeNull()
   })
 
+  it('finds an app by its name in the computer’s own language', () => {
+    const app = (name: string) => ({ id: `${name}.exe`, name, program: name })
+    const apps = [app('Калькулятор'), app('電卓'), app('Éditeur de texte'), app('हिन्दी कीबोर्ड')]
+    for (const [wanted, name] of [['калькулятор', 'Калькулятор'], ['電卓', '電卓'], ['éditeur', 'Éditeur de texte'], ['हिन्दी कीबोर्ड', 'हिन्दी कीबोर्ड']]) expect(findApp(apps, wanted!)?.name).toBe(name)
+    expect(findApp(apps, '!?')).toBeNull()
+  })
+
   it('opens Windows Start menu apps only by an id that is plainly one', () => {
     expect(isStartAppId('Microsoft.WindowsCalculator_8wekyb3d8bbwe!App')).toBe(true)
     expect(isStartAppId('{6D809377-6AF0-444B-8957-A3773F02200E}\\LibreOffice\\program\\swriter.exe')).toBe(true)

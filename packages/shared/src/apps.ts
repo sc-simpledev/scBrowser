@@ -59,7 +59,7 @@ const RISKY_WORDS: Record<AppRiskKind, string[]> = {
   ],
   launcher: ['krunner', 'albert', 'ulauncher', 'rofi', 'dmenu', 'spotlight', 'alfred', 'raycast', 'launchy', 'wox', 'powertoys', 'run'],
   system: [
-    'applicationframehost', 'application frame host', 'msconfig', 'system configuration', 'settings', 'system settings', 'system preferences', 'control panel', 'control center',
+    'applicationframehost', 'application frame host', 'immersivecontrolpanel', 'msconfig', 'system configuration', 'settings', 'system settings', 'system preferences', 'control panel', 'control center',
     'gnome control center', 'systemsettings', 'regedit', 'registry editor', 'gpedit', 'mmc', 'services', 'task manager', 'taskmgr', 'resource monitor', 'activity monitor',
     'system monitor', 'ksysguard', 'plasma systemmonitor', 'htop', 'btop', 'top', 'disk utility', 'disks', 'gnome disks', 'gparted', 'partition manager', 'partitionmanager',
     'diskpart', 'disk management', 'device manager', 'event viewer', 'computer management', 'timeshift', 'users and groups', 'user accounts', 'migration assistant',
@@ -93,7 +93,7 @@ const RISKY_WORDS: Record<AppRiskKind, string[]> = {
  * system's protection, and scTerra itself.
  */
 const NEVER_WORDS: Record<AppNeverKind, string[]> = {
-  admin: ['pkexec', 'polkit', 'sudo', 'gksu', 'gksudo', 'kdesu', 'kdesudo', 'runas', 'windows security', 'defender', 'firewall', 'gufw', 'bitlocker', 'filevault'],
+  admin: ['pkexec', 'polkit', 'sudo', 'gksu', 'gksudo', 'kdesu', 'kdesudo', 'runas', 'windows security', 'sechealthui', 'defender', 'firewall', 'gufw', 'bitlocker', 'filevault'],
   self: ['scterra', 'scbrowser']
 }
 

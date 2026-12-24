@@ -189,7 +189,8 @@ export async function listApps(platform: NodeJS.Platform, startApps?: () => Prom
   return []
 }
 
-const simple = (text: string) => text.toLowerCase().replace(/[^a-z0-9+]+/g, ' ').trim()
+/** A name's letters and numbers, in any language: an app is Калькулятор or 電卓 where that's the computer's. */
+const simple = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}+]+/gu, ' ').trim()
 
 /** The app the model means by a name: the same name, then one starting with it, then one containing it. */
 export function findApp(apps: AppEntry[], wanted: string): AppEntry | null {

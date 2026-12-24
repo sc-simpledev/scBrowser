@@ -50,6 +50,9 @@ describe('risky apps and apps never used (after 1.1.4)', () => {
       expect(appRisk(name), name).toMatchObject({ never: true, kind })
     expect(categoryRisk(['Qt', 'Security'])).toMatchObject({ never: true })
     expect(categoryRisk(['Qt', 'KDE', 'System', 'FileTools', 'FileManager'])).toMatchObject({ never: false, kind: 'files' })
+    // By the ids Windows gives them, as their names are in the computer's language.
+    expect(appRisk('Безопасность Windows', 'Microsoft.SecHealthUI_8wekyb3d8bbwe!SecHealthUI')).toMatchObject({ never: true, kind: 'admin' })
+    expect(appRisk('Параметры', 'windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel')).toMatchObject({ never: false, kind: 'system' })
     expect(categoryRisk(['Office'])).toBeNull()
   })
 
