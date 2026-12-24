@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { applyEdit, applyEdits, clip, commandEnv, inside, lineDiff, listFiles, readLines, runCommand, searchFiles, startDetached, ToolError } from './coderTools'
+import { applyEdit, applyEdits, clip, commandEnv, globFiles, inside, lineDiff, listFiles, MAX_SEARCH_FILES, projectFiles, readLines, runCommand, searchFiles, startDetached, ToolError } from './coderTools'
 import { CoderJobs } from './coderJobs'
 
 let root = ''
@@ -137,3 +137,20 @@ describe.skipIf(process.platform === 'win32')('a command that leaves a program r
     await rm(root, { recursive: true, force: true })
   }, 30_000)
 })
+
+it('looks through a big project, and says so when it couldn’t look at all of it', async () => {
+  const big = await mkdtemp(join(tmpdir(), 'coder-big-'))
+  await mkdir(join(big, 'a'))
+  await mkdir(join(big, 'z'))
+  const write = (from: number, to: number) => Promise.all(Array.from({ length: to - from }, (_, index) => writeFile(join(big, 'a', `${from + index}.txt`), 'x')))
+  await write(0, 5000)
+  await writeFile(join(big, 'z', 'last.txt'), 'the needle\n')
+  expect(await searchFiles(big, '.', 'needle')).toBe('z/last.txt:1: the needle')
+  expect(await globFiles(big, '**/last.txt')).toBe('z/last.txt')
+  expect(await projectFiles(big)).toHaveLength(5001)
+  for (let at = 5000; at < MAX_SEARCH_FILES + 10; at += 5000) await write(at, at + 5000)
+  expect(await searchFiles(big, '.', 'needle')).toContain('some weren\'t looked at')
+  expect(await searchFiles(big, 'z', 'needle')).toBe('z/last.txt:1: the needle')
+  expect(await globFiles(big, '**/last.txt')).toContain('some weren\'t looked at')
+  await rm(big, { recursive: true, force: true })
+}, 60_000)

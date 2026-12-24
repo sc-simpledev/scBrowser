@@ -9,7 +9,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.hg', '.svn', 'dist', 'out', 'build', 'release', '.next', '.nuxt', '.venv', 'venv', '__pycache__', 'target', '.cache', '.turbo', 'coverage'])
 const MAX_READ_BYTES = 2_000_000
 const MAX_OUTPUT = 30_000
-const MAX_SEARCH_FILES = 4000
+/** The most files one search looks at. */
+export const MAX_SEARCH_FILES = 20_000
 const MAX_SEARCH_HITS = 200
 const LIST_LIMIT = 600
 export const COMMAND_TIMEOUT_MS = 120_000
@@ -122,10 +123,12 @@ export async function readLines(root: string, path: string, offset: number, limi
 }
 
 /** Every file under the folder (skipping the usual build and dependency folders), as paths with forward slashes. */
-async function walkFiles(root: string, start: string, visit: (relative: string, full: string, size: number) => boolean | Promise<boolean>): Promise<void> {
+/** Visits each file until told to stop. False if there were too many to look at them all. */
+async function walkFiles(root: string, start: string, visit: (relative: string, full: string, size: number) => boolean | Promise<boolean>): Promise<boolean> {
   let seen = 0
+  let all = true
   const step = async (full: string): Promise<boolean> => {
-    if (seen >= MAX_SEARCH_FILES) return false
+    if (seen >= MAX_SEARCH_FILES) return (all = false)
     const info = await lstat(full).catch(() => null)
     if (!info || info.isSymbolicLink()) return true
     if (info.isDirectory()) {
@@ -137,6 +140,18 @@ async function walkFiles(root: string, start: string, visit: (relative: string, 
     return visit(shown(root, full), full, info.size)
   }
   await step(start)
+  return all
+}
+
+/** Said when a search stopped short, so nothing found there isn't taken for nothing being there. */
+const STOPPED_SHORT = `… this stopped after ${MAX_SEARCH_FILES} files, so some weren't looked at. Try again in one folder.`
+
+/** Every file of a project (up to the most a search looks through), for finding one by name with @. */
+export async function projectFiles(folder: string): Promise<string[]> {
+  const root = await realpath(folder)
+  const found: string[] = []
+  await walkFiles(root, root, (path) => found.push(path) > 0)
+  return found
 }
 
 const GLOB_LIMIT = 300
@@ -145,12 +160,12 @@ export async function globFiles(folder: string, pattern: string): Promise<string
   const root = await realpath(folder)
   const regex = globToRegExp(pattern)
   const found: string[] = []
-  await walkFiles(root, root, (path) => {
+  const all = await walkFiles(root, root, (path) => {
     if (regex.test(path)) found.push(path)
     return found.length < GLOB_LIMIT
   })
-  if (found.length === 0) return 'No files match.'
-  return found.join('\n') + (found.length >= GLOB_LIMIT ? '\n… more not shown' : '')
+  if (found.length === 0) return all ? 'No files match.' : `No files match so far\n${STOPPED_SHORT}`
+  return found.join('\n') + (found.length >= GLOB_LIMIT ? '\n… more not shown' : all ? '' : `\n${STOPPED_SHORT}`)
 }
 
 export async function deleteFile(full: string): Promise<void> {
@@ -180,7 +195,7 @@ export async function searchFiles(folder: string, path: string, pattern: string,
   const start = await inside(root, path)
   const only = glob ? globToRegExp(glob) : null
   const hits: string[] = []
-  await walkFiles(root, start, async (name, full, size) => {
+  const all = await walkFiles(root, start, async (name, full, size) => {
     if (size > 1_000_000 || (only && !only.test(name))) return true
     const bytes = await readFile(full).catch(() => null)
     if (!bytes || bytes.subarray(0, 4000).includes(0)) return true
@@ -200,8 +215,8 @@ export async function searchFiles(folder: string, path: string, pattern: string,
     }
     return hits.length < MAX_SEARCH_HITS
   })
-  if (hits.length === 0) return 'No matches.'
-  return clip(hits.join('\n') + (hits.length >= MAX_SEARCH_HITS ? '\n… more matches not shown' : ''))
+  if (hits.length === 0) return all ? 'No matches.' : `No matches so far\n${STOPPED_SHORT}`
+  return clip(hits.join('\n') + (hits.length >= MAX_SEARCH_HITS ? '\n… more matches not shown' : all ? '' : `\n${STOPPED_SHORT}`))
 }
 
 /** Several edits in order. One that fails leaves the file as it was, and says which. */
