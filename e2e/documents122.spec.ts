@@ -574,3 +574,35 @@ test('a quiz saved as a PDF has its answers, as there’s nothing to press there
   await go(h, `file://${folder}/quiz.pdf`)
   await expect(sheet(await h.page('sc://pdf'), 1)).toContainText('The time between buses.')
 })
+
+test('words typed just before a tab or the window closes are kept', async () => {
+  h = await launch()
+  const kept = () =>
+    h.app.evaluate(() => {
+      const { scbCore } = globalThis as never as { scbCore: { highlights: { add(url: string, title: string, text: string): void; list(): { note: string }[] } } }
+      if (scbCore.highlights.list().length === 0) scbCore.highlights.add('https://example.com/post', 'Post', 'Some marked words')
+      return scbCore.highlights.list().map((highlight) => highlight.note)
+    })
+  await kept()
+  await shortcut(h, 'T')
+  await expect(h.chrome.getByRole('tab')).toHaveCount(2)
+  await go(h, 'sc://highlights')
+  const page = await h.page('sc://highlights')
+  await page.getByRole('button', { name: 'Some marked words' }).hover()
+  await page.getByRole('button', { name: 'Add a note' }).click()
+  await page.getByRole('textbox', { name: 'Note' }).pressSequentially('Ask Sam about this')
+  await shortcut(h, 'W')
+  await expect(h.chrome.getByRole('tab')).toHaveCount(1)
+  await expect.poll(kept).toEqual(['Ask Sam about this'])
+
+  // The new tab's notes wait half a second before they're saved, and scTerra can close within it.
+  const config = await h.chrome.evaluate(async () => (await (window as never as { scb: { invoke(channel: string): Promise<{ newTab: object }> } }).scb.invoke('settings:get')).newTab)
+  await setSetting(h, { newTab: { ...config, widgets: [{ id: 'notes', size: 'full' }] } })
+  await go(h, 'sc://newtab')
+  const newTab = await h.page('sc://newtab')
+  await newTab.getByRole('textbox', { name: 'Notes' }).fill('Milk, bread')
+  await h.close()
+  h = await launch(h.profile)
+  await go(h, 'sc://newtab')
+  await expect((await h.page('sc://newtab')).getByRole('textbox', { name: 'Notes' })).toHaveValue('Milk, bread')
+})

@@ -175,7 +175,7 @@ function providerInput(value: unknown): ProviderInput {
 /** Only the top frame of a tab showing an sc:// page may call these. */
 function isTrusted(event: IpcMainInvokeEvent, tabs: TabManager): boolean {
   const frame = event.senderFrame
-  return !!frame && frame === event.sender.mainFrame && frame.url.startsWith('sc:') && tabs.owns(event.sender)
+  return !!frame && frame === event.sender.mainFrame && frame.url.startsWith('sc:') && (tabs.owns(event.sender) || tabs.isLeaving(event.sender))
 }
 
 type Dispatch = (event: IpcMainInvokeEvent, channel: unknown, args: unknown[]) => unknown

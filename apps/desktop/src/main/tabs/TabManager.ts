@@ -310,6 +310,7 @@ export class TabManager {
   private readonly lastInWorkspace = new Map<string, TabId>()
   /** Page loads since the person last navigated the tab themselves, to catch pages that reload without end. */
   private readonly selfLoads = new WeakMap<WebContents, number[]>()
+  private readonly leaving = new WeakSet<WebContents>()
   /** Pictures of pages for hover cards, by tab, oldest first. */
   private readonly previews = new Map<TabId, string>()
   /** A Ctrl Tab round in recently used order, while Ctrl is held. */
@@ -1673,6 +1674,11 @@ export class TabManager {
     return { ...bounds, x: bounds.x + x, y: bounds.y + y }
   }
 
+  /** Whether this page's tab has just closed and it's saying its last, such as words typed a moment ago to be saved. */
+  isLeaving(contents: WebContents): boolean {
+    return this.leaving.has(contents)
+  }
+
   owns(contents: WebContents): boolean {
     return [...this.tabs.values()].some((tab) => tab.view?.webContents === contents)
   }
@@ -2013,7 +2019,10 @@ export class TabManager {
     if (!tab.view) return
     takeOut(this.window, tab.view, this.pages)
     const contents = tab.view.webContents as WebContents | undefined
-    if (contents && !contents.isDestroyed()) unloadPage(contents)
+    if (contents && !contents.isDestroyed()) {
+      this.leaving.add(contents)
+      unloadPage(contents)
+    }
     tab.view = null
     tab.state.audible = false
     tab.state.media = null
