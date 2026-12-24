@@ -120,3 +120,20 @@ describe('starting an editor on its own (debug pass)', () => {
     expect(await jobs.output('s', job.id, 0, new AbortController().signal)).toContain('café')
   })
 })
+
+describe.skipIf(process.platform === 'win32')('a command that leaves a program running on its own', () => {
+  it('is over once it’s stopped or out of time, though that program still holds its output', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'coder-daemon-'))
+    // In a group of its own, as a daemon is, so stopping the command doesn't reach it.
+    const daemon = `"${process.execPath}" -e "require('child_process').spawn('sleep', ['8'], { detached: true, stdio: 'inherit' }).unref()"; echo started; sleep 8`
+    const began = Date.now()
+    const timed = await runCommand(root, daemon, new AbortController().signal, 700)
+    expect(timed.output).toContain('started')
+    expect(timed.output).toContain('(stopped after 1 seconds)')
+    const stop = new AbortController()
+    setTimeout(() => stop.abort(), 700)
+    expect((await runCommand(root, daemon, stop.signal)).output).toContain('(stopped)')
+    expect(Date.now() - began).toBeLessThan(7000)
+    await rm(root, { recursive: true, force: true })
+  }, 30_000)
+})

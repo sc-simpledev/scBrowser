@@ -13,6 +13,8 @@ const MAX_SEARCH_FILES = 4000
 const MAX_SEARCH_HITS = 200
 const LIST_LIMIT = 600
 export const COMMAND_TIMEOUT_MS = 120_000
+/** How long a stopped command has to finish. */
+const KILLED_MS = 1500
 
 export class ToolError extends Error {}
 
@@ -551,7 +553,16 @@ function runShell(root: string, command: string, signal: AbortSignal, timeoutMs:
     // Decoded as streams, as a letter of more than one byte can arrive in two pieces.
     child.stdout!.setEncoding('utf8').on('data', add)
     child.stderr!.setEncoding('utf8').on('data', add)
-    const kill = () => killTree(child)
+    const kill = () => {
+      killTree(child)
+      // A program it left running on its own (a daemon) can hold the output open long after: that isn't
+      // waited for, or a stopped command would never be over.
+      setTimeout(() => {
+        child.stdout?.destroy()
+        child.stderr?.destroy()
+        finish(child.exitCode)
+      }, KILLED_MS)
+    }
     const timer = setTimeout(() => {
       output += `\n(stopped after ${Math.round(timeoutMs / 1000)} seconds)`
       kill()
