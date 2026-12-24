@@ -641,3 +641,31 @@ test('words typed just before a tab or the window closes are kept', async () => 
   await go(h, 'sc://newtab')
   await expect((await h.page('sc://newtab')).getByRole('textbox', { name: 'Notes' })).toHaveValue('Milk, bread')
 })
+
+test('blurring a screenshot hides big words too, and a finger can draw', async () => {
+  const address = await serve(() => html('<body style="margin:0"><div style="font:700 64px sans-serif;padding:40px">INV-20417</div>'))
+  h = await launch()
+  await go(h, address)
+  await expect(await h.page(address).then((page) => page.getByText('INV'))).toBeVisible()
+  await act('screenshotMarkup')
+  const page = await h.page('sc://markup')
+  const canvas = page.getByLabel('Screenshot to draw on')
+  await expect.poll(() => canvas.evaluate((node: HTMLCanvasElement) => node.width)).toBeGreaterThan(400)
+  await page.getByRole('button', { name: 'Blur' }).click()
+  const box = (await canvas.boundingBox())!
+  const shown = await canvas.evaluate((node: HTMLCanvasElement) => node.getBoundingClientRect().width / node.width)
+  const [x, y] = [box.x + 36 * shown, box.y + 34 * shown]
+  // By touch, which the page mustn't take for scrolling.
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points })
+  await touch('touchStart', [{ x, y }])
+  for (let step = 1; step <= 8; step++) await touch('touchMove', [{ x: x + (step / 8) * 420 * shown, y: y + (step / 8) * 86 * shown }])
+  await touch('touchEnd', [])
+  // The shortest run of one shade across the middle of the words, against how tall they are.
+  const run = await canvas.evaluate((node: HTMLCanvasElement) => {
+    const { data } = node.getContext('2d')!.getImageData(40, 75, 380, 1)
+    const edges = Array.from({ length: 379 }, (_, i) => i + 1).filter((i) => data[i * 4] !== data[(i - 1) * 4])
+    return Math.min(...edges.slice(1).map((edge, i) => edge - edges[i]!))
+  })
+  expect(run).toBeGreaterThanOrEqual(20)
+})
