@@ -37,7 +37,7 @@ const LISTS_CHECK_MS = 60 * 60_000
 const listsPath = (level: Level) => join(app.getPath('userData'), `filters-${level}.bin`)
 
 /** `fresh` fetches the lists again whatever is kept, which only makes way once they've come. */
-async function loadEngine(level: Level, fresh = false): Promise<FiltersEngine | null> {
+async function loadEngine(level: Level, get: typeof fetch, fresh = false): Promise<FiltersEngine | null> {
   // Tests supply their own rules so they don't depend on downloading filter lists.
   if (process.env.SCB_FILTERS) return FiltersEngine.parse(process.env.SCB_FILTERS)
   if (level === 'off') return null
@@ -51,8 +51,8 @@ async function loadEngine(level: Level, fresh = false): Promise<FiltersEngine | 
     write: (_path: string, data: Uint8Array) => writeFile(path, data)
   }
   return level === 'strict'
-    ? FiltersEngine.fromPrebuiltFull(fetch, caching)
-    : FiltersEngine.fromPrebuiltAdsAndTracking(fetch, caching)
+    ? FiltersEngine.fromPrebuiltFull(get, caching)
+    : FiltersEngine.fromPrebuiltAdsAndTracking(get, caching)
 }
 
 interface PrivacyOptions {
@@ -65,6 +65,8 @@ interface PrivacyOptions {
   /** A PDF is about to open in a tab, which should show it in scTerra's viewer instead. */
   onPdf: (url: string, contents: WebContents) => void
   onChanged: () => void
+  /** Fetches the lists of trackers. */
+  fetch: typeof fetch
 }
 
 /** Blocks ads and trackers at the network level, and moves pages onto HTTPS. */
@@ -101,7 +103,7 @@ export class PrivacyService {
     if (!this.engine) return this.syncEngine()
     const kept = await stat(listsPath(level)).catch(() => null)
     if (kept && now - kept.mtimeMs < LISTS_LAST_MS) return
-    const engine = await loadEngine(level, true).catch(() => null)
+    const engine = await loadEngine(level, this.options.fetch, true).catch(() => null)
     if (engine && this.engineLevel === level) this.engine = engine
   }
 
@@ -197,7 +199,7 @@ export class PrivacyService {
     if (level === this.engineLevel && (this.engine || level === 'off')) return
     this.engineLevel = level
     // If filter lists can't be fetched, browsing carries on without blocking until next time.
-    const load = loadEngine(level)
+    const load = loadEngine(level, this.options.fetch)
       .catch(() => null)
       .then((engine) => {
         if (this.engineLevel === level) this.engine = engine
