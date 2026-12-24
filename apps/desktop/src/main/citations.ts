@@ -9,8 +9,7 @@ const WORLD = 1014
  * for the script that follows it. Only the page's text is read; its markup is left alone.
  */
 export const FIND_RANGE_JS = `const scterraFind = (quote) => {
-  const wanted = quote.replace(/\\s+/g, ' ').trim().toLowerCase()
-  if (!wanted || !document.body) return null
+  if (!quote.trim() || !document.body) return null
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) => node.parentElement && !node.parentElement.closest('script, style, noscript') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
   })
@@ -20,30 +19,38 @@ export const FIND_RANGE_JS = `const scterraFind = (quote) => {
     nodes.push({ node, start: text.length })
     text += node.data
   }
+  // Each letter keeps its place: toLowerCase makes two of some, such as the Turkish İ.
+  const small = (letter) => (letter.toLowerCase().length === 1 ? letter.toLowerCase() : letter)
   // One pass to squash spaces, keeping where each character came from.
-  let flat = ''
-  const from = []
-  let space = false
-  for (let i = 0; i < text.length; i++) {
-    if (/\\s/.test(text[i])) {
-      if (space) continue
-      space = true
-      flat += ' '
-    } else {
-      space = false
-      flat += text[i].toLowerCase()
+  const look = (gap) => {
+    const wanted = quote.trim().replace(/\\s+/g, gap).split('').map(small).join('')
+    let flat = ''
+    const from = []
+    let space = false
+    for (let i = 0; i < text.length; i++) {
+      if (/\\s/.test(text[i])) {
+        if (space || !gap) continue
+        space = true
+        flat += gap
+      } else {
+        space = false
+        flat += small(text[i])
+      }
+      from.push(i)
     }
-    from.push(i)
+    const at = flat.indexOf(wanted)
+    return at < 0 ? null : { first: from[at], last: from[at + wanted.length - 1] }
   }
-  const at = flat.indexOf(wanted)
-  if (at < 0) return null
+  // Then with no spaces at all: a page often has none between two lines or paragraphs, where the words have one.
+  const place = look(' ') || look('')
+  if (!place) return null
   const locate = (index) => {
     let low = 0
     for (let i = 0; i < nodes.length; i++) if (nodes[i].start <= index) low = i
     return { node: nodes[low].node, offset: index - nodes[low].start }
   }
-  const start = locate(from[at])
-  const end = locate(from[at + wanted.length - 1])
+  const start = locate(place.first)
+  const end = locate(place.last)
   const range = document.createRange()
   range.setStart(start.node, start.offset)
   range.setEnd(end.node, Math.min(end.node.data.length, end.offset + 1))
