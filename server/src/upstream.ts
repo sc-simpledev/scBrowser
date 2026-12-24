@@ -112,13 +112,18 @@ function anthropicUpstream(route: Route): Upstream {
         },
         { signal }
       )
+      /** Each call's arguments as Claude wrote them, by its block. */
+      const written = new Map<number, string>()
       for await (const event of stream) {
         if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
           yield { type: 'text', text: event.delta.text }
         }
+        if (event.type === 'content_block_delta' && event.delta.type === 'input_json_delta') written.set(event.index, (written.get(event.index) ?? '') + event.delta.partial_json)
       }
       const { usage, stop_reason: stopReason, content } = await stream.finalMessage()
-      for (const block of content) if (block.type === 'tool_use') yield { type: 'tool', call: { id: block.id, name: block.name, arguments: JSON.stringify(block.input) } }
+      // Passed on as written: the SDK's own copy fills in arguments cut off by the length limit, and the
+      // app would then run a call with half its fields, such as a file written with half its text.
+      for (const [index, block] of content.entries()) if (block.type === 'tool_use') yield { type: 'tool', call: { id: block.id, name: block.name, arguments: written.get(index) || JSON.stringify(block.input) } }
       yield { type: 'done', inputTokens: usage.input_tokens, outputTokens: usage.output_tokens, stopReason }
     }
   }
@@ -144,6 +149,9 @@ async function* streamLines(body: ReadableStream<Uint8Array>): AsyncGenerator<st
   if (buffer) yield buffer
 }
 
+/** OpenAI's thinking models turn down any request that says `max_tokens`, its older name, which is still the only one many others know. */
+const limitName = (model: string) => (/(^|\/)(o\d|gpt-5)/i.test(model) ? 'max_completion_tokens' : 'max_tokens')
+
 /** For any provider that speaks the OpenAI chat format. */
 function openAiUpstream(route: Route, fetchImpl: typeof fetch): Upstream {
   const base = (route.baseUrl ?? 'https://api.openai.com/v1').replace(/\/+$/, '')
@@ -157,7 +165,7 @@ function openAiUpstream(route: Route, fetchImpl: typeof fetch): Upstream {
           model: route.model,
           stream: true,
           stream_options: { include_usage: true },
-          max_tokens: maxTokens,
+          [limitName(route.model)]: maxTokens,
           messages: [...(system ? [{ role: 'system', content: system }] : []), ...openAiMessages(messages)],
           ...(tools?.length ? { tools: tools.map(({ name, description, parameters }) => ({ type: 'function', function: { name, description, parameters } })) } : {}),
           ...(route.reasoning ? { reasoning_effort: route.reasoning } : {})
@@ -187,11 +195,13 @@ function openAiUpstream(route: Route, fetchImpl: typeof fetch): Upstream {
         const choice = chunk.choices?.[0]
         if (choice?.delta?.content) yield { type: 'text', text: choice.delta.content }
         for (const part of choice?.delta?.tool_calls ?? []) {
-          const given = part.index ?? calls.size
+          // A piece with no number, name or id is more of the last call.
+          const given = part.index ?? (!part.id && !part.function?.name && calls.size > 0 ? Math.max(...calls.keys()) : calls.size)
           // Some gateways number every call 0. A different id there is the next call, not more of the
-          // last one, whose arguments would otherwise run together into JSON that can't be read.
+          // last one, whose arguments would otherwise run together into JSON that can't be read. The
+          // next call starts with its name, though: older vLLM gives every piece of one call a new id.
           const current = calls.get(moved.get(given) ?? given)
-          if (part.id && current?.id && current.id !== part.id) moved.set(given, Math.max(...calls.keys()) + 1)
+          if (part.id && part.function?.name && current?.id && current.id !== part.id) moved.set(given, Math.max(...calls.keys()) + 1)
           const index = moved.get(given) ?? given
           const call = calls.get(index) ?? { id: '', name: '', arguments: '' }
           call.id ||= part.id ?? ''

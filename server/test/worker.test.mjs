@@ -17,7 +17,7 @@ const environment = { version: '0.4.6', electron: '45.1.0', platform: 'linux', a
 function fakeProvider() {
   const calls = []
   let held = []
-  const state = { failNext: 0, hold: false }
+  const state = { failNext: 0, hold: false, cutCall: false }
   const server = createServer((request, response) => {
     let body = ''
     request.on('data', (part) => (body += part))
@@ -38,6 +38,20 @@ function fakeProvider() {
       if (request.url === '/v1/messages') {
         const event = (type, data) => response.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`)
         response.writeHead(200, { 'content-type': 'text/event-stream' })
+        if (state.cutCall) {
+          // A tool call the length limit cut off half way through its arguments.
+          state.cutCall = false
+          event('message_start', { message: { id: 'msg_2', type: 'message', role: 'assistant', model: 'fake', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 } } })
+          event('content_block_start', { index: 0, content_block: { type: 'tool_use', id: 't1', name: 'list_files', input: {} } })
+          event('content_block_stop', { index: 0 })
+          event('content_block_start', { index: 1, content_block: { type: 'tool_use', id: 't2', name: 'write_file', input: {} } })
+          event('content_block_delta', { index: 1, delta: { type: 'input_json_delta', partial_json: '{"path":"a.txt","con' } })
+          event('content_block_delta', { index: 1, delta: { type: 'input_json_delta', partial_json: 'tent":"The first ha' } })
+          event('content_block_stop', { index: 1 })
+          event('message_delta', { delta: { stop_reason: 'max_tokens', stop_sequence: null }, usage: { output_tokens: 1 } })
+          event('message_stop', {})
+          return response.end()
+        }
         event('message_start', {
           message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'fake', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 12, output_tokens: 0 } }
         })
@@ -126,7 +140,7 @@ describe('Workers server with OpenAI-format routes', () => {
       BASE_URL_1: `http://127.0.0.1:${port}/v1`,
       REASONING_1: 'low',
       API_KEY_2: 'fake-key-two',
-      MODEL_2: 'fake-model-two',
+      MODEL_2: 'gpt-5-fake',
       BASE_URL_2: `http://127.0.0.1:${port}/v1`,
       REQUESTS_PER_MINUTE: '5',
       CONCURRENT_PER_IP: '1'
@@ -142,7 +156,7 @@ describe('Workers server with OpenAI-format routes', () => {
     const models = await (await fetch(`${worker.base}/v1/models`)).json()
     assert.deepEqual(models.data.map((model) => model.id), ['scterra-chat'])
     // No VISION_n and no Claude route: tools, but no pictures.
-    assert.deepEqual(models.data[0].capabilities, { tools: true, vision: false })
+    assert.deepEqual(models.data[0].capabilities, { tools: true, vision: false, maxTools: 128 })
     assert.equal((await fetch(`${worker.base}/nowhere`)).status, 404)
   })
 
@@ -165,7 +179,7 @@ describe('Workers server with OpenAI-format routes', () => {
     assert.ok(body.trim().endsWith('data: [DONE]'))
     const call = provider.calls.at(-1)
     assert.match(call.headers.authorization, /^Bearer fake-key-(one|two)$/)
-    assert.ok(['fake-model-one', 'fake-model-two'].includes(call.body.model))
+    assert.ok(['fake-model-one', 'gpt-5-fake'].includes(call.body.model))
     assert.equal(call.body.stream, true)
   })
 
@@ -180,6 +194,9 @@ describe('Workers server with OpenAI-format routes', () => {
     assert.match(body, /"content":"Hello"/)
     const [failed, worked] = provider.calls.slice(before)
     assert.notEqual(failed.body.model, worked.body.model, 'the backup is the other route')
+    // OpenAI's thinking models turn down a request that says max_tokens.
+    for (const { body: sent } of [failed, worked]) assert.equal('max_completion_tokens' in sent, sent.model === 'gpt-5-fake')
+    for (const { body: sent } of [failed, worked]) assert.equal('max_tokens' in sent, sent.model !== 'gpt-5-fake')
   })
 
   test('hides upstream errors when every route fails', async () => {
@@ -196,6 +213,24 @@ describe('Workers server with OpenAI-format routes', () => {
     assert.equal(bad.status, 400)
     assert.equal((await fetch(`${worker.base}/v1/chat/completions`)).status, 405)
     assert.equal(provider.calls.length, before)
+  })
+
+  test('takes the tools of a few MCP servers beside the app’s own, and a job of many steps', async () => {
+    const send = (body, ip) => fetch(`${worker.base}/v1/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify(body) })
+    const tools = (count) => Array.from({ length: count }, (_, index) => ({ type: 'function', function: { name: `mcp__files__tool_${index}`, description: '', parameters: { type: 'object' } } }))
+    const taken = await send({ messages: [{ role: 'user', content: 'Hi' }], tools: tools(60) }, '9.1.1.1')
+    assert.equal(taken.status, 200)
+    await taken.text()
+    assert.equal(provider.calls.at(-1).body.tools.length, 60)
+    assert.equal((await send({ messages: [{ role: 'user', content: 'Hi' }], tools: tools(129) }, '9.1.1.2')).status, 400)
+
+    const steps = Array.from({ length: 300 }, (_, index) => [
+      { role: 'assistant', content: null, tool_calls: [{ id: `c${index}`, type: 'function', function: { name: 'read', arguments: '{}' } }] },
+      { role: 'tool', tool_call_id: `c${index}`, content: 'text' }
+    ]).flat()
+    const long = await send({ messages: [{ role: 'user', content: 'Read them all' }, ...steps] }, '9.1.1.3')
+    assert.equal(long.status, 200)
+    await long.text()
   })
 
   test('limits concurrent replies per address, shared through the Durable Object', async () => {
@@ -275,9 +310,23 @@ describe('Workers server with an Anthropic-format route', () => {
     assert.equal(call.body.model, 'fake-claude')
   })
 
+  test('passes a call cut off by the length limit on as it was written, so the app can tell', async () => {
+    provider.state.cutCall = true
+    const body = await (await chat(worker.base, '2.2.2.2')).text()
+    const calls = body
+      .split('\n')
+      .filter((line) => line.startsWith('data: {'))
+      .flatMap((line) => JSON.parse(line.slice(6)).choices?.[0]?.delta?.tool_calls ?? [])
+      .map((call) => [call.function.name, call.function.arguments])
+    assert.deepEqual(calls, [
+      ['list_files', '{}'],
+      ['write_file', '{"path":"a.txt","content":"The first ha']
+    ])
+  })
+
   test('says it sees pictures, and passes them on as Claude image blocks', async () => {
     const models = await (await fetch(`${worker.base}/v1/models`)).json()
-    assert.deepEqual(models.data[0].capabilities, { tools: true, vision: true })
+    assert.deepEqual(models.data[0].capabilities, { tools: true, vision: true, maxTools: 128 })
     const response = await chat(worker.base, '3.3.3.3', withPicture)
     assert.equal(response.status, 200)
     assert.match(await response.text(), /"content":"From Anthropic format"/)
