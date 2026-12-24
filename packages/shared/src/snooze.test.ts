@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { briefSites, speechText } from './briefs'
+import { briefSites, speechPieces, speechText } from './briefs'
 import { snoozeUntil } from './snooze'
 
 describe('snoozeUntil', () => {
@@ -23,4 +23,15 @@ describe('brief helpers', () => {
   it('makes a brief sayable', () => {
     expect(speechText('## Big news\n- **OpenAI** shipped a thing [1]\n- More [2: "quote"]')).toBe('Big news.\nOpenAI shipped a thing\nMore')
   })
+})
+
+it('says words whole, in pieces no longer than a voice takes', () => {
+  expect(speechPieces('It costs 3.5 million. See example.com for more!\nNext line')).toEqual(['It costs 3.5 million.', 'See example.com for more!', 'Next line'])
+  const long = Array.from({ length: 90 }, (_, index) => `word${index}`).join(' ')
+  const pieces = speechPieces(`${long}. The end.`)
+  expect(pieces.every((piece) => piece.length <= 220)).toBe(true)
+  expect(pieces.join(' ')).toBe(`${long}. The end.`)
+  // Writing with no spaces is still cut.
+  expect(speechPieces('字'.repeat(500)).map((piece) => piece.length)).toEqual([220, 220, 60])
+  expect(speechPieces('你好。再见。')).toEqual(['你好。', '再见。'])
 })

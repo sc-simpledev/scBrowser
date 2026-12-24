@@ -270,6 +270,27 @@ export function speechText(markdown: string): string {
     .trim()
 }
 
+/**
+ * Words to say aloud in pieces of about a sentence, as Chromium stops long utterances partway. A sentence
+ * too long for one is cut between words, and the dot in 3.5 or example.com ends nothing.
+ */
+export function speechPieces(text: string, most = 220): string[] {
+  return text
+    .split(/\n+|(?<=[.!?])\s+|(?<=[。！？])/)
+    .flatMap((sentence) => {
+      const pieces: string[] = []
+      let rest = sentence.trim()
+      while (rest.length > most) {
+        const space = rest.lastIndexOf(' ', most)
+        const at = space > 0 ? space : most
+        pieces.push(rest.slice(0, at))
+        rest = rest.slice(at).trim()
+      }
+      return [...pieces, rest]
+    })
+    .filter(Boolean)
+}
+
 /** A title from the topic when none is given: "Research the latest AI news" becomes "Latest AI news". */
 export function briefTitle(topic: string): string {
   const words = briefQuery(topic)
