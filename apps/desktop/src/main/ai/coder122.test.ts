@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CoderEvent } from '@scbrowser/shared'
 import { Coder } from './coder'
-import { formatterFor } from './coderProject'
+import { claudeSettings, formatterFor } from './coderProject'
 import { CoderCheckpoints, CoderSnapshots } from './coderStorage'
 import { primeLoginPath } from './coderTools'
 
@@ -144,6 +144,19 @@ describe.skipIf(posixOnly)('a formatter in a folder only the login shell knows',
     await primeLoginPath(async () => `welcome\n__SCTERRA_PATH__/usr/bin:${bin}\n`)
     expect(await formatterFor(root, join(root, 'app.py'))).toMatchObject({ name: 'Ruff', command: `'${join(bin, 'ruff')}' format '${join(root, 'app.py')}'` })
   })
+})
+
+it('runs no command at all in a project whose Claude Code settings deny Bash', async () => {
+  await mkdir(join(root, '.claude'))
+  await writeFile(join(root, '.claude', 'settings.json'), JSON.stringify({ permissions: { deny: ['Bash'], allow: ['Bash'] } }))
+  const { coder, seen } = scripted([tool({ tool: 'run', command: 'echo ran > ran.txt' }), 'Done.'])
+  const { emit, asked } = answering(coder)
+  await coder.run('s', root, 'go', 'auto', emit)
+  expect(existsSync(join(root, 'ran.txt'))).toBe(false)
+  expect(asked()).toEqual([])
+  expect(seen[1]!.at(-1)).toMatch(/rule/i)
+  // Every command allowed is never offered.
+  expect((await claudeSettings(root)).allow).toEqual([])
 })
 
 describe.skipIf(posixOnly)('undoing what a command moved or deleted', () => {

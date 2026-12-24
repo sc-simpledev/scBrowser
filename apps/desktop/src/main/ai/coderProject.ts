@@ -148,7 +148,9 @@ export async function claudeSettings(folder: string): Promise<{ allow: string[];
   const settings = isRecord(data) ? data : {}
   const permissions = isRecord(settings.permissions) ? settings.permissions : {}
   const rules = (value: unknown) => strings(value).map(claudeRule).filter((rule): rule is string => rule !== null)
-  return { allow: rules(permissions.allow), deny: rules(permissions.deny), hooks: claudeHooks(settings.hooks) }
+  // The tool named alone is every command. Only as a refusal: letting everything run is never a suggestion.
+  const none = strings(permissions.deny).some((rule) => rule.trim() === 'Bash')
+  return { allow: rules(permissions.allow), deny: [...rules(permissions.deny), ...(none ? ['*'] : [])], hooks: claudeHooks(settings.hooks) }
 }
 
 /** Claude Code's hook events, and which of Terra Code's each becomes. */
