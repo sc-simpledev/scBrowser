@@ -72,7 +72,7 @@ interface Tab {
   typed?: boolean
   /** The page was let use the camera or microphone, and may still be recording without a sound. */
   capturing?: boolean
-  /** A page has loaded in it, rather than only a download. */
+  /** A page has loaded in it, rather than only a download or the blank one a tab opens with. */
   arrived?: boolean
   /** A forgotten site's page, loaded again by itself: no visit until the person does something in the tab. */
   unvisited?: boolean
@@ -1780,11 +1780,15 @@ export class TabManager {
     for (const tab of this.tabs.values()) if (tab.view?.webContents === contents) tab.capturing = true
   }
 
-  /** The tab this page is in, if the page is only a download so far. A blank window that a page has written in has an address: about:blank. */
+  /**
+   * The tab this page is in, if the page is only a download so far. It has no address, or about:blank when
+   * the page that opened it had to work out the file's address first, which it may also have written in.
+   */
   private onlyDownload(contents: WebContents): Tab | null {
     const id = this.tabIdFor(contents)
     const tab = id === null ? undefined : this.tabs.get(id)
-    return tab && !tab.arrived && !tab.saved && !contents.mainFrame.url ? tab : null
+    const { url } = contents.mainFrame
+    return tab && !tab.arrived && !tab.saved && (!url || (url === 'about:blank' && tab.openedFrom !== undefined)) ? tab : null
   }
 
   /** The address of the page whose link a download came from, when that link opened a tab of its own. */
@@ -1797,13 +1801,20 @@ export class TabManager {
   downloadBegan(contents: WebContents): void {
     const tab = this.onlyDownload(contents)
     if (!tab) return
-    // Not from inside Chromium's own download event, which still has the page in hand.
-    setImmediate(() => {
+    const leave = () => {
       if (tab.arrived || tab.view?.webContents !== contents || this.window.isDestroyed()) return
       // The only tab stays, as closing it could close the window.
       if (this.order.length > 1) this.close(tab.state.id, { remember: false })
       else this.navigate(tab.state.id, NEW_TAB_URL)
-    })
+    }
+    // Not from inside Chromium's own download event, which still has the page in hand.
+    if (!contents.mainFrame.url) return void setImmediate(leave)
+    void contents.executeJavaScriptInIsolatedWorld(ALIVE_WORLD, [{ code: `!document.body?.innerHTML.trim()` }]).then(
+      (empty) => {
+        if (empty === true) leave()
+      },
+      () => undefined
+    )
   }
 
   private putToSleep(tab: Tab): void {
@@ -2134,7 +2145,7 @@ export class TabManager {
       if (remembersZoom(url)) contents.setZoomFactor(this.options.zoomFor(url))
       this.applySiteMute(tab, url)
       playingSilently = false
-      tab.arrived = true
+      if (url !== 'about:blank') tab.arrived = true
       tab.typed = tab.capturing = false
       sync({ url, faviconUrl: null, zoomPercent: Math.round(contents.getZoomFactor() * 100), media: null, mediaSpeed: undefined })
       if (!tab.unvisited) this.options.onVisit(url)
