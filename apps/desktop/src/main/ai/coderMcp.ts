@@ -5,7 +5,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js'
 import { app, safeStorage } from 'electron'
-import { isMcpServerName, mcpToolName, type CoderSource, type McpServerConfig, type McpServerView } from '@scbrowser/shared'
+import { commandLineOf, isMcpServerName, mcpToolName, type CoderSource, type McpServerConfig, type McpServerView } from '@scbrowser/shared'
 import type { KeyValueRepo } from '../storage/kv'
 import type { CoderMcpHost, McpTool } from './coder'
 import { configHash, mcpConfig, projectMcp } from './coderProject'
@@ -215,7 +215,7 @@ export class CoderMcp implements CoderMcpHost {
       return {
         name: server.name,
         type: server.type,
-        target: server.type === 'stdio' ? [server.command, ...server.args].join(' ') : server.url,
+        target: server.type === 'stdio' ? commandLineOf([server.command, ...server.args]) : server.url,
         envKeys: Object.keys(server.type === 'stdio' ? server.env : server.headers),
         source,
         enabled: server.enabled,

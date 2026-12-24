@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { McpServerConfig } from '@scbrowser/shared'
+import { commandWords, type McpServerConfig } from '@scbrowser/shared'
 import type { KeyValueRepo } from '../storage/kv'
 
 vi.mock('electron', () => ({
@@ -67,6 +67,15 @@ describe('MCP servers', () => {
     await expect(add(21)).rejects.toThrow('Remove one first')
     // One of the 20 can still be changed.
     await add(3)
+  })
+
+  it('shows a server’s command so that it reads back word for word, as turning it off and on does', async () => {
+    const mcp = new CoderMcp(memoryKv(), new MemoryCoderTrust())
+    const args = ['-y', '/home/me/My Files/server.mjs', '--name=it\'s "mine"', "don't", '--say="hi there"', '']
+    await mcp.save({ name: 'files', type: 'stdio', command: 'C:\\Program Files\\node.exe', args, env: {}, enabled: false })
+    const [server] = await mcp.views(dir)
+    expect(commandWords(server!.target)).toEqual(['C:\\Program Files\\node.exe', ...args])
+    expect(commandWords(`npx  server --root="/My Files" 'a b' don't`)).toEqual(['npx', 'server', '--root=/My Files', 'a b', "don't"])
   })
 
   it('takes every page of a server’s tools', async () => {
