@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { connect, createServer as createSocket, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, expect, test } from '@playwright/test'
@@ -669,4 +669,44 @@ test('Back in a woken tab that’s still loading goes back, with nothing loaded 
   await back.click()
   await expect(activeTab(h)).toContainText('/alpha')
   expect(await main((g) => g.loads as string[])).toEqual(['/beta', '/alpha'])
+})
+
+test('with the VPN on, extensions come from the Chrome Web Store through it', async () => {
+  site = await serveSite({})
+  const asked: string[] = []
+  // A SOCKS server that takes down what it's asked for, and passes on only the test's own picture.
+  const socks = createSocket((client) => {
+    client.on('error', () => undefined)
+    client.once('data', () => {
+      client.write(Buffer.from([5, 0]))
+      client.once('data', (request) => {
+        const host = request.subarray(5, 5 + request[4]!).toString()
+        asked.push(host)
+        if (host !== 'icon.test') return void client.end(Buffer.from([5, 5, 0, 1, 0, 0, 0, 0, 0, 0]))
+        const { hostname, port } = new URL(site!.url('/'))
+        const upstream = connect(Number(port), hostname, () => {
+          client.write(Buffer.from([5, 0, 0, 1, 0, 0, 0, 0, 0, 0]))
+          client.pipe(upstream).pipe(client)
+        })
+        upstream.on('error', () => client.destroy())
+      })
+    })
+  })
+  await new Promise<void>((done) => socks.listen(0, '127.0.0.1', done))
+  h = await launch()
+  await main(async (g, port) => {
+    await g.scbVpn.add(`socks5://127.0.0.1:${port}#Local`, null)
+    await g.scbVpn.setEnabled(true)
+  }, (socks.address() as AddressInfo).port)
+  // What the store's page asks for when Add to scTerra is pressed.
+  const result = await h.app.evaluate(async ({ dialog, ipcMain }) => {
+    dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as never
+    const { scbTabs } = globalThis as unknown as { scbTabs: { active: { id: number }; contentsFor: (id: number) => unknown } }
+    const begin = (ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => Promise<{ result: string }>> })._invokeHandlers.get('chromeWebstore.beginInstall')!
+    const manifest = JSON.stringify({ manifest_version: 3, name: 'Test', version: '1' })
+    return begin({ sender: scbTabs.contentsFor(scbTabs.active.id), senderFrame: { origin: 'https://chromewebstore.google.com', isDestroyed: () => false } }, { id: 'a'.repeat(32), manifest, localizedName: 'Test', iconUrl: 'http://icon.test/icon.png' })
+  })
+  socks.close()
+  expect(asked).toEqual(expect.arrayContaining(['icon.test', 'clients2.google.com']))
+  expect(result).toMatchObject({ result: 'install_error' })
 })

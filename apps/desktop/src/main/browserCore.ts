@@ -329,7 +329,9 @@ export class BrowserCore {
         if (!isPrivate) history.recordVisit(url)
         void contents.loadURL(pdfPageUrl(url)).catch(() => undefined)
       },
-      onChanged: () => this.broadcast('privacy:changed', this.privacy.offHosts())
+      onChanged: () => this.broadcast('privacy:changed', this.privacy.offHosts()),
+      // Through the VPN while it's on, as tabs go. Until it has connected they don't come, and are asked for again in an hour.
+      fetch: (input, init) => (this.proxyRules ? net.fetch(input as string, init) : fetch(input, init))
     })
     this.privacyStats = isPrivate ? null : new PrivacyStats(kv)
     onBannerRejected(() => this.privacyStats?.noteBanner())
