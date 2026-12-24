@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   addDistraction,
+  calendarDaysBetween,
   DEFAULT_STUDY_PREFS,
   DEFAULT_STUDY_SUBJECTS,
   focusWeekText,
@@ -14,6 +15,7 @@ import {
   studyStreak,
   sumDistractions,
   type StudyBreak,
+  type StudyDay,
   type StudyPrefs,
   type StudyRunning,
   type StudySession,
@@ -31,6 +33,8 @@ const BREAK = 'study:break'
 const PREFS = 'study:prefs'
 /** When the running timer was last seen alive, so a crash or shutdown ends it there. */
 const HEARTBEAT = 'study:heartbeat'
+/** The day the streak under way began, as sessions aren't kept for longer than `STUDY_HISTORY_DAYS`. */
+const STREAK_SINCE = 'study:streak-since'
 const TICK_MS = 20_000
 /** Far more than anyone keeps a stopwatch running, but a guard against a clock jump. */
 const MAX_SESSION_MS = 16 * 3_600_000
@@ -122,6 +126,18 @@ export class StudyService {
     const kept = this.sessions().filter((session) => session.end > oldest)
     const session: StudySession = { id: randomUUID(), subjectId: running.subjectId, start: running.startedAt, end: running.startedAt + length, ...(running.distractions ? { distractions: running.distractions } : {}), ...(running.distractionTimes?.length ? { distractionTimes: running.distractionTimes } : {}), ...(running.gaveIn ? { gaveIn: running.gaveIn } : {}) }
     this.deps.kv.set(SESSIONS, [...kept, session])
+    const days = studyDays([...kept, session], this.now())
+    const streak = studyStreak(days)
+    if (streak > 0 && streak < days.length) this.deps.kv.set(STREAK_SINCE, days.at(-streak)!.day)
+  }
+
+  /** A streak as long as the sessions kept began before them. */
+  private streak(days: StudyDay[]): number {
+    const streak = studyStreak(days)
+    const since = this.deps.kv.get(STREAK_SINCE)
+    const reaches = days.length - (days.at(-1)!.total === 0 ? 1 : 0)
+    if (streak < reaches || typeof since !== 'string') return streak
+    return streak + Math.max(0, calendarDaysBetween(new Date(`${since}T12:00:00`).getTime(), new Date(`${days[0]!.day}T12:00:00`).getTime()))
   }
 
   /**
@@ -324,7 +340,7 @@ export class StudyService {
       prefs: this.prefs(),
       today: todays.toSorted((a, b) => b.start - a.start),
       days,
-      streak: studyStreak(days),
+      streak: this.streak(days),
       pausedReason: this.pausedReason,
       distractions: sumDistractions([...todays.map((session) => session.distractions), running?.distractions]),
       gaveIn: todays.reduce((sum, session) => sum + (session.gaveIn ?? 0), running?.gaveIn ?? 0),
