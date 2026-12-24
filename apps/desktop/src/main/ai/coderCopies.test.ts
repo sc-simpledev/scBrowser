@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
@@ -64,5 +64,25 @@ it('finds files and adds notes in the copy a session works in, not in the projec
   expect(await handlers['coder:files']('code-one', 'made-here')).toEqual(['made-here.ts'])
   await handlers['coder:remember']('code-one', 'tests need the database')
   expect([existsSync(join(copy.path, 'TERRA.md')), existsSync(join(project, 'TERRA.md'))]).toEqual([true, false])
+  await rm(root, { recursive: true, force: true })
+})
+
+it.skipIf(process.platform === 'win32')('lists linked files and folders in the project, but not links that lead out of it', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'coder-copies-')))
+  const project = join(root, 'project')
+  await mkdir(join(project, 'packages', 'ui'), { recursive: true })
+  await writeFile(join(project, 'AGENTS.md'), 'Run the tests.')
+  await writeFile(join(root, 'private.txt'), 'mine')
+  await symlink('AGENTS.md', join(project, 'CLAUDE.md'))
+  await symlink('packages/ui', join(project, 'ui'))
+  await symlink('../private.txt', join(project, 'private.txt'))
+  await symlink('nowhere', join(project, 'broken'))
+  const handlers = coderHandlers({ home: join(root, 'home'), settings: { get: () => ({ coderFolder: project }), set: () => undefined }, kv: { get: () => undefined, set: () => undefined }, coderOnly: () => ({}) } as never)
+  expect(await handlers['coder:list-dir']('code-one', '')).toEqual([
+    { name: 'packages', path: 'packages', dir: true },
+    { name: 'ui', path: 'ui', dir: true },
+    { name: 'AGENTS.md', path: 'AGENTS.md', dir: false },
+    { name: 'CLAUDE.md', path: 'CLAUDE.md', dir: false }
+  ])
   await rm(root, { recursive: true, force: true })
 })

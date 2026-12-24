@@ -862,9 +862,12 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       const wanted = await inside(root, text(path, 1024) || '.')
       const realRoot = await realpath(root)
       const entries = await readdir(wanted, { withFileTypes: true }).catch(() => [])
+      // A link shows as what it leads to, as a CLAUDE.md that is AGENTS.md does. One that leads nowhere, or out of the project, can't be opened.
+      const leadsTo = await Promise.all(entries.map((entry) => (entry.isSymbolicLink() ? inside(root, relative(realRoot, join(wanted, entry.name))).then(stat).catch(() => null) : entry)))
       return entries
-        .filter((entry) => entry.name !== '.git' && (entry.isDirectory() || entry.isFile()))
-        .map((entry) => ({ name: entry.name, path: relative(realRoot, join(wanted, entry.name)).split('\\').join('/'), dir: entry.isDirectory() }))
+        .map((entry, index) => ({ name: entry.name, path: relative(realRoot, join(wanted, entry.name)).split('\\').join('/'), dir: leadsTo[index]?.isDirectory() ?? false, file: leadsTo[index]?.isFile() ?? false }))
+        .filter((entry) => entry.name !== '.git' && (entry.dir || entry.file))
+        .map(({ name, path, dir }) => ({ name, path, dir }))
         .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name))
         .slice(0, 500)
     },
