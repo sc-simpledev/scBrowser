@@ -1,7 +1,7 @@
 import { Check, FileText, FolderClosed, FolderOpen, GitBranch, MessageCircleDashed, Pencil, Globe, ImagePlus, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
-import { chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount } from '@scbrowser/shared'
+import { chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, asWritten, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount } from '@scbrowser/shared'
 import { markdownBody } from '../../shared/printPdf'
 import { CopyReply, latestReport, RememberOffer, ReplyContent, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
 import { ATTACHED, BOX, BOX_FOOT, BOX_GAP, BOX_TEXT, ON_BOX, SAID, UNDER_MESSAGE } from '../../shared/chatLook'
@@ -694,8 +694,9 @@ export function AssistantPage() {
 
   // The reply that wrote the open report: its sources are the report's, and edits are made in it.
   const reportTurn = report ? thread.findIndex((turn) => turn.role === 'assistant' && repliesReports(turn.content).some((found) => JSON.stringify(found) === JSON.stringify(report))) : -1
-  const editReport = (next: Report) => {
-    if (!report || reportTurn === -1 || streamId) return
+  const editReport = (edited: Report) => {
+    const next = asWritten(edited)
+    if (!report || !next || reportTurn === -1 || streamId) return
     const content = replaceReport(turns[reportTurn]!.content, report, next)
     if (content === null) return
     const updated = turns.map((turn, index) => (index === reportTurn ? { ...turn, content } : turn))

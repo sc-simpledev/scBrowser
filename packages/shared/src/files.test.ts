@@ -74,3 +74,12 @@ describe('languageOf', () => {
     expect(languageOf('x.__proto__')).toBe('text')
   })
 })
+
+it('keeps names in any language, so two files stay two', () => {
+  expect(safeFileName('レポート.md')).toBe('レポート.md')
+  expect(safeFileName('Übersicht 2026.html')).toBe('Übersicht-2026.html')
+  const file = (name: string) => `\`\`\`\`scterra-file name="${name}"\nx\n\`\`\`\``
+  expect([...conversationFiles([{ role: 'assistant', content: `${file('レポート.md')}\n${file('メモ.md')}` }]).files.keys()]).toEqual(['レポート.md', 'メモ.md'])
+  // Marks that turn text round, and anything else a file system minds, still go.
+  expect(safeFileName('a\u202Egnp.exe:b')).toBe('a-gnp.exe-b')
+})

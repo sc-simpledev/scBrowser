@@ -39,7 +39,8 @@ export interface FileChange {
 /** Only a plain name: never a folder, and nothing a file system treats specially. */
 export function safeFileName(raw: string): string {
   const base = raw.split(/[\\/]/).at(-1) ?? ''
-  const cleaned = base.replace(/[^\w.-]+/g, '-').replace(/^[.-]+/, '').slice(0, MAX_NAME)
+  // Letters of any language: without them two files named in Japanese were both "md", one replacing the other.
+  const cleaned = [...base.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_.-]+/gu, '-').replace(/^[.-]+/, '')].slice(0, MAX_NAME).join('')
   return cleaned || 'file.txt'
 }
 
@@ -78,6 +79,25 @@ export function parseEdits(body: string): FileEdit[] {
   return edits
 }
 
+/** The closing fence is the same marks on a line of their own. */
+const closingOf = (fence: string) => new RegExp(`(?:^|\\n)[ \\t]*${fence[0] === '`' ? '`' : '~'}{${fence.length},}[ \\t]*(?:\\n|$)`)
+
+/** A reply with its file and edit blocks blanked out and everything else where it was, for finding what isn't in a file. */
+export function hideFiles(text: string): string {
+  let out = ''
+  let rest = text
+  for (let open = OPENING.exec(rest); open; open = OPENING.exec(rest)) {
+    const start = open.index + open[0].length
+    const close = closingOf(open[2]!).exec(rest.slice(start))
+    const end = close ? start + close.index + close[0].length : rest.length
+    // The line break after it stays, as what follows starts a line.
+    const kept = close?.[0].endsWith('\n') ? 1 : 0
+    out += rest.slice(0, open.index) + ' '.repeat(end - open.index - kept) + rest.slice(end - kept, end)
+    rest = rest.slice(end)
+  }
+  return out + rest
+}
+
 /** Splits a reply into its text and the files and edits written in it. `complete` means it has finished arriving. */
 export function splitFiles(text: string, complete = false): ReplySegment[] {
   const segments: ReplySegment[] = []
@@ -89,8 +109,7 @@ export function splitFiles(text: string, complete = false): ReplySegment[] {
     if (before.trim()) segments.push({ kind: 'text', text: before })
     const fence = open[2]!
     const body = rest.slice(open.index + open[0].length)
-    // The closing fence is the same marks on a line of their own.
-    const close = new RegExp(`(?:^|\\n)[ \\t]*${fence[0] === '`' ? '`' : '~'}{${fence.length},}[ \\t]*(?:\\n|$)`).exec(body)
+    const close = closingOf(fence).exec(body)
     const content = (close ? body.slice(0, close.index) : body).slice(0, MAX_FILE_CHARS)
     const done = !!close || complete
     const name = nameFrom(open[4] ?? '')

@@ -123,3 +123,25 @@ test('a chat started from a project’s page takes nothing along from the chat b
   expect(sent).not.toContain('ai122-')
   await expect(page.getByRole('button', { name: /^Stop working in/ })).toHaveCount(0)
 })
+
+test('a report can be edited again after words with Markdown’s marks were typed into it', async () => {
+  await go(h, 'sc://assistant')
+  const page = await h.page('sc://assistant')
+  mock.queue = ['Here.\n\n```scterra-report\n{"title":"Plan","summary":"","theme":"clean","blocks":[{"type":"paragraph","text":"First words"},{"type":"paragraph","text":"Second words"}]}\n```']
+  const box = page.getByRole('textbox', { name: 'Message the assistant' })
+  await box.fill('Plan it')
+  await box.press('Enter')
+  const report = page.getByRole('region', { name: 'Report' })
+  await report.getByRole('button', { name: /^Edit/ }).click()
+  const change = async (from: string, to: string) => {
+    await report.getByText(from, { exact: true }).fill(to)
+    await report.getByText(to, { exact: true }).blur()
+  }
+  await change('First words', 'Run `npm test` **now**')
+  await change('Second words', 'Changed too')
+  const id = await h.chrome.evaluate(async () => (await window.scb.invoke('chats:list'))[0]!.id)
+  await go(h, `sc://assistant/?chat=${id}`)
+  const again = page.getByRole('region', { name: 'Report' })
+  await expect(again.getByText('Run npm test now')).toBeVisible()
+  await expect(again.getByText('Changed too')).toBeVisible()
+})
