@@ -18,14 +18,14 @@ vi.mock('electron', () => ({
 
 /** A page made of these pieces of text, one after another in its markup. */
 function page(pieces: string[]) {
-  const nodes = pieces.map((textContent) => ({ textContent, parentElement: { tagName: 'P' } }))
+  const nodes = pieces.map((textContent) => ({ textContent, isConnected: true, parentElement: { tagName: 'P', isContentEditable: false, closest: () => null } }))
   const window: Record<string, unknown> = {}
   const walker = () => {
     let at = -1
     return { nextNode: () => ++at < nodes.length, get currentNode() { return nodes[at] } }
   }
   const world = createContext({ window, document: { body: {}, createTreeWalker: walker }, NodeFilter: { SHOW_TEXT: 4 } })
-  const contents = { executeJavaScriptInIsolatedWorld: async (_world: number, [{ code }]: [{ code: string }]) => runInContext(code, world) as unknown } as unknown as WebContents
+  const contents = { isDestroyed: () => false, executeJavaScriptInIsolatedWorld: async (_world: number, [{ code }]: [{ code: string }]) => runInContext(code, world) as unknown } as unknown as WebContents
   return { contents, shown: () => nodes.map((node) => node.textContent).join('') }
 }
 const turn = () => new Promise((done) => setTimeout(done, 5))
