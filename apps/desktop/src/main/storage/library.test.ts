@@ -33,6 +33,37 @@ describe('ChatsRepo', () => {
     expect(chats.list()[0]!.title).toBe('SWOT analysis: Our bakery')
   })
 
+  it('lists chats past the newest 200, with each Terra Code session’s folder', () => {
+    const chats = new ChatsRepo(db)
+    chats.save('oldest', [{ role: 'user', content: 'The first one' }], 1)
+    chats.saveCode('code-1', 'Fix it', 'C:\\Work\\"new" site', '{"items":[]}', 2)
+    for (let index = 0; index < 250; index++) chats.save(`c${index}`, [{ role: 'user', content: 'Hi' }], 10 + index)
+    const listed = chats.list()
+    expect(listed).toHaveLength(252)
+    expect(listed.at(-1)).toEqual({ id: 'oldest', title: 'The first one', updatedAt: 1 })
+    expect(listed.at(-2)).toEqual({ id: 'code-1', title: 'Fix it', updatedAt: 2, folder: 'C:\\Work\\"new" site' })
+  })
+
+  it('finds words whatever their letters or case, and ones with quotes or backslashes', () => {
+    const chats = new ChatsRepo(db)
+    chats.save('a', [{ role: 'user', content: 'Привет, это École "Verte" в C:\\Users\\Me' }])
+    chats.save('b', [{ role: 'user', content: 'Hello' }])
+    for (const query of ['привет', 'ПРИВЕТ', 'école', '"verte"', 'c:\\users\\me', 'verte привет']) expect(chats.search(query), query).toEqual(['a'])
+    expect(chats.search('hello')).toEqual(['b'])
+
+    const screen = JSON.stringify({ items: [{ kind: 'task', text: 'Привет: open C:\\Users\\Me and say "now"' }] })
+    chats.saveCode('code-1', 'x', '/p', screen)
+    for (const word of ['привет', 'c:\\users\\me', '"now"']) expect(chats.codeContaining(word, null).map((one) => one.id), word).toEqual(['code-1'])
+  })
+
+  it('looks past the newest chats that only hold a word in how they’re saved', () => {
+    const chats = new ChatsRepo(db)
+    chats.save('old', [{ role: 'user', content: 'Is this content any good?' }], 1)
+    // Every saved message has "content" in it, as the name of its text.
+    for (let index = 0; index < 220; index++) chats.save(`c${index}`, [{ role: 'user', content: 'Hi' }], 10 + index)
+    expect(chats.search('content')).toEqual(['old'])
+  })
+
   const turns = [
     { role: 'user' as const, content: 'A very long first question '.repeat(10) },
     { role: 'assistant' as const, content: 'Answer' }

@@ -484,6 +484,8 @@ export function registerInternalIpc(services: InternalServices): () => void {
       const made = chats
         .list()
         .filter((chat) => !isCodeChat(chat.id))
+        // Each is read in full, so only the newest.
+        .slice(0, 200)
         .flatMap((summary) => {
           const chat = chats.get(summary.id)
           const flag = flags[summary.id]
