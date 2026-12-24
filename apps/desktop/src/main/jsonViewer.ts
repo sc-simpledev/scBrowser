@@ -57,8 +57,10 @@ const SCRIPT = String.raw`((dark) => {
   const host = document.createElement('scterra-json')
   host.style.cssText = 'all: initial; display: block'
   const root = host.attachShadow({ mode: 'closed' })
-  const style = document.createElement('style')
-  style.textContent = ${JSON.stringify(CSS)}
+  // Not a style element, which the page's own rules can refuse here too: GitHub's API says default-src 'none'.
+  const style = new CSSStyleSheet()
+  style.replaceSync(${JSON.stringify(CSS)})
+  root.adoptedStyleSheets = [style]
 
   const page = document.createElement('div')
   page.className = dark ? 'page dark' : 'page'
@@ -160,7 +162,7 @@ const SCRIPT = String.raw`((dark) => {
     }, () => {})
   }
   page.append(bar, tree, rawView)
-  root.append(style, page)
+  root.append(page)
   show(true)
   for (const child of [...document.body.children]) child.style.display = 'none'
   document.body.style.margin = '0'

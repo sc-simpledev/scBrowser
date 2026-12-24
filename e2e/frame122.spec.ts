@@ -584,3 +584,51 @@ test('a mail address pressed in the side panel or a link preview asks to open th
   await ask('/panel', '#blank', 'Open')
   expect(await main((g) => g.opened as string[])).toEqual(['mailto:sam@example.com', 'mailto:kim@example.com'])
 })
+
+test('link hints, the part picker, the region picker and the JSON view work on pages with strict rules of their own', async () => {
+  server = createServer((req, res) => {
+    // As YouTube has it for markup, and GitHub's API for everything.
+    if (req.url === '/data.json') return void res.writeHead(200, { 'content-type': 'application/json', 'content-security-policy': "default-src 'none'" }).end('{"a":[1,2]}')
+    const links = Array.from({ length: 20 }, (_, i) => `<a href="/n${i}">${i}</a> `).join('')
+    res.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': "default-src 'none'; style-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'" }).end(titled(req.url!, `<div>${links}</div><footer id="foot">Foot</footer>`))
+  })
+  await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done))
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, `${at}/start`)
+  await expect(activeTab(h)).toContainText('/start')
+  // What the page's rules refuse is said in its console.
+  await main((g) => {
+    g.refused = [] as string[]
+    g.scbTabs.contentsFor(g.scbTabs.active.id).on('console-message', (event: { message: string }) => g.refused.push(event.message))
+  })
+  const refused = () => main((g) => g.refused as string[])
+  const key = (keyCode: string) =>
+    main((g, code) => {
+      const contents = g.scbTabs.contentsFor(g.scbTabs.active.id)
+      for (const type of ['keyDown', 'char', 'keyUp']) contents.sendInputEvent({ type, keyCode: code })
+    }, keyCode)
+  const hosts = () => inPage('document.documentElement.lastElementChild.tagName')
+  await main((g) => void g.scbActions.linkHints())
+  await expect.poll(hosts).toBe('DIV')
+  await key('s')
+  await key('d')
+  await expect(activeTab(h)).toContainText('/n2')
+
+  const command = (id: string) => h.overlay().then((overlay) => overlay.evaluate((one) => void (window as never as { scbOverlay: { invoke: (...args: unknown[]) => void } }).scbOverlay.invoke('overlay:palette-run', one), id))
+  await command('hide-part')
+  await expect.poll(hosts).toBe('SCTERRA-PICKER')
+  await press('#foot')
+  await expect.poll(() => main((g) => JSON.stringify(g.scbCore.services.settings.get().hiddenElements) as string)).toContain('#foot')
+
+  await command('ask-region')
+  await expect.poll(hosts).toBe('DIV')
+  await key('Escape')
+  await expect.poll(hosts).not.toBe('DIV')
+  expect(await refused()).toEqual([])
+
+  await go(h, `${at}/data.json`)
+  await expect.poll(() => inPage(`document.querySelectorAll('scterra-json').length`).catch(() => 0)).toBe(1)
+  expect(await refused()).toEqual([])
+})

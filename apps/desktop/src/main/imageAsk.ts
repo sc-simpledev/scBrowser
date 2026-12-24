@@ -70,8 +70,17 @@ const PICK_SCRIPT = `new Promise((done) => {
   const host = document.createElement('div')
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;cursor:crosshair'
   const shadow = host.attachShadow({ mode: 'closed' })
-  shadow.innerHTML = '<style>.dim{position:fixed;inset:0;background:rgba(0,0,0,.28)}.box{position:fixed;display:none;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.38);border-radius:0 4px 4px 4px}.tip{position:fixed;left:50%;top:12px;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);padding:9px 14px;border:1px solid rgba(255,255,255,.25);border-radius:0 12px 12px 12px;background:#14201f;color:#fff;font:15px/20px system-ui,sans-serif}</style><div class="dim"></div><div class="box"></div><div class="tip">Drag over what to ask about. Esc cancels.</div>'
-  const dim = shadow.querySelector('.dim'), box = shadow.querySelector('.box'), tip = shadow.querySelector('.tip')
+  // Not as markup, which the page's own rules (its Content Security Policy) can refuse here too.
+  const style = new CSSStyleSheet()
+  style.replaceSync('.dim{position:fixed;inset:0;background:rgba(0,0,0,.28)}.box{position:fixed;display:none;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.38);border-radius:0 4px 4px 4px}.tip{position:fixed;left:50%;top:12px;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);padding:9px 14px;border:1px solid rgba(255,255,255,.25);border-radius:0 12px 12px 12px;background:#14201f;color:#fff;font:15px/20px system-ui,sans-serif}')
+  shadow.adoptedStyleSheets = [style]
+  const [dim, box, tip] = ['dim', 'box', 'tip'].map((name) => {
+    const part = document.createElement('div')
+    part.className = name
+    shadow.append(part)
+    return part
+  })
+  tip.textContent = 'Drag over what to ask about. Esc cancels.'
   let start = null
   const rect = (event) => ({ x: Math.min(start.x, event.clientX), y: Math.min(start.y, event.clientY), width: Math.abs(event.clientX - start.x), height: Math.abs(event.clientY - start.y) })
   const finish = (value) => {
