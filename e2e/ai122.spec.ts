@@ -173,3 +173,30 @@ test('the address of a deleted project says so, with a way back to the others', 
   await page.getByRole('button', { name: 'All projects' }).click()
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
 })
+
+test('words typed in the side panel stay when a starter begins the chat', async () => {
+  await go(h, site.url('/article'))
+  await expect(activeTab(h)).toHaveText('Long read')
+  await h.chrome.getByRole('button', { name: 'Assistant' }).click()
+  const box = panel().getByRole('textbox', { name: 'Message the assistant' })
+  await box.fill('And is it any good?')
+  mock.queue = ['A spice.']
+  await panel().getByRole('button', { name: 'Explain it simply' }).click()
+  await expect(panel().getByText('A spice.')).toBeVisible()
+  await expect(box).toHaveValue('And is it any good?')
+  // Another chat still has its own.
+  await panel().getByRole('button', { name: 'New chat' }).click()
+  await expect(box).toHaveValue('')
+})
+
+test('a search that opens a chat marks the word in Turkish too', async () => {
+  await go(h, site.url('/article'))
+  await h.chrome.getByRole('button', { name: 'Assistant' }).click()
+  await ask(panel(), 'Nasıl?', 'İstanbul İzmir güzel')
+  await expect.poll(async () => (await h.chrome.evaluate(() => window.scb.invoke('chats:list'))).length).toBe(1)
+  const id = (await h.chrome.evaluate(() => window.scb.invoke('chats:list')))[0]!.id
+  await go(h, `sc://assistant/?chat=${encodeURIComponent(id)}&find=${encodeURIComponent('güzel')}`)
+  const page = await h.page('sc://assistant')
+  await expect(page.getByText('İstanbul İzmir güzel')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => [...((CSS.highlights.get('sc-found') as unknown as Iterable<Range>) ?? [])].map(String)), { timeout: 3500 }).toEqual(['güzel'])
+})
