@@ -132,7 +132,11 @@ test('with the VPN on, calls from the side panel and link previews can’t go ro
   await go(h, site.url('/start'))
   await expect(activeTab(h)).toContainText('Start')
   await h.chrome.evaluate((url) => window.scb.invoke('sidebar-sites:toggle', url), site.url('/chat'))
-  const policies = () => h.app.evaluate(({ webContents }) => Object.fromEntries(webContents.getAllWebContents().filter((one) => /^http:/.test(one.getURL())).map((one) => [new URL(one.getURL()).pathname, one.getWebRTCIPHandlingPolicy()])))
+  // The VPN here leads nowhere, so a page asked for through it soon says it couldn't load: it still counts as that page.
+  const policies = () => h.app.evaluate(({ webContents }) => Object.fromEntries(webContents.getAllWebContents().flatMap((one) => {
+    const address = one.getURL().startsWith('sc://error') ? new URL(one.getURL()).searchParams.get('url')! : one.getURL()
+    return /^http:/.test(address) ? [[new URL(address).pathname, one.getWebRTCIPHandlingPolicy()]] : []
+  })))
   await expect.poll(policies).toEqual({ '/start': 'default', '/chat': 'default' })
   await main(async (g) => {
     await g.scbVpn.add('http://127.0.0.1:9#Local', null)
