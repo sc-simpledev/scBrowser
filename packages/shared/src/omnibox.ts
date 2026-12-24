@@ -69,7 +69,11 @@ const MAX_SEARCH_SUGGESTIONS = 4
 
 const searchUrl = (query: string, engine: SearchEngine) => searchAddress(engine.template, query)
 
-const matches = (needle: string, ...haystacks: string[]) => haystacks.some((h) => h.toLowerCase().includes(needle))
+/** Every word typed is in the title or the address, in any order, as in the history search. */
+const matches = (needle: string, ...haystacks: string[]) => {
+  const texts = haystacks.map((text) => text.toLowerCase())
+  return needle.split(/\s+/).every((word) => texts.some((text) => text.includes(word)))
+}
 
 interface BuildOptions {
   history: HistoryEntry[]

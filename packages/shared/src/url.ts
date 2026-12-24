@@ -34,6 +34,15 @@ const wellFormed = (text: string) => text.replace(/\p{Surrogate}/gu, '\ufffd')
 /** A path as the address of its file. */
 const fileAddress = (path: string) => `file:///${encodeURI(path.replaceAll('\\', '/').replace(/^\//, '')).replaceAll('#', '%23').replaceAll('?', '%3F')}`
 
+/**
+ * A web address as typed, with a scheme in front if it has none: https://, or http:// for this computer
+ * and IP addresses, as in the address bar. A name before a port ("router.home:8080") isn't a scheme.
+ */
+export function withScheme(text: string): string {
+  if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text)) return text
+  return `${LOCALHOST.test(text) || IPV4.test(text) ? 'http' : 'https'}://${text}`
+}
+
 /** Schemes that are the browser's own, or that have been used to attack the apps behind them. */
 const NOT_APP_SCHEMES = new Set([
   'http', 'https', 'ws', 'wss', 'ftp', 'ftps', 'sftp', 'file', 'sc', 'about', 'view-source', 'chrome', 'chrome-extension', 'chrome-untrusted', 'devtools',

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { net, Notification } from 'electron'
+import { net, Notification, type WebContents } from 'electron'
 import { withHiddenPage } from './hiddenPage'
 import { addWatchPoint, diffWatchText, isSafeSelector, MAX_WATCHES, meetsTarget, normaliseWatchText, watchNumber, type PageWatch, type WatchInterval, type WatchTarget } from '@scbrowser/shared'
 import type { KeyValueRepo } from './storage/kv'
@@ -60,14 +60,14 @@ export class PageWatcher {
   }
 
   /** Starts watching, and takes the first reading straight away so later checks have something to compare. */
-  async add(url: string, title: string, selector: string | null): Promise<PageWatch> {
+  async add(url: string, title: string, selector: string | null, container: string | null = null): Promise<PageWatch> {
     if (!/^https?:\/\//i.test(url)) throw new Error('Only websites can be watched.')
     if (selector !== null && !isSafeSelector(selector)) throw new Error("That part of the page can't be watched.")
     const watches = this.list()
-    const existing = watches.find((watch) => watch.url === url && watch.selector === selector)
+    const existing = watches.find((watch) => watch.url === url && watch.selector === selector && (watch.container ?? null) === container)
     if (existing) return existing
     if (watches.length >= MAX_WATCHES) throw new Error(`You can watch ${MAX_WATCHES} pages at most.`)
-    const watch: PageWatch = { id: randomUUID(), url, title: title.slice(0, 200), selector, everyMinutes: 60, lastText: '', lastCheckedAt: null, changedAt: null, unseen: false, error: null, added: [], removed: [] }
+    const watch: PageWatch = { id: randomUUID(), url, title: title.slice(0, 200), selector, everyMinutes: 60, lastText: '', lastCheckedAt: null, changedAt: null, unseen: false, error: null, added: [], removed: [], ...(container ? { container } : {}) }
     this.save([...watches, watch])
     await this.check(watch.id)
     return this.list().find((candidate) => candidate.id === watch.id) ?? watch
@@ -117,7 +117,7 @@ export class PageWatcher {
     }
     this.checking = true
     try {
-      const text = await readPage(watch.url, watch.selector)
+      const text = await readPage(watch.url, watch.selector, watch.container ?? null)
       if (this.stopped) return
       const current = this.list().find((candidate) => candidate.id === id)
       if (!current) return
@@ -167,10 +167,11 @@ export class PageWatcher {
 const turnedAway = (status: number) => status === 403 || status === 429 || status >= 500
 
 /** Loads a page out of sight and returns its text, or null if the part to watch isn't there. */
-function readPage(url: string, selector: string | null): Promise<string | null> {
-  return withHiddenPage(url, async (contents, status) => {
+function readPage(url: string, selector: string | null, container: string | null): Promise<string | null> {
+  const read = async (contents: WebContents, status: number) => {
     if (turnedAway(status)) throw new Error(`The site answered with an error (${status}).`)
     const text = (await contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: READ_TEXT(selector) }])) as unknown
     return typeof text === 'string' ? normaliseWatchText(text) || null : null
-  })
+  }
+  return withHiddenPage(url, read, container)
 }

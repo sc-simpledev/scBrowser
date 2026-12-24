@@ -20,9 +20,13 @@ const TOOLS: { id: Tool; label: string; icon: typeof Square; key: string }[] = [
 
 const COLOURS = ['#e5484d', '#f5a524', '#30a46c', '#0090ff', '#111111']
 
-/** Pixelates a part of the picture, so words and faces under it can't be read back. */
+/**
+ * Pixelates a part of the picture, so words and faces under it can't be read back. The squares are
+ * about as big as the letters: a heading's could be read through squares a quarter of their height.
+ */
 function pixelate(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) {
-  const block = Math.max(8, Math.round(Math.min(context.canvas.width, context.canvas.height) / 90))
+  const smallest = Math.max(20, Math.round(Math.min(context.canvas.width, context.canvas.height) / 36))
+  const block = Math.round(Math.min(smallest * 2, Math.max(smallest, Math.min(Math.abs(width), Math.abs(height)) / 2)))
   const left = Math.max(0, Math.floor(Math.min(x, x + width)))
   const top = Math.max(0, Math.floor(Math.min(y, y + height)))
   const w = Math.min(context.canvas.width - left, Math.ceil(Math.abs(width)))
@@ -237,7 +241,7 @@ export function MarkupPage() {
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={up}
-          className="max-h-full max-w-full cursor-crosshair"
+          className="max-h-full max-w-full cursor-crosshair touch-none"
         />
       </div>
     </main>

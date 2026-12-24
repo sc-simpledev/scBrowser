@@ -57,6 +57,40 @@ const fileName = (url: string) => {
 /** The page a link asked for: report.pdf#page=12. */
 const linkedPage = (url: string) => Number(/#(?:.*&)?page=(\d+)/i.exec(url)?.[1] ?? 1)
 
+/** Where a link in the document leads: a web address, or a place in the document itself. */
+interface PageLink {
+  url: string | null
+  dest: unknown
+  /** On the page before any turn, in hundredths of it. */
+  style: CSSProperties
+}
+
+async function linksOn(page: PDFPageProxy): Promise<PageLink[]> {
+  const view = page.getViewport({ scale: 1, rotation: 0 })
+  const found = (await page.getAnnotations()) as { subtype: string; rect: number[]; url?: string; dest?: unknown }[]
+  return found.flatMap(({ subtype, rect, url, dest }) => {
+    // The address is one pdf.js has checked: web, mail or phone, never a script.
+    if (subtype !== 'Link' || (!url && !dest)) return []
+    const [x1, y1] = view.convertToViewportPoint(rect[0]!, rect[1]!) as [number, number]
+    const [x2, y2] = view.convertToViewportPoint(rect[2]!, rect[3]!) as [number, number]
+    const part = (value: number, whole: number) => `${(value / whole) * 100}%`
+    return [{ url: url ?? null, dest, style: { left: part(Math.min(x1, x2), view.width), top: part(Math.min(y1, y2), view.height), width: part(Math.abs(x2 - x1), view.width), height: part(Math.abs(y2 - y1), view.height) } }]
+  })
+}
+
+/** The page a place in the document is on, counted from 1, and how far down it, turned as it's shown. */
+async function placeOf(doc: PDFDocumentProxy, dest: unknown, rotation: number): Promise<{ number: number; within: number } | null> {
+  const target = typeof dest === 'string' ? await doc.getDestination(dest) : dest
+  if (!Array.isArray(target)) return null
+  const [ref, kind, ...at] = target as [Parameters<PDFDocumentProxy['getPageIndex']>[0] | number, { name?: string } | undefined, ...(number | null)[]]
+  const number = (typeof ref === 'number' ? ref : await doc.getPageIndex(ref)) + 1
+  const page = await doc.getPage(number)
+  const view = page.getViewport({ scale: 1, rotation: (page.rotate + rotation) % 360 })
+  const [left, top] = kind?.name === 'XYZ' ? at : [0, kind?.name === 'FitH' || kind?.name === 'FitBH' ? at[0] : null]
+  const within = typeof top === 'number' ? view.convertToViewportPoint(left ?? 0, top)[1]! / view.height : 0
+  return { number, within: Math.min(1, Math.max(0, within)) }
+}
+
 /** A page's words in one piece, for Ctrl F to find it by, until it comes near and has them in their places. */
 async function addPlainWords(doc: PDFDocumentProxy, number: number, layer: HTMLElement) {
   const { items } = await (await doc.getPage(number)).getTextContent()
@@ -76,15 +110,18 @@ interface PageProps {
   observer: IntersectionObserver | null
   /** Words recognised in a scan, which make it searchable and selectable. */
   words: ScanWord[]
+  /** A link to somewhere in the document was pressed. */
+  onFollow: (dest: unknown) => void
 }
 
 /** Draws only when near the screen, so long documents stay quick. */
-function Page({ doc, number, scale, rotation, size, observer, words }: PageProps) {
+function Page({ doc, number, scale, rotation, size, observer, words, onFollow }: PageProps) {
   const holder = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const textLayer = useRef<HTMLDivElement>(null)
   const [near, setNear] = useState(number === 1)
   const [readable, setReadable] = useState(false)
+  const [links, setLinks] = useState<PageLink[]>([])
 
   useEffect(() => {
     const element = holder.current
@@ -153,6 +190,15 @@ function Page({ doc, number, scale, rotation, size, observer, words }: PageProps
     }
   }, [doc, number, scale, rotation, near])
 
+  useEffect(() => {
+    if (!near) return
+    let left = false
+    void doc.getPage(number).then(linksOn).then((found) => !left && setLinks(found), () => undefined)
+    return () => {
+      left = true
+    }
+  }, [doc, number, near])
+
   const turned = rotation % 180 !== 0
   const width = (turned ? size.height : size.width) * scale
   const height = (turned ? size.width : size.height) * scale
@@ -179,6 +225,26 @@ function Page({ doc, number, scale, rotation, size, observer, words }: PageProps
             >
               {word.text}{' '}
             </span>
+          ))}
+        </div>
+      )}
+      {links.length > 0 && (
+        // Over the words, which can still be selected between them.
+        <div {...over(size.rotate + rotation)} className="pointer-events-none absolute top-0 left-0 origin-top-left">
+          {links.map(({ url, dest, style }, index) => (
+            <a
+              key={index}
+              href={url ?? '#'}
+              title={url ?? undefined}
+              aria-label={url ?? 'Go to another part of this document'}
+              className="pointer-events-auto absolute rounded-xs hover:outline-2 hover:outline-accent"
+              style={style}
+              onClick={(event) => {
+                if (url) return
+                event.preventDefault()
+                onFollow(dest)
+              }}
+            />
           ))}
         </div>
       )}
@@ -257,7 +323,7 @@ export function PdfPage() {
       .invoke('pdf:load')
       .then(async (bytes) => {
         if (!bytes) return setFailed('unreadable')
-        task = pdfjs.getDocument({ data: bytes, ...PARTS })
+        task = pdfjs.getDocument({ data: bytes, docBaseUrl: url, ...PARTS })
         const loaded = await task.promise
         const first = await loaded.getPage(1)
         const title = (await loaded.getMetadata().catch(() => null))?.info as { Title?: string } | undefined
@@ -298,10 +364,19 @@ export function PdfPage() {
     root.scrollLeft += box.left + across * box.width - left - root.clientWidth / 2
   }, [scale, rotation, sizes])
 
-  const goTo = useCallback((number: number) => {
-    pageElement(number)?.scrollIntoView()
+  const goTo = useCallback((number: number, within = 0) => {
+    const element = pageElement(number)
+    element?.scrollIntoView()
+    if (element && within > 0) scroller.current!.scrollTop += within * element.clientHeight
     notePlace()
   }, [notePlace])
+
+  const follow = useCallback(
+    (dest: unknown) => {
+      if (doc) void placeOf(doc, dest, rotation).then((found) => found && goTo(found.number, found.within), () => undefined)
+    },
+    [doc, rotation, goTo]
+  )
 
   // The keys that scroll go to the document from the start, and a link can ask for one of its pages.
   useEffect(() => {
@@ -548,10 +623,10 @@ export function PdfPage() {
               ))}
             </nav>
           )}
-          <div ref={scroller} tabIndex={0} onScroll={notePlace} className="min-w-0 flex-1 overflow-auto p-6 outline-none">
+          <div ref={scroller} data-testid="pdf-pages" tabIndex={0} onScroll={notePlace} className="min-w-0 flex-1 overflow-auto p-6 outline-none">
             {!doc && <p className="text-center text-ink-2">Opening…</p>}
             {doc && Array.from({ length: doc.numPages }, (_, index) => (
-              <Page key={index} doc={doc} number={index + 1} scale={scale} rotation={rotation} size={sizes[index] ?? size} observer={observer} words={scanWords?.[index + 1] ?? NO_WORDS} />
+              <Page key={index} doc={doc} number={index + 1} scale={scale} rotation={rotation} size={sizes[index] ?? size} observer={observer} words={scanWords?.[index + 1] ?? NO_WORDS} onFollow={follow} />
             ))}
           </div>
         </div>

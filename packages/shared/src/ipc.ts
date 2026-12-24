@@ -839,6 +839,8 @@ export interface InternalCommands {
   'watch:set-target': (id: string, target: WatchTarget | null) => void
   /** Null marks them all as seen. */
   'watch:seen': (id: string | null) => void
+  /** Opens the page in a tab of the container it's watched in. */
+  'watch:open': (id: string) => void
   'archive:list': () => ArchivedTab[]
   /** Opens it as a tab again, and takes it out of the archive. */
   'archive:restore': (id: string) => void
@@ -1362,6 +1364,7 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'watch:set-interval',
   'watch:set-target',
   'watch:seen',
+  'watch:open',
   'archive:list',
   'archive:restore',
   'archive:remove',

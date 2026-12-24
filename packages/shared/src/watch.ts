@@ -5,6 +5,8 @@ export interface PageWatch {
   title: string
   /** Part of the page picked to watch, or null for all of its text. */
   selector: string | null
+  /** The container its tab was in, whose sign-ins it's read with. Absent for none. */
+  container?: string
   everyMinutes: WatchInterval
   /** The text as of the last check. */
   lastText: string

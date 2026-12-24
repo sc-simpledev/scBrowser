@@ -25,6 +25,16 @@ describe('buildSuggestions', () => {
     expect(buildSuggestions('  ', { history: [], tabs: [], activeTabId: null })).toEqual([])
   })
 
+  it('finds bookmarks and tabs by their words in any order', () => {
+    const rows = buildSuggestions('github issues', {
+      history: [],
+      tabs: [tab(1, 'https://github.com/a/b/issues', 'Issues · a/b')],
+      activeTabId: null,
+      bookmarks: [{ id: 1, url: 'https://github.com/c/d', title: 'Open issues in c/d', createdAt: 0, groupId: null, position: 0 }, { id: 2, url: 'https://github.com/', title: 'GitHub', createdAt: 0, groupId: null, position: 1 }]
+    })
+    expect(rows.filter((row) => row.kind === 'tab' || row.kind === 'bookmark').map((row) => row.id)).toEqual(['tab:1', 'bookmark:1'])
+  })
+
   it('leads with a search for plain text', () => {
     const [first] = buildSuggestions('rust borrow checker', { history: [], tabs: [], activeTabId: null })
     expect(first).toMatchObject({ kind: 'search', title: 'rust borrow checker', detail: 'Search Google' })

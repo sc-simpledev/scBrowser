@@ -917,6 +917,12 @@ export function registerInternalIpc(services: InternalServices): () => void {
       core.watcher?.setTarget(text(id, 64), target)
     },
     'watch:seen': (id) => core.watcher?.markSeen(id === null ? undefined : text(id, 64)),
+    'watch:open': (id) => {
+      const watch = core.watcher?.list().find((candidate) => candidate.id === text(id, 64))
+      if (!watch) return
+      core.watcher!.markSeen(watch.id)
+      tabs.create(watch.url, { container: watch.container ?? null })
+    },
     'archive:list': () => core.archive.list(),
     'archive:restore': (id) => {
       const found = core.archive.take(text(id, 64))

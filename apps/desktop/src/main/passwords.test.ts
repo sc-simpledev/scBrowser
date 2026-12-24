@@ -39,6 +39,24 @@ it('takes the first address of a Bitwarden login that has several', () => {
   expect(parsePasswordCsv('login_uri,login_username,login_password\n"https://example.com,https://app.example.com/in",sam,secret\n').map((entry) => originOf(entry.url))).toEqual(['https://example.com'])
 })
 
+it('keeps what other password managers call by other names', () => {
+  // LastPass: the notes are "extra". Proton Pass: an address signed in with is its own column. Dashlane: "otpSecret".
+  expect(parsePasswordCsv('url,username,password,totp,extra,name,grouping,fav\nhttps://bank.example,sam,secret,,"PIN 1234\nSort code",Bank,,0\n')).toEqual([{ url: 'https://bank.example', username: 'sam', password: 'secret', note: 'PIN 1234\nSort code' }])
+  expect(parsePasswordCsv('type,name,url,email,username,password,note,totp\nlogin,Shop,https://shop.example,sam@example.com,,secret,,\n')[0]?.username).toBe('sam@example.com')
+  expect(parsePasswordCsv('username,title,password,note,url,category,otpSecret\nsam,X,secret,,https://x.example,,JBSWY3DPEHPK3PXP\n')[0]?.totp).toBe('JBSWY3DPEHPK3PXP')
+  // KeePass keeps an address as it was typed.
+  expect(parsePasswordCsv('Group,Title,Username,Password,URL,Notes\nRoot,Router,admin,secret,router.home:8080/login,\nRoot,Old,home,secret,not an address,\n').map((entry) => originOf(entry.url))).toEqual(['https://router.home:8080'])
+})
+
+it('brings in a note on a second import, once the file has one', async () => {
+  const { vault } = setup()
+  await vault.create(MASTER)
+  expect(vault.importCsv('url,username,password\nhttps://bank.example,sam,secret\n')).toBe(1)
+  expect(vault.importCsv('url,username,password,note\nhttps://bank.example,sam,secret,PIN 1234\n')).toBe(1)
+  expect(vault.exportCsv()).toContain('PIN 1234')
+  expect(vault.importCsv('url,username,password\nhttps://bank.example,sam,secret\n')).toBe(0)
+}, 60_000)
+
 describe('PasswordVault without a master password', () => {
   it('opens by itself, stays open, and can gain and lose a master password', async () => {
     const db = new DatabaseSync(':memory:')
@@ -234,6 +252,10 @@ describe('password helpers', () => {
     expect(originOf('https://example.com/a?b=1')).toBe('https://example.com')
     expect(originOf('example.com')).toBe('https://example.com')
     expect(originOf('http://localhost:3000/x')).toBe('http://localhost:3000')
+    // A login typed for a router or a site being built, which the page's own address then matches.
+    expect(originOf('localhost:3000')).toBe('http://localhost:3000')
+    expect(originOf('192.168.1.1')).toBe('http://192.168.1.1')
+    expect(originOf('nas.home:5001')).toBe('https://nas.home:5001')
     expect(originOf('javascript:alert(1)')).toBeNull()
     expect(originOf('file:///etc/passwd')).toBeNull()
   })

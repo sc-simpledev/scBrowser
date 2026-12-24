@@ -20,15 +20,15 @@ test.afterEach(async () => {
 })
 
 /** A PDF of these pages, each its size, what it draws and what that uses. */
-function pdf(pages: { width: number; height: number; draw: string; uses?: string }[], more: string[] = []): Buffer {
+function pdf(pages: { width: number; height: number; draw: string; uses?: string; has?: string }[], more: string[] = []): Buffer {
   const first = 4 + more.length
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${first + i * 2} 0 R`).join(' ')}] >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     ...more,
-    ...pages.flatMap(({ width, height, draw, uses }, i) => [
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents ${first + i * 2 + 1} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${uses ?? ''} >> >>`,
+    ...pages.flatMap(({ width, height, draw, uses, has }, i) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents ${first + i * 2 + 1} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${uses ?? ''} >> ${has ?? ''} >>`,
       `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`
     ])
   ]
@@ -61,7 +61,7 @@ const sheet = (page: Page, number: number) => page.locator(`[data-page="${number
 /** The page at the top of the view and how far down it that is, to a tenth. */
 const topPlace = (page: Page) =>
   page.evaluate(() => {
-    const { top } = document.querySelector('.sc-pdf-scroll')!.getBoundingClientRect()
+    const { top } = document.querySelector('[data-testid="pdf-pages"]')!.getBoundingClientRect()
     const first = [...document.querySelectorAll<HTMLElement>('[data-page]')].find((element) => element.getBoundingClientRect().bottom > top + 1)!
     const box = first.getBoundingClientRect()
     return `${first.dataset.page} ${Math.abs((top - box.top) / box.height).toFixed(1)}`
@@ -162,7 +162,7 @@ test('a long PDF can be searched to its end, keeps its place as it zooms, and le
   expect(await width()).toBeGreaterThan(fitted * 1.1)
 
   for (let number = 30; number <= 60; number += 3) await sheet(page, number).evaluate((element) => (element.scrollIntoView(), new Promise((done) => setTimeout(done, 60))))
-  await expect.poll(() => page.locator('.sc-pdf-page canvas').evaluateAll((all) => all.filter((canvas) => (canvas as HTMLCanvasElement).width > 300).length)).toBeLessThan(12)
+  await expect.poll(() => page.locator('[data-page] canvas').evaluateAll((all) => all.filter((canvas) => (canvas as HTMLCanvasElement).width > 300).length)).toBeLessThan(12)
 })
 
 test('the keys that scroll work as soon as a PDF opens, and a link to one of its pages goes there', async () => {
@@ -176,14 +176,14 @@ test('the keys that scroll work as soon as a PDF opens, and a link to one of its
   await expect.poll(() => topPlace(page)).toBe('7 0.0')
   await expect(page.getByRole('textbox', { name: 'Page number' })).toHaveValue('7')
 
-  await page.evaluate(() => document.querySelector('.sc-pdf-scroll')!.scrollTo(0, 0))
+  await page.evaluate(() => document.querySelector('[data-testid="pdf-pages"]')!.scrollTo(0, 0))
   await h.app.evaluate(() => {
     const { scbTabs } = globalThis as never as { scbTabs: { active: { id: number }; contentsFor(id: number): Electron.WebContents } }
     scbTabs.contentsFor(scbTabs.active.id).focus()
   })
   await expect.poll(() => topPlace(page)).toBe('1 0.0')
   await shortcut(h, 'PageDown', [])
-  await expect.poll(() => page.evaluate(() => document.querySelector('.sc-pdf-scroll')!.scrollTop)).toBeGreaterThan(200)
+  await expect.poll(() => page.evaluate(() => document.querySelector('[data-testid="pdf-pages"]')!.scrollTop)).toBeGreaterThan(200)
 })
 
 test('Japanese that leaves its letters to the reader, and pictures in JPEG 2000, are drawn', async () => {
@@ -245,6 +245,41 @@ test('a PDF that answers a form, one only sent to its own site, and one with a %
   await page.getByRole('button', { name: 'Statement' }).click()
   await expect(omnibox(h)).toHaveValue(`${address}/statement.pdf`)
   await expect.poll(() => page.evaluate(() => document.contentType)).toBe('application/pdf')
+})
+
+test('links in a PDF go to their place in it, or to their page on the web', async () => {
+  let address = ''
+  const link = (rect: string, to: string) => `<< /Type /Annot /Subtype /Link /Rect [${rect}] /Border [0 0 0] ${to} >>`
+  address = await serve(({ url }) =>
+    url === '/doc.pdf'
+      ? {
+          body: pdf([
+            { width: 600, height: 800, draw: words('Part three', 60, 700), has: `/Rotate 90 /Annots [${link('50 690 250 730', '/Dest [8 0 R /XYZ 0 400 null]')} ${link('50 590 250 630', `/A << /S /URI /URI (${address}/web) >>`)} ${link('50 490 250 530', '/A << /S /URI /URI (javascript:alert\\(1\\)) >>')}]` },
+            { width: 600, height: 800, draw: words('Two', 60, 700) },
+            { width: 600, height: 800, draw: words('Three', 60, 380) },
+            { width: 600, height: 800, draw: words('Four', 60, 700) }
+          ])
+        }
+      : html('<h1>On the web</h1>')
+  )
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, `${address}/doc.pdf`)
+  const page = await h.page('sc://pdf')
+  const links = sheet(page, 1).getByRole('link')
+  await expect(links).toHaveCount(2)
+  // Over the words it stands for, on a page that's turned.
+  const [over, text] = [(await links.first().boundingBox())!, (await sheet(page, 1).getByText('Part three').boundingBox())!]
+  expect(text.x).toBeGreaterThan(over.x - 2)
+  expect(text.x + text.width).toBeLessThan(over.x + over.width + 2)
+  expect(text.y).toBeGreaterThan(over.y - 2)
+  await links.first().click()
+  await expect.poll(() => topPlace(page)).toBe('3 0.5')
+  await page.getByRole('button', { name: 'Previous page' }).click()
+  await page.getByRole('button', { name: 'Previous page' }).click()
+  await links.nth(1).click()
+  await expect(omnibox(h)).toHaveValue(`${address}/web`)
+  await expect(page.getByRole('heading', { name: 'On the web' })).toBeVisible()
 })
 
 /** What the browser does with the open page. */
@@ -605,4 +640,67 @@ test('words typed just before a tab or the window closes are kept', async () => 
   h = await launch(h.profile)
   await go(h, 'sc://newtab')
   await expect((await h.page('sc://newtab')).getByRole('textbox', { name: 'Notes' })).toHaveValue('Milk, bread')
+})
+
+test('blurring a screenshot hides big words too, and a finger can draw', async () => {
+  const address = await serve(() => html('<body style="margin:0"><div style="font:700 64px sans-serif;padding:40px">INV-20417</div>'))
+  h = await launch()
+  await go(h, address)
+  await expect(await h.page(address).then((page) => page.getByText('INV'))).toBeVisible()
+  await act('screenshotMarkup')
+  const page = await h.page('sc://markup')
+  const canvas = page.getByLabel('Screenshot to draw on')
+  await expect.poll(() => canvas.evaluate((node: HTMLCanvasElement) => node.width)).toBeGreaterThan(400)
+  await page.getByRole('button', { name: 'Blur' }).click()
+  const box = (await canvas.boundingBox())!
+  const shown = await canvas.evaluate((node: HTMLCanvasElement) => node.getBoundingClientRect().width / node.width)
+  const [x, y] = [box.x + 36 * shown, box.y + 34 * shown]
+  // By touch, which the page mustn't take for scrolling.
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points })
+  await touch('touchStart', [{ x, y }])
+  for (let step = 1; step <= 8; step++) await touch('touchMove', [{ x: x + (step / 8) * 420 * shown, y: y + (step / 8) * 86 * shown }])
+  await touch('touchEnd', [])
+  // The shortest run of one shade across the middle of the words, against how tall they are.
+  const run = await canvas.evaluate((node: HTMLCanvasElement) => {
+    const { data } = node.getContext('2d')!.getImageData(40, 75, 380, 1)
+    const edges = Array.from({ length: 379 }, (_, i) => i + 1).filter((i) => data[i * 4] !== data[(i - 1) * 4])
+    return Math.min(...edges.slice(1).map((edge, i) => edge - edges[i]!))
+  })
+  expect(run).toBeGreaterThanOrEqual(20)
+})
+
+test('a page watched from a container is read with its sign-in', async () => {
+  const address = await serve(({ headers }) => html(`<p>${headers.cookie?.includes('signed=in') ? 'Your order has shipped' : 'Sign in to see your order'}</p>`))
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  const watched = () =>
+    h.app.evaluate(() => (globalThis as never as { scbCore: { watcher: { list(): { lastText: string; error: string | null; lastCheckedAt: number | null }[] } } }).scbCore.watcher.list().map(({ lastText, error, lastCheckedAt }) => [lastText, error, lastCheckedAt !== null]))
+  await h.app.evaluate(({ session }, url) => session.fromPartition('persist:container-work').cookies.set({ url, name: 'signed', value: 'in' }), address)
+  // Added as the menu does, with the tab's container.
+  await h.app.evaluate((_, address) => void (globalThis as never as { scbCore: { watcher: { add(url: string, title: string, selector: null, container: string): Promise<unknown> } } }).scbCore.watcher.add(address, 'Order', null, 'work'), address)
+  await expect.poll(watched, { timeout: 15_000 }).toEqual([['Your order has shipped', null, true]])
+})
+
+test('a site that’s been forgotten stays out of history while its tab only sits there', async () => {
+  const address = await serve(({ url }) => html(`<h1>Page ${url}</h1><a href="/next">Next</a><script>history.replaceState({}, '', location.pathname)</script>`))
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, `${address}/first`)
+  const page = await h.page(address)
+  await expect(page.getByRole('heading')).toHaveText('Page /first')
+  const visits = () => h.app.evaluate(() => (globalThis as never as { scbCore: { services: { history: { list(query: string, limit: number, offset: number): { url: string }[] } } } }).scbCore.services.history.list('', 10, 0).map(({ url }) => new URL(url).pathname))
+  await expect.poll(visits).toEqual(['/first'])
+  await h.app.evaluate(() => (globalThis as never as { scbCore: { forgetSite(base: string): Promise<void> } }).scbCore.forgetSite('127.0.0.1'))
+  const again = await h.page(address)
+  await expect(again.getByRole('heading')).toHaveText('Page /first')
+  expect(await visits()).toEqual([])
+  // Used again, it's browsing as before.
+  await h.app.evaluate(() => {
+    const { scbTabs } = globalThis as never as { scbTabs: { active: { id: number }; contentsFor(id: number): Electron.WebContents } }
+    const contents = scbTabs.contentsFor(scbTabs.active.id)
+    for (const type of ['keyDown', 'keyUp'] as const) contents.sendInputEvent({ type, keyCode: 'Tab' })
+    for (const type of ['keyDown', 'char', 'keyUp'] as const) contents.sendInputEvent({ type, keyCode: 'Return' })
+  })
+  await expect.poll(visits).toEqual(['/next'])
 })

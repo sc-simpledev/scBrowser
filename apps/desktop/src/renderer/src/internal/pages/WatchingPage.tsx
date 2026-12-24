@@ -154,7 +154,15 @@ function WatchRow({ watch, reload, focused = false }: { watch: Watch; reload: ()
         <div className={ROW_TEXT}>
           <span className="flex min-w-0 items-center gap-2">
             {watch.unseen && <span role="img" aria-label="Changed" className="size-2.5 shrink-0 rounded-xs bg-accent" />}
-            <a href={watch.url} className={cx(ROW_LINK, ROW_TITLE, watch.unseen && 'font-semibold')} onClick={() => void api().invoke('watch:seen', watch.id)}>
+            <a
+              href={watch.url}
+              className={cx(ROW_LINK, ROW_TITLE, watch.unseen && 'font-semibold')}
+              onClick={(event) => {
+                if (!watch.container) return void api().invoke('watch:seen', watch.id)
+                event.preventDefault()
+                void api().invoke('watch:open', watch.id)
+              }}
+            >
               {name}
             </a>
           </span>
