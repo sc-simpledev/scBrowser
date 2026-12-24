@@ -15,3 +15,15 @@ describe('dropping script and style blocks', () => {
     expect(Date.now() - start).toBeLessThan(1000)
   })
 })
+
+describe('reading a page whatever it holds', () => {
+  it('takes no longer over tags that never end than over any others', () => {
+    const start = performance.now()
+    for (const unit of ['<', '<header ', '<!--', '<li', '<br ', '<title', '<main ', '<article ']) htmlToText(`<p>Kept</p>${unit.repeat(100_000 / unit.length)}`)
+    expect(performance.now() - start).toBeLessThan(1500)
+  })
+
+  it('cuts a Turkish page in the right places: İ in small letters is two characters', () => {
+    expect(dropBlocks('İSTANBUL İZMİR <script>x</script>Merhaba dünya', ['script'])).toBe('İSTANBUL İZMİR  Merhaba dünya')
+  })
+})
