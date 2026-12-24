@@ -161,3 +161,17 @@ test('the preview shows the newest page at an address with a #, picks from lists
     site.server.close()
   }
 })
+
+test('rewinding a message puts its picture back in the box too', async () => {
+  const page = await open()
+  await page.locator('input[type="file"]').first().setInputFiles({ name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') })
+  await expect(page.getByAltText('Picture 1')).toBeVisible()
+  mock.queue = ['A dot.']
+  await say(page, 'What is this?')
+  await expect(page.getByText('A dot.')).toBeVisible()
+  await expect(page.getByAltText('Picture 1')).toHaveCount(0)
+  await say(page, '/undo')
+  await expect(page.getByText('Rewound the conversation.')).toBeVisible()
+  await expect(box(page)).toHaveValue('What is this?')
+  await expect(page.getByAltText('Picture 1')).toBeVisible()
+})

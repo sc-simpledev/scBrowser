@@ -860,7 +860,7 @@ export interface InternalCommands {
   /** Stops one running command, leaving the session working. */
   'coder:stop-tool': (sessionId: string, toolId: string) => void
   /** Puts the conversation and files back to just before a message. Returns that message. */
-  'coder:rewind': (sessionId: string, turnId: string, what?: 'both' | 'code' | 'conversation') => { task: string; files: number }
+  'coder:rewind': (sessionId: string, turnId: string, what?: 'both' | 'code' | 'conversation') => { task: string; files: number; images?: string[] }
   /** Undoes one step that changed files, or redoes it. Returns whether it's now undone. */
   'coder:undo-step': (sessionId: string, toolId: string, redo: boolean) => { undone: boolean; files: number }
   /** Sessions working, and sessions waiting for an answer, for the session list. */

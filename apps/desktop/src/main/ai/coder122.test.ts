@@ -193,3 +193,11 @@ describe.skipIf(posixOnly)('undoing what a command moved or deleted', () => {
     expect([await executable('one.sh'), await executable('two.sh')]).toEqual([true, true])
   })
 })
+
+it('gives a rewound message’s pictures back with its words', async () => {
+  const { coder } = scripted(['A dot.'])
+  const { events, emit } = answering(coder)
+  await coder.run('s', root, 'What is this?', 'ask', emit, undefined, { images: ['data:image/png;base64,AAAA'], turnId: 't1' })
+  expect(events.some((event) => event.type === 'error')).toBe(false)
+  expect(await coder.rewind('s', 't1')).toEqual({ task: 'What is this?', files: 0, images: ['data:image/png;base64,AAAA'] })
+})

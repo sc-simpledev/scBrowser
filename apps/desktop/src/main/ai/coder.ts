@@ -720,7 +720,7 @@ export class Coder {
    * Puts the conversation and the session's files back to just before a turn, as if it had never
    * been sent. Returns that turn's task, for the page to offer again.
    */
-  async rewind(sessionId: string, turnId: string, what: 'both' | 'code' | 'conversation' = 'both'): Promise<{ task: string; files: number }> {
+  async rewind(sessionId: string, turnId: string, what: 'both' | 'code' | 'conversation' = 'both'): Promise<{ task: string; files: number; images?: string[] }> {
     const session = await this.loaded(sessionId)
     const mark = session?.marks.get(turnId)
     if (!session || !mark) throw new Error('That message can’t be rewound to any more.')
@@ -764,6 +764,8 @@ export class Coder {
       await this.persist(sessionId, session)
       return { task: mark.task, files }
     }
+    // The pictures the message had go back in the box with its words, unless they were dropped to save space.
+    const images = mark.at >= 0 ? session.messages[mark.at]?.images : undefined
     if (mark.at >= 0) session.messages = session.messages.slice(0, mark.at)
     else {
       // The turn's start was summarised away: the summary stays, and what came after goes.
@@ -781,7 +783,7 @@ export class Coder {
     session.seen.clear()
     session.queue = []
     await this.persist(sessionId, session)
-    return { task: mark.task, files }
+    return { task: mark.task, files, ...(images?.length ? { images } : {}) }
   }
 
   /**

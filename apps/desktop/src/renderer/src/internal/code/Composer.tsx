@@ -186,7 +186,7 @@ export interface ComposerProps {
   modelMenuRequest: number
   context: ContextUse | null
   /** Text to put back in the box, such as a rewound message. Changes when it should. */
-  seed: { text: string; at: number } | null
+  seed: { text: string; images?: string[]; at: number } | null
   /** At the end of the line under the box, such as the status line. */
   aside?: ReactNode
   /** A file to attach, sent from the Files tab. Changes when it should. */
@@ -225,6 +225,7 @@ export function Composer({ sessionId, enabled, ready, working, placeholder, mode
   useEffect(() => {
     if (!seed) return
     setDraft(seed.text)
+    if (seed.images?.length) setImages(seed.images)
     box.current?.focus()
   }, [seed])
   useEffect(() => {
