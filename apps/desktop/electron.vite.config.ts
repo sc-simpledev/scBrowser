@@ -25,6 +25,21 @@ const copyExtensionPreloads = (): Plugin => ({
   }
 })
 
+/**
+ * The Web Store library prefers Node's fetch, which knows nothing of the VPN: installs and update checks
+ * told Google the real address, and failed where only the VPN reaches it. This leaves it Electron's own,
+ * which goes as tabs do. (Its note gives a crash in net.fetch as the reason; scTerra's own requests use that.)
+ */
+const storeThroughBrowser = (): Plugin => ({
+  name: 'scb-store-through-browser',
+  transform(code, id) {
+    if (!/electron-chrome-web-store[\\/]dist[\\/]/.test(id)) return
+    const preferred = /globalThis\.fetch \|\| (?=\w+?\??\.fetch)/
+    if (!preferred.test(code)) throw new Error('electron-chrome-web-store no longer picks its fetch the way storeThroughBrowser expects')
+    return { code: code.replace(preferred, ''), map: null }
+  }
+})
+
 /** Text recognition runs from files in the app, so scans never go anywhere. Vite serves this folder as it is. */
 const copyOcrFiles = (): Plugin => ({
   name: 'scb-copy-ocr-files',
@@ -43,7 +58,7 @@ const copyOcrFiles = (): Plugin => ({
 // electron-vite bundles it rather than leaving it as a runtime `require`.
 export default defineConfig(({ command }) => ({
   main: {
-    plugins: [copyExtensionPreloads()],
+    plugins: [copyExtensionPreloads(), storeThroughBrowser()],
     // A release is a production build: the extension libraries otherwise print a "Cannot find module"
     // at every start on the way to the copy beside the bundle, and tell the Web Store's update
     // server they're a development copy.
