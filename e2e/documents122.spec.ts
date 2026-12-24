@@ -20,15 +20,15 @@ test.afterEach(async () => {
 })
 
 /** A PDF of these pages, each its size, what it draws and what that uses. */
-function pdf(pages: { width: number; height: number; draw: string; uses?: string }[], more: string[] = []): Buffer {
+function pdf(pages: { width: number; height: number; draw: string; uses?: string; has?: string }[], more: string[] = []): Buffer {
   const first = 4 + more.length
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${first + i * 2} 0 R`).join(' ')}] >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     ...more,
-    ...pages.flatMap(({ width, height, draw, uses }, i) => [
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents ${first + i * 2 + 1} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${uses ?? ''} >> >>`,
+    ...pages.flatMap(({ width, height, draw, uses, has }, i) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents ${first + i * 2 + 1} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${uses ?? ''} >> ${has ?? ''} >>`,
       `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`
     ])
   ]
@@ -245,6 +245,41 @@ test('a PDF that answers a form, one only sent to its own site, and one with a %
   await page.getByRole('button', { name: 'Statement' }).click()
   await expect(omnibox(h)).toHaveValue(`${address}/statement.pdf`)
   await expect.poll(() => page.evaluate(() => document.contentType)).toBe('application/pdf')
+})
+
+test('links in a PDF go to their place in it, or to their page on the web', async () => {
+  let address = ''
+  const link = (rect: string, to: string) => `<< /Type /Annot /Subtype /Link /Rect [${rect}] /Border [0 0 0] ${to} >>`
+  address = await serve(({ url }) =>
+    url === '/doc.pdf'
+      ? {
+          body: pdf([
+            { width: 600, height: 800, draw: words('Part three', 60, 700), has: `/Rotate 90 /Annots [${link('50 690 250 730', '/Dest [8 0 R /XYZ 0 400 null]')} ${link('50 590 250 630', `/A << /S /URI /URI (${address}/web) >>`)} ${link('50 490 250 530', '/A << /S /URI /URI (javascript:alert\\(1\\)) >>')}]` },
+            { width: 600, height: 800, draw: words('Two', 60, 700) },
+            { width: 600, height: 800, draw: words('Three', 60, 380) },
+            { width: 600, height: 800, draw: words('Four', 60, 700) }
+          ])
+        }
+      : html('<h1>On the web</h1>')
+  )
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  await go(h, `${address}/doc.pdf`)
+  const page = await h.page('sc://pdf')
+  const links = sheet(page, 1).getByRole('link')
+  await expect(links).toHaveCount(2)
+  // Over the words it stands for, on a page that's turned.
+  const [over, text] = [(await links.first().boundingBox())!, (await sheet(page, 1).getByText('Part three').boundingBox())!]
+  expect(text.x).toBeGreaterThan(over.x - 2)
+  expect(text.x + text.width).toBeLessThan(over.x + over.width + 2)
+  expect(text.y).toBeGreaterThan(over.y - 2)
+  await links.first().click()
+  await expect.poll(() => topPlace(page)).toBe('3 0.5')
+  await page.getByRole('button', { name: 'Previous page' }).click()
+  await page.getByRole('button', { name: 'Previous page' }).click()
+  await links.nth(1).click()
+  await expect(omnibox(h)).toHaveValue(`${address}/web`)
+  await expect(page.getByRole('heading', { name: 'On the web' })).toBeVisible()
 })
 
 /** What the browser does with the open page. */
