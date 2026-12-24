@@ -117,6 +117,7 @@ export async function rewriteSelection(contents: WebContents, ai: AiService, tex
   if (!rewritten || contents.isDestroyed()) return false
   const current = await contents.executeJavaScript(SELECTED)
   if (current !== text) return false
-  await contents.insertText(rewritten)
+  // A space picked up at either end, as a double-click does on Windows, still parts it from the words beside it.
+  await contents.insertText(/^\s*/.exec(text)![0] + rewritten + /\s*$/.exec(text)![0])
   return true
 }

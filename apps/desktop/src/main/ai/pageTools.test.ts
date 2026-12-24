@@ -1,7 +1,8 @@
 import { createContext, runInContext } from 'node:vm'
 import type { WebContents } from 'electron'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { togglePageGoogleTranslation } from './pageTools'
+import { rewriteSelection, togglePageGoogleTranslation } from './pageTools'
+import type { AiService } from './service'
 
 /** Google, answering each request in turn once it's let: every word with the language before it. */
 const waiting: (() => void)[] = []
@@ -61,4 +62,12 @@ it('goes to the language picked last, and back to the original, when one is pick
   expect(shown()).toBe(words.map((word) => `de-${word}`).join(''))
   expect(await togglePageGoogleTranslation(contents, 'German')).toBe('restored')
   expect(shown()).toBe(words.join(''))
+})
+
+it('keeps the space at the end of what’s rewritten, so the next word doesn’t join it', async () => {
+  const typed: string[] = []
+  const contents = { isDestroyed: () => false, executeJavaScript: async () => 'teh draft ', insertText: async (text: string) => void typed.push(text) } as unknown as WebContents
+  const ai = { complete: async () => 'the draft\n' } as unknown as AiService
+  expect(await rewriteSelection(contents, ai, 'teh draft ', 'proofread')).toBe(true)
+  expect(typed).toEqual(['the draft '])
 })
