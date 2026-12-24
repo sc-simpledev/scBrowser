@@ -2,7 +2,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { createWorker } from 'tesseract.js'
 
 /** Long documents would take minutes, and the first pages are usually what's asked about. */
-const MAX_PAGES = 30
+export const MAX_SCAN_PAGES = 30
 /** Enough pixels for small print without using too much memory. */
 const RENDER_SCALE = 2
 
@@ -23,7 +23,7 @@ interface Word {
 export async function readScan(doc: PDFDocumentProxy, onPage: (page: number, total: number) => void) {
   const base = `${location.origin}/ocr/`
   const worker = await createWorker('eng', 1, { workerPath: `${base}worker.min.js`, corePath: base, langPath: base, workerBlobURL: false, gzip: true, cacheMethod: 'none' })
-  const total = Math.min(doc.numPages, MAX_PAGES)
+  const total = Math.min(doc.numPages, MAX_SCAN_PAGES)
   const pages: string[] = []
   const words: Record<number, ScanWord[]> = {}
   try {

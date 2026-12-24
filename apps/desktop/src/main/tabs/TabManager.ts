@@ -1396,9 +1396,16 @@ export class TabManager {
     else contents.print()
   }
 
+  /** The PDF viewer zooms its pages itself, as zooming the tab would only make its buttons bigger. True when it's one. */
+  private zoomPdf(contents: WebContents, step: 1 | -1 | 0): boolean {
+    if (!contents.getURL().startsWith(PDF_PAGE_URL)) return false
+    void contents.executeJavaScript(`window.dispatchEvent(new CustomEvent('scb-zoom', { detail: ${step} }))`).catch(() => undefined)
+    return true
+  }
+
   zoomBy(id: TabId, direction: 1 | -1): void {
     const contents = this.contents(id)
-    if (!contents) return
+    if (!contents || this.zoomPdf(contents, direction)) return
     const current = contents.getZoomFactor()
     const step =
       direction > 0 ? ZOOM_STEPS.find((z) => z > current + 0.001) : ZOOM_STEPS.findLast((z) => z < current - 0.001)
@@ -1407,7 +1414,7 @@ export class TabManager {
 
   setZoom(id: TabId, factor: number): void {
     const tab = this.tabs.get(id)
-    if (!tab?.view) return
+    if (!tab?.view || this.zoomPdf(tab.view.webContents, 0)) return
     tab.view.webContents.setZoomFactor(factor)
     this.refreshZoom()
     if (remembersZoom(tab.state.url)) this.options.onZoom(tab.state.url, factor)

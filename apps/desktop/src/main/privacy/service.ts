@@ -52,7 +52,7 @@ interface PrivacyOptions {
   onScreenedOut: (url: string, reason: string, contents: WebContents) => void
   isTab: (contents: WebContents) => boolean
   /** A PDF is about to open in a tab, which should show it in scTerra's viewer instead. */
-  onPdf: (url: string, contents: WebContents) => void
+  onPdf: (url: string, contents: WebContents, referrer: string) => void
   onChanged: () => void
 }
 
@@ -94,9 +94,9 @@ export class PrivacyService {
         respond({ cancel: true })
         this.options.onScreenedOut(details.url, reason, contents)
       }
-      if (/^file:.*\.pdf$/i.test(details.url) && this.options.isTab(contents) && !isBasicPdf(details.url)) {
+      if (/^file:[^?#]*\.pdf([?#]|$)/i.test(details.url) && this.options.isTab(contents) && !isBasicPdf(details.url)) {
         respond({ cancel: true })
-        return this.options.onPdf(details.url, contents)
+        return this.options.onPdf(details.url, contents, '')
       }
       const verdict = this.options.screen(details.url, contents)
       if (verdict instanceof Promise) void verdict.then(finish)
@@ -105,9 +105,9 @@ export class PrivacyService {
     session.webRequest.onHeadersReceived((details, respond) => {
       const { webContents: contents, resourceType, url, responseHeaders } = details
       if (resourceType === 'mainFrame' && contents && !contents.isDestroyed()) this.arriving.set(contents, { url, before: contents.getURL() })
-      if (resourceType === 'mainFrame' && contents && this.options.isTab(contents) && isPdfResponse(url, responseHeaders)) {
+      if (resourceType === 'mainFrame' && contents && this.options.isTab(contents) && isPdfResponse(url, responseHeaders, details.method)) {
         respond({ cancel: true })
-        this.options.onPdf(url, contents)
+        this.options.onPdf(url, contents, details.referrer)
       } else if ((resourceType === 'mainFrame' || resourceType === 'subFrame') && siteBlocks(this.settings.get().siteContent, url, 'scripts')) {
         // A policy on top of the site's own: no script of any kind runs in the page or its workers.
         respond({ responseHeaders: withScriptsBlocked(responseHeaders) })

@@ -47,7 +47,7 @@ import { PrivacyStats } from './privacyStats'
 import { onBannerRejected } from './cookieBanners'
 import { Onboarding } from './onboarding'
 import { readResult, webContext } from './ai/webSearch'
-import { pdfPageUrl } from './internal/pdf'
+import { notePdfOpened, pdfPageUrl } from './internal/pdf'
 import type { BookmarksRepo } from './storage/bookmarks'
 import type { ChatsRepo } from './storage/chats'
 import type { DownloadsRepo } from './storage/downloads'
@@ -307,7 +307,8 @@ export class BrowserCore {
         if (!contents.isDestroyed()) void contents.loadURL(this.blocker.pageFor(url, reason)).catch(() => undefined)
       },
       isTab: (contents): boolean => !!this.ownerOf(contents),
-      onPdf: (url, contents) => {
+      onPdf: (url, contents, referrer) => {
+        notePdfOpened(url, referrer)
         if (!isPrivate) history.recordVisit(url)
         void contents.loadURL(pdfPageUrl(url)).catch(() => undefined)
       },

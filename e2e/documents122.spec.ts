@@ -1,0 +1,245 @@
+import { createServer, type IncomingMessage, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { expect, test, type Page } from '@playwright/test'
+import { startAiMock, type AiMock } from './aiMock'
+import { go, launch, omnibox, shortcut, type Harness } from './app'
+
+let h: Harness
+let server: Server | undefined
+let mock: AiMock | undefined
+test.afterEach(async () => {
+  await h?.close().catch(() => undefined)
+  server?.close()
+  server = undefined
+  mock?.server.closeAllConnections()
+  mock?.server.close()
+  mock = undefined
+})
+
+/** A PDF of these pages, each its size, what it draws and what that uses. */
+function pdf(pages: { width: number; height: number; draw: string; uses?: string }[], more: string[] = []): Buffer {
+  const first = 4 + more.length
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${first + i * 2} 0 R`).join(' ')}] >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ...more,
+    ...pages.flatMap(({ width, height, draw, uses }, i) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents ${first + i * 2 + 1} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${uses ?? ''} >> >>`,
+      `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`
+    ])
+  ]
+  let text = '%PDF-1.5\n'
+  const offsets = objects.map((body, i) => {
+    const offset = text.length
+    text += `${i + 1} 0 obj\n${body}\nendobj\n`
+    return offset
+  })
+  const table = text.length
+  text += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`
+  text += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`
+  return Buffer.from(text, 'latin1')
+}
+
+const words = (text: string, x: number, y: number, size = 24) => `BT /F1 ${size} Tf ${x} ${y} Td (${text}) Tj ET`
+
+/** Serves what `answer` gives for each request, as a PDF unless it says otherwise. */
+async function serve(answer: (request: IncomingMessage) => { body: Buffer | string; type?: string; status?: number }): Promise<string> {
+  server = createServer((request, response) => {
+    const { body, type = 'application/pdf', status = 200 } = answer(request)
+    response.writeHead(status, { 'content-type': type }).end(body)
+  })
+  await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done))
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+}
+
+const sheet = (page: Page, number: number) => page.locator(`[data-page="${number}"]`)
+
+/** The page at the top of the view and how far down it that is, to a tenth. */
+const topPlace = (page: Page) =>
+  page.evaluate(() => {
+    const { top } = document.querySelector('.sc-pdf-scroll')!.getBoundingClientRect()
+    const first = [...document.querySelectorAll<HTMLElement>('[data-page]')].find((element) => element.getBoundingClientRect().bottom > top + 1)!
+    const box = first.getBoundingClientRect()
+    return `${first.dataset.page} ${Math.abs((top - box.top) / box.height).toFixed(1)}`
+  })
+
+/** How far the words over a page are from the ink they stand for, in pixels, at their left, right and foot. */
+const wordsOffInk = (page: Page, number: number) =>
+  sheet(page, number).evaluate((holder) => {
+    const canvas = holder.querySelector('canvas')!
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+    const edges = { left: Infinity, right: 0, top: Infinity, bottom: 0 }
+    for (let y = 0; y < canvas.height; y++)
+      for (let x = 0; x < canvas.width; x++)
+        if (data[(y * canvas.width + x) * 4]! < 128 && data[(y * canvas.width + x) * 4 + 3]! > 128)
+          Object.assign(edges, { left: Math.min(edges.left, x), right: Math.max(edges.right, x), top: Math.min(edges.top, y), bottom: Math.max(edges.bottom, y) })
+    const box = holder.getBoundingClientRect()
+    const by = box.width / canvas.width
+    const text = holder.querySelector('.textLayer span')!.getBoundingClientRect()
+    return Math.max(...[text.left - box.left - edges.left * by, text.right - box.left - edges.right * by, text.top - box.top - edges.top * by, text.bottom - box.top - edges.bottom * by].map(Math.abs))
+  })
+
+test('each page of a PDF keeps its own shape, with its words over the ones drawn', async () => {
+  const address = await serve(() => ({
+    body: pdf([
+      { width: 600, height: 800, draw: words('Upright page', 60, 700) },
+      { width: 1200, height: 400, draw: words('Sideways page', 60, 300) },
+      { width: 300, height: 300, draw: words('Small page', 60, 200) }
+    ])
+  }))
+  h = await launch()
+  await go(h, `${address}/mixed.pdf`)
+  const page = await h.page('sc://pdf')
+  const shape = async (number: number) => {
+    const box = (await sheet(page, number).boundingBox())!
+    return (box.width / box.height).toFixed(2)
+  }
+  await expect.poll(async () => [await shape(1), await shape(2), await shape(3)]).toEqual(['0.75', '3.00', '1.00'])
+  const near = async (number: number) => {
+    await sheet(page, number).scrollIntoViewIfNeeded()
+    await expect(sheet(page, number).locator('.textLayer span').first()).toBeAttached()
+    await expect.poll(() => wordsOffInk(page, number)).toBeLessThan(16)
+  }
+  await near(1)
+  await near(2)
+  // Turned and closer, too.
+  await page.getByRole('button', { name: 'Zoom out' }).click()
+  await near(1)
+  await page.getByRole('button', { name: 'Rotate' }).click()
+  await near(1)
+  await expect.poll(async () => [await shape(1), await shape(2)]).toEqual(['1.33', '0.33'])
+})
+
+test('a long PDF can be searched to its end, keeps its place as it zooms, and lets go of pages left behind', async () => {
+  const pages = Array.from({ length: 60 }, (_, i) => ({ width: 600, height: 800, draw: words(i === 49 ? 'The needle is here' : `Page ${i + 1}`, 60, 100) }))
+  const address = await serve(() => ({ body: pdf(pages) }))
+  h = await launch()
+  await go(h, `${address}/long.pdf`)
+  const page = await h.page('sc://pdf')
+  await expect(sheet(page, 60)).toBeAttached()
+
+  // Nothing has been scrolled yet, so page 50 has never been on the screen.
+  const found = () =>
+    h.app.evaluate(() => {
+      const { scbTabs } = globalThis as never as { scbTabs: { active: { id: number }; contentsFor(id: number): Electron.WebContents; find(text: string, options: object): void } }
+      return new Promise<number>((done) => {
+        scbTabs.contentsFor(scbTabs.active.id).once('found-in-page', (_event, result) => done(result.matches))
+        scbTabs.find('needle', { forward: true, findNext: false })
+      })
+    })
+  await expect.poll(found).toBe(1)
+  await expect.poll(() => topPlace(page)).toMatch(/^50 /)
+
+  await page.getByRole('textbox', { name: 'Page number' }).fill('30')
+  await page.getByRole('textbox', { name: 'Page number' }).press('Enter')
+  await expect.poll(() => topPlace(page)).toBe('30 0.0')
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await page.waitForTimeout(300)
+  expect(await topPlace(page)).toBe('30 0.0')
+  // Ctrl + zooms the pages, and Ctrl 0 goes back to the window's width.
+  const width = async () => Math.round((await sheet(page, 1).boundingBox())!.width)
+  const zoomed = await width()
+  const zoom = (step: 1 | 0) =>
+    h.app.evaluate((_, step) => {
+      const { scbTabs } = globalThis as never as { scbTabs: { active: { id: number }; zoomBy(id: number, step: number): void; setZoom(id: number, factor: number): void } }
+      if (step) scbTabs.zoomBy(scbTabs.active.id, step)
+      else scbTabs.setZoom(scbTabs.active.id, 1)
+    }, step)
+  await zoom(1)
+  await expect.poll(width).toBeGreaterThan(zoomed * 1.1)
+  await zoom(0)
+  await expect(page.getByRole('button', { name: 'Fit to width' })).toHaveAttribute('aria-pressed', 'true')
+  // From the window's width, where a scrollbar comes in as it grows.
+  const fitted = await width()
+  await zoom(1)
+  await expect.poll(width).toBeGreaterThan(fitted * 1.1)
+  await page.waitForTimeout(300)
+  expect(await width()).toBeGreaterThan(fitted * 1.1)
+
+  for (let number = 30; number <= 60; number += 3) await sheet(page, number).evaluate((element) => (element.scrollIntoView(), new Promise((done) => setTimeout(done, 60))))
+  await expect.poll(() => page.locator('.sc-pdf-page canvas').evaluateAll((all) => all.filter((canvas) => (canvas as HTMLCanvasElement).width > 300).length)).toBeLessThan(12)
+})
+
+test('the keys that scroll work as soon as a PDF opens, and a link to one of its pages goes there', async () => {
+  const document = pdf(Array.from({ length: 12 }, (_, i) => ({ width: 600, height: 800, draw: words(`Page ${i + 1}`, 60, 700) })))
+  const address = await serve(({ url }) => (url === '/' ? { body: '<title>Links</title><a href="/guide.pdf#page=7">Page 7</a>', type: 'text/html' } : { body: document }))
+  h = await launch()
+  await go(h, address)
+  const page = await h.page(address)
+  await page.getByRole('link').click()
+  await expect(sheet(page, 12)).toBeAttached()
+  await expect.poll(() => topPlace(page)).toBe('7 0.0')
+  await expect(page.getByRole('textbox', { name: 'Page number' })).toHaveValue('7')
+
+  await page.evaluate(() => document.querySelector('.sc-pdf-scroll')!.scrollTo(0, 0))
+  await h.app.evaluate(() => {
+    const { scbTabs } = globalThis as never as { scbTabs: { active: { id: number }; contentsFor(id: number): Electron.WebContents } }
+    scbTabs.contentsFor(scbTabs.active.id).focus()
+  })
+  await expect.poll(() => topPlace(page)).toBe('1 0.0')
+  await shortcut(h, 'PageDown', [])
+  await expect.poll(() => page.evaluate(() => document.querySelector('.sc-pdf-scroll')!.scrollTop)).toBeGreaterThan(200)
+})
+
+test('Japanese that leaves its letters to the reader, and pictures in JPEG 2000, are drawn', async () => {
+  const japanese = [
+    '<< /Type /Font /Subtype /Type0 /BaseFont /HeiseiMin-W3 /Encoding /UniJIS-UCS2-H /DescendantFonts [5 0 R] >>',
+    '<< /Type /Font /Subtype /CIDFontType0 /BaseFont /HeiseiMin-W3 /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 2 >> /DW 1000 /FontDescriptor 6 0 R >>',
+    '<< /Type /FontDescriptor /FontName /HeiseiMin-W3 /Flags 6 /FontBBox [-123 -257 1001 910] /ItalicAngle 0 /Ascent 857 /Descent -143 /CapHeight 737 /StemV 93 >>'
+  ]
+  const picture = Buffer.from('AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAAIAAAACAAAQcHAAAAAAAPY29scgEAAAAAABEAAADLanAyY/9P/1EAKQAAAAAAIAAAACAAAAAAAAAAAAAAACAAAAAgAAAAAAAAAAAAAQcBAf9SAAwAAAABAAUEBAAB/1wAE0BASEhQSEhQSEhQSEhQSEhQ/2QAJQABQ3JlYXRlZCBieSBPcGVuSlBFRyB2ZXJzaW9uIDIuNS40/5AACgAAAAAASgAB/5PPtAgGx6fgBAF3o+0FAAmgdmZfp+AUDHgRyHWkFJJ6f6fgHgDUx4v3AHAhJJgesesDz6PtBgBnaqrlPwP/2Q==', 'base64').toString('latin1')
+  const image = `<< /Type /XObject /Subtype /Image /Width 32 /Height 32 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /JPXDecode /Length ${picture.length} >>\nstream\n${picture}\nendstream`
+  const address = await serve(({ url }) => ({
+    body: url!.includes('japanese')
+      ? pdf([{ width: 600, height: 800, draw: 'BT /F2 40 Tf 60 600 Td <65E5672C8A9E> Tj ET' }], japanese)
+      : pdf([{ width: 600, height: 800, draw: 'q 600 0 0 800 0 0 cm /I Do Q', uses: '/XObject << /I 5 0 R >>' }], ['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', image])
+  }))
+  mock = await startAiMock()
+  h = await launch(undefined, [], { SCTERRA_AI_URL: `${mock.url}/v1` })
+  await go(h, `${address}/japanese.pdf`)
+  const page = await h.page('sc://pdf')
+  await expect(sheet(page, 1).locator('.textLayer')).toHaveText('日本語')
+  // The assistant reads it apart from the page.
+  await h.chrome.getByRole('button', { name: 'Assistant' }).click()
+  await h.chrome.getByRole('button', { name: 'Use scTerra AI' }).click()
+  const box = h.chrome.getByRole('textbox', { name: 'Message the assistant' })
+  await box.fill('What does it say?')
+  await box.press('Enter')
+  await expect.poll(() => mock!.requests.at(-1)?.body.messages?.at(-1)?.content ?? '').toContain('日本語')
+
+  await go(h, `${address}/picture.pdf`)
+  await expect(omnibox(h)).toHaveValue(`${address}/picture.pdf`)
+  const dark = () =>
+    sheet(page, 1).evaluate((holder) => {
+      const canvas = holder.querySelector('canvas')!
+      const at = (y: number) => canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height * y, 1, 1).data[0]!
+      return [at(0.25) < 60, at(0.75) > 200]
+    })
+  await expect.poll(dark).toEqual([true, true])
+})
+
+test('a PDF that answers a form, one only sent to its own site, and one with a % in its name all open', async () => {
+  const document = pdf([{ width: 600, height: 800, draw: words('Statement', 60, 700) }])
+  const address = await serve(({ url, method, headers }) => {
+    if (url === '/') return { body: '<title>Bank</title><form method="post" action="/statement.pdf"><button>Statement</button></form><a href="/guarded.pdf">Guarded</a>', type: 'text/html' }
+    if (url === '/statement.pdf' && method !== 'POST') return { body: 'Not like that', type: 'text/html', status: 405 }
+    if (url === '/guarded.pdf' && !headers.referer?.startsWith(address)) return { body: 'Go through our site', type: 'text/html', status: 403 }
+    return { body: document }
+  })
+  h = await launch()
+  await go(h, address)
+  const page = await h.page(address)
+  await page.getByRole('link', { name: 'Guarded' }).click()
+  await expect(sheet(page, 1).locator('.textLayer')).toHaveText('Statement')
+
+  await go(h, `${address}/100%.pdf`)
+  await expect(page.getByRole('toolbar', { name: 'PDF' })).toContainText('100%.pdf')
+
+  // Chromium's own viewer, as asking for it again would be refused.
+  await go(h, address)
+  await page.getByRole('button', { name: 'Statement' }).click()
+  await expect(omnibox(h)).toHaveValue(`${address}/statement.pdf`)
+  await expect.poll(() => page.evaluate(() => document.contentType)).toBe('application/pdf')
+})
