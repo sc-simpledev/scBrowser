@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FiltersEngine, Request } from '@ghostery/adblocker'
 import { app, type OnBeforeRequestListenerDetails, type Session, type WebContents } from 'electron'
@@ -29,14 +29,25 @@ type Level = Settings['trackingProtection']
 /** A first download can take a while, and pages shouldn't stall for all of it. */
 const ENGINE_WAIT_MS = 5000
 
-async function loadEngine(level: Level): Promise<FiltersEngine | null> {
+/** Sites change how they show adverts all the time, and the lists follow. This is how often the usual blockers fetch theirs. */
+const LISTS_LAST_MS = 4 * 86_400_000
+/** How often it's looked at whether the lists are old, or never came. */
+const LISTS_CHECK_MS = 60 * 60_000
+
+const listsPath = (level: Level) => join(app.getPath('userData'), `filters-${level}.bin`)
+
+/** `fresh` fetches the lists again whatever is kept, which only makes way once they've come. */
+async function loadEngine(level: Level, fresh = false): Promise<FiltersEngine | null> {
   // Tests supply their own rules so they don't depend on downloading filter lists.
   if (process.env.SCB_FILTERS) return FiltersEngine.parse(process.env.SCB_FILTERS)
   if (level === 'off') return null
-  const path = join(app.getPath('userData'), `filters-${level}.bin`)
+  const path = listsPath(level)
   const caching = {
     path,
-    read: async () => new Uint8Array(await readFile(path)),
+    read: async () => {
+      if (fresh) throw new Error('Fetched again')
+      return new Uint8Array(await readFile(path))
+    },
     write: (_path: string, data: Uint8Array) => writeFile(path, data)
   }
   return level === 'strict'
@@ -78,8 +89,20 @@ export class PrivacyService {
     private readonly options: PrivacyOptions
   ) {
     this.off = new Set((kv.get(OFF_HOSTS) as string[] | undefined) ?? [])
-    void this.syncEngine()
+    void this.syncEngine().then(() => this.renewLists())
     settings.subscribe(() => void this.syncEngine())
+    setInterval(() => void this.renewLists(), LISTS_CHECK_MS).unref?.()
+  }
+
+  /** Fetches the lists again once they're a few days old, or if they never came. The library keeps what it first fetched for ever. */
+  async renewLists(now = Date.now()): Promise<void> {
+    const level = this.engineLevel
+    if (level === 'off' || process.env.SCB_FILTERS) return
+    if (!this.engine) return this.syncEngine()
+    const kept = await stat(listsPath(level)).catch(() => null)
+    if (kept && now - kept.mtimeMs < LISTS_LAST_MS) return
+    const engine = await loadEngine(level, true).catch(() => null)
+    if (engine && this.engineLevel === level) this.engine = engine
   }
 
   attach(session: Session): void {
@@ -105,7 +128,8 @@ export class PrivacyService {
     session.webRequest.onHeadersReceived((details, respond) => {
       const { webContents: contents, resourceType, url, responseHeaders } = details
       if (resourceType === 'mainFrame' && contents && !contents.isDestroyed()) this.arriving.set(contents, { url, before: contents.getURL() })
-      if (resourceType === 'mainFrame' && contents && this.options.isTab(contents) && isPdfResponse(url, responseHeaders)) {
+      // Only what the viewer can fetch again by its address: one a form was sent for is left to Chromium's own viewer.
+      if (resourceType === 'mainFrame' && contents && details.method === 'GET' && this.options.isTab(contents) && isPdfResponse(url, responseHeaders)) {
         respond({ cancel: true })
         this.options.onPdf(url, contents)
       } else if ((resourceType === 'mainFrame' || resourceType === 'subFrame') && siteBlocks(this.settings.get().siteContent, url, 'scripts')) {
