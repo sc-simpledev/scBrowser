@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import { BROWSER_FLAGS } from '@scbrowser/shared'
 
-const path = () => join(app.getPath('userData'), 'flags.json')
+export const FLAGS_FILE = 'flags.json'
+const path = () => join(app.getPath('userData'), FLAGS_FILE)
 
 /** Kept in a plain file because flags must apply before the database or app are ready. */
 export function readFlags(): string[] {

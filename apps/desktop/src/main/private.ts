@@ -1,3 +1,4 @@
+import { FLAGS_FILE, readFlags } from './flags'
 import { selfEnv } from './selfLaunch'
 import { spawn } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -59,11 +60,13 @@ function watchForExit(dir: string): void {
   }).unref()
 }
 
-/** Bookmarks and settings come along. AI keys, history, extensions and saved logins don't. */
+/** Bookmarks, settings and flags come along. AI keys, history, extensions and saved logins don't. */
 export function openPrivateWindow(settings: Settings, bookmarks: Bookmark[]): void {
   const dir = mkdtempSync(join(tmpdir(), PREFIX))
   const seed: Seed = { settings, bookmarks: bookmarks.map(({ url, title, icon }) => ({ url, title, icon })) }
   writeFileSync(join(dir, SEED), JSON.stringify(seed), { mode: 0o600 })
+  // Read before anything is drawn: someone who needs the graphics card off would get a blank window.
+  writeFileSync(join(dir, FLAGS_FILE), JSON.stringify(readFlags()))
   const args = [...(app.isPackaged ? [] : [app.getAppPath()]), `${FLAG}${dir}`]
   spawn(process.execPath, args, { detached: true, stdio: 'ignore', env: selfEnv() }).unref()
 }

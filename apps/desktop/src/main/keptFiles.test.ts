@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const userData = mkdtempSync(join(tmpdir(), 'scb-kept-'))
 vi.mock('electron', () => ({ app: { getPath: () => userData, isPackaged: true } }))
+const started = vi.hoisted(() => [] as string[][])
+vi.mock('node:child_process', async (real) => ({ ...(await real<typeof import('node:child_process')>()), spawn: (_program: string, args: string[]) => (started.push(args), { unref: () => undefined }) }))
 const { readFlags, setFlag } = await import('./flags')
-const { sweepPrivate } = await import('./private')
+const { openPrivateWindow, sweepPrivate } = await import('./private')
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -18,6 +20,19 @@ describe('the flags file', () => {
     expect(readFlags()).toEqual(['aurora', 'new-sidebar'])
     if (process.platform !== 'win32') expect(statSync(join(userData, 'flags.json')).ino).not.toBe(before)
     expect(readdirSync(userData)).toEqual(['flags.json'])
+    rmSync(userData, { recursive: true, force: true })
+  })
+})
+
+describe('a private window', () => {
+  it('draws as the person set scTerra up, flags and all, as one that needs the graphics card off would stay blank', () => {
+    mkdirSync(userData, { recursive: true })
+    setFlag('no-gpu', true)
+    setFlag('new-sidebar', true)
+    openPrivateWindow({} as never, [])
+    const folder = started.flat().find((arg) => arg.startsWith('--private='))!.slice('--private='.length)
+    expect(JSON.parse(readFileSync(join(folder, 'flags.json'), 'utf8'))).toEqual(['no-gpu', 'new-sidebar'])
+    rmSync(folder, { recursive: true, force: true })
     rmSync(userData, { recursive: true, force: true })
   })
 })
