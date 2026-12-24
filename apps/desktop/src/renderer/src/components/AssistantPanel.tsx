@@ -1,10 +1,10 @@
 import { AtSign, Columns2, Download, FileText, Globe, Hand, History, Maximize2, MessageCircleDashed, PenLine, Quote, Square, SquarePen, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, Chip, cx, IconButton } from '@scbrowser/ui'
-import { calendarDaysBetween, CODER_EFFORTS, CONTINUE_PROMPT, isCodeChat, REPLY_STYLES, contextWindowFor, type ChatSummary, isHttpUrl, noteMarkdown, reportVersions, shortCount, shownMessage, splitRemember, SUMMARISE_PROMPT, effectiveUrl, PDF_PAGE_URL, summarisePromptFor, VIDEO_SUMMARY_PROMPT } from '@scbrowser/shared'
+import { calendarDaysBetween, CODER_EFFORTS, CONTINUE_PROMPT, isCodeChat, REPLY_STYLES, contextWindowFor, type ChatSummary, isHttpUrl, noteMarkdown, reportVersions, shortCount, shownMessage, splitRemember, SUMMARISE_PROMPT, effectiveUrl, PDF_PAGE_URL, summarisePromptFor, VIDEO_SUMMARY_PROMPT, retryText } from '@scbrowser/shared'
 import { splitPartner, useAssistant, type Turn } from '../state/assistant'
 import { useActiveTab, useTabs } from '../state/tabs'
-import { CopyReply, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../shared/ReplyContent'
+import { CopyReply, RememberOffer, ReplyContent, ReplyError, RetryReply, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../shared/ReplyContent'
 import { ATTACHED, BOX, BOX_TEXT, CHAT_CARD, ON_BOX, SAID, UNDER_MESSAGE } from '../shared/chatLook'
 import { QuoteSelection } from '../shared/QuoteSelection'
 import { CUT_OFF } from '../shared/stopNotes'
@@ -242,7 +242,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
           onAnswer={newest && ready && !streaming ? (text) => useAssistant.getState().answer(text) : undefined}
         />
       )}
-      {streaming && !turn.content && !waiting && <Thinking />}
+      {streaming && turn.retrying ? <Thinking label={retryText(turn.retrying)} /> : streaming && !turn.content && !waiting && <Thinking />}
       {offered?.remember && !turn.remembered && <RememberOffer text={offered.remember} onAnswer={(keep) => useAssistant.getState().settleRemember(index, keep, offered.remember!)} />}
       {offered?.remember && turn.remembered === 'kept' && <p className="text-sm text-ink-2">Remembered. Change it in AI setup, under Memory.</p>}
       {!streaming && turn.content && (
@@ -274,9 +274,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
             onOpenVpn={() => void window.scb.invoke('tabs:create', 'sc://vpn/')}
           />
         ) : (
-          <p role="alert" className="text-danger">
-            {turn.error}
-          </p>
+          <ReplyError message={turn.error} onRetry={newest && ready ? () => useAssistant.getState().retry() : undefined} />
         ))}
     </div>
   )

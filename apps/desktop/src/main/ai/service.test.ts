@@ -2,8 +2,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ChatEvent, ChatRequest, ToolUse } from '@scbrowser/ai'
-import { CONTINUE_PROMPT, withDocuments, type AssistantEvent, type AssistantRequest, type ChatPermission } from '@scbrowser/shared'
+import { errorForStatus, type ChatEvent, type ChatRequest, type ToolUse } from '@scbrowser/ai'
+import { CONTINUE_PROMPT, takeBack, withDocuments, type AssistantEvent, type AssistantRequest, type ChatPermission } from '@scbrowser/shared'
 
 /** What the fake model says, request by request, and every request it was sent. */
 const model = vi.hoisted(() => ({ turns: [] as ((request: ChatRequest) => ChatEvent[])[], requests: [] as ChatRequest[], searched: [] as string[], searching: null as (() => unknown) | null }))
@@ -124,6 +124,123 @@ it('searches the web for the person’s own words, never for the text of a docum
   expect(model.searched).toEqual(['Is this salary usual?', 'Is this salary usual?'])
   // The document still reaches the model, which was asked about it.
   expect(JSON.stringify(model.requests[0]!.messages)).toContain('account 12345678')
+})
+
+describe('trying again when the provider fails (1.2.2)', () => {
+  beforeEach(() => {
+    vi.stubEnv('SCB_E2E', '1')
+    vi.stubEnv('SCB_AI_RETRY', '0.01,0.01,0.01')
+  })
+  afterEach(() => vi.unstubAllEnvs())
+
+  const words = (...pieces: string[]): ChatEvent[] => [...pieces.map((text) => ({ type: 'text' as const, text })), { type: 'stop', reason: 'end_turn' }]
+  /** A reply that says this much and then breaks off. */
+  const breaking = (error: Error, ...events: ChatEvent[]) =>
+    function* () {
+      yield* events
+      throw error
+    } as unknown as () => ChatEvent[]
+  /** What the chat shows once these have all come, as the page and the side panel work it out. */
+  const shown = (events: AssistantEvent[]) =>
+    events.reduce(
+      (seen, event) => {
+        if (event.type === 'text') return { ...seen, text: seen.text + event.text }
+        if (event.type === 'reasoning') return { ...seen, thinking: seen.thinking + event.text }
+        if (event.type === 'restart') return { text: takeBack(seen.text, event.dropText), thinking: takeBack(seen.thinking, event.dropReasoning) }
+        return seen
+      },
+      { text: '', thinking: '' }
+    )
+  const kinds = (events: AssistantEvent[]) => events.map((event) => (event.type === 'retrying' ? `retrying:${event.seconds > 0 ? 'wait' : 'go'}` : event.type))
+
+  it('asks again after a moment, saying why, and the reply comes as if nothing had happened', async () => {
+    const { ai } = service()
+    model.turns = [breaking(errorForStatus(500, 'Fake')), breaking(errorForStatus(429, 'Fake')), () => words('All ', 'well.')]
+    const events = await send(ai, request('ask'))
+    expect(kinds(events)).toEqual(['retrying:wait', 'retrying:go', 'retrying:wait', 'retrying:go', 'text', 'text', 'done'])
+    expect(events.filter((event) => event.type === 'retrying').map((event) => (event as { why: string }).why)).toEqual(['Fake had a problem', 'Fake had a problem', 'Fake is busy', 'Fake is busy'])
+    expect(shown(events).text).toBe('All well.')
+  })
+
+  it('a reply that breaks off part-way stays until the next one replaces it', async () => {
+    const { ai } = service()
+    model.turns = [
+      breaking(new Error('net::ERR_CONNECTION_RESET'), { type: 'reasoning', text: 'Hmm, ' }, { type: 'text', text: 'The answer is for' }),
+      // Fails before a word: what the first one said still stands.
+      breaking(errorForStatus(502, 'Fake')),
+      () => [{ type: 'reasoning', text: 'Right.' }, ...words('The answer is 42.')]
+    ]
+    const events = await send(ai, request('ask'))
+    const second = events.findLastIndex((event) => event.type === 'retrying')
+    expect(shown(events.slice(0, second + 1))).toEqual({ text: 'The answer is for', thinking: 'Hmm, ' })
+    expect(shown(events)).toEqual({ text: 'The answer is 42.', thinking: 'Right.' })
+    expect(events.at(-1)?.type).toBe('done')
+  })
+
+  it('takes back only the round that broke, and runs each tool once', async () => {
+    const { ai, tabs } = service()
+    model.turns = [
+      () => [{ type: 'text', text: 'Opening it.' }, ...call('open_tab', { url: 'https://a.example/' })],
+      breaking(errorForStatus(500, 'Fake'), { type: 'text', text: 'It’s op' }),
+      // The next go says nothing first and uses a tool: the broken words go all the same.
+      () => call('list_tabs', {}),
+      () => words('Done.')
+    ]
+    const events = await send(ai, request('auto'))
+    expect(tabs.filter((tab) => tab.url === 'https://a.example/')).toHaveLength(1)
+    expect(shown(events).text).toBe('Opening it.\n\nDone.')
+    // The broken words never reach the model.
+    expect(JSON.stringify(model.requests.at(-1)!.messages)).not.toContain('It’s op')
+  })
+
+  it('gives up after three more goes, keeping what there was of the reply', async () => {
+    const { ai } = service()
+    model.turns = Array.from({ length: 4 }, (_, i) => breaking(errorForStatus(500, 'Fake'), ...(i === 0 ? [{ type: 'text' as const, text: 'Half a' }] : [])))
+    const events = await send(ai, request('ask'))
+    expect(model.requests).toHaveLength(4)
+    expect(events.at(-1)).toMatchObject({ type: 'error', message: 'Fake had a problem. Try again in a moment.' })
+    expect(shown(events).text).toBe('Half a')
+  })
+
+  it('doesn’t where it wouldn’t help', async () => {
+    const { ai } = service()
+    model.turns = [breaking(errorForStatus(401, 'Fake'))]
+    const events = await send(ai, request('ask'))
+    expect(model.requests).toHaveLength(1)
+    expect(kinds(events)).toEqual(['error'])
+  })
+
+  it('a reply with nothing in it gets one more go', async () => {
+    const { ai } = service()
+    const nothing = (reason: string) => () => [{ type: 'stop', reason }] as ChatEvent[]
+    model.turns = [nothing('end_turn'), () => words('Here.')]
+    expect(shown(await send(ai, request('ask'))).text).toBe('Here.')
+    model.requests = []
+    model.turns = [nothing('end_turn'), nothing('end_turn')]
+    expect((await send(ai, request('ask'))).at(-1)).toMatchObject({ type: 'done' })
+    expect(model.requests).toHaveLength(2)
+    // Out of room: the same again would only cost the same again.
+    model.requests = []
+    model.turns = [nothing('max_tokens')]
+    await send(ai, request('ask'))
+    expect(model.requests).toHaveLength(1)
+  })
+
+  it('Stop ends the wait', async () => {
+    vi.stubEnv('SCB_AI_RETRY', '30')
+    const { ai } = service()
+    model.turns = [breaking(errorForStatus(500, 'Fake'))]
+    const events: AssistantEvent[] = []
+    const started = Date.now()
+    await ai.send('stream', request('ask'), (event) => {
+      events.push(event)
+      if (event.type === 'retrying') setTimeout(() => ai.cancel('stream'), 5)
+    })
+    expect(Date.now() - started).toBeLessThan(5000)
+    expect(kinds(events)).toEqual(['retrying:wait', 'done'])
+    expect(events.at(-1)).toMatchObject({ stopReason: 'cancelled' })
+    expect(model.requests).toHaveLength(1)
+  })
 })
 
 describe('stopping before the model is asked (debug pass)', () => {

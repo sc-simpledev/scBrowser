@@ -28,7 +28,7 @@ export async function launch(profile = newProfile(), switches: string[] = [], ex
   const { CHROME_DESKTOP: _desktop, ...inherited } = process.env
   const app = await electron.launch({
     ...(executablePath ? { executablePath, args } : { args: [...args, resolve(__dirname, '../apps/desktop')] }),
-    env: { ...inherited, SCB_USER_DATA_DIR: profile, SCB_E2E: '1', SCB_FILTERS: '/tracker.js\n##.ad-slot', SCTERRA_AI_URL: process.env.SCTERRA_AI_URL ?? 'off', ...extraEnv }
+    env: { ...inherited, SCB_USER_DATA_DIR: profile, SCB_E2E: '1', SCB_FILTERS: '/tracker.js\n##.ad-slot', SCTERRA_AI_URL: process.env.SCTERRA_AI_URL ?? 'off', SCB_AI_RETRY: '0.05,0.05,0.05', ...extraEnv }
   })
   const where = (() => {
     try {

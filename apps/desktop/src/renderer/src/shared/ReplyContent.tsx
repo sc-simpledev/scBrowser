@@ -390,6 +390,20 @@ export function Thinking({ label = 'Thinking' }: { label?: string }) {
   )
 }
 
+/** Why a reply couldn't be written, after it was tried again by itself, and a way to have another go. */
+export function ReplyError({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <p className="text-danger">{message}</p>
+      {onRetry && (
+        <Button size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+    </div>
+  )
+}
+
 /** Asks for the newest reply again, in place of the one there. */
 export function RetryReply({ onRetry }: { onRetry: () => void }) {
   return (

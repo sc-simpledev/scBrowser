@@ -15,7 +15,7 @@ import { disableWindowsAdmin, enableWindowsAdmin, windowsAdminRights } from './w
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { documentText } from './ai/documentText'
-import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, isPrintDocument, MAX_BOOKMARK_URL, isBookmarkDrop, isBookmarkPlace, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
+import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, isPrintDocument, MAX_BOOKMARK_URL, isBookmarkDrop, isBookmarkPlace, takeBack, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
 import type { AiService } from './ai/service'
 import type { BrowserCore } from './browserCore'
 import type { BrowserActions } from './actions'
@@ -622,6 +622,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
         (event) => {
           if (sender && !sender.isDestroyed()) sender.send('ai:event', event)
           if (event.type === 'text' && said.length < 400) said += event.text
+          if (event.type === 'restart') said = takeBack(said, event.dropText)
           // Done or waiting while the person is elsewhere: a notification says so, and opens the chat (1.1.7).
           // Not once the chat's page or window has gone, nor for a chat moved to another window,
           // whose click couldn't bring it back. Nothing here may throw into the reply.

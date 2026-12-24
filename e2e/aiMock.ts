@@ -18,6 +18,8 @@ export interface AiMock {
   /** Reasoning to send before a reply, one per request, as DeepSeek-style gateways do. */
   thinking: string[]
   status: number
+  /** What goes wrong with the next requests, one each: a status with the server's words, or the connection dropped after the first piece of the reply. Null lets one through. */
+  failures: ({ status: number; said?: string; retryAfter?: number } | 'break' | null)[]
   /** Reports to write as a tool call, one per request that offers tools: the call's arguments, in pieces. */
   toolQueue: string[][]
   /** Which offered tool each of `toolQueue` calls, by name; the first offered when there's none. */
@@ -50,7 +52,7 @@ const anthropicEvent = (type: string, data: object) => `event: ${type}\ndata: ${
 
 /** Speaks both the OpenAI and Anthropic streaming formats. */
 export async function startAiMock(): Promise<AiMock> {
-  const mock: AiMock = { url: '', requests: [], strayHits: [], reply: ['Hello ', 'there'], queue: [], thinking: [], toolQueue: [], toolNames: [], hold: null, pace: null, toolText: 'Here is your report.', model: 'mock-model', capabilities: null, rejectTools: false, finish: [], status: 200, hang: false, audio: [], transcript: 'hello from the microphone', server: null! }
+  const mock: AiMock = { url: '', requests: [], strayHits: [], reply: ['Hello ', 'there'], queue: [], thinking: [], toolQueue: [], toolNames: [], hold: null, pace: null, toolText: 'Here is your report.', model: 'mock-model', capabilities: null, rejectTools: false, finish: [], failures: [], status: 200, hang: false, audio: [], transcript: 'hello from the microphone', server: null! }
 
   mock.server = createServer((req, res) => {
     const chunks: Buffer[] = []
@@ -79,6 +81,18 @@ export async function startAiMock(): Promise<AiMock> {
       if (mock.hold) await mock.hold
       if (mock.rejectTools && body.tools?.length) {
         res.writeHead(400, { 'content-type': 'application/json' }).end('{"error":{"message":"this model does not support tools"}}')
+        return
+      }
+      const failure = mock.failures.shift() ?? null
+      if (failure === 'break') {
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        res.write(sse({ choices: [{ delta: { content: mock.reply[0] } }] }))
+        setTimeout(() => res.destroy(), 50)
+        return
+      }
+      if (failure) {
+        res.writeHead(failure.status, { 'content-type': 'application/json', ...(failure.retryAfter !== undefined ? { 'retry-after': String(failure.retryAfter) } : {}) })
+        res.end(JSON.stringify({ error: { message: failure.said ?? 'nope' } }))
         return
       }
       if (mock.status !== 200) {

@@ -15,7 +15,8 @@ import {
   type AssistantEvent,
   type HistoryEntry,
   type OmniboxAnswer,
-  type Suggestion
+  type Suggestion,
+  takeBack
 } from '@scbrowser/shared'
 import { clack, hasFlag } from '../shared/funFlags'
 import { useApp } from '../state/app'
@@ -237,6 +238,7 @@ export function Omnibox() {
       window.scb.on('ai:event', (event: AssistantEvent) => {
         if (event.streamId !== answerStream.current) return
         if (event.type === 'text') setAnswer((current) => current && { ...current, text: current.text + event.text })
+        if (event.type === 'restart') setAnswer((current) => current && { ...current, text: takeBack(current.text, event.dropText) })
         if (event.type === 'error') setAnswer((current) => current && { ...current, streaming: false, error: event.message })
         if (event.type === 'done') setAnswer((current) => current && { ...current, streaming: false })
         if (event.type === 'error' || event.type === 'done') answerStream.current = null

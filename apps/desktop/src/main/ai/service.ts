@@ -9,6 +9,7 @@ import { parsePdf } from './pdfText'
 import { devContainerAvailable, sandboxAvailable, type SandboxMode } from './coderTools'
 import type { CoderTrust } from './coderTrust'
 import { reportCallText } from './reportCall'
+import { isNetworkError, pause, retryIn, retryReason, withRetries } from './retry'
 import { APP_TOOL_NAMES, appsAbsentPrompt, chatToolKind, chatToolsPrompt, ChatTools, HOSTED_APPS_NOTE, keepNewestPictures, KEEP_GOING, LAST_ROUND_NOTE, MAX_CHAT_TOOL_ROUNDS_EVER, NO_TOOLS_APPS_NOTE, MAX_CHAT_TOOL_ROUNDS, roundLimitNote, type ChatBrowserHost, type ChatToolContext, type ChatToolHost } from './chatTools'
 import { CoderLsp } from './coderLsp'
 import { CoderCheckpoints, CoderSnapshots } from './coderStorage'
@@ -20,16 +21,13 @@ import { AI_PARTITION } from './hostedFeatures'
 
 const MAX_OUTPUT_TOKENS = 16_000
 const TASK_OUTPUT_TOKENS = 4_000
+/** Endings that come of the reply itself, where asking again would only cost the same again. */
+const FULL_STOPS = new Set(['length', 'max_tokens', 'content_filter', 'refusal'])
+const EMPTY_REPLY = 'The model sent back nothing. Try again in a moment.'
 
 export { AI_PARTITION }
 
 const aiFetch: FetchLike = (input, init) => session.fromPartition(AI_PARTITION).fetch(input as string, init)
-
-/** Failures where nothing got through at all, which is what a VPN can help with. */
-export function isNetworkError(error: unknown): boolean {
-  if (error instanceof AiError) return error.kind === 'network'
-  return error instanceof Error && /net::ERR_|fetch failed|Failed to fetch|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|socket hang up/i.test(error.message)
-}
 
 export function errorDetails(error: unknown): { message: string; network?: true } {
   const network = isNetworkError(error)
@@ -44,7 +42,7 @@ export class AiService {
   /** Agent mode shows its plan first (Settings > AI). */
   private agentPlanFirst: () => boolean = () => false
   private readonly agent = new Agent({
-    chat: (messages, system, signal) => this.collect(this.chatRef(), system, messages, signal),
+    chat: (messages, system, signal, onRetry) => withRetries(() => this.collect(this.chatRef(), system, messages, signal), signal, (error, seconds) => onRetry?.({ why: retryReason(error, this.providerName(this.chatRef())), seconds })),
     isSiteOff: (url) => URL.canParse(url) && this.store.disabledHosts().includes(new URL(url).host),
     planFirst: () => this.agentPlanFirst()
   })
@@ -252,9 +250,14 @@ export class AiService {
       .map((message) => `${message.role === 'user' ? 'Person' : 'Assistant'}: ${message.content}`)
       .join('\n\n')
       .slice(-300_000)
-    const summary = (await this.collect(ref, CHAT_COMPACT_PROMPT, [{ role: 'user', content: `<conversation>\n${transcript}\n</conversation>\n\nSum this conversation up.` }], undefined, TASK_OUTPUT_TOKENS)).trim()
+    const summary = (await withRetries(() => this.collect(ref, CHAT_COMPACT_PROMPT, [{ role: 'user', content: `<conversation>\n${transcript}\n</conversation>\n\nSum this conversation up.` }], undefined, TASK_OUTPUT_TOKENS), undefined)).trim()
     if (!summary) throw new AiError('server', 'The model sent back no summary. Try again.')
     return summary
+  }
+
+  /** What the person calls the service a model is on. */
+  private providerName({ providerId }: ModelRef): string {
+    return this.store.provider(providerId)?.name ?? 'the AI service'
   }
 
   private chatRef(): ModelRef {
@@ -359,7 +362,7 @@ export class AiService {
     const said: string[] = []
     await this.agent.run(context.streamId, task, contents, (event) => {
       if (event.type === 'text') said.push(event.text)
-      else if (event.type === 'step' || event.type === 'approval') context.emit(event)
+      else if (event.type === 'step' || event.type === 'approval' || event.type === 'retrying') context.emit(event)
     }, context.signal, { auto: context.permission === 'full' ? 'full' : context.permission === 'auto' })
     return said.join('\n').trim() || 'The agent stopped without saying what it did.'
   }
@@ -451,6 +454,11 @@ export class AiService {
         let blocks: unknown[] | undefined
         let said = ''
         let asked = false
+        // Goes at this round that failed in a way that may pass, and what the last of them had said
+        // before it broke off, which stays until the next one has something to put in its place.
+        let tried = 0
+        let broken: { text: number; reasoning: number } | null = null
+        const wroteBefore: boolean = wrote
         for (;;) {
           const withTool = toolsHere && !toolsOff && !this.noReportTool.has(key)
           const tools = withTool ? [REPORT_TOOL, ASK_TOOL, ...(offerExtra ? offered : [])] : []
@@ -459,14 +467,24 @@ export class AiService {
           const appsNote = !offerExtra || appsUnavailable === undefined ? null : appsUnavailable ?? (withTool ? null : hosted ? HOSTED_APPS_NOTE : NO_TOOLS_APPS_NOTE)
           const base = appsNote ? `${system}\n\n${appsAbsentPrompt(appsNote)}` : system
           let sent = false
+          const shown = { text: 0, reasoning: 0 }
+          const replaceBroken = () => {
+            if (broken && (broken.text || broken.reasoning)) emit({ streamId, type: 'restart', dropText: broken.text, dropReasoning: broken.reasoning })
+            broken = null
+          }
+          const put = (piece: string) => {
+            shown.text += piece.length
+            emit({ streamId, type: 'text', text: piece })
+          }
           const text = (piece: string) => {
             if (!piece) return
+            replaceBroken()
             // A new round's words start a new paragraph after the last one's.
-            if (!sent && wrote && round > 0) emit({ streamId, type: 'text', text: '\n\n' })
+            if (!sent && wrote && round > 0) put('\n\n')
             sent = true
             wrote = true
             said += piece
-            emit({ streamId, type: 'text', text: piece })
+            put(piece)
           }
           try {
             const stream = provider.chat({
@@ -481,7 +499,11 @@ export class AiService {
             })
             for await (const event of stream) {
               if (event.type === 'text') text(event.text)
-              if (event.type === 'reasoning' && event.text) emit({ streamId, type: 'reasoning', text: event.text })
+              if (event.type === 'reasoning' && event.text) {
+                replaceBroken()
+                shown.reasoning += event.text.length
+                emit({ streamId, type: 'reasoning', text: event.text })
+              }
               if (event.type === 'tool-delta' && event.name === REPORT_TOOL.name) text(call.delta(event.index, event.text))
               if (event.type === 'tool' && event.use.name === REPORT_TOOL.name) text(call.whole(event.use.input))
               // Questions end the reply as a block the page shows as buttons; the answer is the next message.
@@ -498,6 +520,9 @@ export class AiService {
               if (event.type === 'stop') stopReason = event.reason
             }
             text(call.end())
+            // Nothing at all, with no reason given, is a hiccup more often than an answer: that gets one more go.
+            if (!wrote && uses.length === 0 && tried === 0 && !controller.signal.aborted && !FULL_STOPS.has(stopReason ?? '')) throw new AiError('server', EMPTY_REPLY)
+            replaceBroken()
             // Going without tools worked where asking with them was refused: this model goes without for the session.
             if (toolsOff) this.noReportTool.add(key)
             break
@@ -522,7 +547,22 @@ export class AiService {
               toolsOff = true
               continue
             }
-            throw error
+            // Busy, out of reach or broken off part-way: asked again after a moment, as Terra Code does (1.2.2).
+            // No tool has run yet, as those wait for the whole reply, so nothing happens twice.
+            const seconds = controller.signal.aborted ? null : retryIn(error, tried++)
+            if (seconds === null) throw error
+            const why = retryReason(error, this.providerName(chat))
+            emit({ streamId, type: 'retrying', why, seconds })
+            await pause(seconds, controller.signal)
+            if (controller.signal.aborted) throw error
+            emit({ streamId, type: 'retrying', why, seconds: 0 })
+            // One that broke off before saying anything leaves what the one before it said.
+            if (shown.text || shown.reasoning) broken = shown
+            uses.length = 0
+            blocks = undefined
+            said = ''
+            asked = false
+            wrote = wroteBefore
           }
         }
         const work = uses.filter((use) => use.name !== REPORT_TOOL.name && use.name !== ASK_TOOL.name)

@@ -35,7 +35,8 @@ import {
   type NewTabWidgetId,
   type Settings,
   type Suggestion,
-  type SuggestionKind
+  type SuggestionKind,
+  takeBack
 } from '@scbrowser/shared'
 import { ReplyContent } from '../../shared/ReplyContent'
 import { useSpeak } from '../../shared/speak'
@@ -279,6 +280,7 @@ function QuickAiWidget({ keepChats }: { keepChats: boolean }) {
     return window.scbInternal.onAssistantEvent((event: AssistantEvent) => {
       if (event.streamId !== current.current) return
       if (event.type === 'text') setAnswer((text) => text + event.text)
+      if (event.type === 'restart') setAnswer((text) => takeBack(text, event.dropText))
       if (event.type === 'error') setError(event.message)
       if (event.type === 'error' || event.type === 'done') {
         current.current = null

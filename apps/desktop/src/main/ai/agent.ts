@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import { AGENT_PROMPT, neutralise, parseAgentAction, type AgentAction, type AgentKey } from '@scbrowser/ai'
-import { alwaysAsks, belongsToSite, privateData, siteOf, type AssistantEvent, type AssistantMessage } from '@scbrowser/shared'
+import { alwaysAsks, belongsToSite, privateData, siteOf, type AssistantEvent, type AssistantMessage, type RetryNotice } from '@scbrowser/shared'
 
 const WORLD = 1003
 const MAX_STEPS = 30
@@ -427,7 +427,8 @@ ${neutralise(snapshot.text)}
 const outdated = (content: string) => content.replace(/^Elements:\n[\s\S]*?\n\nText:$/m, 'Elements: (left out, as the page has been looked at again since)\n\nText:')
 
 interface AgentDependencies {
-  chat: (messages: AssistantMessage[], system: string, signal: AbortSignal) => Promise<string>
+  /** `onRetry` hears when the model couldn't answer and is about to be asked again. */
+  chat: (messages: AssistantMessage[], system: string, signal: AbortSignal, onRetry?: (notice: RetryNotice) => void) => Promise<string>
   isSiteOff: (url: string) => boolean
   /** Show a plan first; once it's approved, going to pages on the same site no longer asks. */
   planFirst?: () => boolean
@@ -570,6 +571,7 @@ export class Agent {
       emit({ streamId, type: 'text', text: 'Stopped: AI is turned off for this site.' })
       return true
     }
+    const retrying = (notice: RetryNotice) => emit({ streamId, type: 'retrying', ...notice })
     // Before the plan too, which is written from the page.
     if (siteOff()) return
     let snapshot = await see()
@@ -578,7 +580,7 @@ export class Agent {
     // site's pages) run without asking. Clicks and typing still ask, each one.
     let planSite: string | null = null
     if (this.deps.planFirst?.()) {
-      const plan = (await this.deps.chat(messages, AGENT_PLAN_PROMPT, signal)).trim().slice(0, 2000)
+      const plan = (await this.deps.chat(messages, AGENT_PLAN_PROMPT, signal, retrying)).trim().slice(0, 2000)
       if (signal.aborted) return
       const approved = await ask('Carry out this plan?', plan || 'No plan came back.')
       if (!approved) {
@@ -594,7 +596,7 @@ export class Agent {
     for (let step = 0; step < MAX_STEPS; step++) {
       if (signal.aborted || contents.isDestroyed()) return
       if (siteOff()) return
-      const reply = await this.deps.chat(messages, AGENT_PROMPT, signal)
+      const reply = await this.deps.chat(messages, AGENT_PROMPT, signal, retrying)
       messages.push({ role: 'assistant', content: reply })
       const action: AgentAction | null = parseAgentAction(reply)
 

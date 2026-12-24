@@ -317,6 +317,10 @@ export type AssistantEvent =
   | { streamId: string; type: 'approval'; approvalId: string; text: string; reason: string }
   /** `network`: the AI service couldn't be reached at all, which a VPN may get around. */
   | { streamId: string; type: 'error'; message: string; network?: boolean }
+  /** The model couldn't answer just now, which may pass: why, and the seconds until it's asked again (0 as it is). */
+  | { streamId: string; type: 'retrying'; why: string; seconds: number }
+  /** A reply that broke off part-way has begun again: this many characters at the end of what's there give way to it. */
+  | { streamId: string; type: 'restart'; dropText: number; dropReasoning: number }
   /** Tokens one request of this reply used, and its cost where the price is known, for the status line. */
   | { streamId: string; type: 'usage'; inputTokens: number; outputTokens: number; cost: number | null }
   /** The plan a Cowork reply keeps with its update_plan tool, shown as a checklist that ticks off. */
@@ -327,6 +331,16 @@ export type AssistantEvent =
   | { streamId: string; type: 'reasoning'; text: string }
   /** Something the person should know once, shown above the reply: that the assistant may use apps (on by default). */
   | { streamId: string; type: 'notice'; notice: 'apps' }
+
+export interface RetryNotice {
+  why: string
+  seconds: number
+}
+
+export const retryText = ({ why, seconds }: RetryNotice) => (seconds > 0 ? `${why}. Trying again in ${Math.ceil(seconds)} s` : `${why}. Trying again`)
+
+/** Takes back the end of what a reply had said, when it starts again. */
+export const takeBack = (text: string, count: number) => (count > 0 ? text.slice(0, Math.max(0, text.length - count)) : text)
 
 /** One step of the plan a reply works through. */
 export interface PlanStep {

@@ -1,9 +1,9 @@
 import { Check, FileText, FolderClosed, FolderOpen, GitBranch, MessageCircleDashed, Pencil, Globe, ImagePlus, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
-import { chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount } from '@scbrowser/shared'
+import { chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount, retryText, takeBack, type RetryNotice } from '@scbrowser/shared'
 import { markdownBody } from '../../shared/printPdf'
-import { CopyReply, latestReport, RememberOffer, ReplyContent, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
+import { CopyReply, latestReport, RememberOffer, ReplyContent, ReplyError, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
 import { ATTACHED, BOX, BOX_FOOT, BOX_GAP, BOX_TEXT, ON_BOX, SAID, UNDER_MESSAGE } from '../../shared/chatLook'
 import { QuoteSelection } from '../../shared/QuoteSelection'
 import { CHAT_NOT_SAVED, CUT_OFF, SEND_FAILED, STOP_NOTES } from '../../shared/stopNotes'
@@ -45,6 +45,8 @@ interface Turn extends SavedTurn {
   tokens?: number
   /** Said once above this reply: that the assistant may use apps. Not saved. */
   notice?: 'apps'
+  /** The model couldn't answer and is asked again shortly (1.2.2). */
+  retrying?: RetryNotice
   /** The model picked for this reply alone with Try again (1.1.7), which Continue and a repair keep. Not saved. */
   via?: ModelRef
 }
@@ -550,8 +552,11 @@ export function AssistantPage() {
       if (event.streamId !== streamRef.current) return
       const update = (patch: (last: Turn) => Turn) => {
         const last = turnsRef.current.at(-1)
-        if (last) setTurns([...turnsRef.current.slice(0, -1), patch(last)])
+        // Anything after it was asked again means it got through, or gave up.
+        if (last) setTurns([...turnsRef.current.slice(0, -1), patch({ ...last, retrying: undefined })])
       }
+      if (event.type === 'retrying') update((last) => ({ ...last, retrying: { why: event.why, seconds: event.seconds } }))
+      if (event.type === 'restart') update((last) => ({ ...last, content: takeBack(last.content, event.dropText), thinking: takeBack(last.thinking ?? '', event.dropReasoning) }))
       if (event.type === 'text') update((last) => ({ ...last, content: last.content + event.text }))
       if (event.type === 'step') update((last) => ({ ...last, steps: [...(last.steps ?? []), event.text] }))
       if (event.type === 'plan') update((last) => ({ ...last, plan: event.steps }))
@@ -1327,7 +1332,8 @@ export function AssistantPage() {
                       )}
                       {newest && approval && <ApprovalCard text={approval.text} reason={approval.reason} onAnswer={answerApproval} />}
                       {/* While it waits on the person's answer, nothing says it's thinking. */}
-                      {!turn.content && !turn.error && (streaming ? !(newest && approval) && <Thinking /> : <p className="text-ink-2">{turn.note ?? 'No reply came back.'}</p>)}
+                      {streaming && turn.retrying && <Thinking label={retryText(turn.retrying)} />}
+                      {!turn.content && !turn.error && !(streaming && turn.retrying) && (streaming ? !(newest && approval) && <Thinking /> : <p className="text-ink-2">{turn.note ?? 'No reply came back.'}</p>)}
                       {turn.error &&
                         (turn.network ? (
                           <AiNetworkHelp
@@ -1338,9 +1344,7 @@ export function AssistantPage() {
                             onOpenVpn={() => void api().invoke('browser:open', 'sc://vpn/')}
                           />
                         ) : (
-                          <p role="alert" className="text-danger">
-                            {turn.error}
-                          </p>
+                          <ReplyError message={turn.error} onRetry={newest && status?.ready ? retry : undefined} />
                         ))}
                       {turn.content && turn.note && (
                         <p className="flex items-center gap-3 text-ink-2">

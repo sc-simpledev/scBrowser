@@ -94,6 +94,7 @@ import { asText, MAX_COMMAND_FILES, type CoderCheckpoints, type CoderMark, type 
 import { applyEdits, clip, commandEnv, deleteFile, globFiles, inside, lineDiff, listFiles, moveFile, readEditable, readLines, readText, runCommand, searchFiles, setExtraRoots, shown, ToolError, writeText, type SandboxMode } from './coderTools'
 import type { AppControl } from '../desktopApps/control'
 import { MemoryCoderTrust, type CoderTrust } from './coderTrust'
+import { isNetworkError, pause, retryIn } from './retry'
 
 /** Older tool output is emptied once the conversation grows past this, keeping recent work whole. */
 /** A server's words for a request too big for the model, rather than one it can't take tools in. */
@@ -118,8 +119,6 @@ const OUTPUT_EVERY_MS = 150
 const MAX_NUDGES = 2
 /** Times in a row every tool block may be unreadable before giving up, rather than spending the step limit. */
 const MAX_BAD_REPLIES = 4
-/** Waits before asking the model again after it was busy or out of reach. */
-const RETRY_SECONDS = [1, 3, 8]
 /** The same step this many times with nothing changing in between is refused. */
 const MAX_REPEATS = 3
 /** Refused repeats in one run before it's clear the model is going round in circles. */
@@ -1270,7 +1269,7 @@ export class Coder {
       }
     } catch (error) {
       if (signal.aborted) return await end({ sessionId, type: 'done', reason: 'stopped' })
-      const network = isNetwork(error)
+      const network = isNetworkError(error)
       await end({ sessionId, type: 'error', message: error instanceof Error ? error.message : 'Something went wrong.', ...(network ? { network: true } : {}) })
     } finally {
       session.controller = null
@@ -1400,7 +1399,6 @@ export class Coder {
 
   /** Asks the model, trying again a few times if it's busy or a connection drops. */
   private async askModel(session: Session, mode: CoderRunMode, project: Project | null, signal: AbortSignal, sessionId: string, emit: Emit, onText?: (text: string) => void, onReasoning?: (text: string) => void): Promise<Reply> {
-    const waits = this.deps.retrySeconds ?? RETRY_SECONDS
     const reasoning = this.deps.showReasoning?.() ?? false
     // Medium suits agentic coding where the model takes a level and nobody chose one.
     const options: ChatOptions = { onText, model: session.model, effort: session.effort ?? 'medium', onUsage: (input, output) => this.addUsage(session, input, output), reasoning, ...(reasoning && onReasoning ? { onReasoning } : {}) }
@@ -1429,13 +1427,10 @@ export class Coder {
           session.messages = flattenToolTurns(session.messages)
           continue
         }
-        const seconds = waits[attempt++]
-        if (signal.aborted || seconds === undefined || !isTemporary(error)) throw error
+        const seconds = signal.aborted ? null : retryIn(error, attempt++, this.deps.retrySeconds)
+        if (seconds === null) throw error
         emit({ sessionId, type: 'retrying', seconds })
-        await new Promise<void>((done) => {
-          const timer = setTimeout(done, seconds * 1000)
-          signal.addEventListener('abort', () => (clearTimeout(timer), done()), { once: true })
-        })
+        await pause(seconds, signal)
         if (signal.aborted) throw error
       }
     }
@@ -2413,13 +2408,6 @@ export function describeCall(call: CoderCall): string {
   }
 }
 
-function isTemporary(error: unknown): boolean {
-  if (isNetwork(error)) return true
-  const message = error instanceof Error ? error.message : ''
-  if (/per day|daily|quota|billing|credit/i.test(message)) return false
-  return /\b(429|500|502|503|504|529)\b|overloaded|rate.?limit|too many requests|try again|temporarily|stopped with an error/i.test(message)
-}
-
 /** The tools the explore helper may use. */
 async function lookOnly(root: string, call: CoderCall): Promise<string> {
   switch (call.tool) {
@@ -2472,10 +2460,6 @@ export function transcriptOf(items: unknown): AssistantMessage[] {
   flush()
   return messages
 }
-
-const isNetwork = (error: unknown) =>
-  (error instanceof Error && 'kind' in error && (error as { kind: unknown }).kind === 'network') ||
-  (error instanceof Error && /net::ERR_|fetch failed|Failed to fetch|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN/i.test(error.message))
 
 /** Lines added and removed, by a plain multiset comparison: close enough for a summary. The newline a file ends in isn't a line of its own. */
 export function countLines(before: string, after: string): { added: number; removed: number } {

@@ -90,13 +90,38 @@ export type AiErrorKind = 'auth' | 'rate-limit' | 'not-found' | 'bad-request' | 
 
 /** A failure worded for people; provider responses are never shown verbatim as UI. */
 export class AiError extends Error {
+  /** Whether asking again in a moment may work. */
+  readonly temporary: boolean
+  /** Seconds the server asked to be left alone for, when it said. */
+  readonly retryAfter: number | null
+
   constructor(
     readonly kind: AiErrorKind,
-    message: string
+    message: string,
+    { temporary = kind === 'network' || kind === 'server' || kind === 'rate-limit', retryAfter = null }: { temporary?: boolean; retryAfter?: number | null } = {}
   ) {
     super(message)
     this.name = 'AiError'
+    this.temporary = temporary
+    this.retryAfter = retryAfter
   }
+}
+
+/** Reasons that will be the same however often it's asked: out of credit, over a day's allowance, or a message the model can't take. */
+const LASTING = /insufficient|quota|billing|credit|per day|daily|too long|context (length|window)|maximum context|unsupported|not supported|invalid/i
+
+/** An error inside a reply that had begun, which only comes with words. */
+export function errorInStream(name: string, said: string): AiError {
+  return new AiError('server', said ? `${name} stopped with an error: ${said}` : `${name} stopped with an error.`, { temporary: !LASTING.test(said) })
+}
+
+/** Seconds from a Retry-After header, which gives them or a date, or null. */
+export function retryAfterSeconds(header: string | null | undefined, now = Date.now()): number | null {
+  if (!header?.trim()) return null
+  const seconds = Number(header)
+  if (Number.isFinite(seconds)) return Math.max(0, seconds)
+  const at = Date.parse(header)
+  return Number.isNaN(at) ? null : Math.max(0, Math.ceil((at - now) / 1000))
 }
 
 /**
@@ -121,13 +146,15 @@ export function serverReason(body: unknown): string {
   return line.length > 300 ? `${line.slice(0, 300)}…` : line
 }
 
-export function errorForStatus(status: number, name: string, hosted = false, said = ''): AiError {
-  if (hosted && status === 429) return new AiError('rate-limit', `You've reached the free ${name} limit for now. Add your own API key in AI setup to keep going.`)
-  if (hosted && status === 503) return new AiError('server', `${name} has reached its limit for today. Add your own API key in AI setup to keep going.`)
+export function errorForStatus(status: number, name: string, hosted = false, said = '', retryAfter: number | null = null): AiError {
+  if (hosted && status === 429) return new AiError('rate-limit', `You've reached the free ${name} limit for now. Add your own API key in AI setup to keep going.`, { retryAfter })
+  if (hosted && status === 503) return new AiError('server', `${name} has reached its limit for today. Add your own API key in AI setup to keep going.`, { temporary: false })
   if (status === 401 || status === 403) return new AiError('auth', `${name} rejected the API key. Check it in AI setup.`)
   if (status === 404) return new AiError('not-found', `${name} couldn't find that model or address. Check AI setup.`)
-  if (status === 429) return new AiError('rate-limit', `${name} is rate limiting requests, or the account is out of credit.`)
-  if (status >= 500) return new AiError('server', `${name} had a problem. Try again in a moment.`)
+  if (status === 429) return new AiError('rate-limit', `${name} is rate limiting requests, or the account is out of credit.`, { temporary: !LASTING.test(said), retryAfter })
+  // Not a fault in the request, though its number says so: the server gave up waiting.
+  if (status === 408 || status === 425) return new AiError('server', `${name} took too long to answer. Try again in a moment.`, { retryAfter })
+  if (status >= 500) return new AiError('server', `${name} had a problem. Try again in a moment.`, { temporary: status !== 501, retryAfter })
   // What the server said is kept, so "too long for this model" or "can't see pictures" isn't lost (1.1.6).
   return new AiError('bad-request', `${name} rejected the request (error ${status}).${said ? ` It said: ${said}` : ''}`)
 }

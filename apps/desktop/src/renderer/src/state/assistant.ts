@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { isCompactCommand, isHttpUrl, withSummary, MAX_CHAT_IMAGES, MAX_TWEAK_REQUEST, tweakCommand, conversationReports, REPAIR_PROMPT, settleReply, MAX_MENTIONED_TABS, MAX_SAVED_THINKING, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type AssistantPrompt, type ChatSummary, type Report, type SavedTurn } from '@scbrowser/shared'
+import { isCompactCommand, isHttpUrl, withSummary, MAX_CHAT_IMAGES, MAX_TWEAK_REQUEST, tweakCommand, conversationReports, REPAIR_PROMPT, settleReply, MAX_MENTIONED_TABS, MAX_SAVED_THINKING, reviseReportPrompt, shownMessage, takeBack, type AiStatus, type AssistantEvent, type AssistantPrompt, type ChatSummary, type Report, type RetryNotice, type SavedTurn } from '@scbrowser/shared'
 import { useTabs } from './tabs'
 import { useApp } from './app'
 import { CHAT_NOT_SAVED, SEND_FAILED, STOP_NOTES } from '../shared/stopNotes'
@@ -32,6 +32,8 @@ export interface Turn extends SavedTurn {
   remembered?: 'kept' | 'dismissed'
   /** Said once above this reply: that the assistant may use apps. Not saved. */
   notice?: 'apps'
+  /** The model couldn't answer and is asked again shortly (1.2.2). */
+  retrying?: RetryNotice
 }
 
 /** This chat's tokens so far, for the status line. `context` is how much the last request carried. */
@@ -343,16 +345,22 @@ function saveChat() {
 function onEvent(event: AssistantEvent) {
   const { streamId, turns } = useAssistant.getState()
   if (event.streamId !== streamId) return
-  const last = turns.at(-1)
-  if (!last) {
+  const newest = turns.at(-1)
+  if (!newest) {
     // Nothing left to show it in (the chat was cleared): the reply is over all the same.
     if (event.type === 'done' || event.type === 'error') useAssistant.setState({ streamId: null, approval: null })
     return
   }
+  // Anything after it was asked again means it got through, or gave up.
+  const last = { ...newest, retrying: undefined }
   const update = (patch: Partial<Turn>) => turns.slice(0, -1).concat({ ...last, ...patch })
 
   if (event.type === 'text') {
     useAssistant.setState({ turns: update({ content: last.content + event.text }) })
+  } else if (event.type === 'retrying') {
+    useAssistant.setState({ turns: update({ retrying: { why: event.why, seconds: event.seconds } }) })
+  } else if (event.type === 'restart') {
+    useAssistant.setState({ turns: update({ content: takeBack(last.content, event.dropText), thinking: takeBack(last.thinking ?? '', event.dropReasoning) }) })
   } else if (event.type === 'reasoning') {
     useAssistant.setState({ turns: update({ thinking: (last.thinking ?? '') + event.text }) })
   } else if (event.type === 'context') {
@@ -378,8 +386,8 @@ function onEvent(event: AssistantEvent) {
     const finished = settled.turns.map((turn, index) => (index === settled.turns.length - 1 ? { ...turn, note } : turn))
     // A new draft takes over from the one being read.
     const { report } = useAssistant.getState()
-    const newest = report ? conversationReports(finished).at(-1) : undefined
-    useAssistant.setState({ turns: finished, streamId: null, approval: null, ...(newest ? { report: newest } : {}) })
+    const draft = report ? conversationReports(finished).at(-1) : undefined
+    useAssistant.setState({ turns: finished, streamId: null, approval: null, ...(draft ? { report: draft } : {}) })
     saveChat()
     // One more try, by itself, for a report that came back unreadable. It needs only the conversation.
     if (settled.repair && !note) useAssistant.getState().sendPlain(REPAIR_PROMPT)
