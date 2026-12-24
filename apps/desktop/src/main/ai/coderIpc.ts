@@ -49,7 +49,7 @@ import { cloneRepo, deviceStart, deviceWait, hasCommits, linkRepo, projectSetup,
 import { loadDefs, loadHooks, loadSkills, projectSettings, detectDiagnostics } from './coderProject'
 import { clip, projectFiles, inside, openToRead, runCommand } from './coderTools'
 import { runDoctor } from './coderDoctor'
-import { CoderTerminals } from './coderTerminal'
+import { CoderTerminals, MAX_TERMINAL_PASTE } from './coderTerminal'
 import { prepareTerminal } from '../scTerminal'
 import { takeSeed, terminalSudoState } from '../terminalIpc'
 import type { CoderTrust } from './coderTrust'
@@ -809,7 +809,7 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       const { launch, token } = await prepareTerminal(app.getPath('userData'), settings.get().terminalSudo, 'powershell')
       return { ...terminals.start(owner, folder, cols, rows, launch), folder, token }
     },
-    'coder:terminal-write': (id, data) => terminals.write(coderOnly(), text(id, 64), text(data, 100_000)),
+    'coder:terminal-write': (id, data) => terminals.write(coderOnly(), text(id, 64), text(data, MAX_TERMINAL_PASTE)),
     'coder:terminal-resize': (id, cols, rows) => {
       if (typeof cols !== 'number' || typeof rows !== 'number') throw new Error('Invalid size')
       terminals.resize(coderOnly(), text(id, 64), cols, rows)

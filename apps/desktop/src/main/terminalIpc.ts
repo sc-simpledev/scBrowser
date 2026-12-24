@@ -5,7 +5,7 @@ import { isAbsolute, join } from 'node:path'
 import { app, type WebContents } from 'electron'
 import { isTerminalSudo, runsThroughHelper, type InternalCommands, type TerminalSudoState } from '@scbrowser/shared'
 import { HELPER_PATH, helperReady, setTerminalSudoLevel, terminalSudoLevel, turnOffTerminalSudo } from './adminRights'
-import { CoderTerminals } from './ai/coderTerminal'
+import { CoderTerminals, MAX_TERMINAL_PASTE } from './ai/coderTerminal'
 import { prepareTerminal, writeSudoMode } from './scTerminal'
 import type { SettingsStore } from './settings'
 import type { TabManager } from './tabs/TabManager'
@@ -110,7 +110,7 @@ export function terminalHandlers({ settings, tabs, terminalOnly }: TerminalIpcSe
       const started = terminals.start(owner, start, cols, rows, launch)
       return { ...started, folder: start, token }
     },
-    'terminal:write': (id, data) => terminals.write(terminalOnly(), text(id, 64), text(data, 100_000)),
+    'terminal:write': (id, data) => terminals.write(terminalOnly(), text(id, 64), text(data, MAX_TERMINAL_PASTE)),
     'terminal:resize': (id, cols, rows) => {
       if (typeof cols !== 'number' || typeof rows !== 'number') throw new Error('Invalid size')
       terminals.resize(terminalOnly(), text(id, 64), cols, rows)

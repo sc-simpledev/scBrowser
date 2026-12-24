@@ -24,26 +24,38 @@ def out(data):
     while data:
         data = data[os.write(1, data):]
 size(cols, rows)
-watch, pending = [fd, 0, 3], b''
+# What's typed waits here until the shell takes it. Written all at once, a long paste stopped the
+# terminal for good: this waited for the shell to read, and the shell for this to take its output.
+os.set_blocking(fd, False)
+watch, pending, typed = [fd, 0, 3], b'', b''
 while True:
     try:
-        ready = select.select(watch, [], [])[0]
+        ready, room = select.select(watch, [fd] if typed else [], [])[:2]
     except InterruptedError:
         continue
     if fd in ready:
         try:
             data = os.read(fd, 65536)
+        except BlockingIOError:
+            data = None
         except OSError:
             data = b''
-        if not data:
+        if data == b'':
             break
-        out(data)
+        out(data or b'')
+    if fd in room:
+        try:
+            typed = typed[os.write(fd, typed[:4096]):]
+        except BlockingIOError:
+            pass
+        except OSError:
+            break
     if 0 in ready:
         data = os.read(0, 65536)
         if not data:
             os.kill(pid, signal.SIGHUP)
             break
-        os.write(fd, data)
+        typed += data
     if 3 in ready:
         data = os.read(3, 256)
         if not data:
@@ -63,6 +75,9 @@ try:
 except ChildProcessError:
     sys.exit(0)
 `
+
+/** The longest paste a terminal takes at once. A longer one is a file to copy instead. */
+export const MAX_TERMINAL_PASTE = 5_000_000
 
 /** How the terminal is run here: a real one through Python, `script` without resizing, or plain pipes on Windows. */
 export type TerminalKind = 'pty' | 'script' | 'pipes'
