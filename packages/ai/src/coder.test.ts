@@ -176,3 +176,22 @@ describe('the app tool', () => {
     expect(toCall({ tool: 'app', name: 'Writer' })).toBeNull()
   })
 })
+
+describe('a command given as a list of words', () => {
+  const command = (words: unknown) => {
+    const call = toCall({ tool: 'bash', command: words })
+    return call?.tool === 'run' ? call.command : null
+  }
+
+  it('keeps each word whole, so all of a script runs in the shell it was meant for', () => {
+    expect(command(['bash', '-lc', 'cd app && npm test'])).toBe('bash -lc "cd app && npm test"')
+    expect(command(['git', 'commit', '-m', `Say "hi", it's $5`])).toBe(`git commit -m 'Say "hi", it'\\''s $5'`)
+    expect(command(['npm', 'run', 'test:unit', '--', '--filter=a/b.ts'])).toBe('npm run test:unit -- --filter=a/b.ts')
+  })
+
+  it('still takes one whole line in a list, and words that join two commands', () => {
+    expect(command(['npm test && npm run lint'])).toBe('npm test && npm run lint')
+    expect(command(['npm', 'test', '&&', 'npm', 'run', 'lint', '2>&1'])).toBe('npm test && npm run lint 2>&1')
+    expect(command(['npm', 3])).toBeNull()
+  })
+})

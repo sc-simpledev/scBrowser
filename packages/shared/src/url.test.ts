@@ -25,7 +25,7 @@ describe('resolveOmniboxInput', () => {
     expect(resolveOmniboxInput(input)).toBe(expected)
   })
 
-  it.each(['how do browsers work', 'electron', 'example.com is down', 'javascript: the good parts', 'https://example.com is down', 'note:milk', 'and/or', '/r/browsers', 'привет.как дела', 'привет.как'])(
+  it.each(['how do browsers work', 'electron', 'example.com is down', 'javascript: the good parts', 'https://example.com is down', 'note:milk', 'and/or', '/r/browsers', 'привет.как дела', 'привет.как', '10:30', '4:20'])(
     'searches for %s',
     (input) => {
       expect(resolveOmniboxInput(input)).toBe(`https://www.google.com/search?q=${encodeURIComponent(input)}`)

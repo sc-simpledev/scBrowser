@@ -26,12 +26,14 @@ const savedHeight = () => {
  * by hand (`!` runs one command; this stays). "Send to Terra Code" puts what it last printed in the box,
  * as `terra` in the shell does with what it's given. It's scTerminal's shell, sudo and all.
  */
-export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () => void; onSend: (text: string) => void; onFileLink?: (path: string, line: number) => void }) {
+export function TerminalDrawer({ sessionId, onClose, onSend, onFileLink }: { /** The shell starts where this session works: its project, or its separate copy. */ sessionId: string; onClose: () => void; onSend: (text: string) => void; onFileLink?: (path: string, line: number) => void }) {
   const holder = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal | null>(null)
   const fit = useRef<FitAddon | null>(null)
   const session = useRef<string | null>(null)
   const started = useRef<TerminalStarted | null>(null)
+  const id = useRef(sessionId)
+  id.current = sessionId
   const send = useRef(onSend)
   send.current = onSend
   // Read by the link provider, which is set up once.
@@ -49,7 +51,7 @@ export function TerminalDrawer({ onClose, onSend, onFileLink }: { onClose: () =>
     setEnded(false)
     setProblem(null)
     void api()
-      .invoke('coder:terminal-start', terminal.cols, terminal.rows)
+      .invoke('coder:terminal-start', id.current, terminal.cols, terminal.rows)
       .then(
         (result) => {
           // Closed (or made again) before the shell came up: nothing would ever stop that one.

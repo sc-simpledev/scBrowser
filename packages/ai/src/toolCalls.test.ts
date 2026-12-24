@@ -76,4 +76,38 @@ describe('tool calls in the OpenAI format', () => {
       { id: 'call_1', name: 'look_at_page', input: {} }
     ])
   })
+
+  it('joins the pieces of one call when each comes with an id of its own, as older vLLM sends them', async () => {
+    const body =
+      chunk([{ index: 0, id: 'x1', function: { name: 'web_search' } }]) +
+      chunk([{ index: 0, id: 'x2', function: { arguments: '{"query":' } }]) +
+      chunk([{ index: 0, id: 'x3', function: { arguments: '"cats"}' } }], 'tool_calls') +
+      'data: [DONE]\n\n'
+    expect(uses(await collect(reply(body)))).toEqual([{ id: 'x1', name: 'web_search', input: { query: 'cats' } }])
+  })
+
+  it('joins pieces that come without a number, and still tells two calls apart', async () => {
+    const body =
+      chunk([{ id: 'a', function: { name: 'web_search', arguments: '{"query":' } }]) +
+      chunk([{ function: { arguments: '"cats"}' } }]) +
+      chunk([{ id: 'b', function: { name: 'read_url', arguments: '{"url":' } }]) +
+      chunk([{ id: 'b', function: { arguments: '"https://a.example/"}' } }], 'tool_calls') +
+      'data: [DONE]\n\n'
+    expect(uses(await collect(reply(body)))).toEqual([
+      { id: 'a', name: 'web_search', input: { query: 'cats' } },
+      { id: 'b', name: 'read_url', input: { url: 'https://a.example/' } }
+    ])
+  })
+
+  it('counts a running total once, however often a server sends it', async () => {
+    const piece = (content: string, output: number) => `data: ${JSON.stringify({ choices: [{ delta: { content } }], usage: { prompt_tokens: 40, completion_tokens: output } })}\n\n`
+    const events = await collect(reply(piece('One', 1) + piece(' two', 2) + piece(' three', 3) + 'data: [DONE]\n\n'))
+    expect(events.filter((event) => event.type === 'usage')).toEqual([{ type: 'usage', inputTokens: 40, outputTokens: 3 }])
+  })
+
+  it('reads words and thinking that come as a list of parts, as Mistral’s thinking models send them', async () => {
+    const piece = (content: object[]) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`
+    const events = await collect(reply(piece([{ type: 'thinking', thinking: [{ type: 'text', text: 'Two and two.' }] }]) + piece([{ type: 'text', text: 'Four.' }]) + 'data: [DONE]\n\n'))
+    expect(events).toEqual([{ type: 'reasoning', text: 'Two and two.' }, { type: 'text', text: 'Four.' }, { type: 'stop', reason: null }])
+  })
 })

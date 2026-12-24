@@ -1,7 +1,7 @@
 import { Check, FileText, FolderClosed, FolderOpen, GitBranch, MessageCircleDashed, Pencil, Globe, ImagePlus, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
-import { chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount, retryText, takeBack, type RetryNotice } from '@scbrowser/shared'
+import { chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount, retryText, takeBack, type RetryNotice, asWritten } from '@scbrowser/shared'
 import { markdownBody } from '../../shared/printPdf'
 import { CopyReply, latestReport, RememberOffer, ReplyContent, ReplyError, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
 import { ATTACHED, BOX, BOX_FOOT, BOX_GAP, BOX_TEXT, ON_BOX, SAID, UNDER_MESSAGE } from '../../shared/chatLook'
@@ -33,6 +33,7 @@ import { ProjectsView } from './ProjectsView'
 import { ArtifactsView } from './ArtifactsView'
 import { pasteCleanly } from '../../shared/pasteCleanly'
 import { isComposing } from '../../shared/composing'
+import { caughtUp, knownChat, type KnownChat } from '../../shared/savedChat'
 
 interface Turn extends SavedTurn {
   /** Tools it used for this reply, in words: searches, pages read, MCP tools. */
@@ -60,12 +61,16 @@ const isKept = (turn: Turn) => (!!turn.content && !turn.error) || !!turn.outputs
 const toSave = (turns: Turn[]) =>
   turns
     .filter(isKept)
-    .map(({ role, content, sources, plan, thinking, images, pictures, outputs, model }) => {
+    // A chat begun in the side panel keeps what the panel saved with it: the page each reply read.
+    .map(({ role, content, pageTitle, source, truncated, sources, plan, thinking, images, pictures, outputs, model }) => {
       const photos = images?.length ?? pictures ?? 0
       return {
         role,
         content,
         ...(model ? { model } : {}),
+        ...(pageTitle === undefined ? {} : { pageTitle }),
+        ...(source === undefined ? {} : { source }),
+        ...(truncated === undefined ? {} : { truncated }),
         ...(sources ? { sources } : {}),
         ...(plan ? { plan } : {}),
         ...(outputs ? { outputs } : {}),
@@ -178,11 +183,15 @@ export function AssistantPage() {
     temporaryRef.current = on
     setTemporaryState(on)
   }
+  /** The chat as last saved or read here. */
+  const known = useRef<KnownChat | null>(null)
   /** Keeps the chat as it is now, unless it's temporary. */
   const saveChat = useCallback((saved: SavedTurn[]) => {
-    if (temporaryRef.current || !chatId.current) return
+    const id = chatId.current
+    if (temporaryRef.current || !id) return
     void api()
-      .invoke('chats:save', chatId.current, saved)
+      .invoke('chats:save', id, saved)
+      .then(() => (known.current = knownChat(id, saved)))
       .then(() => void api().invoke('chats:list').then(setChats))
       // Said, so a chat that stopped saving doesn't go unnoticed until it's looked for.
       .catch(() => setNotice(CHAT_NOT_SAVED))
@@ -588,6 +597,9 @@ export function AssistantPage() {
           send(REPAIR_PROMPT, [], [], current.findLast((turn) => turn.role === 'assistant')?.via)
           return
         }
+        const last = current.at(-1)
+        // Stopped before a word of it came: the reply it would have replaced stays saved.
+        if (replacing.current && last && !isKept(last)) return
         replacing.current = false
         const saved = toSave(current)
         if (saved.length > 0) saveChat(saved)
@@ -612,6 +624,7 @@ export function AssistantPage() {
           const chat = await api().invoke('chats:get', chatId.current)
           void api().invoke('chats:designs', chatId.current).then((saved) => !cancelled && setDesigns(saved))
           if (chat && !cancelled) {
+            known.current = knownChat(chat.id, chat.turns)
             setTurns(chat.turns)
             // It carries on in the folder it worked in, if that's still there.
             void api().invoke('cowork:for-chat', chatId.current).then((found) => {
@@ -653,6 +666,28 @@ export function AssistantPage() {
     }
   }, [send, showReport, showFile, setTurns])
 
+  // Back from the side panel or another tab, where the same chat may have gone on: the next save from here would drop that.
+  useEffect(() => {
+    const idle = () => !streamRef.current && !replacing.current && known.current !== null && known.current.id === chatId.current
+    const back = async () => {
+      if (document.visibilityState !== 'visible' || !idle()) return
+      const chat = await api().invoke('chats:get', known.current!.id)
+      if (!chat || !idle() || chat.id !== known.current!.id) return
+      const saved = knownChat(chat.id, chat.turns)
+      if (saved.turns === known.current!.turns) return
+      known.current = saved
+      summary.current = null
+      setTurns(caughtUp(turnsRef.current, chat.turns))
+    }
+    const onBack = () => void back()
+    addEventListener('focus', onBack)
+    document.addEventListener('visibilitychange', onBack)
+    return () => {
+      removeEventListener('focus', onBack)
+      document.removeEventListener('visibilitychange', onBack)
+    }
+  }, [setTurns])
+
   /** The conversation as last drawn: opening a saved chat, or coming back from Code or Projects, draws it anew. */
   const drawnLog = useRef<HTMLDivElement | null>(null)
   useLayoutEffect(() => {
@@ -664,8 +699,9 @@ export function AssistantPage() {
 
   // The reply that wrote the open report: its sources are the report's, and edits are made in it.
   const reportTurn = report ? thread.findIndex((turn) => turn.role === 'assistant' && repliesReports(turn.content).some((found) => JSON.stringify(found) === JSON.stringify(report))) : -1
-  const editReport = (next: Report) => {
-    if (!report || reportTurn === -1 || streamId) return
+  const editReport = (edited: Report) => {
+    const next = asWritten(edited)
+    if (!report || !next || reportTurn === -1 || streamId) return
     const content = replaceReport(turns[reportTurn]!.content, report, next)
     if (content === null) return
     const updated = turns.map((turn, index) => (index === reportTurn ? { ...turn, content } : turn))
@@ -776,6 +812,14 @@ export function AssistantPage() {
     setReport(null)
     setFile(null)
     setDesigns({})
+    // Nor are its folder, the tabs picked for it, what was waiting in its box, or its being temporary.
+    folderRef.current = null
+    setFolderState(null)
+    researchRef.current = []
+    setResearch([])
+    setPhotos([])
+    setDocuments([])
+    setTemporary(false)
     projectRef.current = project
     setChatProject(project)
     chatId.current = crypto.randomUUID()

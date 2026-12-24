@@ -91,6 +91,7 @@ function makeWindow() {
         stack.push(view)
       }
     },
+    isDestroyed: () => state.closed,
     getContentBounds: () => (alive(), { x: 0, y: 0, width: 1000, height: 700 }),
     on: () => window,
     off: () => window

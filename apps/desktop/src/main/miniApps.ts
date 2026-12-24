@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { BrowserWindow, session, type Session } from 'electron'
 import { previewKind, safeFileName } from '@scbrowser/shared'
+import { decodeEntities } from './ai/webSearch'
 import { MAX_PREVIEW_CHARS, PREVIEW_CSP } from './filePreview'
 import type { KeyValueRepo } from './storage/kv'
 
@@ -14,6 +15,16 @@ const MAX_APPS = 30
  * sandbox, so the app has an origin of its own and its saved data lasts between runs.
  */
 const APP_CSP = PREVIEW_CSP.split('; ').filter((rule) => !rule.startsWith('sandbox')).join('; ')
+
+/**
+ * What an app is called: its file's name, or the page's title when that's only "index", as most pages
+ * the assistant writes are. Two of them would otherwise be one app, the second replacing the first.
+ */
+function appName(file: string, content: string): string {
+  const name = safeFileName(file).replace(/\.html?$/i, '') || 'App'
+  const title = /^index$/i.test(name) ? /<title\b[^>]{0,200}>([^<]{1,400})</i.exec(content)?.[1] : undefined
+  return (title && decodeEntities(title).replace(/\s+/g, ' ').trim().slice(0, 80)) || name
+}
 
 export interface MiniApp {
   id: string
@@ -42,7 +53,7 @@ export class MiniApps {
   keep(name: string, content: string): MiniApp {
     if (previewKind(name) !== 'html') throw new Error('Only web pages (.html) can be kept as apps.')
     if (content.length > MAX_PREVIEW_CHARS) throw new Error('That file is too big to keep.')
-    const clean = safeFileName(name).replace(/\.html?$/i, '') || 'App'
+    const clean = appName(name, content)
     const all = this.list()
     const existing = all.find((app) => app.name === clean)
     if (!existing && all.length >= MAX_APPS) throw new Error(`You can keep ${MAX_APPS} apps at most. Remove one in Settings first.`)

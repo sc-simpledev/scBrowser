@@ -107,6 +107,9 @@ jobs:
 `
 }
 
+/** Over, one way or another: nothing more is asked or saved about it by itself. */
+const ended = (run: CoderCloudRun) => run.state === 'done' || run.state === 'failed' || run.state === 'cancelled'
+
 const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? 'project'
 
 /** A branch name from a task: a few of its words, then the run's id. */
@@ -168,6 +171,8 @@ export interface CoderCloudDeps {
  */
 export class CoderCloud {
   private readonly now: () => number
+  /** Looks under way, by session. */
+  private readonly checking = new Map<string, Promise<CoderCloudRun[]>>()
 
   constructor(private readonly deps: CoderCloudDeps) {
     this.now = deps.now ?? Date.now
@@ -191,6 +196,12 @@ export class CoderCloud {
     for (const old of ids.slice(0, Math.max(0, ids.length - MAX_SESSIONS))) delete all[old]
     this.deps.kv.set(RUNS_KEY, all)
     return run
+  }
+
+  /** Saves what a look at a run found, unless it ended here while that was under way: a Cancel isn't undone by it. */
+  private found(sessionId: string, run: CoderCloudRun): void {
+    const now = this.runs(sessionId).find((one) => one.id === run.id)
+    if (now && !ended(now)) this.save(sessionId, run)
   }
 
   private find(sessionId: string, id: string): CoderCloudRun {
@@ -288,11 +299,24 @@ export class CoderCloud {
     return parts.length ? `It started from GitHub’s copy of ${base}: ${parts.join(', and ')}.` : null
   }
 
-  /** Brings each unfinished run up to date with GitHub. */
-  async check(sessionId: string): Promise<CoderCloudRun[]> {
-    for (const run of this.runs(sessionId)) {
-      if (run.state === 'done' || run.state === 'failed' || run.state === 'cancelled') continue
-      await this.refresh(sessionId, run).catch((error: unknown) => this.save(sessionId, { ...run, error: error instanceof Error ? error.message : 'GitHub couldn’t be reached.' }))
+  /**
+   * Brings each unfinished run up to date with GitHub. Two looks at once (two tabs, or a slow answer)
+   * are one: each finding the run finished would open its pull request, and the one GitHub turned down
+   * saved over the other's link.
+   */
+  check(sessionId: string): Promise<CoderCloudRun[]> {
+    const under = this.checking.get(sessionId)
+    if (under) return under
+    const look = this.look(sessionId).finally(() => this.checking.delete(sessionId))
+    this.checking.set(sessionId, look)
+    return look
+  }
+
+  private async look(sessionId: string): Promise<CoderCloudRun[]> {
+    for (const { id } of this.runs(sessionId)) {
+      const run = this.runs(sessionId).find((one) => one.id === id)
+      if (!run || ended(run)) continue
+      await this.refresh(sessionId, run).catch((error: unknown) => this.found(sessionId, { ...run, error: error instanceof Error ? error.message : 'GitHub couldn’t be reached.' }))
     }
     return this.runs(sessionId)
   }
@@ -305,7 +329,7 @@ export class CoderCloud {
       let next: CoderCloudRun = { ...run, state: now.state, summary: now.summary ?? run.summary, pushed: now.pushed, error: now.error, live: now.live, ...(finished ? { endedAt: this.now() } : {}) }
       // The server pushed its branch; the pull request is opened with the person's own GitHub sign-in.
       if (now.state === 'done' && run.pr && now.pushed && !run.prUrl && this.deps.github.access() === 'write') next = { ...next, prUrl: await this.openPr(next).catch(() => null) }
-      this.save(sessionId, next)
+      this.found(sessionId, next)
       return
     }
     const { github } = this.deps
@@ -314,13 +338,13 @@ export class CoderCloud {
     if (!latest) {
       // GitHub takes a moment to see the push. Past a few minutes, Actions is probably off for this repository.
       const stuck = this.now() - run.startedAt > 5 * 60_000
-      this.save(sessionId, { ...run, error: stuck ? 'GitHub hasn’t started the run. Check that Actions is turned on for this repository (Settings, Actions).' : null })
+      this.found(sessionId, { ...run, error: stuck ? 'GitHub hasn’t started the run. Check that Actions is turned on for this repository (Settings, Actions).' : null })
       return
     }
     const base = { ...run, runId: latest.id, runUrl: latest.html_url, error: null }
     if (latest.status !== 'completed') {
       const live = latest.status === 'in_progress' ? await this.live(run).catch(() => null) : null
-      this.save(sessionId, { ...base, state: latest.status === 'in_progress' ? 'working' : 'queued', ...(live ? { live } : {}) })
+      this.found(sessionId, { ...base, state: latest.status === 'in_progress' ? 'working' : 'queued', ...(live ? { live } : {}) })
       return
     }
     const ok = latest.conclusion === 'success'
@@ -341,7 +365,7 @@ export class CoderCloud {
     let next: CoderCloudRun = { ...base, state: ok ? 'done' : cancelled ? 'cancelled' : 'failed', summary, prUrl, endedAt: this.now(), error: ok || cancelled ? null : why ? `It stopped: ${why}` : 'The run stopped with an error. Its log on GitHub says why.' }
     // The runner may not be allowed to open pull requests (a repository setting), so the person's own sign-in does.
     if (ok && run.pr && !prUrl && summary !== null) next = { ...next, prUrl: await this.openPr(next).catch(() => null) }
-    this.save(sessionId, next)
+    this.found(sessionId, next)
   }
 
   /** The last error a finished run printed in its job's log. */
@@ -399,12 +423,16 @@ export class CoderCloud {
     if (run.where === 'server') {
       const { server, target } = this.target(run)
       await server.cancel(target, run)
-      this.save(sessionId, { ...run, state: 'cancelled', endedAt: this.now() })
-      return this.runs(sessionId)
+      return this.cancelled(sessionId, id)
     }
     if (run.runId) await this.deps.github.call('POST', `/repos/${run.repo}/actions/runs/${run.runId}/cancel`).catch(() => undefined)
     await this.deps.github.call('DELETE', `/repos/${run.repo}/git/refs/heads/${run.trigger}`).catch(() => undefined)
-    this.save(sessionId, { ...run, state: 'cancelled', endedAt: this.now() })
+    return this.cancelled(sessionId, id)
+  }
+
+  /** Marks a run cancelled, unless it finished while that was asked: what it made is there to use. */
+  private cancelled(sessionId: string, id: string): CoderCloudRun[] {
+    this.found(sessionId, { ...this.find(sessionId, id), state: 'cancelled', endedAt: this.now() })
     return this.runs(sessionId)
   }
 

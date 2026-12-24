@@ -108,7 +108,7 @@ import { CHAT_CARD, CODE_BLOCK, FOLD, SAID } from '../../shared/chatLook'
 import { OUTCOME_WORDS, outcomeTitle, applyEvent, catchUp, emptyState, savedItems, sessionHtml, sessionMarkdown, shortDuration, shortTokens, type CodeState, type Item } from './codeState'
 import { AgentCard, ChangeIcon, ChangePath, Checklist, Chevron, CONTEXT_SHADES, CopyButton, LineCounts, ReasoningBlock, useElapsed } from './CodeParts'
 import { BAR_BUTTON, FOLDED, INLINE_INPUT, LINE, LINE_BUTTON, NOTE, ON_PANEL, PROBLEM } from './codeLook'
-import { Composer, effortLabel, MODES, ModelRows, type ModelPick, type SendPayload } from './Composer'
+import { Composer, effortLabel, isMemory, MODES, ModelRows, type ModelPick, type SendPayload } from './Composer'
 import { SessionPanel, type CodeWhere, type PanelTab } from './SessionPanel'
 import { CloudCard } from './CloudCard'
 import { TerminalDrawer } from './TerminalDrawer'
@@ -1975,8 +1975,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
           openSettings(null)
           setPanelTab('session')
           note(name === 'server' ? (prefs?.coderServer ? `New tasks in this session run on ${prefs.coderServer}. Switch back under Runs on, in the session panel.` : 'Add your server under Runs on, in the session panel: user@host, or a name from ~/.ssh/config.') : 'New tasks in this session run on GitHub Actions. Switch back under Runs on, in the session panel.')
-        } else if (working) note('Wait for Terra Code to finish here first.', true)
-        else startCloud(args, text, name === 'server' ? 'server' : 'github')
+        } else startCloud(args, text, name === 'server' ? 'server' : 'github')
         return true
       case 'help':
         setState((current) => ({ ...current, items: [...current.items, { kind: 'text', text: HELP }] }))
@@ -2024,7 +2023,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
   /** A line for TERRA.md, from /remember or `# ` at the start of the box. */
   const remember = (line: string) =>
     void api()
-      .invoke('coder:remember', line)
+      .invoke('coder:remember', session.current, line)
       .then(
         () => note(`Added to TERRA.md: ${line}`),
         (error: Error) => note(cleanError(error.message), true)
@@ -2044,20 +2043,24 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
       )
   }
 
-  const send = ({ text, images, mentions, shown }: SendPayload) => {
-    if (!status?.folder) return
+  /** Sends what's in the box, or says why it can't go as things are, which leaves it there. */
+  const send = ({ text, images, mentions, shown }: SendPayload): boolean => {
+    if (!status?.folder) return false
     // A floating panel covers the conversation, and what's sent shows there.
     if (narrow) setFloatOpen(false)
-    if (text.startsWith('!') && !images.length) return runShell(text.slice(1).trim())
-    if (text.startsWith('# ') && !images.length) return remember(text.slice(2).trim())
-    if (!status.ready) return
-    if (text.startsWith('/') && !images.length && command(text)) return
+    if (text.startsWith('!') && !images.length) return runShell(text.slice(1).trim()), true
+    if (isMemory(text) && !images.length) return remember(text.slice(2).trim()), true
+    if (!status.ready) return false
+    const later = working && /^\/(?:cloud|server)\s+\S/.test(text)
+    if (later) return note('Wait for Terra Code to finish here first.', true), false
+    if (text.startsWith('/') && !images.length && command(text)) return true
     const task = text || 'What’s in this picture?'
     if ((where === 'cloud' || where === 'server') && !working) {
-      if (images.length) return note(`Pictures can’t go to ${where === 'server' ? 'your server' : 'the cloud'} yet. Send this one on this computer.`, true)
-      return startCloud(task)
+      if (images.length) return note(`Pictures can’t go to ${where === 'server' ? 'your server' : 'the cloud'} yet. Take them off, or run this one on this computer.`, true), false
+      startCloud(task)
+      return true
     }
-    if (!working) return start(task, { images, mentions, shown })
+    if (!working) return start(task, { images, mentions, shown }), true
     // It reads this at its next step. If it has only just finished, this starts it again instead.
     setState((current) => ({ ...current, items: [...current.items, { kind: 'task', text: task, ...(shown ? { shown } : {}), ...(images.length ? { pictures: images.length } : {}) }] }))
     void api()
@@ -2065,6 +2068,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
       .then((taken) => {
         if (!taken) start(task, { show: false, images, mentions, shown })
       })
+    return true
   }
 
   // A task handed over from the chat (/code …) or the command line starts once the folder and model are ready.
@@ -2259,7 +2263,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
           if (action === 'coder:worktree-remove') {
             setWorktree(null)
             newSession()
-            note('Removed the separate copy.')
+            note(said ? 'Removed the separate copy.' : 'Left the separate copy. Another session copied from this one still works in it.')
           } else note(said ? `Merged into ${worktree?.base}: ${String(said).split('\n')[0]}` : `Merged into ${worktree?.base}.`)
         },
         (error: Error) => note(cleanError(error.message), true)
@@ -2726,6 +2730,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
               )
             )}
             <Composer
+              sessionId={session.current}
               enabled={!!status.folder}
               ready={status.ready}
               working={working}
@@ -2759,7 +2764,8 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
           </div>
           {terminalOpen && status.folder && (
             <TerminalDrawer
-              key={status.folder}
+              key={worktree?.path ?? status.folder}
+              sessionId={session.current}
               onClose={() => setTerminalOpen(false)}
               onSend={(text) => setSeed({ text, at: Date.now() })}
               onFileLink={(path, line) => {

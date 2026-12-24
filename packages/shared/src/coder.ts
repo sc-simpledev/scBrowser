@@ -282,10 +282,16 @@ export type McpServerConfig =
   | { name: string; type: 'http'; url: string; headers: Record<string, string>; enabled: boolean }
 
 /** An MCP server as the page sees it: no secret values, only the names of its variables and headers. */
+/** A command line's words. Quotes keep spaces together, also part way through a word, as in `--root="/My Files"`. */
+export const commandWords = (line: string): string[] => [...line.matchAll(/(?:"[^"]*"|'[^']*'|[^\s"']|["'])+/g)].map(([word]) => word.replace(/"([^"]*)"|'([^']*)'/g, (_, double?: string, single?: string) => double ?? single ?? ''))
+
+/** Words as one line that `commandWords` reads back as they were. */
+export const commandLineOf = (words: string[]): string => words.map((word) => (/^[^\s"']+$/.test(word) ? word : word.includes('"') ? (word.includes("'") ? word.split('"').map((part) => `"${part}"`).join(`'"'`) : `'${word}'`) : `"${word}"`)).join(' ')
+
 export interface McpServerView {
   name: string
   type: 'stdio' | 'http'
-  /** The command line, or the address. */
+  /** The command line, as `commandWords` reads it, or the address. */
   target: string
   envKeys: string[]
   source: CoderSource

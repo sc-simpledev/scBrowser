@@ -38,22 +38,24 @@ export interface QuestionParts {
   writing: boolean
 }
 
-/** Takes a reply's question block off its end, where the model asks before going on. */
-export function splitQuestion(reply: string): QuestionParts {
+/** Takes a reply's question block off its end, where the model asks before going on. `complete` means the reply has finished arriving. */
+export function splitQuestion(reply: string, complete = false): QuestionParts {
   const match = new RegExp('(?:^|\\n)[ \\t]*(`{3,}|~{3,})[ \\t]*' + QUESTION_FENCE + '[ \\t]*\\r?\\n').exec(reply)
   if (!match) return { text: reply, questions: null, writing: false }
   const fence = match[1]!
   const start = match.index + match[0].length
-  const close = new RegExp('\\n[ \\t]*' + fence[0] + '{' + fence.length + ',}[ \\t]*(?=\\r?\\n|$)').exec(reply.slice(start))
   const before = reply.slice(0, match.index).trimEnd()
-  if (!close) return { text: before, questions: null, writing: true }
+  const closed = new RegExp('\\n[ \\t]*' + fence[0] + '{' + fence.length + ',}[ \\t]*(?=\\r?\\n|$)').exec(reply.slice(start))
+  if (!closed && !complete) return { text: before, questions: null, writing: true }
+  // Some replies end without closing the block, and there's nothing more to wait for.
+  const close = closed ? { index: closed.index, length: closed[0].length } : { index: reply.length - start, length: 0 }
   let questions: CoderQuestion[] | null = null
   try {
     questions = parseQuestions(JSON.parse(reply.slice(start, start + close.index)))
   } catch {
     questions = null
   }
-  const after = reply.slice(start + close.index + close[0].length).trim()
+  const after = reply.slice(start + close.index + close.length).trim()
   // A block that can't be read stays as the text it was, rather than vanishing.
   if (!questions) return { text: reply, questions: null, writing: false }
   return { text: after ? `${before}\n\n${after}` : before, questions, writing: false }

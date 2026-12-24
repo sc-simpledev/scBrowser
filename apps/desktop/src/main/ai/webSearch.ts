@@ -25,7 +25,27 @@ export function decodeEntities(text: string): string {
   })
 }
 
-const stripTags = (html: string) => decodeEntities(html.replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim()
+/**
+ * Puts `by` where each piece from `open` to the next `close` was, in one pass. A regex for the same
+ * looks to the end of the page from every opening with no end, so a page of 100,000 of them froze the
+ * app; here the first with no end is the last looked at. `lower` is the text to find `close` in.
+ */
+function replacePieces(html: string, open: RegExp, close: string, by: (piece: string) => string, lower = html): string {
+  let out = ''
+  let from = 0
+  for (let match = open.exec(html); match; match = open.exec(html)) {
+    const end = lower.indexOf(close, match.index + match[0].length)
+    if (end === -1) break
+    out += html.slice(from, match.index) + by(html.slice(match.index, end + close.length))
+    from = open.lastIndex = end + close.length
+  }
+  return out + html.slice(from)
+}
+
+/** Small letters, A to Z only: `toLowerCase` makes some letters two (the Turkish İ), so places in it wouldn't be places in the page. */
+const smallLetters = (html: string) => html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())
+
+const stripTags = (html: string) => decodeEntities(replacePieces(html, /</g, '>', () => '')).replace(/\s+/g, ' ').trim()
 
 /** DuckDuckGo wraps each result's address in a redirect; this takes the real one back out. */
 export function resultAddress(href: string): string | null {
@@ -74,7 +94,7 @@ const DROPPED_BLOCKS = ['script', 'style', 'noscript', 'svg', 'template', 'ifram
  * An unclosed block takes the rest of the page with it, as a browser would read it.
  */
 export function dropBlocks(html: string, tags: readonly string[]): string {
-  const lower = html.toLowerCase()
+  const lower = smallLetters(html)
   const open = new RegExp(`<(${tags.join('|')})\\b`, 'gi')
   let out = ''
   let from = 0
@@ -91,24 +111,27 @@ export function dropBlocks(html: string, tags: readonly string[]): string {
 }
 
 export function htmlToText(html: string): { title: string; text: string } {
-  const title = stripTags(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '')
+  const lower = smallLetters(html)
+  const named = lower.indexOf('<title')
+  const titleEnd = named === -1 ? -1 : lower.indexOf('</title>', named)
+  const title = titleEnd === -1 ? '' : stripTags(html.slice(named, titleEnd))
   // The whole of <main>, or the page's one <article>. A page of many <article> cards is read as a whole,
   // as the first card alone is only a teaser.
   const articles = html.match(/<article\b/gi)?.length ?? 0
-  const body =
-    /<main\b[\s\S]*<\/main>/i.exec(html)?.[0] ??
-    (articles === 1 ? /<article\b[\s\S]*<\/article>/i.exec(html)?.[0] : undefined) ??
-    /<body\b[\s\S]*<\/body>/i.exec(html)?.[0] ??
-    html
-  const text = decodeEntities(
-    dropBlocks(body, DROPPED_BLOCKS)
-      // A header holding the headline is the article's own, not the site's banner.
-      .replace(/<header\b[\s\S]*?<\/header>/gi, (block) => (/<h1\b/i.test(block) ? block : ' '))
-      .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)\b[^>]*>/gi, '\n')
-      .replace(/<li\b[^>]*>/gi, '\n• ')
-      .replace(/<[^>]*>/g, ' ')
-  )
+  /** From the first of a tag to its last end. */
+  const whole = (tag: string) => {
+    const start = html.search(new RegExp(`<${tag}\\b`, 'i'))
+    const close = `</${tag}>`
+    const end = lower.lastIndexOf(close)
+    return start !== -1 && end > start ? html.slice(start, end + close.length) : undefined
+  }
+  const kept = dropBlocks(whole('main') ?? (articles === 1 ? whole('article') : undefined) ?? whole('body') ?? html, DROPPED_BLOCKS)
+  // A header holding the headline is the article's own, not the site's banner.
+  const headed = replacePieces(kept, /<header\b/gi, '</header>', (block) => (/<h1\b/i.test(block) ? block : ' '), smallLetters(kept))
+  const said = replacePieces(headed, /<!--/g, '-->', () => ' ')
+  const lined = replacePieces(said, /<(?:br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)\b/gi, '>', () => '\n')
+  const listed = replacePieces(lined, /<li\b/gi, '>', () => '\n• ')
+  const text = decodeEntities(replacePieces(listed, /</g, '>', () => ' '))
     .split('\n')
     .map((line) => line.replace(/[ \t\f\v ]+/g, ' ').trim())
     .filter(Boolean)

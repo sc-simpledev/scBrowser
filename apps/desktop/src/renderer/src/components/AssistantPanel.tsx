@@ -41,7 +41,8 @@ const when = (time: number) => {
 const PanelLabel = ({ children }: { children: ReactNode }) => <h3 className="px-2 pb-1 text-sm! leading-normal! font-regular! tracking-normal! text-ink-2">{children}</h3>
 
 function ChatList() {
-  const chats = useAssistant((s) => s.chats) ?? []
+  // Terra Code's sessions open on the assistant page only, and archived chats are out of the way there too.
+  const chats = (useAssistant((s) => s.chats) ?? []).filter((chat) => !isCodeChat(chat.id) && !chat.archived)
   const { openChat, deleteChat } = useAssistant.getState()
   if (chats.length === 0) return <p className="p-5 text-ink-2">Chats you have here are kept on this device, to pick up again.</p>
   return (

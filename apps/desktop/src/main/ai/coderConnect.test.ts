@@ -360,6 +360,56 @@ describe('cloud runs', () => {
     expect(calls.length).toBe(before)
   })
 
+  it('looks once when two tabs ask together, so the pull request it opens isn’t lost to the one GitHub turned down', async () => {
+    let opened = 0
+    const saved = new Map<string, unknown>()
+    const cloud = new CoderCloud({
+      github: {
+        access: () => 'write',
+        call: async (method: string, path: string) => {
+          await new Promise((done) => setTimeout(done, 1))
+          if (method === 'DELETE') return undefined
+          if (path.includes('/actions/runs')) return { workflow_runs: [{ id: 7, status: 'completed', conclusion: 'success', html_url: 'https://github.com/me/p/actions/runs/7' }] }
+          if (path.includes('/commits/')) return { commit: { message: 'Fix it\n\nFixed.' } }
+          if (method === 'POST') {
+            // A second one from the same branch is refused.
+            if (opened++) throw new Error('GitHub answered 422.')
+            return { html_url: 'https://github.com/me/p/pull/9' }
+          }
+          return []
+        }
+      } as never,
+      kv: { get: (key) => saved.get(key), set: (key, value) => void saved.set(key, value) },
+      runner: async () => '',
+      model: async () => Promise.reject(new Error('not needed'))
+    })
+    saved.set('coder:cloud', { s: [{ id: 'r1', repo: 'me/p', base: 'main', trigger: 'scterra-cloud/r1', branch: 'scterra/x-r1', task: 'x', pr: true, state: 'working', runId: 7, runUrl: null, prUrl: null, summary: null, startedAt: 0, endedAt: null, error: null, warning: null }] })
+    await Promise.all([cloud.check('s'), cloud.check('s')])
+    expect(opened).toBe(1)
+    expect(cloud.runs('s')[0]).toMatchObject({ state: 'done', prUrl: 'https://github.com/me/p/pull/9' })
+  })
+
+  it('stays cancelled when a look that was under way comes back', async () => {
+    const answers: Record<string, unknown> = {
+      'GET /repos/me/project/actions/runs': { workflow_runs: [{ id: 77, status: 'queued', conclusion: null, html_url: 'https://github.com/me/project/actions/runs/77' }] },
+      'GET /repos/me/project/branches/': { commit: { sha: 'base123' } },
+      'GET /repos/me/project/actions/secrets/public-key': { key_id: 'k1', key: Buffer.from(nacl.box.keyPair().publicKey).toString('base64') },
+      'PUT /repos/me/project/actions/secrets/': undefined,
+      'GET /repos/me/project/git/commits/': { tree: { sha: 'tree0' } },
+      'POST /repos/me/project/git/': { sha: 'x' },
+      'DELETE /repos/me/project/git/refs/heads/': undefined,
+      'GET /repos/me/project': { default_branch: 'main' }
+    }
+    const { cloud } = fakeCloud(answers)
+    const { id } = await cloud.start('s', root, 'Fix the flaky test', { pr: false, effort: null })
+    let answer = (_value: unknown) => undefined as void
+    answers['GET /repos/me/project/actions/runs'] = new Promise((done) => (answer = done))
+    const looking = cloud.check('s')
+    expect((await cloud.cancel('s', id))[0]).toMatchObject({ state: 'cancelled' })
+    answer({ workflow_runs: [{ id: 77, status: 'queued', conclusion: null, html_url: 'https://github.com/me/project/actions/runs/77' }] })
+    expect((await looking)[0]).toMatchObject({ state: 'cancelled' })
+  })
+
   it('refuses before touching GitHub when Terra Code may only look', async () => {
     const cloud = new CoderCloud({
       github: { access: () => 'read' } as never,

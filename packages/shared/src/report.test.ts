@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { REPORT_THEMES, replaceReport, reportHtml, reportMarkdown, reportVersions, reviseReportPrompt, shownMessage, type Report, repairJson, splitReply, toReport } from './report'
+import { asWritten, repliesReports, REPORT_THEMES, replaceReport, reportHtml, reportMarkdown, reportVersions, reviseReportPrompt, shownMessage, type Report, repairJson, splitReply, toReport } from './report'
 import { presetById, presetPrompt, REPORT_PRESETS } from './reportPresets'
 
 const block = (json: string) => '```scterra-report\n' + json + '\n```'
@@ -413,5 +413,42 @@ describe('quizzes, sources and edits', () => {
     expect(parts.report).toEqual(one)
     expect(splitReply(parts.after, true)).toMatchObject({ before: 'Middle', after: 'End', report: edited })
     expect(replaceReport('No report here', one, two)).toBeNull()
+  })
+})
+
+describe('reports, the 1.2.2 bug hunt', () => {
+  it('keeps every question of a long quiz', () => {
+    const items = Array.from({ length: 40 }, (_, index) => ({ question: `Question ${index + 1}`, answer: 'Yes' }))
+    expect(toReport(JSON.stringify({ title: 'T', blocks: [{ type: 'quiz', items }] }))?.blocks).toEqual([{ type: 'quiz', items }])
+  })
+
+  it('takes Markdown’s marks off words, not off sums or Python’s names', () => {
+    const text = (value: string) => (toReport(JSON.stringify({ blocks: [{ type: 'paragraph', text: value }] }))?.blocks[0] as { text: string }).text
+    expect(text('2**3 and 4**5 are powers')).toBe('2**3 and 4**5 are powers')
+    expect(text('Python calls __init__ and then __call__')).toBe('Python calls __init__ and then __call__')
+    expect(text('**Bold**, (**also bold**), __Strong words__ and 重点**内容**。')).toBe('Bold, (also bold), Strong words and 重点内容。')
+  })
+
+  it('never takes a JSON file for a report', () => {
+    const data = '{\n  "title": "Soup",\n  "steps": ["Chop", "Boil"]\n}'
+    const reply = `Here it is.\n\n\`\`\`\`scterra-file name="soup.json"\n${data}\n\`\`\`\`\nDone.`
+    expect(repliesReports(reply)).toEqual([])
+    expect(splitReply(reply, true).before).toBe(reply)
+    // One written after it is still found.
+    expect(repliesReports(`${reply}\n\n\`\`\`scterra-report\n{"title":"T","blocks":[{"type":"divider"}]}\n\`\`\``).map((report) => report.title)).toEqual(['T'])
+  })
+
+  it('finds an edited report in its reply whatever was typed into it, so it can be edited again', () => {
+    const report = { title: 'T', summary: '', theme: 'clean', blocks: [{ type: 'paragraph', text: 'a' }, { type: 'list', items: ['only one'], ordered: false }] } as Report
+    const reply = `Here.\n\n\`\`\`scterra-report\n${JSON.stringify(report)}\n\`\`\``
+    for (const edited of [
+      { ...report, blocks: [{ type: 'paragraph', text: 'Run `npm test` **now**' }, report.blocks[1]!] },
+      { ...report, blocks: [report.blocks[0]!, { type: 'list', items: [], ordered: false }] },
+      { ...report, title: '' }
+    ] as Report[]) {
+      const next = asWritten(edited)!
+      expect(repliesReports(replaceReport(reply, report, next)!)).toEqual([next])
+    }
+    expect(asWritten({ ...report, blocks: [] })).toBeNull()
   })
 })

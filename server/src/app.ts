@@ -28,7 +28,13 @@ interface ChatBody {
   tools?: UpstreamTool[]
 }
 
-const MAX_TOOLS = 32
+/**
+ * The most OpenAI itself takes. The app's own are about 25, and each MCP server a person connects adds
+ * its tools: at 32, one server was enough to have every request with tools turned down.
+ */
+const MAX_TOOLS = 128
+/** As many as the app keeps in a chat. Each tool result is a message of its own, so a long job has hundreds. */
+const MAX_MESSAGES = 2000
 
 function parseTools(value: unknown): UpstreamTool[] | null {
   if (!Array.isArray(value) || value.length > MAX_TOOLS) return null
@@ -81,7 +87,8 @@ function parseChat(text: string, config: Config): ChatBody | string {
     return 'The request is not valid JSON.'
   }
   const { messages, max_tokens: maxTokens, tools: rawTools } = (body ?? {}) as { messages?: unknown; max_tokens?: unknown; tools?: unknown }
-  if (!Array.isArray(messages) || messages.length === 0 || messages.length > 500) return 'messages is required.'
+  if (!Array.isArray(messages) || messages.length === 0) return 'messages is required.'
+  if (messages.length > MAX_MESSAGES) return 'This conversation is too long.'
 
   const system: string[] = []
   const conversation: UpstreamMessage[] = []
@@ -259,8 +266,8 @@ export function createHandler({ config, limiter, upstream }: Dependencies, recor
       return json({ ok: true })
     }
     if (request.method === 'GET' && pathname === '/health') return json({ ok: true })
-    // What the app may offer: tool calls always, pictures when a route can see them. Older servers say neither.
-    if (request.method === 'GET' && pathname === '/v1/models') return json({ object: 'list', data: [{ id: PUBLIC_MODEL, object: 'model', capabilities: { tools: true, vision: !!upstream.vision } }] })
+    // What the app may offer: tool calls always (and how many), pictures when a route can see them. Older servers say none of it.
+    if (request.method === 'GET' && pathname === '/v1/models') return json({ object: 'list', data: [{ id: PUBLIC_MODEL, object: 'model', capabilities: { tools: true, vision: !!upstream.vision, maxTools: MAX_TOOLS } }] })
     if (pathname !== '/v1/chat/completions') return failure(404, 'not_found', 'Not found.')
     if (request.method !== 'POST') return failure(405, 'method_not_allowed', 'Use POST.')
 

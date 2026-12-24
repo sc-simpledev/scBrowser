@@ -47,11 +47,13 @@ const call = (name: string, input: unknown): ChatEvent[] => [
   { type: 'stop', reason: 'tool_use' }
 ]
 
-function service(mcp?: { name: string; readOnly: boolean; calls: string[] }, page?: unknown, extra: { apps?: unknown; model?: string; tools?: () => Promise<never> } = {}) {
+function service(mcp?: { name: string; readOnly: boolean; calls: string[] }, page?: unknown, extra: { apps?: unknown; model?: string; tools?: () => Promise<unknown>; hosted?: { tools: boolean; vision: boolean; maxTools?: number } } = {}) {
   const tabs = [{ id: 1, title: 'News', url: 'https://news.example/', active: true, group: null, pinned: false }]
   const store = {
     roles: () => ({ chat: { providerId: 'p', model: extra.model ?? 'm' } }),
-    provider: () => ({ id: 'p', name: 'Fake', protocol: 'openai', baseUrl: 'http://127.0.0.1:9/v1', models: [], firstParty: false }),
+    provider: () => ({ id: 'p', name: 'Fake', protocol: 'openai', baseUrl: 'http://127.0.0.1:9/v1', models: [], firstParty: false, ...(extra.hosted ? { hosted: true } : {}) }),
+    hostedFeatures: () => extra.hosted ?? null,
+    hostedFeaturesFresh: async () => extra.hosted ?? null,
     secret: async () => ({ apiKey: '', headers: {} }),
     disabledHosts: () => [],
     addUsage: () => undefined,
@@ -61,7 +63,7 @@ function service(mcp?: { name: string; readOnly: boolean; calls: string[] }, pag
     dir,
     keep: () => false,
     ...(extra.apps ? { apps: extra.apps as never } : {}),
-    ...(extra.tools ? { mcp: { tools: extra.tools, call: extra.tools } } : {}),
+    ...(extra.tools ? { mcp: { tools: extra.tools as never, call: extra.tools as never } } : {}),
     ...(mcp
       ? {
           mcp: {
@@ -243,6 +245,19 @@ describe('trying again when the provider fails (1.2.2)', () => {
   })
 })
 
+it('sends scTerra AI no more tools than its server takes, or it would turn the request down and the model go without any', async () => {
+  const tools = async () => Array.from({ length: 40 }, (_, index) => ({ server: 'files', readOnly: true, spec: { name: `mcp__files__${index}`, description: '', parameters: {} } }))
+  const names = async (hosted: { tools: boolean; vision: boolean; maxTools?: number }) => {
+    model.requests = []
+    await send(service(undefined, undefined, { tools, hosted }).ai, request('ask'))
+    return model.requests[0]!.tools!.map((tool) => tool.name)
+  }
+  const old = await names({ tools: true, vision: false })
+  expect(old).toHaveLength(32)
+  expect(old).toEqual(expect.arrayContaining(['write_report', 'web_search', 'act_on_page', 'mcp__files__0']))
+  expect((await names({ tools: true, vision: false, maxTools: 128 })).filter((name) => name.startsWith('mcp__'))).toHaveLength(40)
+})
+
 describe('stopping before the model is asked (debug pass)', () => {
   it('still ends with done when Stop is pressed while the web is searched, so the chat isn’t left streaming', async () => {
     const { ai } = service()
@@ -251,6 +266,15 @@ describe('stopping before the model is asked (debug pass)', () => {
     expect(model.searched).toHaveLength(1)
     expect(model.requests).toEqual([])
     expect(events.at(-1)).toEqual({ streamId: 'stream', type: 'done', stopReason: 'cancelled' })
+  })
+
+  it('stops at once while a page is still being read or the web searched, however long that takes', async () => {
+    const { ai } = service()
+    model.searching = () => new Promise<never>(() => undefined)
+    setTimeout(() => ai.cancel('stream'), 5)
+    const events = await send(ai, { ...request('ask'), webSearch: true })
+    expect(events).toEqual([{ streamId: 'stream', type: 'done', stopReason: 'cancelled' }])
+    expect(model.requests).toEqual([])
   })
 
   it('stops at once while an MCP server is still starting, or a tool is still looking something up', async () => {

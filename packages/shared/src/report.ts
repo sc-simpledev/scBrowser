@@ -1,5 +1,5 @@
 import { splitDocuments } from './documents'
-import { shownFileMessage } from './files'
+import { hideFiles, shownFileMessage } from './files'
 import { shownPresetMessage } from './reportPresets'
 
 export const REPORT_THEMES = [
@@ -72,10 +72,16 @@ const FENCE = 'scterra-report'
 const FENCES = '(?:scterra|scdelta)-report'
 const MAX_BLOCKS = 300
 const MAX_TEXT = 8000
-const MAX_ITEMS = 24
+const MAX_ITEMS = 200
 
-/** Models add Markdown despite being told not to, and reports show text literally. */
-const plain = (text: string) => text.replace(/\*\*(.+?)\*\*|__(.+?)__|`([^`]+)`/g, (_, a, b, c) => a ?? b ?? c).replace(/^#{1,6}\s+/, '')
+/**
+ * Models add Markdown despite being told not to, and reports show text literally. As in Markdown, the
+ * marks go only where they open and close a word, so `2**3 and 4**5` stays as it is; and so does `__init__`.
+ */
+const plain = (text: string) =>
+  text
+    .replace(/(?<![\w*])\*\*(?=\S)(.+?)(?<=\S)\*\*(?![\w*])|(?<!\w)__(?![a-z0-9_]+__)(?=\S)(.+?)(?<=\S)__(?!\w)|`([^`]+)`/g, (_, a, b, c) => a ?? b ?? c)
+    .replace(/^#{1,6}\s+/, '')
 
 const string = (value: unknown): string | null => {
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
@@ -525,7 +531,8 @@ const strayFence = (text: string) => text.replace(/^\s*(?:`{3,}|~{3,})[ \t]*(?=\
 
 /** Splits a reply into plain text around an optional report block. `complete` means the reply has finished arriving. */
 export function splitReply(text: string, complete = false): ReplyParts {
-  const open = findOpening(text)
+  // A JSON file the reply wrote isn't a report, whatever it holds.
+  const open = findOpening(hideFiles(text))
   if (!open) return { before: text, after: '', report: null, writing: false }
   const before = text.slice(0, open.index).trimEnd()
   const writing: ReplyParts = { before, after: '', report: null, writing: true }
@@ -821,6 +828,13 @@ export const reviseReportPrompt = (title: string, change: string) =>
 
 const sameReport = (a: Report, b: Report) => JSON.stringify({ ...a, sources: undefined }) === JSON.stringify({ ...b, sources: undefined })
 const reportBlock = (report: Report) => `\`\`\`${FENCE}\n${JSON.stringify({ ...report, sources: undefined })}\n\`\`\``
+
+/**
+ * A report as it reads once it's in a reply: words typed with Markdown's marks lose them, and an emptied
+ * block goes. Null with nothing left in it. An edited report is kept as this, or it would no longer be
+ * found in its reply and couldn't be edited again.
+ */
+export const asWritten = (report: Report): Report | null => toReport(JSON.stringify(report), false)
 
 /**
  * A reply with one of its reports swapped for an edited copy, or null if the reply doesn't hold it.

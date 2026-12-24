@@ -25,6 +25,8 @@ export interface CoderCheckpoint {
   moved?: [string, string][]
   /** Every file that was moved, text or not, the same way round, so each counts as one change. */
   renamed?: [string, string][]
+  /** Permissions of files that could be run, before the session changed them. */
+  modes?: [string, number][]
   seen: [string, number][]
   /** Where each turn started, and how the session's files were then, for rewinding to it. */
   marks?: [string, CoderMark][]
@@ -118,6 +120,8 @@ export interface SnapshotChange {
   status: 'added' | 'modified' | 'deleted'
   /** It was a symbolic link before, so what the snapshot holds is where it led. */
   wasLink?: boolean
+  /** It could be run before. */
+  wasProgram?: boolean
 }
 
 /**
@@ -171,15 +175,15 @@ export class CoderSnapshots {
     // Each is ":<mode before> <mode after> <object before> <object after> <letter>", then its path.
     for (let i = 0; i + 1 < parts.length; i += 2) {
       const [was, , , , letter] = parts[i]!.split(' ')
-      found.push({ path: parts[i + 1]!, status: letter === 'A' ? 'added' : letter === 'D' ? 'deleted' : 'modified', ...(was === ':120000' ? { wasLink: true } : {}) })
+      found.push({ path: parts[i + 1]!, status: letter === 'A' ? 'added' : letter === 'D' ? 'deleted' : 'modified', ...(was === ':120000' ? { wasLink: true } : {}), ...(was === ':100755' ? { wasProgram: true } : {}) })
     }
     return found
   }
 
-  /** Files that only changed place between two snapshots, as [from, to]. */
-  async moved(sessionId: string, folder: string, before: string, after: string): Promise<[string, string][]> {
+  /** Files that only changed place between two snapshots, as [from, to]. With `edited`, also ones changed on the way, or whose old place holds something else now. */
+  async moved(sessionId: string, folder: string, before: string, after: string, edited = false): Promise<[string, string][]> {
     if (before === after) return []
-    const out = await this.git(sessionId, folder, ['diff-tree', '-r', '-z', '-M100%', '--diff-filter=R', '--name-status', before, after])
+    const out = await this.git(sessionId, folder, ['diff-tree', '-r', '-z', ...(edited ? ['-C', '--diff-filter=RC'] : ['-M100%', '--diff-filter=R']), '--name-status', before, after])
     if (!out) return []
     const parts = out.toString('utf8').split('\0')
     const found: [string, string][] = []

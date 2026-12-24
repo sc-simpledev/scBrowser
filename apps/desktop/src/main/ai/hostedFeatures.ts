@@ -5,6 +5,22 @@ export const AI_PARTITION = 'scb-ai'
 export interface HostedCapabilities {
   tools: boolean
   vision: boolean
+  /** The most tools it takes in one request. Missing from servers that don't say (1.2.1's and before), which take 32. */
+  maxTools?: number
+}
+
+const OLD_MAX_TOOLS = 32
+
+/**
+ * The tools of one request, no more than scTerra AI's server takes: with more it turns the request
+ * down whole, and the model went without any. MCP servers' tools are the ones left off, from the end.
+ */
+export function fitTools<T extends { name: string }>(tools: T[], features: HostedCapabilities | null): T[] {
+  const most = features?.maxTools ?? OLD_MAX_TOOLS
+  const over = tools.length - most
+  if (over <= 0) return tools
+  const left = new Set(tools.filter((tool) => tool.name.startsWith('mcp__')).slice(-over))
+  return tools.filter((tool) => !left.has(tool)).slice(0, most)
 }
 
 /** Checked again after this long, so a change on the server reaches the app without an update. */
@@ -22,7 +38,8 @@ export function readCapabilities(body: unknown): HostedCapabilities {
   const first = (body as { data?: unknown } | null)?.data
   const capabilities = Array.isArray(first) ? (first[0] as { capabilities?: unknown } | undefined)?.capabilities : undefined
   const flags = capabilities && typeof capabilities === 'object' ? (capabilities as Record<string, unknown>) : {}
-  return { tools: flags.tools === true, vision: flags.vision === true }
+  const { maxTools } = flags
+  return { tools: flags.tools === true, vision: flags.vision === true, ...(Number.isInteger(maxTools) && (maxTools as number) > 0 ? { maxTools: maxTools as number } : {}) }
 }
 
 /** Asks scTerra AI's server what it can do, at most hourly, and remembers the answer. */

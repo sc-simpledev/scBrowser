@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { HostedFeatures, readCapabilities } from './hostedFeatures'
+import { fitTools, HostedFeatures, readCapabilities } from './hostedFeatures'
 
 const answer = (capabilities?: object) => ({ object: 'list', data: [{ id: 'scterra-chat', object: 'model', ...(capabilities ? { capabilities } : {}) }] })
 
@@ -17,6 +17,23 @@ describe('readCapabilities', () => {
     for (const body of [null, 'text', {}, { data: [] }, { data: 'x' }, answer({ tools: 'true', vision: 1 })]) {
       expect(readCapabilities(body)).toEqual({ tools: false, vision: false })
     }
+  })
+})
+
+describe('fitTools', () => {
+  const own = Array.from({ length: 25 }, (_, index) => ({ name: `own_${index}` }))
+  const mcp = Array.from({ length: 40 }, (_, index) => ({ name: `mcp__files__${index}` }))
+
+  it('leaves MCP servers’ tools off, from the end, where the server says how many it takes or is one that took 32', () => {
+    expect(fitTools([...own, ...mcp, { name: 'github' }], { tools: true, vision: false }).map((tool) => tool.name)).toEqual([...own, ...mcp.slice(0, 6), { name: 'github' }].map((tool) => tool.name))
+    expect(fitTools([...own, ...mcp], { tools: true, vision: false, maxTools: 50 })).toHaveLength(50)
+    expect(readCapabilities(answer({ tools: true, vision: true, maxTools: 128 }))).toEqual({ tools: true, vision: true, maxTools: 128 })
+    expect(readCapabilities(answer({ tools: true, vision: true, maxTools: 'all' }))).toEqual({ tools: true, vision: true })
+  })
+
+  it('leaves everything on when it fits', () => {
+    expect(fitTools([...own, ...mcp], { tools: true, vision: false, maxTools: 128 })).toEqual([...own, ...mcp])
+    expect(fitTools(own, null)).toBe(own)
   })
 })
 

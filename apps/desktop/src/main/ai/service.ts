@@ -17,7 +17,7 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { transcribe, voiceRoute } from './voice'
 import type { AiStore } from './store'
-import { AI_PARTITION } from './hostedFeatures'
+import { AI_PARTITION, fitTools } from './hostedFeatures'
 
 const MAX_OUTPUT_TOKENS = 16_000
 const TASK_OUTPUT_TOKENS = 4_000
@@ -112,7 +112,7 @@ export class AiService {
         },
         chat: async (messages, system, tools, signal, options) => {
           const ref = this.coderRef(options?.model)
-          const stream = (await this.provider(ref.providerId)).chat({ model: ref.model, system, messages, maxTokens: MAX_OUTPUT_TOKENS, signal, tools, ...(options?.effort ? { effort: options.effort } : {}), ...(options?.reasoning ? { reasoning: true } : {}) })
+          const stream = (await this.provider(ref.providerId)).chat({ model: ref.model, system, messages, maxTokens: MAX_OUTPUT_TOKENS, signal, tools: this.store.provider(ref.providerId)?.hosted ? fitTools(tools, this.store.hostedFeatures()) : tools, ...(options?.effort ? { effort: options.effort } : {}), ...(options?.reasoning ? { reasoning: true } : {}) })
           let text = ''
           let thought = ''
           let blocks: unknown[] | undefined
@@ -404,7 +404,8 @@ export class AiService {
       const chat = (request.model && this.store.provider(request.model.providerId) ? request.model : null) ?? this.store.roles().chat
       if (!chat) throw new AiError('not-found', 'Choose a model in AI setup first.')
       const provider = await this.provider(chat.providerId)
-      const pages = await this.readPages(request, streamId, emit).catch((error: unknown) => {
+      // A page that hangs, a PDF being recognised or a slow search can hold this up for minutes.
+      const pages = await unlessStopped(this.readPages(request, streamId, emit)).catch((error: unknown) => {
         if (error instanceof UnreadablePdfError) throw new AiError('bad-request', error.message)
         throw error
       })
@@ -461,7 +462,8 @@ export class AiService {
         const wroteBefore: boolean = wrote
         for (;;) {
           const withTool = toolsHere && !toolsOff && !this.noReportTool.has(key)
-          const tools = withTool ? [REPORT_TOOL, ASK_TOOL, ...(offerExtra ? offered : [])] : []
+          const wanted = withTool ? [REPORT_TOOL, ASK_TOOL, ...(offerExtra ? offered : [])] : []
+          const tools = hosted ? fitTools(wanted, features) : wanted
           const call = reportCallText()
           // Why apps aren't offered, while they could be asked for: off or unsupported here, or no tools for this model at all.
           const appsNote = !offerExtra || appsUnavailable === undefined ? null : appsUnavailable ?? (withTool ? null : hosted ? HOSTED_APPS_NOTE : NO_TOOLS_APPS_NOTE)
@@ -630,7 +632,8 @@ export class AiService {
     emit({
       streamId,
       type: 'context',
-      title: trimmed.map((page) => page.title).join(', '),
+      // Kept with the chat, which wouldn't save with a title past what it takes.
+      title: trimmed.map((page) => page.title).join(', ').slice(0, 2000),
       truncated: trimmed.some((page) => page.truncated),
       source: trimmed.length === 1 ? trimmed[0]!.source : 'page',
       sources: trimmed.map((page, index) => ({ n: page.id, tabId: found[index]!.tabId, title: page.title, url: page.url, kind: page.source }))

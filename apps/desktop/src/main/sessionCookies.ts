@@ -19,13 +19,22 @@ export function keepSessionCookies(target: Session, enabled: () => boolean): voi
   const making = new Map<string, Promise<void>>()
   // A date in the past takes away the copy alone, where `remove` would take one kept apart as well.
   const drop = (copy: CookiesSetDetails) => cookies.set({ ...copy, expirationDate: 1 }).catch(() => undefined)
+  /** What's stored under a copy's name and place now, whichever kind it is. */
+  const kept = async (copy: CookiesSetDetails) => {
+    const host = new URL(copy.url).hostname
+    return (await cookies.get({ url: copy.url, name: copy.name })).filter((one) => one.path === copy.path && (copy.domain ? one.domain === copy.domain : one.domain === host))
+  }
   cookies.on('changed', (_event, cookie, cause, removed) => {
     const key = JSON.stringify([cookie.domain, cookie.path, cookie.name])
     const copy = persistent(cookie)
     if (!copy) return
     if (removed) {
       // Taken away by the site (signing out, say) while its copy was on the way, which would bring it back.
-      if (cause !== 'overwrite') void making.get(key)?.then(() => drop(copy))
+      if (cause !== 'overwrite') void making.get(key)?.then(async () => {
+        // Only that copy: a site that signs out and in again in one go has a new cookie of the same name by now.
+        const there = await kept(copy).catch(() => [])
+        if (there.some((one) => !one.session && one.value === copy.value)) await drop(copy)
+      })
       return
     }
     if (!cookie.session || apart.has(key) || !enabled()) return
@@ -34,7 +43,7 @@ export function keepSessionCookies(target: Session, enabled: () => boolean): voi
       .then(async () => {
         // Nothing says whether a cookie is kept apart, but only then is it still there beside the copy. As a
         // copy it would follow the person from site to site, which is what keeping it apart is for.
-        const both = (await cookies.get({ url: copy.url, name: copy.name })).filter((one) => one.domain === cookie.domain && one.path === cookie.path)
+        const both = await kept(copy)
         if (!both.some((one) => one.session) || !both.some((one) => !one.session)) return
         apart.add(key)
         await drop(copy)

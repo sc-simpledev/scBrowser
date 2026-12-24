@@ -120,7 +120,7 @@ inline as `data:` addresses (PNG, JPEG, GIF or WebP, at most 5 MB each): the ser
 fetches a link. Each picture is counted as about 1,600 tokens when a route reports no usage.
 
 `/v1/models` says what the server can do, as
-`"capabilities": { "tools": true, "vision": true }`. The app reads this to decide whether
+`"capabilities": { "tools": true, "vision": true, "maxTools": 128 }`. The app reads this to decide whether
 to offer tools and photos, so changing `VISION_n` takes effect in the app within an hour,
 with no app update. A server from before this change answers without `capabilities`, and
 the app then keeps tools off.

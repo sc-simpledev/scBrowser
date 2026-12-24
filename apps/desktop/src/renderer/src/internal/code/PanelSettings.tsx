@@ -1,7 +1,7 @@
 import { LogIn, LogOut, Pencil, Plus, RotateCw, Trash2, X, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Button, cx, Icon, IconButton, Input, Segmented, Spinner, Switch, Textarea } from '@scbrowser/ui'
-import { CODER_BUDGETS, CODER_EFFORTS, CODER_STYLES, MCP_DIRECTORY, type CoderEffort, type McpDirectoryEntry, type CoderExtension, type CoderMode, type CoderModelChoice, type CoderSetup, type CoderHookEvent, type McpServerConfig, type McpServerView, type Settings } from '@scbrowser/shared'
+import { commandLineOf, commandWords, CODER_BUDGETS, CODER_EFFORTS, CODER_STYLES, MCP_DIRECTORY, type CoderEffort, type McpDirectoryEntry, type CoderExtension, type CoderMode, type CoderModelChoice, type CoderSetup, type CoderHookEvent, type McpServerConfig, type McpServerView, type Settings } from '@scbrowser/shared'
 import { api } from '../api'
 import { MODES, type ModelPick } from './Composer'
 import { GithubSettings, githubLabel, type useGithubStatus } from './GithubSettings'
@@ -178,9 +178,6 @@ function RuleList({ label, rules, placeholder, onChange }: { label: string; rule
 const STATE_COLOURS: Record<McpServerView['state'], string> = { ready: 'bg-success', starting: '', error: 'bg-danger', off: 'bg-outline/60', signin: 'bg-accent' }
 const STATE_WORDS: Record<McpServerView['state'], string> = { ready: 'Running', starting: 'Starting', error: 'Not working', off: 'Starts when Terra Code needs it', signin: 'Needs you to sign in' }
 
-/** Splits a command line into words, keeping quoted parts together. */
-const words = (line: string) => [...line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? match[3]!)
-
 const pairs = (text: string) =>
   Object.fromEntries(
     text
@@ -203,7 +200,7 @@ function ServerForm({ editing, initial, onDone }: { editing: McpServerView | nul
   const save = () => {
     setError(null)
     const values = pairs(secrets)
-    const server: McpServerConfig = type === 'stdio' ? { name: name.trim(), type, command: words(target)[0] ?? '', args: words(target).slice(1), env: values, enabled: editing?.enabled ?? true } : { name: name.trim(), type, url: target.trim(), headers: values, enabled: editing?.enabled ?? true }
+    const server: McpServerConfig = type === 'stdio' ? { name: name.trim(), type, command: commandWords(target)[0] ?? '', args: commandWords(target).slice(1), env: values, enabled: editing?.enabled ?? true } : { name: name.trim(), type, url: target.trim(), headers: values, enabled: editing?.enabled ?? true }
     void api().invoke('coder:mcp-save', server).then(onDone, (failure: Error) => setError(cleanError(failure.message)))
   }
   return (
@@ -252,12 +249,12 @@ const toggleServer = (server: McpServerView) =>
   api().invoke(
     'coder:mcp-save',
     server.type === 'stdio'
-      ? { name: server.name, type: 'stdio', command: words(server.target)[0] ?? '', args: words(server.target).slice(1), env: Object.fromEntries(server.envKeys.map((key) => [key, ''])), enabled: !server.enabled }
+      ? { name: server.name, type: 'stdio', command: commandWords(server.target)[0] ?? '', args: commandWords(server.target).slice(1), env: Object.fromEntries(server.envKeys.map((key) => [key, ''])), enabled: !server.enabled }
       : { name: server.name, type: 'http', url: server.target, headers: Object.fromEntries(server.envKeys.map((key) => [key, ''])), enabled: !server.enabled }
   )
 
 /** A directory entry as the command line or address the form shows. */
-const directoryTarget = (entry: McpDirectoryEntry) => (entry.config.type === 'stdio' ? [entry.config.command, ...entry.config.args].join(' ') : entry.config.url)
+const directoryTarget = (entry: McpDirectoryEntry) => (entry.config.type === 'stdio' ? commandLineOf([entry.config.command, ...entry.config.args]) : entry.config.url)
 
 function ServerRow({ server, onChange, onEdit }: { server: McpServerView; onChange: () => void; onEdit: () => void }) {
   const [signing, setSigning] = useState(false)

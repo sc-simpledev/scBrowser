@@ -38,6 +38,13 @@ const print = (event: Printed) => {
 const PROGRESS_CHARS = 60_000
 const PROGRESS_EVERY_MS = 15_000
 
+/**
+ * Ends the check run on GitHub, once there is one. Left open by a run that broke off or was cancelled,
+ * it stayed "in progress" for good, on the default branch's own commit for a run started by a comment
+ * or a timetable.
+ */
+let closeCheck: ((conclusion: 'failure' | 'cancelled', summary: string) => Promise<void>) | null = null
+
 function sh(command: string, args: string[], quiet = false): string {
   return execFileSync(command, args, { encoding: 'utf8', stdio: quiet ? ['ignore', 'pipe', 'ignore'] : ['ignore', 'pipe', 'inherit'], maxBuffer: 50_000_000 }).trim()
 }
@@ -168,11 +175,13 @@ async function main(): Promise<number> {
   }
   // A check run the app reads while this works, as the job's log only comes back at the end.
   const check = process.env.GITHUB_SHA ? await api('POST', '/check-runs', { name: 'Terra Code', head_sha: process.env.GITHUB_SHA, status: 'in_progress', external_id: spec.id, output: { title: 'Working', summary: spec.title.slice(0, 1000) } }) : null
-  const sendProgress = async (final?: { conclusion: 'success' | 'failure'; summary: string }) => {
+  const sendProgress = async (final?: { conclusion: 'success' | 'failure' | 'cancelled'; summary: string }) => {
     if (!check?.id || (!progressDirty && !final)) return
+    if (final) closeCheck = null
     progressDirty = false
     await api('PATCH', `/check-runs/${String(check.id)}`, { ...(final ? { status: 'completed', conclusion: final.conclusion } : {}), output: { title: final ? (final.conclusion === 'success' ? 'Finished' : 'Stopped') : 'Working', summary: (final?.summary ?? spec.title).slice(0, 60_000), text: recent.join('\n') } })
   }
+  closeCheck = (conclusion, summary) => sendProgress({ conclusion, summary })
   const ticker = setInterval(() => void sendProgress(), PROGRESS_EVERY_MS)
   const coder = new Coder({
     unattended: true,
@@ -324,11 +333,18 @@ async function main(): Promise<number> {
   return failed ? 1 : 0
 }
 
+// Cancelled on GitHub or from scTerra: Actions gives a job a few seconds after this to finish up.
+for (const signal of ['SIGINT', 'SIGTERM'] as const)
+  process.once(signal, () => {
+    void Promise.race([closeCheck?.('cancelled', 'The run was cancelled.'), new Promise((done) => setTimeout(done, 5000))]).finally(() => process.exit(1))
+  })
+
 main().then(
   (code) => process.exit(code),
-  (error: unknown) => {
+  async (error: unknown) => {
     const message = error instanceof Error ? error.message : 'The cloud run failed.'
     print({ type: 'error', message })
+    await closeCheck?.('failure', message)
     try {
       if (process.argv[2] && process.argv[2] !== '--event' && (JSON.parse(readFileSync(process.argv[2], 'utf8')) as CloudTask).where === 'server') writeFileSync(join(process.cwd(), '..', 'result.json'), JSON.stringify({ ok: false, error: message }))
     } catch {

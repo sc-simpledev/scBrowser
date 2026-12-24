@@ -6,7 +6,7 @@ import { COWORK_CHANGE_WORDS, MAX_COWORK_FILES_SHOWN, type CoworkOutputs } from 
 
 /** A reply as plain Markdown: reports written out, questions as a list, nothing left as raw JSON. */
 function replyMarkdown(content: string): string {
-  const { text, questions } = splitQuestion(content)
+  const { text, questions } = splitQuestion(content, true)
   const parts: string[] = []
   let rest = text
   // A reply can hold more than one report; each is written out where it was.
