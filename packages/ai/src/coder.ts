@@ -164,6 +164,19 @@ function objectAt(text: string, from: number): { json: string; end: number } | n
 
 const str = (value: unknown, max: number) => (typeof value === 'string' && value.length <= max ? value : null)
 
+/**
+ * A command some models give as a list of words, as one line. A word with spaces or signs of its own is
+ * quoted: joined bare, `["bash","-lc","a && b"]` would run only `a` in that shell, and `b` outside it.
+ */
+function commandLine(value: unknown): unknown {
+  if (!Array.isArray(value)) return value
+  // One item is the whole line, and && or | on its own is meant as one.
+  if (value.length === 1) return value[0]
+  // Double quotes hold in Windows' cmd too, so they're used wherever nothing inside means something in them.
+  const quoted = (word: string) => (/^(?:[\w@%+=:,./-]+|&&?|\|\|?|;|\d?>{1,2}(?:&\d)?|<)$/.test(word) ? word : /["$`\\!%]/.test(word) ? `'${word.replace(/'/g, `'\\''`)}'` : `"${word}"`)
+  return value.every((word) => typeof word === 'string') ? value.map(quoted).join(' ') : null
+}
+
 /** What models call our tools when they fall back on habits from other coding agents. */
 const TOOL_ALIASES: Record<string, CoderToolName> = Object.fromEntries(
   (
@@ -378,7 +391,7 @@ export function toCall(data: unknown): CoderCall | null {
       return from && to && from !== '.' && to !== '.' ? { tool, from, to } : null
     }
     case 'run': {
-      const command = str(Array.isArray(d.command) ? d.command.join(' ') : d.command, 4000)?.trim()
+      const command = str(commandLine(d.command), 4000)?.trim()
       if (!command) return null
       const timeout = Number(d.timeout)
       const background = d.background === true || d.background === 'true'
