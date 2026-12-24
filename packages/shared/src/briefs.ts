@@ -272,7 +272,8 @@ export function speechText(markdown: string): string {
 
 /**
  * Words to say aloud in pieces of about a sentence, as Chromium stops long utterances partway. A sentence
- * too long for one is cut between words, and the dot in 3.5 or example.com ends nothing.
+ * too long for one is cut between words, and the dot in 3.5 or example.com ends nothing. Read aloud
+ * runs this in the page too, so it uses nothing from outside itself.
  */
 export function speechPieces(text: string, most = 220): string[] {
   return text
