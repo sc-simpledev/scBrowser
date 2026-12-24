@@ -724,3 +724,54 @@ test('the Focus page follows the timer when it’s started and stopped elsewhere
   await study('stop')
   await expect(timer.getByRole('button', { name: /^Start/ })).toBeVisible()
 })
+
+test('changing a password on a site offers to save the new one, and a sign-in in a frame takes what’s filled', async () => {
+  const change = `<form onsubmit="event.preventDefault(); document.title = 'Changed'"><p>Profile name <input name="nickname" value="Sammy"></p><label>Old password <input id="old" type="password" name="password"></label><label>Password <input id="next" type="password" name="password1"></label><label>Again <input id="again" type="password" name="password2"></label><button>Change</button></form>`
+  // Keeps its own copy of the value, as React does, and only hears of a change it hasn't made itself.
+  const framed = `<form><input id="u" name="username"><input id="p" type="password"><output></output></form><script>
+    const own = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+    for (const el of document.querySelectorAll('input')) {
+      let known = ''
+      Object.defineProperty(el, 'value', { get: () => own.get.call(el), set: (value) => { known = value; own.set.call(el, value) } })
+      el.addEventListener('input', () => { if (own.get.call(el) !== known) document.querySelector('output').textContent += el.id + ' ' })
+    }
+  </script>`
+  const address = await serve(({ url }) => html(url === '/change' ? change : url === '/frame' ? framed : '<iframe src="/frame" width="600" height="200"></iframe>'))
+  h = await launch()
+  await setSetting(h, { httpsOnly: false, passwordAutoFill: false })
+  await go(h, 'sc://passwords')
+  const passwords = await h.page('sc://passwords')
+  const saved = () => passwords.evaluate(async () => {
+    const api = (window as never as { scbInternal: { invoke(channel: string, ...args: unknown[]): Promise<unknown> } }).scbInternal
+    const list = (await api.invoke('passwords:list')) as { id: string; username: string }[]
+    return Promise.all(list.map(async ({ id, username }) => [username, await api.invoke('passwords:reveal', id)]))
+  })
+  await passwords.evaluate(async (url) => {
+    const api = (window as never as { scbInternal: { invoke(channel: string, ...args: unknown[]): Promise<unknown> } }).scbInternal
+    await api.invoke('passwords:create', 'a long master password')
+    await api.invoke('passwords:save', { url, username: 'sam', password: 'old-Secret-1', note: '' })
+  }, address)
+  await shortcut(h, 'T')
+  await go(h, `${address}/change`)
+  const site = await h.page(address)
+  await site.locator('#old').fill('old-Secret-1')
+  await site.locator('#next').fill('new-Secret-2')
+  await site.locator('#again').fill('new-Secret-2')
+  await site.getByRole('button', { name: 'Change' }).click()
+  const prompt = (await h.overlay()).getByRole('dialog', { name: /password/i })
+  await expect(prompt).toContainText('sam')
+  await prompt.getByRole('button', { name: 'Update' }).click()
+  await expect.poll(saved).toEqual([['sam', 'new-Secret-2']])
+
+  await go(h, `${address}/frames`)
+  const frame = site.frameLocator('iframe')
+  await expect(frame.locator('#p')).toBeVisible()
+  await h.app.evaluate(({ Menu }) => {
+    const realm = globalThis as never as { lastMenu: unknown }
+    Menu.buildFromTemplate = ((template: unknown) => ((realm.lastMenu = template), { popup: () => undefined })) as never
+  })
+  await shortcut(h, 'L', ['control', 'shift'])
+  await expect.poll(() => h.app.evaluate(() => (globalThis as never as { lastMenu?: { label?: string }[] }).lastMenu?.some((row) => row.label === 'sam') ?? false)).toBe(true)
+  await h.app.evaluate(() => (globalThis as never as { lastMenu: { label?: string; click(): void }[] }).lastMenu.find((row) => row.label === 'sam')!.click())
+  await expect(frame.locator('output')).toHaveText('u p ')
+})
