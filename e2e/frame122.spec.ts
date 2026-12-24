@@ -1,10 +1,10 @@
-import { existsSync, mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
-import { activeTab, go, launch, serveSite, setSetting, titled, type Harness, type Site } from './app'
+import { join, resolve } from 'node:path'
+import { _electron as electron, expect, test } from '@playwright/test'
+import { activeTab, go, launch, newProfile, serveSite, setSetting, titled, type Harness, type Site } from './app'
 
 /** The browser's frame, 1.2.2: what a hunt through tabs, windows, workspaces, the VPN and site permissions found. */
 let h: Harness
@@ -449,4 +449,50 @@ test('tabs just closed go from Recently closed with the history they’re part o
   expect(await closed()).toEqual(['/three', '/kept'])
   await page.evaluate(() => (window as never as { scbInternal: { invoke: (...args: unknown[]) => Promise<void> } }).scbInternal.invoke('data:clear', 'hour', ['history']))
   expect(await closed()).toEqual([])
+})
+
+test('a link given while scTerra is still starting opens in its first window, not nowhere', async () => {
+  test.skip(process.platform !== 'linux', 'Held at the start by the Linux install window')
+  site = await serveSite({ '/link': titled('Link') })
+  const home = mkdtempSync(join(tmpdir(), 'scb-home-'))
+  writeFileSync(join(home, 'scTerra.AppImage'), 'not really an AppImage')
+  const { CHROME_DESKTOP: _desktop, ...inherited } = process.env
+  const app = await electron.launch({
+    args: ['--no-proxy-server', resolve(__dirname, '../apps/desktop')],
+    env: { ...inherited, HOME: home, XDG_DATA_HOME: join(home, 'share'), SCB_USER_DATA_DIR: newProfile(), SCB_E2E: '1', SCTERRA_AI_URL: 'off', SCB_INSTALLER_APPIMAGE: join(home, 'scTerra.AppImage'), SCB_INSTALLER_APPDIR: home } as Record<string, string>
+  })
+  try {
+    const asking = await app.firstWindow()
+    const later = asking.getByRole('button', { name: 'Not now' }).last()
+    await later.waitFor()
+    await app.evaluate(({ app }, url) => void app.emit('second-instance', {}, ['scterra', app.getAppPath(), url], process.cwd()), site.url('/link'))
+    await later.click()
+    const windows = () => app.evaluate(() => (globalThis as unknown as { scbCore?: { windows: { tabs: { searchRows: () => { title: string }[] } }[] } }).scbCore?.windows.map((one) => one.tabs.searchRows().map((row) => row.title).filter((title) => title !== 'New tab')))
+    await expect.poll(windows).toEqual([['Link']])
+  } finally {
+    await app.close()
+  }
+})
+
+test('Restart in a private window opens another, as its own folder goes with it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'scterra-private-'))
+  h = await launch(undefined, [`--private=${dir}`])
+  await setSetting(h, { accent: 'iris' })
+  await go(h, 'sc://flags')
+  const page = await h.page('sc://flags')
+  await h.app.evaluate(({ app }) => {
+    const seen = Object.assign(globalThis as unknown as { again: string[][] }, { again: [] })
+    process.getBuiltinModule('node:child_process').spawn = ((_program: string, args: string[]) => (seen.again.push(args), { unref: () => undefined })) as never
+    app.relaunch = (options) => void seen.again.push(options?.args ?? [])
+    // Kept open to look at, then let close as it would.
+    const { quit } = app
+    app.quit = () => void (app.quit = quit)
+  })
+  await page.evaluate(() => (window as never as { scbInternal: { invoke: (...args: unknown[]) => Promise<void> } }).scbInternal.invoke('browser:restart'))
+  const started = await main((g) => g.again as string[][])
+  expect(started).toHaveLength(1)
+  const next = started[0]!.find((arg) => arg.startsWith('--private='))!.slice('--private='.length)
+  expect(next).not.toBe(dir)
+  expect(JSON.parse(readFileSync(join(next, 'seed.json'), 'utf8')).settings.accent).toBe('iris')
+  rmSync(next, { recursive: true, force: true })
 })

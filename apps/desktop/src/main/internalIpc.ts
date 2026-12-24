@@ -45,7 +45,7 @@ import { listPrinters, printWith } from './printing'
 import { fetchSearchSuggestions } from './omnibox/searchSuggestions'
 import { listProfiles, openProfile } from './profiles'
 import { availableSources, readSource } from './import/browsers'
-import { isPrivate } from './private'
+import { isPrivate, openPrivateWindow } from './private'
 import type { PrivacyService } from './privacy/service'
 import type { PasswordEntry, ReportThemeId } from '@scbrowser/shared'
 import { APPS_CONTROLS, APPS_DISCLAIMER, appsUnsupported, runsThroughHelper, isCustomPreset, MAX_CUSTOM_PRESETS, MAX_QUIZ_CARDS, REPORT_THEMES, schedule, type QuizProgress, type ReportPreset } from '@scbrowser/shared'
@@ -724,7 +724,9 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'flags:get': () => readFlags(),
     'flags:set': (id, enabled) => setFlag(text(id, 32), enabled === true),
     'browser:restart': () => {
-      restartOnQuit(app)
+      // A private window's folder goes as it closes, so "again" is a new one, with what this one has.
+      if (isPrivate) openPrivateWindow(settings.get(), bookmarks.list())
+      else restartOnQuit(app)
       app.quit()
     },
     'privacy:off-hosts': () => privacy.offHosts(),
