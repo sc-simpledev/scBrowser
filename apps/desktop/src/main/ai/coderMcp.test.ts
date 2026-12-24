@@ -60,6 +60,24 @@ describe('MCP servers', () => {
     await mcp.closeAll()
   }, 20_000)
 
+  it('says there’s no room for a 21st server, rather than dropping it', async () => {
+    const mcp = new CoderMcp(memoryKv(), new MemoryCoderTrust())
+    const add = (n: number) => mcp.save({ name: `s${n}`, type: 'http', url: 'https://mcp.test/', headers: {}, enabled: false })
+    for (let n = 1; n <= 20; n++) await add(n)
+    await expect(add(21)).rejects.toThrow('Remove one first')
+    // One of the 20 can still be changed.
+    await add(3)
+  })
+
+  it('takes every page of a server’s tools', async () => {
+    const paged = SERVER([]).replace(/\{ tools: \[\]\.map.*?\) \}/, "{ tools: [{ name: 'tool_' + (params?.cursor ?? 1), inputSchema: { type: 'object' } }], ...((params?.cursor ?? 1) < 3 ? { nextCursor: String(Number(params?.cursor ?? 1) + 1) } : {}) }")
+    await writeFile(join(dir, 'server.cjs'), paged)
+    const mcp = new CoderMcp(memoryKv(), new MemoryCoderTrust())
+    await mcp.save({ name: 'work', type: 'stdio', command: process.execPath, args: [join(dir, 'server.cjs')], env: {}, enabled: true })
+    expect((await mcp.tools(dir)).map((tool) => tool.spec.name)).toEqual(['mcp__work__tool_1', 'mcp__work__tool_2', 'mcp__work__tool_3'])
+    await mcp.closeAll()
+  }, 20_000)
+
   it('signs in when Sign in is pressed again after the first tab was closed', async () => {
     let base = ''
     const server = createServer((request, response) => {

@@ -18,6 +18,7 @@ const SERVERS_KEY = 'coder:mcp'
 const START_MS = { stdio: 90_000, http: 20_000 }
 const CALL_MS = 120_000
 const MAX_TOOLS = 80
+const MAX_TOOL_PAGES = 20
 const MAX_SERVERS = 20
 
 interface Connection {
@@ -134,7 +135,8 @@ export class CoderMcp implements CoderMcpHost {
       checked.type === 'stdio'
         ? { ...checked, enabled: server.enabled, env: keep(checked.env, old?.type === 'stdio' ? old.env : undefined) }
         : { ...checked, enabled: server.enabled, headers: keep(checked.headers, old?.type === 'http' ? old.headers : undefined) }
-    const next = [...list.filter((other) => other.name !== server.name), merged].slice(0, MAX_SERVERS)
+    const next = [...list.filter((other) => other.name !== server.name), merged]
+    if (next.length > MAX_SERVERS) throw new Error(`Up to ${MAX_SERVERS} servers fit. Remove one first.`)
     await this.store(next)
     await this.close(`global:${server.name}`)
   }
@@ -266,7 +268,13 @@ export class CoderMcp implements CoderMcpHost {
           await timeout(client.connect(new SSEClientTransport(url, { requestInit, authProvider: provider }) as Transport))
         }
       }
+      // A server may give its tools a page at a time. One that never stops is left after a few.
       const listed = await timeout(client.listTools())
+      for (let page = 1; listed.nextCursor && listed.tools.length < MAX_TOOLS && page < MAX_TOOL_PAGES; page++) {
+        const more = await timeout(client.listTools({ cursor: listed.nextCursor }))
+        listed.tools.push(...more.tools)
+        listed.nextCursor = more.nextCursor
+      }
       // Closed or replaced while starting: `close` found no client to stop, so this one stops its own process.
       if (this.connections.get(connection.key) !== connection) {
         await client.close().catch(() => undefined)
