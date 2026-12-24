@@ -35,6 +35,9 @@ describe('watched pages', () => {
     expect(watchNumber('1,299')).toBe(1299)
     expect(watchNumber('3 left in stock')).toBe(3)
     expect(watchNumber('Sold out')).toBeNull()
+    for (const price of ["CHF 1'299.00", 'CHF 1’299.–']) expect(watchNumber(price)).toBe(1299)
+    expect(watchNumber("CHF 1'234'567.50")).toBe(1234567.5)
+    expect(watchNumber("In '26")).toBe(26)
   })
 
   it('reads three decimals after a lone 0 as a fraction, not thousands', () => {

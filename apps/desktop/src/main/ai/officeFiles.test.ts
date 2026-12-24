@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { markdownReport } from '@scbrowser/shared'
 import { docxText, partText, pptxText, unzip, xlsxFile, xlsxText } from './officeFiles'
-import { reportDocx } from '../reportDocx'
+import { reportDocx, zip } from '../reportDocx'
 import { reportPptx } from '../reportPptx'
 
 describe('Office files', () => {
@@ -44,6 +44,33 @@ describe('Office files', () => {
     expect(text).toContain('words & more')
     expect(text).not.toContain('Gone')
     expect(text).not.toContain('PAGE')
+  })
+
+  it('reads sheets and slides in the order they’re shown, and dates as dates', () => {
+    const rels = (folder: string) => `<Relationships><Relationship Target="${folder}1.xml" Id="rId1"/><Relationship Id="rId2" Target="${folder}2.xml"/></Relationships>`
+    const cell = (ref: string, attributes: string, value: string) => `<c r="${ref}" ${attributes}><v>${value}</v></c>`
+    const book = zip([
+      ['xl/workbook.xml', '<workbook><sheets><sheet name="Moved first" sheetId="2" r:id="rId2"/><sheet name="Made first" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+      ['xl/_rels/workbook.xml.rels', rels('worksheets/sheet')],
+      ['xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="d mmm yyyy h:mm"/><numFmt numFmtId="165" formatCode="[h]:mm"/><numFmt numFmtId="166" formatCode="0.0 &quot;days&quot;"/></numFmts><cellStyleXfs><xf numFmtId="14"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="14" fontId="0"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="166"/></cellXfs></styleSheet>'],
+      ['xl/sharedStrings.xml', '<sst><si/><si><t>東京</t><rPh sb="0" eb="2"><t>トウキョウ</t></rPh></si></sst>'],
+      ['xl/worksheets/sheet1.xml', '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Old</t></is></c></row></sheetData></worksheet>'],
+      ['xl/worksheets/sheet2.xml', `<worksheet><sheetData><row r="1">${cell('A1', 's="1"', '46082')}${cell('B1', 's="2"', '46083.604166666664')}${cell('C1', 's="3"', '1.5')}${cell('D1', 's="4"', '2')}${cell('E1', 't="s"', '1')}${cell('F1', 't="b"', '1')}${cell('G1', 's="0"', '46082')}</row></sheetData></worksheet>`]
+    ])
+    expect(xlsxText(book)).toBe('Sheet: Moved first\n2026-03-01\t2026-03-02 14:30\t1.5\t2\t東京\tTRUE\t46082\n\nSheet: Made first\nOld')
+    const slide = (words: string) => `<p:sld><a:p><a:r><a:t>${words}</a:t></a:r></a:p></p:sld>`
+    const deck = zip([
+      ['ppt/presentation.xml', '<p:presentation><p:sldIdLst><p:sldId id="257" r:id="rId2"/><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>'],
+      ['ppt/_rels/presentation.xml.rels', rels('slides/slide')],
+      ['ppt/slides/slide1.xml', slide('Made first')],
+      ['ppt/slides/slide2.xml', slide('Moved first')]
+    ])
+    expect(pptxText(deck)).toBe('Slide 1\nMoved first\n\nSlide 2\nMade first')
+  })
+
+  it('cuts a cell at Excel’s limit, past which it calls the file damaged', () => {
+    const sheet = unzip(xlsxFile([{ name: 'Long', rows: [['Text'], ['x'.repeat(40_000)]] }])).get('xl/worksheets/sheet1.xml')!.toString('utf8')
+    expect(/x+(?=<\/t>)/.exec(sheet)![0]).toHaveLength(32_767)
   })
 
   it('refuses what isn’t a zip', () => {

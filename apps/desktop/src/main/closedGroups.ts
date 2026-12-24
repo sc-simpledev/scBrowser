@@ -19,8 +19,10 @@ export class ClosedGroups {
   add(name: string, tabs: ClosedGroup['tabs'], now = Date.now(), split = false): ClosedGroup | null {
     if (tabs.length === 0) return null
     const group: ClosedGroup = { id: randomUUID(), name, closedAt: now, tabs, ...(split ? { split: true } : {}) }
-    // Closing a group of the same name again replaces the older copy.
-    this.kv.set(this.key, [group, ...this.list().filter((other) => other.name !== name)].slice(0, MAX_CLOSED_GROUPS))
+    // Closing a group again replaces its older copy. Another of the same name, with a tab this one hasn't, isn't one.
+    const urls = new Set(tabs.map((tab) => tab.url))
+    const isCopy = (other: ClosedGroup) => other.name === name && (this.key !== KEY || other.tabs.every((tab) => urls.has(tab.url)))
+    this.kv.set(this.key, [group, ...this.list().filter((other) => !isCopy(other))].slice(0, MAX_CLOSED_GROUPS))
     return group
   }
 

@@ -1,7 +1,7 @@
 import { ChevronDown, RefreshCw, X } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Button, cx, IconButton, Input, Select } from '@scbrowser/ui'
-import { intervalLabel, wordChanges, WATCH_INTERVALS, type PageWatch, type WatchInterval, type WordChange } from '@scbrowser/shared'
+import { intervalLabel, watchNumber, wordChanges, WATCH_INTERVALS, type PageWatch, type WatchInterval, type WordChange } from '@scbrowser/shared'
 import { api } from '../api'
 import { EmptyState } from '../EmptyState'
 import { LIST, ON_HOVER, ROW, ROW_LINK, ROW_TEXT, ROW_TITLE } from '../lists'
@@ -58,8 +58,9 @@ function NumberAlert({ watch, reload }: { watch: Watch; reload: () => void }) {
   const [direction, setDirection] = useState(watch.target?.direction ?? 'below')
   const [figure, setFigure] = useState(watch.target ? String(watch.target.value) : '')
   const save = (nextDirection: 'below' | 'above', text: string) => {
-    const value = Number(text)
-    const target = text.trim() && Number.isFinite(value) ? { direction: nextDirection, value } : null
+    // Read as the page's own number is, so 12,50 means the same in both.
+    const value = watchNumber(text)
+    const target = value === null ? null : { direction: nextDirection, value }
     void api().invoke('watch:set-target', watch.id, target).then(reload)
   }
   return (
@@ -79,7 +80,7 @@ function NumberAlert({ watch, reload }: { watch: Watch; reload: () => void }) {
         <option value="below">below</option>
         <option value="above">above</option>
       </Select>
-      <Input aria-label="Target number" className="w-32" inputMode="decimal" placeholder="any change" value={figure} onChange={(e) => setFigure(e.target.value.replace(/[^\d.-]/g, ''))} onBlur={() => save(direction, figure)} onKeyDown={(e) => e.key === 'Enter' && !isComposing(e) && e.currentTarget.blur()} />
+      <Input aria-label="Target number" className="w-32" inputMode="decimal" placeholder="any change" value={figure} onChange={(e) => setFigure(e.target.value.replace(/[^\d.,-]/g, ''))} onBlur={() => save(direction, figure)} onKeyDown={(e) => e.key === 'Enter' && !isComposing(e) && e.currentTarget.blur()} />
       {watch.target && watch.hit && <span className="font-medium text-success">Reached</span>}
     </div>
   )

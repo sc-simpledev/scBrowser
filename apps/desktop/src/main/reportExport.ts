@@ -72,7 +72,7 @@ function readSources(content: string): { n: number; title: string; url: string }
 
 /** Asks where to save, then writes the report. `content` is HTML for PDF and HTML, Markdown for Markdown, and the report's JSON for Word and PowerPoint. */
 export async function saveReport(window: BaseWindow, name: string, format: ReportFormat, content: string, complete?: Complete): Promise<boolean> {
-  const title = name.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'Report'
+  const title = name.replace(/[^\p{L}\p{M}\p{N} ._-]/gu, '').trim() || 'Report'
   const { extension, label } = REPORT_FORMATS[format]
   const result = await dialog.showSaveDialog(window as BrowserWindow, {
     defaultPath: `${title}.${extension}`,

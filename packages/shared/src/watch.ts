@@ -58,12 +58,13 @@ export const isWatchTarget = (value: unknown): value is WatchTarget => {
 
 /**
  * The first number in some text, as a price is written: "$1,299.00", "1.299,00 €", "AU$45".
- * Null if there isn't one. A comma or dot followed by exactly three digits groups thousands.
+ * Null if there isn't one. A comma or dot followed by exactly three digits groups thousands, and so
+ * does an apostrophe, as in Swiss prices ("CHF 1'299.00").
  */
 export function watchNumber(text: string): number | null {
-  const match = /-?\d[\d.,\u00a0 ]*\d|-?\d/.exec(text)
+  const match = /-?\d(?:[\d.,\u00a0 ]|['’](?=\d{3}(?!\d)))*\d|-?\d/.exec(text)
   if (!match) return null
-  let digits = match[0].replace(/[\u00a0 ]/g, '')
+  let digits = match[0].replace(/[\u00a0 '’]/g, '')
   const lastComma = digits.lastIndexOf(',')
   const lastDot = digits.lastIndexOf('.')
   const decimalAt = Math.max(lastComma, lastDot)
