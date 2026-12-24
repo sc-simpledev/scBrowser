@@ -47,6 +47,9 @@ import type { UpdateService } from './updater'
 import type { SettingsStore } from './settings'
 import type { BookmarksRepo } from './storage/bookmarks'
 import type { ChatsRepo } from './storage/chats'
+import type { KeyValueRepo } from './storage/kv'
+import type { CoworkFiles } from './ai/coworkFiles'
+import { forgetChat, listedChats } from './savedChats'
 import type { HistoryRepo } from './storage/history'
 import type { TabManager } from './tabs/TabManager'
 import { openReadingItem, type ReadingList } from './readingList'
@@ -97,6 +100,8 @@ const MAX_CHAT_TURNS = 2000
 const MAX_CHAT_TOTAL_CHARS = 20_000_000
 const withinChat = (items: unknown[]) =>
   items.length <= MAX_CHAT_TURNS && items.reduce((sum: number, item) => sum + (record(item) && typeof item.content === 'string' ? item.content.length : 0), 0) <= MAX_CHAT_TOTAL_CHARS
+/** Sources one reply can have: every tab sent with it, and what a web search adds. Too few here and the whole chat stopped saving. */
+const MAX_TURN_SOURCES = 40
 /** Saved site icons are small; this only keeps a runaway one out. */
 const MAX_ICON_CHARS = 200_000
 
@@ -142,7 +147,7 @@ export const isTurns = (value: unknown): value is SavedTurn[] =>
       (t.pageTitle === undefined || isShortString(t.pageTitle, 2048)) &&
       (t.source === undefined || ['page', 'transcript', 'pdf'].includes(t.source as string)) &&
       (t.truncated === undefined || typeof t.truncated === 'boolean') &&
-      (t.sources === undefined || (Array.isArray(t.sources) && t.sources.length <= MAX_MENTIONED_TABS + 1 && t.sources.every((source: unknown) => isCitationSource(source)))) &&
+      (t.sources === undefined || (Array.isArray(t.sources) && t.sources.length <= MAX_TURN_SOURCES && t.sources.every((source: unknown) => isCitationSource(source)))) &&
       (t.plan === undefined || isPlan(t.plan)) &&
       (t.thinking === undefined || isShortString(t.thinking, MAX_SAVED_THINKING)) &&
       (t.pictures === undefined || (Number.isInteger(t.pictures) && (t.pictures as number) > 0 && (t.pictures as number) <= MAX_CHAT_IMAGES)) &&
@@ -389,7 +394,7 @@ interface IpcServices {
   ai: AiService
   chats: ChatsRepo
   privacy: PrivacyService
-  core: { openSource: (source: { tabId: number | null; url: string }, target: { quote: string | null; seconds: number | null }) => void; briefs: { summary: () => BriefSummary; markSeen: (id: string | null) => void } | null; study: { summary: () => StudySummary } | null; onboarding: { mark: (id: 'assistant') => void } }
+  core: { openSource: (source: { tabId: number | null; url: string }, target: { quote: string | null; seconds: number | null }) => void; briefs: { summary: () => BriefSummary; markSeen: (id: string | null) => void } | null; study: { summary: () => StudySummary } | null; onboarding: { mark: (id: 'assistant') => void }; services: { kv: KeyValueRepo }; cowork: CoworkFiles | null }
   sidebar: { sites: SidebarSites; addCurrent: () => void; menu: (url: string, x: number, y: number) => void }
 }
 
@@ -664,13 +669,13 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     },
     'ai:agent-answer': (approvalId, allow) => ai.answerApproval(approvalId, allow),
     'tabs:organise': () => actions.organiseTabs(),
-    'chats:list': () => chats.list(),
+    'chats:list': () => listedChats(chats, core.services.kv),
     'chats:get': (id) => chats.get(id),
     'chats:save': (id, turns) => {
       if (settings.get().saveChats) chats.save(id, turns)
     },
     'chats:delete': (id) => {
-      chats.delete(id)
+      forgetChat(id, { chats, kv: core.services.kv, cowork: core.cowork })
       void ai.coder.forget(id)
     },
     'report:save': (name, format, content) => saveReport(window, name, format, content, (system, user) => ai.complete(system, user)),

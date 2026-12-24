@@ -55,6 +55,11 @@ describe('a long chat still saves and answers (bug scan after 1.1.3)', () => {
     expect(isTurns(turns(2000))).toBe(true)
   })
 
+  it('saves a reply given every tab it takes and a web search’s pages too', () => {
+    const sources = Array.from({ length: 14 }, (_, index) => ({ n: index + 1, tabId: index < 9 ? index + 1 : null, title: `Page ${index + 1}`, url: `https://example.com/${index + 1}`, kind: 'page' }))
+    expect(isTurns([{ role: 'user', content: 'Compare these' }, { role: 'assistant', content: 'They differ [1][14].', sources }])).toBe(true)
+  })
+
   it('still has a bound, on the count and on everything the messages carry together', () => {
     expect(isTurns(turns(2001))).toBe(false)
     expect(isAssistantRequest(request({ messages: turns(2001) }))).toBe(false)
