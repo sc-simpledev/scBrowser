@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { applyEdit, applyEdits, clip, commandEnv, globFiles, inside, lineDiff, listFiles, MAX_SEARCH_FILES, projectFiles, readLines, runCommand, searchFiles, startDetached, ToolError } from './coderTools'
+import { applyEdit, applyEdits, clip, commandEnv, globFiles, inside, lineDiff, listFiles, readLines, runCommand, searchFiles, startDetached, ToolError } from './coderTools'
 import { CoderJobs } from './coderJobs'
 
 let root = ''
@@ -125,7 +125,7 @@ describe.skipIf(process.platform === 'win32')('a command that leaves a program r
   it('is over once it’s stopped or out of time, though that program still holds its output', async () => {
     const root = await mkdtemp(join(tmpdir(), 'coder-daemon-'))
     // In a group of its own, as a daemon is, so stopping the command doesn't reach it.
-    const daemon = `"${process.execPath}" -e "require('child_process').spawn('sleep', ['8'], { detached: true, stdio: 'inherit' }).unref()"; echo started; sleep 8`
+    const daemon = `"${process.execPath}" -e "require('child_process').spawn('sleep', ['25'], { detached: true, stdio: 'inherit' }).unref()"; echo started; sleep 25`
     const began = Date.now()
     const timed = await runCommand(root, daemon, new AbortController().signal, 700)
     expect(timed.output).toContain('started')
@@ -133,24 +133,8 @@ describe.skipIf(process.platform === 'win32')('a command that leaves a program r
     const stop = new AbortController()
     setTimeout(() => stop.abort(), 700)
     expect((await runCommand(root, daemon, stop.signal)).output).toContain('(stopped)')
-    expect(Date.now() - began).toBeLessThan(7000)
+    // Well before that program ends, however slow the machine.
+    expect(Date.now() - began).toBeLessThan(20_000)
     await rm(root, { recursive: true, force: true })
   }, 30_000)
 })
-
-it('looks through a big project, and says so when it couldn’t look at all of it', async () => {
-  const big = await mkdtemp(join(tmpdir(), 'coder-big-'))
-  await mkdir(join(big, 'a'))
-  await mkdir(join(big, 'z'))
-  const write = (from: number, to: number) => Promise.all(Array.from({ length: to - from }, (_, index) => writeFile(join(big, 'a', `${from + index}.txt`), 'x')))
-  await write(0, 5000)
-  await writeFile(join(big, 'z', 'last.txt'), 'the needle\n')
-  expect(await searchFiles(big, '.', 'needle')).toBe('z/last.txt:1: the needle')
-  expect(await globFiles(big, '**/last.txt')).toBe('z/last.txt')
-  expect(await projectFiles(big)).toHaveLength(5001)
-  for (let at = 5000; at < MAX_SEARCH_FILES + 10; at += 5000) await write(at, at + 5000)
-  expect(await searchFiles(big, '.', 'needle')).toContain('some weren\'t looked at')
-  expect(await searchFiles(big, 'z', 'needle')).toBe('z/last.txt:1: the needle')
-  expect(await globFiles(big, '**/last.txt')).toContain('some weren\'t looked at')
-  await rm(big, { recursive: true, force: true })
-}, 60_000)

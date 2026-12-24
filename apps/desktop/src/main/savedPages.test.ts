@@ -47,9 +47,12 @@ describe('reading list', () => {
   })
 
   it('makes room by letting go of pages already read, not the oldest still waiting', () => {
-    const list = new ReadingList(kv())
+    const store = kv()
+    const list = new ReadingList(store)
     const waiting = list.add('https://a.com/waiting', 'Waiting')
-    for (let i = 1; i < MAX_READING_ITEMS; i++) list.add(`https://a.com/${i}`, `Page ${i}`)
+    // Full already, newest first. Added one by one, they took a slow Mac more than five seconds.
+    const newer = Array.from({ length: MAX_READING_ITEMS - 1 }, (_, i) => ({ ...waiting, id: `page-${i + 1}`, url: `https://a.com/${i + 1}`, title: `Page ${i + 1}` })).reverse()
+    store.set('reading:list', [...newer, waiting])
     list.markVisited('https://a.com/7')
     list.add('https://a.com/new', 'New')
     expect(list.list()).toHaveLength(MAX_READING_ITEMS)

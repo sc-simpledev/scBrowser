@@ -535,6 +535,7 @@ Fixed: trackers in a page's head went out while it committed, as the tab still g
 - A VPN in a test that points at a dead port really is used, so a page asked for through it becomes `sc://error?url=…` a moment later: count that as the page (`frame122.spec.ts`).
 - `sc://` pages come in pieces (`lazy`), so main's message to one that has just opened can arrive before anything listens. Have the page answer and ask again until it does, as `START_SCREENSAVER` in `window.ts` does.
 - A pretend home folder needs `XDG_CONFIG_HOME` set as well as `HOME`: CI's machines set it, and importing from other browsers follows it.
+- The release's Intel Mac is about ten times slower than CI's Linux at disk and database work. 1.2.2's first tag run failed there on two unit tests that wrote 25,000 files and saved 500 times: pretend big inputs (`coderBigProject.test.ts`) rather than making them. Nothing on `main` runs there (`macos.yml` by hand, at ten times the minutes).
 - `apps.spec.ts`'s Writer test can read an empty clipboard on a very busy machine (seen before and after 1.2.2's changes).
 - Trace each step before believing a flake's cause: the screenshot flake looked like the clipboard and wasn't.
 - Harmless noise in the output: "Rejected internal call from untrusted page" and "No handler registered for 'internal:call'" (a page's last call after it navigated or closed), and the packaged app's `MODULE_NOT_FOUND` for `electron-chrome-extensions/preload` (the library's first lookup before the copied preload).
