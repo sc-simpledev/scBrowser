@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { startAiMock, type AiMock } from './aiMock'
 import { activeTab, go, launch, serveSite, titled, type Harness, type Site } from './app'
@@ -93,4 +96,30 @@ test('Retry stopped before a word came keeps the reply it would have replaced', 
   const id = await h.chrome.evaluate(async () => (await window.scb.invoke('chats:list'))[0]!.id)
   await go(h, `sc://assistant/?chat=${id}`)
   await expect(page.getByRole('log', { name: 'Conversation' }).getByText('Answer one.')).toBeVisible()
+})
+
+test('a chat started from a project’s page takes nothing along from the chat before it', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'ai122-'))
+  await h.app.evaluate(({ dialog }, path) => (dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as never), folder)
+  await go(h, 'sc://assistant')
+  const page = await h.page('sc://assistant')
+  await page.getByRole('button', { name: 'Add to the message' }).click()
+  await page.getByRole('menuitem', { name: /^Folder/ }).click()
+  await expect(page.getByRole('button', { name: /^Stop working in ai122-/ })).toBeVisible()
+  await page.locator('input[aria-label="Photos to send"]').setInputFiles({ name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') })
+  await expect(page.getByRole('button', { name: /Remove photo/ })).toBeVisible()
+
+  await page.getByRole('navigation', { name: 'Assistant' }).getByRole('button', { name: 'Projects' }).click()
+  await page.getByRole('button', { name: 'New project' }).click()
+  await page.getByRole('form', { name: 'New project' }).getByRole('textbox', { name: 'Project name' }).fill('Kitchen')
+  await page.getByRole('button', { name: 'Create project' }).click()
+  const box = page.getByRole('textbox', { name: 'Start a chat in Kitchen' })
+  await box.fill('How long is the bench?')
+  await box.press('Enter')
+  await expect(page.getByText('Hello there')).toBeVisible()
+  const sent = JSON.stringify(mock.requests.at(-1)!.body.messages)
+  expect(sent).toContain('How long is the bench?')
+  expect(sent).not.toContain('image_url')
+  expect(sent).not.toContain('ai122-')
+  await expect(page.getByRole('button', { name: /^Stop working in/ })).toHaveCount(0)
 })

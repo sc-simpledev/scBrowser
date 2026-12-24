@@ -806,6 +806,14 @@ export function AssistantPage() {
     setReport(null)
     setFile(null)
     setDesigns({})
+    // Nor are its folder, the tabs picked for it, what was waiting in its box, or its being temporary.
+    folderRef.current = null
+    setFolderState(null)
+    researchRef.current = []
+    setResearch([])
+    setPhotos([])
+    setDocuments([])
+    setTemporary(false)
     projectRef.current = project
     setChatProject(project)
     chatId.current = crypto.randomUUID()
