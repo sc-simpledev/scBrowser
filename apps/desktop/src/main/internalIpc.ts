@@ -7,7 +7,7 @@ import type { CoderServer } from './ai/coderServer'
 import type { CoderGithub } from './ai/coderGithub'
 import type { CoderTrust } from './ai/coderTrust'
 import { speakerNotes } from './reportNotes'
-import { artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCUMENT_BYTES, isCodeChat, projectPrompt, clearSince, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport } from '@scbrowser/shared'
+import { artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCUMENT_BYTES, isCodeChat, projectPrompt, clearSince, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport, GRACE_PASS_MS } from '@scbrowser/shared'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, Notification, session, shell, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { adminRights, disableAdminRights, enableAdminRights } from './adminRights'
@@ -15,7 +15,7 @@ import { disableWindowsAdmin, enableWindowsAdmin, windowsAdminRights } from './w
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { documentText } from './ai/documentText'
-import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, isPrintDocument, MAX_BOOKMARK_URL, isBookmarkDrop, isBookmarkPlace, takeBack, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
+import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, isPrintDocument, MAX_BOOKMARK_URL, isBookmarkDrop, isBookmarkPlace, takeBack, MAX_LINKS_CHECKED, MAX_LOGIN_NOTE, parsePasswordCsv, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
 import type { AiService } from './ai/service'
 import type { BrowserCore } from './browserCore'
 import type { BrowserActions } from './actions'
@@ -39,7 +39,7 @@ import { isAssistantRequest, isTurns } from './ipc'
 import { saveChatMarkdown, savePdf, saveNote } from './chatExport'
 import { replyNotice } from './ai/replyNotice'
 import { forgetZoom, zoomedSites, zoomSite } from './siteZoom'
-import { allowBasicPdf, fetchPdf, pdfSource } from './internal/pdf'
+import { allowBasicPdf, downloadPdf, fetchPdf, pdfSource } from './internal/pdf'
 import { readFlags, setFlag } from './flags'
 import { listPrinters, printWith } from './printing'
 import { fetchSearchSuggestions } from './omnibox/searchSuggestions'
@@ -71,7 +71,7 @@ import { extractContext } from './ai/pageText'
 import { trimPage, withContext } from '@scbrowser/ai'
 import type { PasswordVault } from './passwords'
 import { useVpnForAi, xrayPath, type VpnService } from './vpn'
-import { checkLinks, MAX_LINKS_CHECKED } from './linkCheck'
+import { checkLinks } from './linkCheck'
 
 import { endTask, taskList } from './tasks'
 import { restartOnQuit } from './selfLaunch'
@@ -332,8 +332,12 @@ export function registerInternalIpc(services: InternalServices): () => void {
     },
     'bookmarks:edit': (id, title, url) => {
       const address = text(url, MAX_BOOKMARK_URL)
-      if (!/^(https?|file|javascript):/i.test(address)) throw new Error('Use a web address.')
-      bookmarks.edit(int(id), text(title, 1024), address)
+      if (!/^(https?|file|javascript):/i.test(address) || !URL.canParse(address)) throw new Error('Enter a full web address, like https://example.com.')
+      try {
+        bookmarks.edit(int(id), text(title, 1024), address)
+      } catch {
+        throw new Error('Another bookmark already has this address.')
+      }
       onBookmarksChanged()
     },
     'bookmarks:set-group': (id, groupId) => {
@@ -395,7 +399,10 @@ export function registerInternalIpc(services: InternalServices): () => void {
       return suggestion
     },
     'downloads:rename': (id, name) => {
-      const clean = safeSuggestedName(text(name, 200), downloads.list().find((download) => download.id === text(id, 64))?.filename ?? '')
+      const typed = text(name, 200)
+      const before = downloads.list().find((download) => download.id === text(id, 64))?.filename ?? ''
+      // A file that came with no ending can be given one.
+      const clean = safeSuggestedName(typed, /\.[a-z0-9]{1,12}$/i.test(before) ? before : typed)
       if (!clean) throw new Error('Use a name with letters or numbers in it.')
       return downloads.rename(text(id, 64), clean)
     },
@@ -832,6 +839,8 @@ export function registerInternalIpc(services: InternalServices): () => void {
       if (!blocker.takeGrace(address)) throw new Error('Wait a moment longer.')
       core.study?.noteGaveIn()
       tabs.navigate(id, address)
+      // The minute is up on a page left open, too.
+      setTimeout(() => core.screenOpenPages(new URL(address).hostname), GRACE_PASS_MS + 100)
     },
     'blocker:leave': () => {
       const id = caller && tabs.tabIdFor(caller)
@@ -863,7 +872,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
         url: text(url, 2048),
         username: text(username, 1024),
         password: text(password, 4096),
-        note: text(note, 1024),
+        note: text(note, MAX_LOGIN_NOTE),
         ...(totp === undefined ? {} : { totp: text(totp, 2048) })
       })
     },
@@ -877,7 +886,9 @@ export function registerInternalIpc(services: InternalServices): () => void {
       const picked = await dialog.showOpenDialog(window as Electron.BrowserWindow, { properties: ['openFile'], filters: [{ name: 'CSV', extensions: ['csv'] }] })
       const path = picked.filePaths[0]
       if (picked.canceled || !path) return null
-      return passwords.importCsv(await readFile(path, 'utf8'))
+      const file = await readFile(path, 'utf8')
+      if (parsePasswordCsv(file).length === 0) throw new Error('There are no logins in that file. Export them as CSV from the other browser or password manager, and pick that.')
+      return passwords.importCsv(file)
     },
     'passwords:export': async () => {
       const result = await dialog.showSaveDialog(window as Electron.BrowserWindow, { defaultPath: 'scTerra passwords.csv', filters: [{ name: 'CSV', extensions: ['csv'] }] })
@@ -1288,10 +1299,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
       const address = caller && pdfSource(caller)
       return address ? fetchPdf(caller!.session, address) : null
     },
-    'pdf:save': () => {
-      const address = caller && pdfSource(caller)
-      if (address) caller!.downloadURL(address)
-    },
+    'pdf:save': () => void (caller && downloadPdf(caller)),
     'pdf:print': async (document, choice) => {
       const contents = caller
       if (!contents || !tabs.tabIdFor(contents)) return null

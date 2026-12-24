@@ -9,7 +9,7 @@ const WORLD = 1014
  * for the script that follows it. Only the page's text is read; its markup is left alone.
  */
 export const FIND_RANGE_JS = `const scterraFind = (quote) => {
-  const wanted = quote.replace(/\\s+/g, ' ').trim().toLowerCase()
+  const wanted = quote.replace(/\\s+/g, '').toLowerCase()
   if (!wanted || !document.body) return null
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) => node.parentElement && !node.parentElement.closest('script, style, noscript') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
@@ -20,20 +20,15 @@ export const FIND_RANGE_JS = `const scterraFind = (quote) => {
     nodes.push({ node, start: text.length })
     text += node.data
   }
-  // One pass to squash spaces, keeping where each character came from.
+  // One pass to leave spaces out, as one paragraph's last word may meet the next one's first with none
+  // between, keeping where each character came from. Some, like İ, are two in lower case.
   let flat = ''
   const from = []
-  let space = false
   for (let i = 0; i < text.length; i++) {
-    if (/\\s/.test(text[i])) {
-      if (space) continue
-      space = true
-      flat += ' '
-    } else {
-      space = false
-      flat += text[i].toLowerCase()
-    }
-    from.push(i)
+    if (/\\s/.test(text[i])) continue
+    const lower = text[i].toLowerCase()
+    flat += lower
+    for (let n = 0; n < lower.length; n++) from.push(i)
   }
   const at = flat.indexOf(wanted)
   if (at < 0) return null

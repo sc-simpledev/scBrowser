@@ -1,3 +1,5 @@
+import { SPEECH_PIECE } from '@scbrowser/shared'
+
 export const READ_ALOUD_WORLD = 1006
 
 /** The sentence being read, marked on the page. Its own colour, as the page's CSS is the page's. */
@@ -22,7 +24,7 @@ export const READ_ALOUD = `(async () => {
   const picked = String(selection || '').trim()
   const root = document.querySelector('article') || document.querySelector('main') || document.body
   const text = (picked || root.innerText || '').slice(0, 60000)
-  const pieces = (text.match(/[^.!?\\n]{1,220}[.!?\\n]*|[.!?\\n]+/g) || []).map((piece) => piece.trim()).filter(Boolean)
+  const pieces = (text.match(${String(SPEECH_PIECE)}) || []).map((piece) => piece.trim()).filter(Boolean)
 
   // The page's text, node by node, and the same without spaces, as innerText lays spacing out differently.
   const scope = picked && selection.rangeCount ? selection.getRangeAt(0).commonAncestorContainer : root

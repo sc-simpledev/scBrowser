@@ -1,7 +1,7 @@
 import { Copy, Eye, EyeOff, Pencil, RefreshCw, User } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Button, Checkbox, cx, IconButton, Input, Notice, Segmented, Switch } from '@scbrowser/ui'
-import { EMPTY_IDENTITY, formatTotp, generatePassword, IDENTITY_FIELDS, identityName, MIN_MASTER_LENGTH, PASSWORD_LOCK_CHOICES, passwordStrength, STRENGTH_LABELS, type Identity, type LeakCheck, type PasswordEntry, type PasswordState, type PasswordSummary, type TotpCode } from '@scbrowser/shared'
+import { Button, Checkbox, cx, IconButton, Input, Notice, Segmented, Switch, Textarea } from '@scbrowser/ui'
+import { EMPTY_IDENTITY, formatTotp, generatePassword, IDENTITY_FIELDS, identityName, MAX_LOGIN_NOTE, MIN_MASTER_LENGTH, PASSWORD_LOCK_CHOICES, passwordStrength, STRENGTH_LABELS, type Identity, type LeakCheck, type PasswordEntry, type PasswordState, type PasswordSummary, type TotpCode } from '@scbrowser/shared'
 import { api } from '../api'
 import { Card } from '../Card'
 import { ConfirmCross } from '../ConfirmButton'
@@ -338,7 +338,8 @@ function EntryForm({ initial, hasTotp = false, onDone }: { initial: PasswordEntr
         )}
       </div>
       <Field label="Note (optional)">
-        <Input aria-label="Note" value={entry.note} onChange={(e) => set({ note: e.target.value })} />
+        {/* As many lines as it has: recovery codes, imported from another manager, come one to a line. */}
+        <Textarea aria-label="Note" rows={1} maxLength={MAX_LOGIN_NOTE} className="field-sizing-content h-auto" value={entry.note} onChange={(e) => set({ note: e.target.value })} />
       </Field>
       <TotpField
         saved={hasTotp}
@@ -791,7 +792,7 @@ function Options({ reload, master }: { reload: () => void; master: boolean }) {
                 size="sm"
                 onClick={() => {
                   setExporting(false)
-                  void api().invoke('passwords:export').then((saved) => saved && setNote('Exported. Delete the file when you’re done.'))
+                  void api().invoke('passwords:export').then((saved) => saved && setNote('Exported. Delete the file when you’re done.'), () => setNote('The file couldn’t be saved there.'))
                 }}
               >
                 Export anyway

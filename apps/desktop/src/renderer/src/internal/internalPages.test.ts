@@ -3,6 +3,7 @@ import type { BookmarkGroup } from '@scbrowser/shared'
 import { folderTargets } from './pages/BookmarksPage'
 import { stepSuggestion } from './pages/NewTabPage'
 import { keptSummary } from './pages/AssistantPage'
+import { typedAddress } from './pages/SettingsExtras'
 
 // Terra Code's screen loads xterm, which needs a browser; nothing here uses it.
 vi.mock('./code/CodeWorkspace', () => ({ CodeWorkspace: () => null }))
@@ -61,5 +62,15 @@ describe('folderTargets', () => {
   it('offers everything outside a nested folder, including its parent', () => {
     const groups = [group(1, 'A', null), group(2, 'B', 1), group(3, 'C', 2), group(4, 'D', 1)]
     expect(folderTargets(groups[1]!, groups).map((entry) => entry.group.id)).toEqual([1, 4])
+  })
+})
+
+describe('typedAddress', () => {
+  it('takes a site with a port, whose name isn’t a scheme', () => {
+    expect(typedAddress('example.com/start')).toBe('https://example.com/start')
+    expect(typedAddress(' nas.home:5000 ')).toBe('https://nas.home:5000')
+    expect(typedAddress('localhost:3000/app')).toBe('http://localhost:3000/app')
+    expect(typedAddress('http://localhost:3000')).toBe('http://localhost:3000')
+    for (const other of ['', 'mailto:sam@example.com', 'javascript:alert(1)', 'two words']) expect(typedAddress(other)).toBeNull()
   })
 })

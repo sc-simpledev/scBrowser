@@ -48,7 +48,7 @@ import { onBannerRejected } from './cookieBanners'
 import { Onboarding } from './onboarding'
 import { readResult, webContext } from './ai/webSearch'
 import { SUGGESTIONS_PARTITION } from './omnibox/searchSuggestions'
-import { pdfPageUrl } from './internal/pdf'
+import { notePdfOpened, pdfPageUrl } from './internal/pdf'
 import type { BookmarksRepo } from './storage/bookmarks'
 import type { ChatsRepo } from './storage/chats'
 import type { DownloadsRepo } from './storage/downloads'
@@ -256,6 +256,11 @@ export class BrowserCore {
     app.on('web-contents-created', (_event, contents) => {
       // Every page made while the VPN is on, whatever shows it (see `applyProxy`).
       if (this.proxyRules) contents.setWebRTCIPHandlingPolicy(PROXIED_WEBRTC)
+      // The next video or post on many sites is a change of address the page makes itself, which asks
+      // for nothing: a site already open when Focus Mode began carried on as if it weren't blocked.
+      contents.on('did-navigate-in-page', async (_navigation, url, isMainFrame) => {
+        if (isMainFrame && (await this.screenOpenPage(contents))) this.study?.noteDistraction(url)
+      })
       contents.on('input-event', (_input, input) => {
         if (input.type === 'mouseDown' || input.type === 'keyDown' || input.type === 'rawKeyDown' || input.type === 'gestureTap') this.permissionService.noteInput(contents)
       })
@@ -319,7 +324,8 @@ export class BrowserCore {
         if (!contents.isDestroyed()) void contents.loadURL(this.blocker.pageFor(url, reason)).catch(() => undefined)
       },
       isTab: (contents): boolean => !!this.ownerOf(contents),
-      onPdf: (url, contents) => {
+      onPdf: (url, contents, referrer) => {
+        notePdfOpened(url, referrer)
         if (!isPrivate) history.recordVisit(url)
         void contents.loadURL(pdfPageUrl(url)).catch(() => undefined)
       },
@@ -338,7 +344,9 @@ export class BrowserCore {
         if (contents) this.windows.forEach((handle) => handle.downloadBegan(contents))
       },
       changed: () => this.windows.forEach((handle) => handle.refreshDownloads?.()),
-      finished: (info) => (this.focused() ?? this.browser()).downloadFinished?.(info)
+      finished: (info) => (this.focused() ?? this.browser()).downloadFinished?.(info),
+      missing: (info) => (this.focused() ?? this.browser()).actions.notify(`${info.filename} has been moved or deleted`),
+      openedFrom: (contents) => this.ownerOf(contents)?.tabs.downloadedFrom(contents) ?? null
     })
     onQuitting(() => this.downloads.stop())
     this.prepareSession(session.defaultSession)
@@ -1030,6 +1038,21 @@ export class BrowserCore {
       if (contents) return contents
     }
     return undefined
+  }
+
+  /** Asks again about the page a tab already has open, and shows the block page if it's blocked by now. */
+  private async screenOpenPage(contents: WebContents): Promise<boolean> {
+    if (contents.isDestroyed() || !this.ownerOf(contents)) return false
+    const url = contents.getURL()
+    const reason = await this.blocker.screen(url)
+    if (!reason || contents.isDestroyed() || contents.getURL() !== url) return false
+    void contents.loadURL(this.blocker.pageFor(url, reason)).catch(() => undefined)
+    return true
+  }
+
+  /** The same, for every tab on a site. */
+  screenOpenPages(host: string): void {
+    for (const contents of this.allContents()) if (URL.canParse(contents.getURL()) && new URL(contents.getURL()).hostname === host) void this.screenOpenPage(contents)
   }
 
   allContents(): WebContents[] {

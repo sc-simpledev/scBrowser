@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { Report } from '@scbrowser/shared'
+import { slideWeight, type Report } from '@scbrowser/shared'
 import { reportPptx, reportSlides } from './reportPptx'
 import { parseNotes, speakerNotes } from './reportNotes'
 
@@ -41,6 +41,38 @@ describe('reportPptx', () => {
     const long: Report = { ...SAMPLE, sources: undefined, blocks: [{ type: 'heading', level: 2, text: 'Long' }, { type: 'list', ordered: false, items: Array.from({ length: 30 }, (_, i) => `Point ${i}`) }] }
     const titles = reportSlides(long).map((slide) => ('title' in slide ? slide.title : ''))
     expect(titles.slice(1)).toEqual(['Long', 'Long (continued)', 'Long (continued)'])
+  })
+
+  it('leaves nothing out: sections with only a name, more than four figures, long text and many sources', () => {
+    const deck = reportSlides({
+      ...SAMPLE,
+      blocks: [
+        { type: 'heading', level: 2, text: 'Part one' },
+        { type: 'heading', level: 2, text: 'Figures' },
+        { type: 'stats', items: Array.from({ length: 6 }, (_, i) => ({ value: `${i}`, label: `Figure ${i}` })) },
+        { type: 'heading', level: 2, text: 'Long' },
+        { type: 'paragraph', text: 'A sentence with some words in it. '.repeat(60).trim() },
+        { type: 'heading', level: 2, text: 'Steps' },
+        { type: 'list', ordered: true, items: Array.from({ length: 14 }, (_, i) => `Step ${i + 1}`) },
+        { type: 'heading', level: 2, text: 'Compared' },
+        { type: 'table', headers: ['Name', 'What it is'], rows: Array.from({ length: 6 }, (_, i) => [`Row ${i}`, 'Words that wrap over many lines. '.repeat(12)]) },
+        { type: 'heading', level: 2, text: 'Questions?' }
+      ],
+      sources: Array.from({ length: 30 }, (_, i) => ({ n: i + 1, title: `A page about it, number ${i + 1}`, url: `https://example.com/articles/2026/a-long-path-to-page-${i + 1}` }))
+    })
+    const titles = deck.map((slide) => slide.title)
+    expect(titles.slice(0, 9)).toEqual(['Limited Public Transport', 'Part one', 'Figures', 'Figures (continued)', 'Long', 'Long (continued)', 'Long (continued)', 'Steps', 'Steps (continued)'])
+    expect(titles).toContain('Questions?')
+    expect(deck.flatMap((slide) => (slide.kind === 'stats' ? slide.items : []))).toHaveLength(6)
+    expect(deck.flatMap((slide) => (slide.kind === 'table' ? slide.rows : []))).toHaveLength(6)
+    const texts = deck.filter((slide) => slide.kind === 'text')
+    for (const slide of texts) expect(slide.lines.reduce((sum, line) => sum + slideWeight(line), 0)).toBeLessThanOrEqual(11)
+    const words = texts.filter((slide) => slide.title.startsWith('Long')).flatMap((slide) => slide.lines)
+    expect(words.map((line) => line.text).join(' ')).toBe('A sentence with some words in it. '.repeat(60).trim())
+    expect(words.every((line) => line.text.endsWith('.'))).toBe(true)
+    // The numbers carry on where the slide before stopped.
+    expect(texts.find((slide) => slide.title === 'Steps (continued)')!.lines[0]).toMatchObject({ text: 'Step 12', number: 12 })
+    expect(texts.filter((slide) => slide.title.startsWith('Sources')).flatMap((slide) => slide.lines)).toHaveLength(30)
   })
 
   it('writes a zip with escaped text', () => {

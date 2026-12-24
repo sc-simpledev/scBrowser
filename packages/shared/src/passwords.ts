@@ -29,6 +29,9 @@ export interface LeakCheck {
   checkedAt: number | null
 }
 
+/** As long as other password managers let one be: they often hold a list of recovery codes. */
+export const MAX_LOGIN_NOTE = 10_000
+
 export interface PasswordEntry {
   /** Left out for a new entry. */
   id?: string
@@ -109,13 +112,18 @@ export function generatePassword(random: (values: Uint32Array) => void, length =
   const alphabet = LETTERS + (digits ? DIGITS : '') + (symbols ? SYMBOLS : '')
   // Values past the last whole multiple would favour the start of the alphabet.
   const limit = Math.floor(2 ** 32 / alphabet.length) * alphabet.length
-  let result = ''
   const values = new Uint32Array(length * 2)
-  while (result.length < length) {
-    random(values)
-    for (const value of values) if (value < limit && result.length < length) result += alphabet[value % alphabet.length]
+  const wanted = [/[a-z]/, /[A-Z]/, ...(digits ? [/\d/] : []), ...(symbols ? [/[^a-zA-Z\d]/] : [])]
+  // Made again until it has one of each: many sites turn down a password with no number in it, and
+  // about one in eleven of these would have none.
+  for (let tries = 0; ; tries++) {
+    let result = ''
+    while (result.length < length) {
+      random(values)
+      for (const value of values) if (value < limit && result.length < length) result += alphabet[value % alphabet.length]
+    }
+    if (tries === 100 || wanted.every((kind) => kind.test(result))) return result
   }
-  return result
 }
 
 /** Reads a CSV file, including quoted cells holding commas, quotes and line breaks. */

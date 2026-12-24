@@ -1458,9 +1458,16 @@ export class TabManager {
     else contents.print()
   }
 
+  /** The PDF viewer zooms its pages itself, as zooming the tab would only make its buttons bigger. True when it's one. */
+  private zoomPdf(contents: WebContents, step: 1 | -1 | 0): boolean {
+    if (!contents.getURL().startsWith(PDF_PAGE_URL)) return false
+    void contents.executeJavaScript(`window.dispatchEvent(new CustomEvent('scb-zoom', { detail: ${step} }))`).catch(() => undefined)
+    return true
+  }
+
   zoomBy(id: TabId, direction: 1 | -1): void {
     const contents = this.contents(id)
-    if (!contents) return
+    if (!contents || this.zoomPdf(contents, direction)) return
     const current = contents.getZoomFactor()
     const step =
       direction > 0 ? ZOOM_STEPS.find((z) => z > current + 0.001) : ZOOM_STEPS.findLast((z) => z < current - 0.001)
@@ -1469,7 +1476,7 @@ export class TabManager {
 
   setZoom(id: TabId, factor: number): void {
     const tab = this.tabs.get(id)
-    if (!tab?.view) return
+    if (!tab?.view || this.zoomPdf(tab.view.webContents, 0)) return
     tab.view.webContents.setZoomFactor(factor)
     this.refreshZoom()
     if (remembersZoom(tab.state.url)) this.options.onZoom(tab.state.url, factor)
@@ -1753,14 +1760,29 @@ export class TabManager {
     for (const tab of this.tabs.values()) if (tab.view?.webContents === contents) tab.capturing = true
   }
 
-  /** A download began in this page. A tab opened only for that has nothing to show, and goes, as in Chrome. */
-  downloadBegan(contents: WebContents): void {
+  /** The tab this page is in, if the page is only a download so far. A blank window that a page has written in has an address: about:blank. */
+  private onlyDownload(contents: WebContents): Tab | null {
     const id = this.tabIdFor(contents)
     const tab = id === null ? undefined : this.tabs.get(id)
-    if (!tab || tab.arrived || tab.saved) return
+    return tab && !tab.arrived && !tab.saved && !contents.mainFrame.url ? tab : null
+  }
+
+  /** The address of the page whose link a download came from, when that link opened a tab of its own. */
+  downloadedFrom(contents: WebContents): string | null {
+    const opener = this.tabs.get(this.onlyDownload(contents)?.openedFrom ?? -1)
+    return opener ? effectiveUrl(opener.state.url) : null
+  }
+
+  /** A download began in this page. A tab opened only for that has nothing to show, and goes, as in Chrome. */
+  downloadBegan(contents: WebContents): void {
+    const tab = this.onlyDownload(contents)
+    if (!tab) return
     // Not from inside Chromium's own download event, which still has the page in hand.
     setImmediate(() => {
-      if (!tab.arrived && tab.view?.webContents === contents && !this.window.isDestroyed()) this.close(tab.state.id, { remember: false })
+      if (tab.arrived || tab.view?.webContents !== contents || this.window.isDestroyed()) return
+      // The only tab stays, as closing it could close the window.
+      if (this.order.length > 1) this.close(tab.state.id, { remember: false })
+      else this.navigate(tab.state.id, NEW_TAB_URL)
     })
   }
 

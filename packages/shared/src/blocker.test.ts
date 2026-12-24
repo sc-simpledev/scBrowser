@@ -31,6 +31,10 @@ describe('rules', () => {
     expect(ruleActive(night, false, at('23:00'))).toBe(true)
     expect(ruleActive(night, false, at('05:00', 3))).toBe(true)
     expect(ruleActive(night, false, at('05:00'))).toBe(false)
+    // Midnight to midnight is the whole day, not no time at all.
+    const allDay = rule({ when: 'schedule', days: day.days, start: '00:00', end: '00:00' })
+    expect(ruleActive(allDay, false, at('10:00'))).toBe(true)
+    expect(ruleActive(allDay, false, at('10:00', 1))).toBe(false)
   })
 
   it('applies Focus Mode rules only in Focus Mode', () => {

@@ -44,9 +44,9 @@ function run(text: string, palette: Palette, { size, bold, italic, color }: { si
 
 function paragraph(line: Line, palette: Palette, size: number): string {
   const level = line.level ?? 0
-  const indent = line.bullet || line.numbered ? ` marL="${(level + 1) * 342_900}" indent="-285750"` : level ? ` marL="${level * 342_900}"` : ''
-  const marker = line.numbered
-    ? `<a:buClr><a:srgbClr val="${palette.accent}"/></a:buClr><a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod"/>`
+  const indent = line.bullet || line.number ? ` marL="${(level + 1) * 342_900}" indent="-285750"` : level ? ` marL="${level * 342_900}"` : ''
+  const marker = line.number
+    ? `<a:buClr><a:srgbClr val="${palette.accent}"/></a:buClr><a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod" startAt="${line.number}"/>`
     : line.bullet
       ? `<a:buClr><a:srgbClr val="${palette.accent}"/></a:buClr><a:buFont typeface="Arial"/><a:buChar char="${level ? '–' : '•'}"/>`
       : '<a:buNone/>'

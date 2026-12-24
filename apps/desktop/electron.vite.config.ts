@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
@@ -39,6 +39,16 @@ const copyOcrFiles = (): Plugin => ({
   }
 })
 
+/** What the PDF viewer needs beside its code, for documents that don't carry their own letters and for scans' picture formats. */
+const copyPdfFiles = (): Plugin => ({
+  name: 'scb-copy-pdf-files',
+  buildStart() {
+    const from = dirname(createRequire(__filename).resolve('pdfjs-dist/package.json'))
+    for (const folder of ['cmaps', 'standard_fonts', 'wasm', 'iccs'])
+      cpSync(join(from, folder), resolve(__dirname, 'src/renderer/public/pdfjs', folder), { recursive: true, filter: (file) => !file.includes('quickjs') })
+  }
+})
+
 // Everything (including workspace packages) is listed under devDependencies, so
 // electron-vite bundles it rather than leaving it as a runtime `require`.
 export default defineConfig(({ command }) => ({
@@ -71,7 +81,7 @@ export default defineConfig(({ command }) => ({
   },
   renderer: {
     root: resolve(__dirname, 'src/renderer'),
-    plugins: [react(), tailwindcss(), stripCspInDev(), copyOcrFiles()],
+    plugins: [react(), tailwindcss(), stripCspInDev(), copyOcrFiles(), copyPdfFiles()],
     build: {
       minify: true,
       rollupOptions: {

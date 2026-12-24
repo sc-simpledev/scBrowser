@@ -94,6 +94,7 @@ import { attachPageMenu } from './menus'
 import { literal } from './themedMenus'
 import { Overlay } from './overlay'
 import { extractArticle } from './ai/pageText'
+import { downloadPdf } from './internal/pdf'
 import { storeArticle } from './internal/reader'
 import { currentProfile, DEFAULT_PROFILE } from './profiles'
 import { loadExtraSessions, loadSession } from './session'
@@ -752,9 +753,11 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       const target = language ?? settings.get().translateTo
       const active = tabs.active
       const contents = active && tabs.contentsFor(active.id)
-      if (!contents || !/^https?:/.test(active.url)) return
+      // Reader view shows the website's own words, so they're translated there too.
+      const url = active && isReaderUrl(active.url) ? effectiveUrl(active.url) : active?.url
+      if (!contents || !url || !/^https?:/.test(url)) return notify('Only web pages can be translated')
       const useAi = settings.get().translateEngine === 'ai'
-      if (useAi && aiStore.disabledHosts().includes(new URL(active.url).host)) return notify('AI is off for this site')
+      if (useAi && aiStore.disabledHosts().includes(new URL(url).host)) return notify('AI is off for this site')
       const toggle = () => (useAi ? togglePageTranslation(contents, ai, target) : togglePageGoogleTranslation(contents, target))
       void runTask('Translating…', async () => {
         let outcome = await toggle()
@@ -762,7 +765,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         if (outcome === 'restored' && translatedInto.get(contents) !== target) outcome = await toggle()
         if (outcome === 'translated' || outcome === 'partly') translatedInto.set(contents, target)
         if (outcome === 'failed') return useAi ? "Couldn't translate this page" : "Google Translate didn't answer. Try again soon"
-        return { restored: 'Showing the original', translated: 'Translated', partly: 'Translated the start of this page' }[outcome]
+        return { restored: 'Showing the original', translated: 'Translated', partly: 'Translated the start of this page', busy: 'Still translating this page', gone: 'The page changed before it was translated' }[outcome]
       })
     },
     rewrite: (contents, text, style) => {
@@ -805,8 +808,9 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     savePage: () => {
       const active = tabs.active
       const contents = active && tabs.contentsFor(active.id)
+      if (contents && downloadPdf(contents)) return
       if (!active || !contents || !/^(https?|file):/i.test(contents.getURL())) return notify('Only web pages can be saved')
-      void savePageAs(contents, active.title, settings.get().downloadDir).then((saved) => saved && notify(`Saved ${saved}`))
+      void savePageAs(contents, active.title, settings.get().downloadDir).then((saved) => saved && notify(`Saved ${saved}`), () => notify("Couldn't save the page"))
     },
     clearBrowsingData: () => actions.openPage('settings', 'privacy/clear-data'),
     goHome: () => {
@@ -1899,8 +1903,12 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       if (both.length !== 2) return notify('Only web pages can be saved as a pair')
       const short = (title: string) => (title.length > 30 ? `${title.slice(0, 29).trimEnd()}…` : title)
       const name = `${short(both[0]!.title || both[0]!.url)} + ${short(both[1]!.title || both[1]!.url)}`
-      core.tabSets.add(name, both.map((tab) => ({ url: tab.url, title: tab.title, container: tab.container })), Date.now(), true)
-      notify('Saved this split view. Open it again from Archived tabs')
+      try {
+        core.tabSets.add(name, both.map((tab) => ({ url: tab.url, title: tab.title, container: tab.container })), Date.now(), true)
+        notify('Saved this split view. Open it again from Archived tabs')
+      } catch (error) {
+        notify((error as Error).message)
+      }
     },
     'research-tabs': () => {
       const picked = tabs.snapshot().tabs.filter((tab) => /^https?:/i.test(tab.url)).slice(0, MAX_MENTIONED_TABS)

@@ -1,8 +1,12 @@
+import { join } from 'node:path'
 import { utilityProcess, type WebContents } from 'electron'
+import { fetchPdf } from '../internal/pdf'
 import pdfWorkerPath from './pdfWorker?modulePath'
 
 const MAX_BYTES = 64 * 1024 * 1024
 const TIMEOUT_MS = 30_000
+/** The PDF viewer's own copy: see `CMapFiles` in pdfWorker.ts. */
+const CMAPS = join(__dirname, '../renderer/pdfjs/cmaps')
 
 export interface PdfText {
   title: string
@@ -12,7 +16,7 @@ export interface PdfText {
 /** Parses PDF bytes in a separate process, which is killed if it takes too long. */
 export function parsePdf(data: Uint8Array): Promise<PdfText | null> {
   return new Promise((resolve) => {
-    const child = utilityProcess.fork(pdfWorkerPath, [], { serviceName: 'scTerra PDF reader' })
+    const child = utilityProcess.fork(pdfWorkerPath, [CMAPS], { serviceName: 'scTerra PDF reader' })
     const finish = (result: PdfText | null) => {
       clearTimeout(timer)
       resolve(result)
@@ -29,23 +33,6 @@ export function parsePdf(data: Uint8Array): Promise<PdfText | null> {
 
 /** Downloads the tab's PDF with its own cookies, so signed-in documents work too. */
 export async function readPdf(contents: WebContents, url: string): Promise<PdfText | null> {
-  const response = await contents.session.fetch(url)
-  if (!response.ok || !response.body) return null
-  if (Number(response.headers.get('content-length')) > MAX_BYTES) return null
-  // A site that gives no length could send without end, all of it held by the browser's main process:
-  // reading stops at the limit instead.
-  const reader = response.body.getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  for (let read = await reader.read(); !read.done; read = await reader.read()) {
-    size += read.value.length
-    if (size > MAX_BYTES) {
-      await reader.cancel().catch(() => undefined)
-      return null
-    }
-    chunks.push(read.value)
-  }
-  const bytes = new Uint8Array(size)
-  chunks.reduce((offset, chunk) => (bytes.set(chunk, offset), offset + chunk.length), 0)
-  return parsePdf(bytes)
+  const bytes = await fetchPdf(contents.session, url, MAX_BYTES)
+  return bytes && parsePdf(bytes)
 }

@@ -102,7 +102,9 @@ export const searchAddress = (template: string, query: string) => template.repla
  */
 export function mayAskForSuggestions(raw: string): boolean {
   const input = raw.trim()
-  if (!input || isJavascriptUrl(input) || isTypedAppUrl(input) || WHOLE_ADDRESS.test(input) || /^(?:[a-z]:)?[\\/]|^~\//i.test(input)) return false
+  if (!input || isJavascriptUrl(input) || isTypedAppUrl(input) || WHOLE_ADDRESS.test(input)) return false
+  // An address in the making, or a path.
+  if (/^(https?|file):\/|^sc:\S|^(?:[a-z]:)?[\\/]|^~\//i.test(input)) return false
   if (input.includes(' ')) return true
   if (SCHEME.test(input) && ALLOWED_SCHEMES.has(input.slice(0, input.indexOf(':') + 1).toLowerCase())) return false
   if (LOCALHOST.test(input) || IPV4.test(input) || NAMED_PORT.test(input)) return false

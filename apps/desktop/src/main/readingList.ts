@@ -39,8 +39,11 @@ export class ReadingList {
     return Array.isArray(saved) ? (saved as ReadingItem[]) : []
   }
 
+  /** Past the most it holds, the oldest that have been read make room before anything still waiting does. */
   private save(items: ReadingItem[]): void {
-    this.kv.set(KEY, items.slice(0, MAX_READING_ITEMS))
+    const over = items.length - MAX_READING_ITEMS
+    const going = new Set(over > 0 ? [...items.filter((item) => item.readAt === null), ...items.filter((item) => item.readAt !== null)].slice(-over) : [])
+    this.kv.set(KEY, items.filter((item) => !going.has(item)))
   }
 
   has(url: string): boolean {

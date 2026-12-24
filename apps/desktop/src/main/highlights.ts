@@ -10,13 +10,28 @@ const WORLD = 1015
 
 const MARK_CSS = '::highlight(scterra-mark) { background-color: oklch(0.88 0.14 95 / 0.6); color: inherit; }'
 
+/** Many pages write their words only once they've loaded, so ones not there yet are looked for as the page grows, for this long. */
+const WAIT_MS = 20_000
+
 const PAINT = (texts: string[]) => `(() => {
   ${FIND_RANGE_JS}
-  if (typeof Highlight !== 'function' || !CSS.highlights) return 0
-  const ranges = ${JSON.stringify(texts)}.map(scterraFind).filter(Boolean)
-  if (ranges.length > 0) CSS.highlights.set('scterra-mark', new Highlight(...ranges))
-  else CSS.highlights.delete('scterra-mark')
-  return ranges.length
+  if (typeof Highlight !== 'function' || !CSS.highlights) return
+  const texts = ${JSON.stringify(texts)}
+  const paint = () => {
+    const ranges = texts.map(scterraFind).filter(Boolean)
+    if (ranges.length > 0) CSS.highlights.set('scterra-mark', new Highlight(...ranges))
+    else CSS.highlights.delete('scterra-mark')
+    return ranges.length === texts.length
+  }
+  window.__scMarks?.disconnect()
+  if (paint()) return
+  let timer
+  const growing = (window.__scMarks = new MutationObserver(() => {
+    clearTimeout(timer)
+    timer = setTimeout(() => paint() && growing.disconnect(), 400)
+  }))
+  growing.observe(document.documentElement, { childList: true, subtree: true, characterData: true })
+  setTimeout(() => growing.disconnect(), ${WAIT_MS})
 })()`
 
 /** Highlights by page. Kept on this computer, never synced, and none in private windows. */

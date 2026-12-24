@@ -2,7 +2,7 @@ import { ArrowDownAZ, CalendarArrowDown, ChevronRight, Ellipsis, FileDown, FileU
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSlashSearch } from '../useSlashSearch'
 import { Button, cx, Icon, IconButton, Input, Menu, MenuItem, MenuLabel, MenuSeparator } from '@scbrowser/ui'
-import { dropSpot, duplicateBookmarks, folderTree, type BarItem, type Bookmark, type BookmarkDrop, type BookmarkGroup, type BookmarkPlace, type LinkCheck } from '@scbrowser/shared'
+import { dropSpot, duplicateBookmarks, folderTree, MAX_LINKS_CHECKED, type BarItem, type Bookmark, type BookmarkDrop, type BookmarkGroup, type BookmarkPlace, type LinkCheck } from '@scbrowser/shared'
 import { api } from '../api'
 import { Card } from '../Card'
 import { PageActions } from '../PageHeader'
@@ -17,6 +17,8 @@ import { hasLink, linkEffect, linkIn } from '../../shared/droppedLinks'
 
 /** An address without the parts everyone knows: the scheme, "www." and a lone trailing slash. */
 const shortAddress = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
+
+const cleanError = (error: Error) => error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
 const howMany = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
@@ -115,7 +117,7 @@ function BookmarkRow({ bookmark, groups, path, drops, reload }: { bookmark: Book
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState('')
   const [url, setUrl] = useState('')
-  const [problem, setProblem] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   const name = bookmark.title || bookmark.url
 
   if (editing) {
@@ -126,7 +128,7 @@ function BookmarkRow({ bookmark, groups, path, drops, reload }: { bookmark: Book
           setEditing(false)
           reload()
         })
-        .catch(() => setProblem(true))
+        .catch((error: Error) => setProblem(cleanError(error)))
     return (
       <li className="flex flex-col gap-2 rounded-md bg-panel p-2">
         <form
@@ -137,7 +139,7 @@ function BookmarkRow({ bookmark, groups, path, drops, reload }: { bookmark: Book
           }}
         >
           <Input autoFocus aria-label="Bookmark name" className="min-w-40 flex-1" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <Input aria-label="Bookmark address" aria-invalid={problem} className="min-w-40 flex-1" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <Input aria-label="Bookmark address" aria-invalid={!!problem} className="min-w-40 flex-1" value={url} onChange={(e) => setUrl(e.target.value)} />
           <span className="flex gap-2">
             <Button type="submit">Save</Button>
             <Button variant="ghost" onClick={() => setEditing(false)}>
@@ -147,7 +149,7 @@ function BookmarkRow({ bookmark, groups, path, drops, reload }: { bookmark: Book
         </form>
         {problem && (
           <p role="alert" className="sc-error mt-0">
-            Check the address
+            {problem}
           </p>
         )}
       </li>
@@ -174,7 +176,7 @@ function BookmarkRow({ bookmark, groups, path, drops, reload }: { bookmark: Book
           onClick={() => {
             setTitle(bookmark.title)
             setUrl(bookmark.url)
-            setProblem(false)
+            setProblem(null)
             setEditing(true)
           }}
         >
@@ -456,7 +458,6 @@ export function BookmarksPage() {
     return () => document.removeEventListener('visibilitychange', again)
   }, [load])
 
-  const cleanError = (error: Error) => error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
   // A bookmarks file is the HTML every browser saves and reads, so nothing is locked in here.
   const importFile = () =>
     void api()
@@ -643,10 +644,16 @@ function TidyUp({ bookmarks, onClose, reload }: { bookmarks: Bookmark[]; onClose
   const remove = (ids: number[]) => void Promise.all(ids.map((id) => api().invoke('bookmarks:remove', id))).then(reload)
   const check = () => {
     setChecking(true)
-    void api()
-      .invoke('bookmarks:check-links', [...new Set(bookmarks.map((bookmark) => bookmark.url))])
-      .then(setChecks, () => setChecks([]))
-      .finally(() => setChecking(false))
+    const urls = [...new Set(bookmarks.map((bookmark) => bookmark.url))].filter((url) => /^https?:/i.test(url))
+    void (async () => {
+      const found: LinkCheck[] = []
+      for (let at = 0; at < urls.length; at += MAX_LINKS_CHECKED) {
+        const part = urls.slice(at, at + MAX_LINKS_CHECKED)
+        found.push(...(await api().invoke('bookmarks:check-links', part).catch(() => part.map((url) => ({ url, state: 'unknown' as const, status: null })))))
+      }
+      setChecks(found)
+      setChecking(false)
+    })()
   }
   const answer = (bookmark: Bookmark) => {
     const status = checks?.find((one) => one.url === bookmark.url)?.status ?? 0

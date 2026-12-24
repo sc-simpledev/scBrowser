@@ -49,6 +49,7 @@ import { ColorPicker } from '../ColorPicker'
 import { IconTile } from '../IconTile'
 import { CARD_ROW, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
 import { SiteTile } from '../SiteTile'
+import { typedAddress } from './SettingsExtras'
 import { useStudy } from '../useStudy'
 import { clockTime, useNow } from './newTabClock'
 import { Screensaver, useScreensaver } from './Screensaver'
@@ -1220,9 +1221,8 @@ function BackgroundOptions({ config, update }: { config: NewTabConfig; update: U
 
 function ShortcutOptions({ config, update }: { config: NewTabConfig; update: Update }) {
   const [address, setAddress] = useState('')
-  // Trimmed first, so a pasted address with a space in front doesn't become https://https://…
-  const url = /^https?:\/\//i.test(address.trim()) ? address.trim() : `https://${address.trim()}`
-  const valid = address.trim().includes('.') && URL.canParse(url)
+  const url = typedAddress(address) ?? ''
+  const valid = /^https?:\/\/([^/]*\.|localhost\b)/i.test(url)
   const add = () => {
     update({ links: [...config.links.filter((link) => link.url !== url), { title: siteLabel(url), url }] })
     setAddress('')

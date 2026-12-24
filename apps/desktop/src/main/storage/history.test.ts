@@ -64,6 +64,16 @@ describe('HistoryRepo', () => {
     expect(history.list('über%', 10, 0)).toEqual([])
   })
 
+  it('lists pages with every word searched for, in any order', () => {
+    history.recordVisit('https://shop.example/orders/7', 'Your order of green tea', NOW)
+    history.recordVisit('https://tea.example/', 'Green leaves', NOW - DAY)
+    history.recordVisit('https://news.example.ru/', 'Новости Москвы', NOW - 2 * DAY)
+    expect(history.list('tea order', 10, 0).map((e) => e.url)).toEqual(['https://shop.example/orders/7'])
+    expect(history.list(' GREEN  tea ', 10, 0).map((e) => e.url)).toEqual(['https://shop.example/orders/7', 'https://tea.example/'])
+    expect(history.list('example москвы', 10, 0).map((e) => e.url)).toEqual(['https://news.example.ru/'])
+    expect(history.list('', 2, 1)).toHaveLength(2)
+  })
+
   it('treats LIKE wildcards in the query literally', () => {
     history.recordVisit('https://a.dev/100%', 'Percent', NOW)
     history.recordVisit('https://b.dev/1000', 'Other', NOW)

@@ -258,6 +258,12 @@ export function briefPlainText(markdown: string): string {
     .trim()
 }
 
+/**
+ * Text in pieces to say one after another, as Chromium stops a long one partway: a sentence each, or as
+ * many whole words of it as fit. The stop in 3.50 or v1.2 ends nothing, and 。 does with no space after it.
+ */
+export const SPEECH_PIECE = /(?:[^.!?。！？\n]|[.!?](?=[^\s.!?"'”’)\]])){1,220}(?![^\s.!?。！？])(?:[.!?。！？\n]+["'”’)\]]*)?|[^.!?。！？\n]{1,220}|[.!?。！？\n]+/g
+
 /** A brief as words to say aloud: no citation marks, headings or list signs. */
 export function speechText(markdown: string): string {
   return markdown

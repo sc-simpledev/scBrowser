@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { DEFAULT_READER_STYLE, READER_PAGE_URL, type ReaderStyle } from '@scbrowser/shared'
+import { DEFAULT_READER_STYLE, READER_PAGE_URL, readingMinutes, type ReaderStyle } from '@scbrowser/shared'
 import { themeValues } from '@scbrowser/ui/standalone'
 import { pageShell } from './shell'
 
@@ -9,6 +9,9 @@ export interface ReaderArticle {
   /** HTML from Readability. It comes from a website, so the page's CSP forbids scripts. */
   html: string
   url: string
+  /** Which way it's written, and in which language, so Arabic or Hebrew isn't laid out from the left. */
+  dir?: string | null
+  lang?: string | null
 }
 
 const MAX_ARTICLES = 20
@@ -89,9 +92,8 @@ export function readerPage(id: string | null): string | null {
   const article = id ? articles.get(id) : undefined
   if (!article) return null
   const host = URL.canParse(article.url) ? new URL(article.url).host.replace(/^www\./, '') : ''
-  const words = plain(article.html).split(' ').filter(Boolean).length
-  const minutes = Math.max(1, Math.round(words / 230))
-  const about = [article.byline, host, `${minutes} min read`].filter((part): part is string => !!part && part.trim().length > 0)
+  const about = [article.byline, host, `${readingMinutes(plain(article.html))} min read`].filter((part): part is string => !!part && part.trim().length > 0)
   const byline = `<div class="byline">${about.map(escapeHtml).join(' · ')}</div>`
-  return pageShell(escapeHtml(article.title), `${css}\n${readerStyleCss(style)}`, `<main><h1>${escapeHtml(article.title)}</h1>${byline}${withoutRepeatedTitle(article.html, article.title)}</main>`)
+  const written = `${article.dir === 'rtl' ? ' dir="rtl"' : ''}${article.lang ? ` lang="${escapeHtml(article.lang)}"` : ''}`
+  return pageShell(escapeHtml(article.title), `${css}\n${readerStyleCss(style)}`, `<main${written}><h1>${escapeHtml(article.title)}</h1>${byline}${withoutRepeatedTitle(article.html, article.title)}</main>`)
 }

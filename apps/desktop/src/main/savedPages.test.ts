@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { migrate } from './storage/database'
 import { KeyValueRepo } from './storage/kv'
 import { TabArchive } from './tabArchive'
+import { ClosedGroups } from './closedGroups'
 import { ReadingList } from './readingList'
+import { MAX_CLOSED_GROUPS, MAX_READING_ITEMS } from '@scbrowser/shared'
 
 vi.mock('electron', () => ({}))
 const { HighlightStore } = await import('./highlights')
@@ -42,6 +44,46 @@ describe('reading list', () => {
     expect(list.get(item.id)).toMatchObject({ readAt: null, summary: '- point' })
     list.remove(item.id)
     expect(list.list()).toEqual([])
+  })
+
+  it('makes room by letting go of pages already read, not the oldest still waiting', () => {
+    const list = new ReadingList(kv())
+    const waiting = list.add('https://a.com/waiting', 'Waiting')
+    for (let i = 1; i < MAX_READING_ITEMS; i++) list.add(`https://a.com/${i}`, `Page ${i}`)
+    list.markVisited('https://a.com/7')
+    list.add('https://a.com/new', 'New')
+    expect(list.list()).toHaveLength(MAX_READING_ITEMS)
+    expect(list.get(waiting.id)?.title).toBe('Waiting')
+    expect(list.has('https://a.com/7')).toBe(false)
+  })
+})
+
+describe('closed tab groups', () => {
+  const tab = (url: string) => ({ url, title: url, container: null })
+
+  it('keeps two of one name with different tabs, and one closed again once', () => {
+    const groups = new ClosedGroups(kv())
+    groups.add('Work', [tab('https://a.com/'), tab('https://b.com/')], 1)
+    groups.add('Work', [tab('https://c.com/')], 2)
+    expect(groups.list().map((group) => group.tabs.length)).toEqual([1, 2])
+    groups.add('Work', [tab('https://c.com/'), tab('https://d.com/')], 3)
+    expect(groups.list().map((group) => group.closedAt)).toEqual([3, 1])
+    // Saving a set of tabs under a name again is saving over it.
+    const sets = new ClosedGroups(kv(), 'tabs:saved-sets')
+    sets.add('Morning', [tab('https://a.com/')], 1)
+    sets.add('Morning', [tab('https://b.com/')], 2)
+    expect(sets.list().map((set) => set.closedAt)).toEqual([2])
+  })
+
+  it('keeps a saved set’s id when it’s saved over, and never drops one to make room', () => {
+    const sets = new ClosedGroups(kv(), 'tabs:saved-sets')
+    // Its timetable opens it by this id.
+    const first = sets.add('Set 0', [tab('https://a.com/')])!
+    expect(sets.add('Set 0', [tab('https://b.com/')])?.id).toBe(first.id)
+    for (let i = 1; i < MAX_CLOSED_GROUPS; i++) sets.add(`Set ${i}`, [tab('https://a.com/')])
+    expect(() => sets.add('One too many', [tab('https://a.com/')])).toThrow('Remove one')
+    expect(sets.list()).toHaveLength(MAX_CLOSED_GROUPS)
+    expect(sets.add('Set 0', [tab('https://c.com/')])?.id).toBe(first.id)
   })
 })
 

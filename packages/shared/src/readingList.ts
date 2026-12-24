@@ -23,8 +23,15 @@ export const isHalfRead = (item: Pick<ReadingItem, 'progress'>) => typeof item.p
 export const minutesLeft = (item: Pick<ReadingItem, 'minutes' | 'progress'>): number | null =>
   typeof item.minutes === 'number' ? Math.max(1, Math.round(item.minutes * (1 - (isHalfRead(item) ? item.progress! : 0)))) : null
 
+/** Writing with no spaces between its words, where a letter takes about as long to read as half a word. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/gu
+
 /** Minutes to read some text, at a steady 230 words a minute. */
-export const readingMinutes = (text: string) => Math.max(1, Math.round(text.trim().split(/\s+/).length / 230))
+export function readingMinutes(text: string): number {
+  const letters = text.match(UNSPACED)?.length ?? 0
+  const words = text.replace(UNSPACED, ' ').split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
+  return Math.max(1, Math.round((words + letters / 2) / 230))
+}
 
 /**
  * Something from the unread list that fits the time: the longest that fits, or else the shortest.

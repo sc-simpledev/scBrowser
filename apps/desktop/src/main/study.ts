@@ -253,6 +253,14 @@ export class StudyService {
       this.deps.notify(`Focus timer paused: you were away for ${Math.round(idle / 60)} minutes. That time isn't counted.`)
       return
     }
+    // Asleep, the computer runs no ticks, and moving the mouse to wake it says someone's there: without
+    // this a lid closed on the stopwatch in the evening counted the whole night.
+    const seen = this.deps.kv.get(HEARTBEAT)
+    if (idleMinutes > 0 && !running.endsAt && typeof seen === 'number' && now - seen >= Math.max(idleMinutes * 60_000, 2 * TICK_MS)) {
+      this.stop(seen, 'away')
+      this.deps.notify(`Focus timer paused: the computer was asleep for ${Math.round((now - seen) / 60_000)} minutes. That time isn't counted.`)
+      return
+    }
     this.deps.kv.set(HEARTBEAT, now)
   }
 

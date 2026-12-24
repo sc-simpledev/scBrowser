@@ -27,6 +27,10 @@ function service(start = at(13, 9)) {
     said,
     changes,
     advance: (ms: number) => (now += ms),
+    /** Time passing with scTerra open and the computer awake: a tick every 20 seconds. */
+    run: (ms: number) => {
+      for (const end = now + ms; now < end; study.tick()) now = Math.min(end, now + 20_000)
+    },
     setIdle: (seconds: number) => (idle = seconds),
     focus: () => focus,
     setFocus: (on: boolean) => (focus = on)
@@ -72,6 +76,19 @@ describe('study timer', () => {
     expect(t.said[0]).toContain('away for 6 minutes')
   })
 
+  it('leaves out the time the computer was asleep, though someone is there to wake it', () => {
+    const t = service()
+    t.study.start(t.study.subjects()[0]!.id)
+    t.run(20 * 60_000)
+    // The lid is closed until the next morning, and the mouse that wakes it was just moved.
+    t.advance(9 * 3_600_000)
+    t.study.tick()
+    expect(t.study.running()).toBeNull()
+    expect(t.study.state().days.reduce((sum, day) => sum + day.total, 0)).toBe(20 * 60_000)
+    expect(t.study.state().pausedReason).toBe('away')
+    expect(t.said[0]).toContain('asleep')
+  })
+
   it('turns Focus Mode on while timing, and only turns off what it turned on', () => {
     const t = service()
     t.study.setPrefs({ focusMode: true })
@@ -93,8 +110,7 @@ describe('study timer', () => {
     const t = service()
     t.study.setPrefs({ focusMode: true })
     t.study.start(t.study.subjects()[0]!.id)
-    t.advance(10 * 60_000)
-    t.study.tick()
+    t.run(10 * 60_000)
     t.advance(3 * 3_600_000)
     const again = t.make()
     expect(again.running()).toBeNull()

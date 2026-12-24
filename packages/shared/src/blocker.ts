@@ -5,7 +5,7 @@ export interface BlockRule {
   when: 'always' | 'schedule' | 'focus'
   /** Days the schedule runs, with Sunday as 0. */
   days: number[]
-  /** `HH:MM`. A start after the end runs overnight. */
+  /** `HH:MM`. A start after the end runs overnight, and one at the end the whole day round. */
   start: string
   end: string
 }
@@ -93,7 +93,7 @@ export function ruleActive(rule: BlockRule, focus: boolean, now: Date): boolean 
   const current = now.getHours() * 60 + now.getMinutes()
   const start = minutes(rule.start)
   const end = minutes(rule.end)
-  if (start <= end) return rule.days.includes(now.getDay()) && current >= start && current < end
+  if (start < end) return rule.days.includes(now.getDay()) && current >= start && current < end
   // Overnight: the part after midnight belongs to the day it started on.
   if (current >= start) return rule.days.includes(now.getDay())
   return current < end && rule.days.includes((now.getDay() + 6) % 7)
