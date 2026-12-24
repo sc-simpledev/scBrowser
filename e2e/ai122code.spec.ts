@@ -44,6 +44,7 @@ async function say(page: Page, text: string) {
   await box(page).press('Enter')
 }
 const sent = () => JSON.stringify(mock.requests.at(-1)!.body.messages)
+const tool = (call: object) => `\`\`\`tool\n${JSON.stringify(call)}\n\`\`\``
 
 test('a message that can’t go as things are stays in the box, with its picture', async () => {
   const page = await open()
@@ -123,4 +124,40 @@ test('two tabs whose titles aren’t in Latin letters both go with a message', a
   expect(sent()).toContain('rhubarb')
   expect(sent()).toContain('cardamom')
   site.server.close()
+})
+
+test('the preview shows the newest page at an address with a #, picks from lists, and is still heard after sleeping', async () => {
+  const app = (version: number) => titled('Dev app', `<h1>Version ${version}</h1><label>Size <select onchange="console.error('size is ' + this.value)"><option value="s">Small</option><option value="l">Large</option></select></label>`)
+  const pages = { '/': app(1) }
+  const site = await serveSite(pages)
+  try {
+    const page = await open()
+    const url = `${site.url('/').replace('127.0.0.1', 'localhost')}#/cart`
+    mock.queue.push(tool({ tool: 'preview', action: 'open', url }), tool({ tool: 'preview', action: 'read' }), 'First look.')
+    await say(page, 'check the app')
+    await expect(page.getByText('First look.')).toBeVisible()
+    expect(sent()).toContain('Version 1')
+
+    pages['/'] = app(2)
+    mock.queue.push(tool({ tool: 'preview', action: 'open', url }), tool({ tool: 'preview', action: 'read' }), 'Second look.')
+    await say(page, 'and now')
+    await expect(page.getByText('Second look.')).toBeVisible()
+    expect(sent()).toContain('Version 2')
+
+    // The tab sleeps, and the person opens it again.
+    await h.app.evaluate(() => (globalThis as unknown as { scbTabs: { sleepOldest(count: number, idle: number, now: number): number } }).scbTabs.sleepOldest(9, 0, Date.now() + 1000))
+    const preview = h.chrome.getByRole('tab', { name: /Dev app/ })
+    await preview.click()
+    await expect(preview).toHaveAttribute('aria-selected', 'true')
+    await expect.poll(async () => (await h.page(site.url('/').replace('127.0.0.1', 'localhost'))).getByText('Version 2').isVisible()).toBe(true)
+    await h.chrome.getByRole('tab').first().click()
+    mock.queue.push(tool({ tool: 'preview', action: 'type', target: 'Size', text: 'Large' }), 'Picked.')
+    await say(page, 'pick large')
+    await page.getByRole('group', { name: 'Type into Size in the preview' }).getByRole('button', { name: 'Allow', exact: true }).click()
+    await expect(page.getByText('Picked.')).toBeVisible()
+    expect(sent()).toContain('Typed into select')
+    expect(sent()).toContain('size is l')
+  } finally {
+    site.server.close()
+  }
 })

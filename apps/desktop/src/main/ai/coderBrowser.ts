@@ -15,6 +15,8 @@ interface PreviewTab {
   id: TabId
   /** Warnings and errors the page logged since Terra Code last read it. */
   console: string[]
+  /** The page listened to. A tab that slept and was opened again has another. */
+  heard?: WebContents
 }
 
 export interface BrowserDeps {
@@ -60,6 +62,8 @@ export function isLocalAddress(url: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]' || hostname.endsWith('.localhost') || /^127\.\d+\.\d+\.\d+$/.test(hostname)
 }
 
+const withoutHash = (url: string) => (URL.canParse(url) ? new URL(url).href.split('#')[0]! : url)
+
 /** Finds an element by CSS selector, or failing that by its visible text or label. Never a private field when typing. */
 const FIND = `(target, typing) => {
   const visible = (element) => {
@@ -71,7 +75,7 @@ const FIND = `(target, typing) => {
   try { found = [...document.querySelectorAll(target)].find(visible) || null } catch {}
   if (!found) {
     const wanted = target.trim().toLowerCase()
-    const pool = [...document.querySelectorAll(typing ? 'input:not([type=hidden]),textarea,[contenteditable=""],[contenteditable=true]' : 'a,button,input[type=submit],input[type=button],input[type=checkbox],input[type=radio],label,summary,select,[role=button],[role=link],[role=tab],[role=menuitem],[onclick]')].filter(visible)
+    const pool = [...document.querySelectorAll(typing ? 'input:not([type=hidden]),select,textarea,[contenteditable=""],[contenteditable=true]' : 'a,button,input[type=submit],input[type=button],input[type=checkbox],input[type=radio],label,summary,select,[role=button],[role=link],[role=tab],[role=menuitem],[onclick]')].filter(visible)
     const words = (element) => [element.getAttribute('aria-label'), element.innerText, element.value, element.placeholder, element.title, element.name, element.id, element.labels && [...element.labels].map((label) => label.innerText).join(' ')].filter(Boolean).join(' ').trim().toLowerCase()
     found = pool.find((element) => words(element) === wanted) || pool.find((element) => words(element).includes(wanted)) || null
   }
@@ -90,13 +94,9 @@ const describe = `(element) => (element.tagName.toLowerCase() + (element.id ? '#
 export function coderBrowser(deps: BrowserDeps): CoderBrowserHost {
   const previews = new Map<string, PreviewTab>()
 
-  const live = (sessionId: string): { tab: PreviewTab; contents: WebContents } | null => {
-    const tab = previews.get(sessionId)
-    const contents = tab && deps.contentsFor(tab.id)
-    return tab && contents && !contents.isDestroyed() ? { tab, contents } : null
-  }
-
   const watch = (tab: PreviewTab, contents: WebContents) => {
+    if (tab.heard === contents) return
+    tab.heard = contents
     contents.setBackgroundThrottling(false)
     contents.on('console-message', (...args: unknown[]) => {
       // Newer Electron passes one details object; older ones pass the level and message as arguments.
@@ -110,6 +110,14 @@ export function coderBrowser(deps: BrowserDeps): CoderBrowserHost {
     contents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
       if (code !== -3) tab.console.push(`[error] ${isMainFrame ? 'The page' : 'Part of the page'} failed to load (${description}): ${url}`)
     })
+  }
+
+  const live = (sessionId: string): { tab: PreviewTab; contents: WebContents } | null => {
+    const tab = previews.get(sessionId)
+    const contents = tab && deps.contentsFor(tab.id)
+    if (!tab || !contents || contents.isDestroyed()) return null
+    watch(tab, contents)
+    return { tab, contents }
   }
 
   const loaded = (contents: WebContents, signal: AbortSignal) =>
@@ -143,9 +151,16 @@ export function coderBrowser(deps: BrowserDeps): CoderBrowserHost {
         let found = live(sessionId)
         if (found) {
           found.tab.console = []
-          const waiting = loaded(found.contents, signal)
+          // To the same page with a # in its address, the browser only scrolls: what's there would be from before the last edit.
+          const same = url.includes('#') && withoutHash(found.contents.getURL()) === withoutHash(url)
+          let waiting = loaded(found.contents, signal)
           void found.contents.loadURL(url).catch(() => undefined)
           await waiting
+          if (same) {
+            waiting = loaded(found.contents, signal)
+            found.contents.reload()
+            await waiting
+          }
         } else {
           const tab: PreviewTab = { id: deps.create(url), console: [] }
           previews.set(sessionId, tab)
@@ -183,7 +198,12 @@ export function coderBrowser(deps: BrowserDeps): CoderBrowserHost {
           return { ok: true, said: 'Clicked ' + (${describe})(element) + '.' }
         }
         element.focus()
-        if (element.isContentEditable) element.textContent = text
+        if (element instanceof HTMLSelectElement) {
+          const wanted = text.trim().toLowerCase()
+          const option = [...element.options].find((one) => one.text.trim().toLowerCase() === wanted || one.value.toLowerCase() === wanted)
+          if (!option) return { ok: false, said: 'That list has no choice by that name. It has: ' + [...element.options].slice(0, 40).map((one) => one.text.trim()).join(', ') + '.' }
+          element.value = option.value
+        } else if (element.isContentEditable) element.textContent = text
         else {
           const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
           Object.getOwnPropertyDescriptor(proto, 'value').set.call(element, text)
