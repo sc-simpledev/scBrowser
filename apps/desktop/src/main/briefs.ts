@@ -283,7 +283,7 @@ export class BriefService {
     const found: CitationSource[] = numbered.map((page) => ({ n: page.id, tabId: null, title: page.title.slice(0, 300), url: page.url, kind: 'page' }))
     const [message] = withContext([{ role: 'user', content: briefQuestion(issue, asked) }], numbered, null)
     // Room for the whole brief again, in case it's rewritten.
-    const reply = (await this.deps.write(BRIEF_ASK_PROMPT, message!.content, Math.max(4_000, BRIEF_TOKENS[issue.length]))).trim()
+    const reply = (await this.inTime((signal) => this.deps.write(BRIEF_ASK_PROMPT, message!.content, Math.max(4_000, BRIEF_TOKENS[issue.length]), signal))).trim()
     const { answer, revised } = splitBriefEdit(reply)
     const keep = answer !== '' && this.prefs().keepQuestions
     if (revised || keep) {

@@ -249,6 +249,22 @@ describe('brief service', () => {
     expect(deps.write.mock.calls[1]![1]).toContain('<previous-brief>\nBig news today [1].')
   })
 
+  it('stops waiting for an answer in a brief’s chat, as for a brief, from a model that never sends one', async () => {
+    const { briefs, deps } = service()
+    const { id } = briefs.save(null, input())
+    const issue = await briefs.run(id)
+    vi.useFakeTimers()
+    try {
+      deps.write.mockReturnValueOnce(new Promise<never>(() => undefined))
+      const answer = briefs.ask(issue.id, 'Which mattered most?')
+      const refused = expect(answer).rejects.toThrow('took too long')
+      await vi.advanceTimersByTimeAsync(11 * 60_000)
+      await refused
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('answers a question about a brief from the brief and its sources', async () => {
     const { briefs, deps } = service()
     const { id } = briefs.save(null, input())
