@@ -325,3 +325,35 @@ test('a site just forgotten stays out of history as its open tab loads again', a
   await go(h, site.url('/two'))
   await expect.poll(visited).toEqual(['/two'])
 })
+
+test('a sign-in with no end date lasts until the next start, and a frame’s own cookie stays its own', async () => {
+  const cookies = new Map<string, string>()
+  server = createServer((req, res) => {
+    cookies.set(req.url!, req.headers.cookie ?? '')
+    if (req.url === '/frame') res.setHeader('set-cookie', 'apart=1; Path=/; Secure; SameSite=None; Partitioned')
+    if (req.url === '/in') res.setHeader('set-cookie', ['signed=in; Path=/; HttpOnly', 'other=1; Path=/'])
+    if (req.url === '/out') res.setHeader('set-cookie', 'other=; Path=/; Max-Age=0')
+    res.setHeader('content-type', 'text/html')
+    res.end(titled(req.url!.slice(1), req.url === '/in' ? `<iframe src="${at('frame', 'localhost')}"></iframe>` : ''))
+  })
+  await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done))
+  const at = (path: string, host = '127.0.0.1') => `http://${host}:${(server!.address() as AddressInfo).port}/${path}`
+  const switches = ['--host-resolver-rules=MAP localhost 127.0.0.1']
+  h = await launch(undefined, switches)
+  await setSetting(h, { httpsOnly: false })
+  await go(h, at('in'))
+  await expect(activeTab(h)).toContainText('in')
+  await expect.poll(() => cookies.has('/frame')).toBe(true)
+  await go(h, at('out'))
+  await expect(activeTab(h)).toContainText('out')
+  // The frame's site opened by itself doesn't get what it kept for the page it was in.
+  await go(h, at('visit', 'localhost'))
+  await expect(activeTab(h)).toContainText('visit')
+  expect(cookies.get('/visit')).toBe('')
+  const { profile } = h
+  await h.close()
+  h = await launch(profile, switches)
+  await go(h, at('again'))
+  await expect(activeTab(h)).toContainText('again')
+  expect(cookies.get('/again')).toBe('signed=in')
+})
