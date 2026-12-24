@@ -1,10 +1,5 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { mount } from '../shared/mount'
 import { OverlayApp } from './OverlayApp'
 import './overlay.css'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <OverlayApp />
-  </StrictMode>
-)
+mount(<OverlayApp />)

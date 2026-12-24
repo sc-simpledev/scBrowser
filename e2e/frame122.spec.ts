@@ -142,6 +142,48 @@ test('with the VPN on, calls from the side panel and link previews can’t go ro
   await expect.poll(policies).toEqual({ '/start': 'disable_non_proxied_udp', '/chat': 'disable_non_proxied_udp', '/link': 'disable_non_proxied_udp' })
 })
 
+test('with the VPN on, what’s typed in the address bar goes to the search engine through it', async () => {
+  h = await launch()
+  await main(async (g) => {
+    await g.scbVpn.add('http://127.0.0.1:9#Local', null)
+    await g.scbVpn.setEnabled(true)
+  })
+  const routes = () => h.app.evaluate(async ({ session }) => {
+    const used = [session.defaultSession, session.fromPartition('scb-search-suggestions')]
+    return Promise.all(used.map((one) => one.resolveProxy('https://search.example/')))
+  })
+  await expect.poll(routes).toEqual(['PROXY 127.0.0.1:9', 'PROXY 127.0.0.1:9'])
+})
+
+test('a name typed without https:// can still be opened when its site only has plain HTTP', async () => {
+  site = await serveSite({ '/': titled('Plain') })
+  h = await launch(undefined, ['--host-resolver-rules=MAP plain.example.test 127.0.0.1'])
+  await setSetting(h, { httpsOnly: false })
+  const address = site.url('').replace('http://127.0.0.1', 'plain.example.test')
+  await go(h, address)
+  const page = await h.page('sc://error')
+  await page.getByRole('button', { name: 'Continue without HTTPS' }).click()
+  await expect(activeTab(h)).toContainText('Plain')
+  // Asked for over HTTPS by name, there's no such offer.
+  await go(h, `https://${address}/secure`)
+  await expect.poll(() => main((g) => g.scbTabs.active.url)).toContain('sc://error')
+  await expect((await h.page('sc://error')).getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect((await h.page('sc://error')).getByRole('button', { name: 'Continue without HTTPS' })).toBeHidden()
+})
+
+test('popups come back after one that couldn’t be drawn', async () => {
+  h = await launch()
+  const overlay = await h.overlay()
+  await expect(overlay.locator('#root')).toBeAttached()
+  await h.app.evaluate(({ webContents }) => {
+    const contents = webContents.getAllWebContents().find((one) => one.getURL().endsWith('overlay.html'))!
+    contents.send('overlay:state', { state: { permission: { x: 0, y: 0, prompt: { requestId: 1, origin: 'not an address', permissions: ['location'] } } }, origin: { x: 0, y: 0 } })
+  })
+  await new Promise((done) => setTimeout(done, 300))
+  await main((g) => g.scbActions.togglePalette())
+  await expect(overlay.getByRole('combobox')).toBeVisible()
+})
+
 test('a page in a link preview can ask for a permission, over the page', async () => {
   site = await serveSite({ '/start': titled('Start'), '/map': titled('Map', `<script>navigator.geolocation.getCurrentPosition(() => (document.title = 'Found'), (error) => (document.title = 'Refused ' + error.code))</script>`) })
   h = await launch()

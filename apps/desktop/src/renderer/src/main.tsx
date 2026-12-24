@@ -1,7 +1,6 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { applyFunFlags } from './shared/funFlags'
+import { mount } from './shared/mount'
 import { useFlags } from './state/flags'
 import './index.css'
 
@@ -12,8 +11,4 @@ void window.scb.invoke('flags:get').then((on) => {
 })
 window.scb.on('ui:site-colour', (color) => document.documentElement.style.setProperty('--sc-site-colour', color ?? 'transparent'))
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-)
+mount(<App />)
