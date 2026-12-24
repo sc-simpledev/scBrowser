@@ -25,7 +25,7 @@ const FUNCTIONS: Record<string, (x: number) => number> = {
 const CONSTANTS: Record<string, number> = { pi: Math.PI, π: Math.PI, e: Math.E, tau: Math.PI * 2 }
 
 /** Long enough for real sums, short enough that nobody pastes a paragraph into the parser. */
-const MAX_LENGTH = 200
+export const MAX_SUM_LENGTH = 200
 
 type Token = { type: 'num'; value: number } | { type: 'op'; value: string } | { type: 'name'; value: string }
 
@@ -151,7 +151,7 @@ function parse(tokens: Token[]): number | null {
  */
 export function calculate(raw: string): number | null {
   const input = raw.trim().replace(/=\s*$/, '')
-  if (!input || input.length > MAX_LENGTH) return null
+  if (!input || input.length > MAX_SUM_LENGTH) return null
   // Thousands separators (1,000,000) go; any other comma means this isn't a sum.
   const tokens = tokenize(input.replace(/(\d),(?=\d{3}(?!\d))/g, '$1'))
   if (!tokens || tokens.length < 2) return null

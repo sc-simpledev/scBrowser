@@ -10,6 +10,7 @@ import {
   isCitationTarget,
   isChatImage,
   isOmniboxScope,
+  MAX_ADDRESS_CHARS,
   MAX_CHAT_IMAGES,
   MAX_MENTIONED_TABS,
   MAX_SUGGESTIONS,
@@ -190,7 +191,7 @@ const validators: Validators = {
   'tabs:close': idArg,
   'tabs:activate': idArg,
   'tabs:navigate': (args): args is [number, string] =>
-    args.length === 2 && isId(args[0]) && typeof args[1] === 'string' && args[1].length <= 8192,
+    args.length === 2 && isId(args[0]) && isShortString(args[1], MAX_ADDRESS_CHARS),
   'tabs:back': idArg,
   'tabs:forward': idArg,
   'tabs:reload': idArg,
@@ -230,7 +231,7 @@ const validators: Validators = {
   'tabs:capture': noArgs,
   'omnibox:context-menu': noArgs,
   'omnibox:refocus': noArgs,
-  'history:forget': (args): args is [string] => args.length === 1 && isShortString(args[0]),
+  'history:forget': (args): args is [string] => args.length === 1 && isShortString(args[0], MAX_ADDRESS_CHARS),
   'tabs:split-link': noArgs,
   'tabs:split-keep': (args): args is [number] => args.length === 1 && Number.isInteger(args[0]),
   'tabs:context-menu': idArg,
@@ -243,10 +244,10 @@ const validators: Validators = {
   'tabs:rename-group': (args): args is [string, string] => args.length === 2 && isShortString(args[0], 60) && isShortString(args[1], 60),
   'tabs:group-menu': (args): args is [string] => args.length === 1 && isShortString(args[0], 60),
   'tabs:open-in-background': (args): args is [string] =>
-    args.length === 1 && typeof args[0] === 'string' && /^https?:/i.test(args[0]) && args[0].length <= 8192,
+    args.length === 1 && isShortString(args[0], MAX_ADDRESS_CHARS) && /^https?:/i.test(args[0]),
   'bookmarks:list': noArgs,
   'bookmarks:toggle': (args): args is [string, string] =>
-    args.length === 2 && isShortString(args[0]) && isShortString(args[1], 1024),
+    args.length === 2 && isShortString(args[0], MAX_ADDRESS_CHARS) && isShortString(args[1], 1024),
   'bookmarks:context-menu': idArg,
   'bookmarks:groups': noArgs,
   'vpn:summary': noArgs,
@@ -277,7 +278,7 @@ const validators: Validators = {
     args[0].every((item: BarItem) => record(item) && (item.kind === 'bookmark' || item.kind === 'group') && isId(item.id)),
   'bookmarks:set-group': (args): args is [number, number | null] => args.length === 2 && isId(args[0]) && (args[1] === null || isId(args[1])),
   'bookmarks:group-menu': (args): args is [number, number, number] => args.length === 3 && isId(args[0]) && typeof args[1] === 'number' && typeof args[2] === 'number',
-  'bookmarks:edit-page': (args): args is [string, string] => args.length === 2 && isShortString(args[0]) && isShortString(args[1]),
+  'bookmarks:edit-page': (args): args is [string, string] => args.length === 2 && isShortString(args[0], MAX_ADDRESS_CHARS) && isShortString(args[1]),
   'settings:get': noArgs,
   'settings:set': (args): args is [Partial<Settings>] => args.length === 1 && record(args[0]),
   'find:query': (args): args is [string, { forward: boolean; findNext: boolean; matchCase?: boolean }] =>

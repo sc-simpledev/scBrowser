@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, expect, test } from '@playwright/test'
-import { activeTab, go, launch, newProfile, serveSite, setSetting, titled, type Harness, type Site } from './app'
+import { activeTab, go, launch, newProfile, omnibox as box, serveSite, setSetting, titled, type Harness, type Site } from './app'
 
 /** The browser's frame, 1.2.2: what a hunt through tabs, windows, workspaces, the VPN and site permissions found. */
 let h: Harness
@@ -495,4 +495,30 @@ test('Restart in a private window opens another, as its own folder goes with it'
   expect(next).not.toBe(dir)
   expect(JSON.parse(readFileSync(join(next, 'seed.json'), 'utf8')).settings.accent).toBe('iris')
   rmSync(next, { recursive: true, force: true })
+})
+
+test('an address as long as a playground’s opens, is suggested, starred and taken out of history', async () => {
+  site = await serveSite({ '/play': titled('Playground') })
+  h = await launch()
+  await setSetting(h, { httpsOnly: false })
+  const long = `${site.url('/play')}#code/${'aB3-'.repeat(5000)}`
+  await box(h).click()
+  await box(h).fill(long)
+  await box(h).press('Enter')
+  await expect(activeTab(h)).toContainText('Playground')
+  await h.chrome.getByRole('button', { name: /^Bookmark this page/ }).click()
+  await expect.poll(() => main((g) => g.scbCore.services.bookmarks.list().map((one: { url: string }) => one.url.length))).toEqual([long.length])
+  await (await h.overlay()).getByRole('button', { name: 'Save' }).click()
+  // In another tab it's offered as the open tab, a bookmark and history, with its address cut short.
+  await h.chrome.evaluate(() => window.scb.invoke('tabs:create'))
+  await box(h).pressSequentially('playgr')
+  await expect((await h.overlay()).getByRole('option', { name: /Playground/ }).first()).toBeVisible()
+  await box(h).press('Escape')
+  // Edited, it's more than anything is searched for with, and the list goes rather than staying as it was.
+  await box(h).fill(`${long}x`)
+  await expect((await h.overlay()).getByRole('option', { name: /Playground/ })).toHaveCount(0)
+  await go(h, 'sc://history')
+  const page = await h.page('sc://history')
+  await page.evaluate((url) => (window as never as { scbInternal: { invoke: (...args: unknown[]) => Promise<void> } }).scbInternal.invoke('history:delete', url), long)
+  expect(await main((g) => g.scbCore.services.history.list('', 10, 0).length as number)).toBe(0)
 })

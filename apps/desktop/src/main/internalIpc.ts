@@ -7,7 +7,7 @@ import type { CoderServer } from './ai/coderServer'
 import type { CoderGithub } from './ai/coderGithub'
 import type { CoderTrust } from './ai/coderTrust'
 import { speakerNotes } from './reportNotes'
-import { artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCUMENT_BYTES, isCodeChat, projectPrompt, clearSince, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport } from '@scbrowser/shared'
+import { MAX_ADDRESS_CHARS, artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCUMENT_BYTES, isCodeChat, projectPrompt, clearSince, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport } from '@scbrowser/shared'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, Notification, session, shell, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { adminRights, disableAdminRights, enableAdminRights } from './adminRights'
@@ -292,7 +292,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
     },
     // SQLite reads a negative limit as no limit at all.
     'history:list': (query, limit, offset) => history.list(text(query, 1024), Math.min(Math.max(int(limit), 0), 500), Math.max(int(offset), 0)),
-    'history:delete': (url) => history.delete(text(url)),
+    'history:delete': (url) => history.delete(text(url, MAX_ADDRESS_CHARS)),
     'history:forget-site': (url) => actions.forgetSite(text(url, 2048)),
     'history:clear': () => {
       history.clear()
@@ -322,10 +322,10 @@ export function registerInternalIpc(services: InternalServices): () => void {
     },
     'bookmarks:check-links': (urls) => {
       if (!Array.isArray(urls)) throw new Error('Invalid links')
-      return checkLinks(urls.slice(0, MAX_LINKS_CHECKED).map((url) => text(url)))
+      return checkLinks(urls.slice(0, MAX_LINKS_CHECKED).map((url) => text(url, MAX_ADDRESS_CHARS)))
     },
     'bookmarks:edit': (id, title, url) => {
-      const address = text(url)
+      const address = text(url, MAX_ADDRESS_CHARS)
       if (!/^(https?|file|javascript):/i.test(address)) throw new Error('Use a web address.')
       bookmarks.edit(int(id), text(title, 1024), address)
       onBookmarksChanged()
@@ -397,7 +397,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'tasks:end': (pid) => endTask(core, int(pid)),
     'apps:list': () => core.webApps.list(),
     'apps:open': (url) => {
-      const address = text(url)
+      const address = text(url, MAX_ADDRESS_CHARS)
       if (/^https?:/i.test(address)) core.openWindow({ kind: 'app', urls: [address] })
     },
     'apps:remove': (id) => core.webApps.remove(text(id, 64)),
@@ -415,7 +415,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
       return core.aiBonus.state()
     },
     'browser:open': (url) => {
-      const target = text(url)
+      const target = text(url, MAX_ADDRESS_CHARS)
       if (/^(https?|sc):/i.test(target)) tabs.create(target, { afterId: tabs.active?.id })
     },
     'browser:is-private': () => isPrivate,
@@ -731,7 +731,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
     },
     'privacy:off-hosts': () => privacy.offHosts(),
     'privacy:toggle-site': (host) => privacy.toggleSite(text(host, 512)),
-    'privacy:allow-http': (url) => privacy.allowHttp(text(url)),
+    'privacy:allow-http': (url) => privacy.allowHttp(text(url, MAX_ADDRESS_CHARS)),
     'newtab:pick-background': async () => {
       const result = await dialog.showOpenDialog(window as Electron.BrowserWindow, {
         properties: ['openFile'],
@@ -792,7 +792,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'notes:save': (markdown, title) => saveNote(window, text(markdown, 2_000_000), text(title, 500), settings.get().notesFolder),
     'newtab:go': (input) => {
       const id = caller && tabs.tabIdFor(caller)
-      if (id) tabs.navigate(id, text(input))
+      if (id) tabs.navigate(id, text(input, MAX_ADDRESS_CHARS))
     },
     'extensions:open-store': () => void tabs.create('https://chromewebstore.google.com/', { afterId: tabs.active?.id }),
     'sync:status': () => sync.status(),
@@ -807,19 +807,19 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'reports:clear': () => reporter.clear(),
     'blocker:message': () => blocker.message(),
     'blocker:proceed': (url) => {
-      const address = text(url)
+      const address = text(url, MAX_ADDRESS_CHARS)
       const id = caller && tabs.tabIdFor(caller)
       if (!id || !/^https?:\/\//i.test(address)) throw new Error('Invalid address')
       blocker.pass(address)
       tabs.navigate(id, address)
     },
     'blocker:grace-wait': (url) => {
-      const address = text(url)
+      const address = text(url, MAX_ADDRESS_CHARS)
       if (!/^https?:\/\//i.test(address) || !URL.canParse(address)) throw new Error('Invalid address')
       return blocker.askGrace(address)
     },
     'blocker:grace': (url) => {
-      const address = text(url)
+      const address = text(url, MAX_ADDRESS_CHARS)
       const id = caller && tabs.tabIdFor(caller)
       if (!id || !/^https?:\/\//i.test(address) || !URL.canParse(address)) throw new Error('Invalid address')
       if (!blocker.takeGrace(address)) throw new Error('Wait a moment longer.')

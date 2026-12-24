@@ -1,4 +1,4 @@
-import { calculate, formatCalculation } from './calc'
+import { calculate, formatCalculation, MAX_SUM_LENGTH } from './calc'
 
 /**
  * Unit conversions for the address bar, worked out on this computer: `5 km in miles`,
@@ -93,6 +93,8 @@ const PATTERN = /^(.+?)\s*([a-z°²"'][a-z°²/ "']*?)\s+(?:in|to|as|into)\s+([a
 
 /** Converts `<amount> <unit> in|to <unit>`, or gives `null` for anything else. */
 export function convertUnits(raw: string): Conversion | null {
+  // The pattern tries every way to split the words, so a page of text pasted into the address bar froze the window.
+  if (raw.length > MAX_SUM_LENGTH) return null
   const match = PATTERN.exec(raw.trim().replace(/\s+/g, ' '))
   if (!match) return null
   const [, amountText, fromName, toName] = match
