@@ -302,9 +302,19 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
     if (streamId) void window.scb.invoke('ai:cancel', streamId)
   },
 
-  applyPrompt: ({ text, selection, includePage, image }) => {
+  applyPrompt: (prompt) => {
+    const { text, selection, includePage, image } = prompt
     set((s) => ({ open: true, selection, includePage, focusRequest: s.focusRequest + 1, ...(image ? { image, agentMode: false } : {}) }))
-    if (text) get().send(text)
+    if (!text) return
+    // Always a question: left on, Act on page would make "Explain this" a goal for the agent, which never sees the selection.
+    const { streamId, chatId } = get()
+    if (!streamId) return get().answer(text)
+    // A reply is still coming in. This is asked right after it, unless the person has gone to another chat by then.
+    const stopWaiting = useAssistant.subscribe((s) => {
+      if (s.streamId && s.chatId === chatId) return
+      stopWaiting()
+      setTimeout(() => get().chatId === chatId && get().applyPrompt(prompt))
+    })
   }
 }))
 
