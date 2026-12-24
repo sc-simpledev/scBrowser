@@ -100,6 +100,14 @@ describe('OpenAI-compatible provider', () => {
     expect((page as AiError).message).not.toContain('It said')
   })
 
+  it('says what went wrong part-way through, when it comes as plain words too', async () => {
+    for (const error of ['The model crashed', { message: 'The model crashed' }]) {
+      const stream = createOpenAiProvider({ config, secret: { apiKey: 'k', headers: {} }, fetch: (async () => new Response(`data: ${JSON.stringify({ error })}\n\n`)) as unknown as typeof fetch })
+      const said = await collect(stream.chat({ model: 'm', system: 's', messages: [{ role: 'user', content: 'hi' }], maxTokens: 10 })).catch((e: unknown) => e)
+      expect((said as AiError).message).toContain('stopped with an error: The model crashed')
+    }
+  })
+
   it('omits the auth header when there is no key', async () => {
     let headers: unknown
     const provider = createOpenAiProvider({
@@ -270,6 +278,8 @@ describe('serverReason', () => {
   it('finds the message in the shapes servers use, and caps it', () => {
     expect(serverReason({ error: { message: 'too long' } })).toBe('too long')
     expect(serverReason({ error: 'no tools here' })).toBe('no tools here')
+    // Gemini's, which comes in a list.
+    expect(serverReason('[{"error":{"code":400,"message":"The input token count exceeds the maximum"}}]')).toBe('The input token count exceeds the maximum')
     expect(serverReason('{"message":"bad  \\n input"}')).toBe('bad input')
     expect(serverReason('Plain words')).toBe('Plain words')
     expect(serverReason('<!doctype html><p>no</p>')).toBe('')

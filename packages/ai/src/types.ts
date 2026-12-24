@@ -126,7 +126,7 @@ export function retryAfterSeconds(header: string | null | undefined, now = Date.
 
 /**
  * The reason a server gave with an error, short enough to show: its JSON `error.message` (OpenAI,
- * Anthropic, scTerra AI) or a short line of plain text. Never a web page.
+ * Anthropic, scTerra AI; Gemini puts it in a list) or a short line of plain text. Never a web page.
  */
 export function serverReason(body: unknown): string {
   let found: unknown = body
@@ -139,6 +139,7 @@ export function serverReason(body: unknown): string {
       return text.length <= 200 && !text.includes('\n') ? text : ''
     }
   }
+  if (Array.isArray(found)) found = found[0]
   const record = found && typeof found === 'object' ? (found as { error?: unknown; message?: unknown }) : null
   const inner = record?.error && typeof record.error === 'object' ? (record.error as { message?: unknown }).message : record?.error
   const message = typeof inner === 'string' ? inner : typeof record?.message === 'string' ? record.message : ''

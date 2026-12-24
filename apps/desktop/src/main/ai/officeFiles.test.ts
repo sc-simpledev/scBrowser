@@ -46,6 +46,17 @@ describe('Office files', () => {
     expect(text).not.toContain('PAGE')
   })
 
+  it('reads a workbook whose tags have a prefix, as programs on Microsoft’s own library write them', () => {
+    const main = 'xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    const book = zip([
+      ['xl/workbook.xml', `<x:workbook ${main}><x:sheets><x:sheet name="Costs" sheetId="1" r:id="rId1"/></x:sheets></x:workbook>`],
+      ['xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Target="/xl/worksheets/sheet1.xml"/></Relationships>'],
+      ['xl/sharedStrings.xml', `<x:sst ${main}><x:si><x:t>Rent &lt;x:t&gt;</x:t></x:si></x:sst>`],
+      ['xl/worksheets/sheet1.xml', `<x:worksheet ${main}><x:sheetData><x:row r="1"><x:c r="A1" t="s"><x:v>0</x:v></x:c><x:c r="B1"><x:v>950</x:v></x:c></x:row></x:sheetData></x:worksheet>`]
+    ])
+    expect(xlsxText(book)).toBe('Sheet: Costs\nRent <x:t>\t950')
+  })
+
   it('reads sheets and slides in the order they’re shown, and dates as dates', () => {
     const rels = (folder: string) => `<Relationships><Relationship Target="${folder}1.xml" Id="rId1"/><Relationship Id="rId2" Target="${folder}2.xml"/></Relationships>`
     const cell = (ref: string, attributes: string, value: string) => `<c r="${ref}" ${attributes}><v>${value}</v></c>`

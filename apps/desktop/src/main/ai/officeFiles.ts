@@ -152,9 +152,17 @@ function shownDate(days: number, from1904: boolean): string {
 /** The words of a cell or a shared string, without the readings Japanese ones carry beside them. */
 const stringText = (source: string) => unescape([...source.replace(/<rPh[\s\S]*?<\/rPh>/g, '').matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((text) => text[1]).join(''))
 
+/** A part of a workbook with its tags plain: programs on Microsoft's own library write `<x:row>` for `<row>`. */
+function plainTags(part: Buffer): Buffer {
+  const text = part.toString('utf8')
+  const prefix = /\sxmlns:(\w+)="[^"]*\/spreadsheetml\/[^"]*main"/.exec(text)?.[1]
+  return prefix ? Buffer.from(text.replace(new RegExp(`<(/?)${prefix}:`, 'g'), '<$1')) : part
+}
+
 /** Each sheet as lines of tab-separated cells, the way the values show (formulas read as their last result). */
 export function xlsxText(data: Buffer): string {
-  const parts = unzip(data, (name) => ['xl/sharedStrings.xml', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/styles.xml'].includes(name) || SHEET.test(name))
+  const found = unzip(data, (name) => ['xl/sharedStrings.xml', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/styles.xml'].includes(name) || SHEET.test(name))
+  const parts = new Map([...found].map(([name, part]) => [name, plainTags(part)]))
   const shared = [...(parts.get('xl/sharedStrings.xml')?.toString('utf8') ?? '').matchAll(/<si>([\s\S]*?)<\/si>|<si\/>/g)].map((match) => stringText(match[1] ?? ''))
   const dates = dateStyles(parts.get('xl/styles.xml')?.toString('utf8') ?? '')
   const from1904 = /<workbookPr\s[^>]*date1904="(1|true)"/.test(parts.get('xl/workbook.xml')?.toString('utf8') ?? '')

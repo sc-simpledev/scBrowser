@@ -13,7 +13,7 @@ type ContentPart = { type?: string; text?: string; thinking?: ContentPart[] | st
 interface ChatChunk {
   choices?: { delta?: { content?: string | ContentPart[] | null; reasoning_content?: string | null; reasoning?: string | null; tool_calls?: CallPart[] }; finish_reason?: string | null }[]
   usage?: { prompt_tokens?: number; completion_tokens?: number } | null
-  error?: { message?: string }
+  error?: { message?: string } | string
 }
 
 /** Tool results are messages of their own in this format, one per call. */
@@ -140,11 +140,8 @@ export function createOpenAiProvider({ config, secret, fetch }: ProviderOptions)
         } catch {
           continue
         }
-        if (chunk.error) {
-          // Say what the server said, when it said something short enough to show.
-          const said = typeof chunk.error.message === 'string' ? chunk.error.message.trim().slice(0, 300) : ''
-          throw errorInStream(config.name, said)
-        }
+        // Say what the server said, when it said something short enough to show.
+        if (chunk.error) throw errorInStream(config.name, serverReason(chunk))
         const choice = chunk.choices?.[0]
         // DeepSeek, Qwen and vLLM name it reasoning_content; OpenRouter and Ollama, reasoning.
         const thought = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning ?? wordsIn(choice?.delta?.content, 'thinking')
