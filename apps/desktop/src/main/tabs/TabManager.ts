@@ -893,7 +893,7 @@ export class TabManager {
     this.activate(copy.state.id)
   }
 
-  /** `index` counts back from the most recently closed, as `recentlyClosed` lists them. */
+  /** `index` counts back from the most recently closed. */
   reopenClosed(index = 0): void {
     const [saved] = this.closed.splice(index, 1)
     if (!saved) return

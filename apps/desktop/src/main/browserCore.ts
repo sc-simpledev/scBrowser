@@ -182,6 +182,20 @@ export class BrowserCore {
   private readonly extraPages = new WeakMap<WebContents, (url: string) => void>()
   private readonly triedIcons = new Set<string>()
   private proxyRules: string | null = null
+  /**
+   * How tool servers (MCP) are reached: through the VPN while it's on, as the assistant's own requests go. Electron's
+   * fetch can't hand a redirect back, which their library asks for, so a server that has moved says so rather than being
+   * followed round the VPN.
+   */
+  readonly toolFetch: typeof fetch = (input, init) => {
+    if (!this.proxyRules) return fetch(input, init)
+    return session
+      .fromPartition(AI_PARTITION)
+      .fetch(input instanceof URL ? input.href : (input as string), { ...init, credentials: 'omit' })
+      .catch((error: Error) => {
+        throw /redirect was cancelled/i.test(error.message) ? new Error('This server has moved to another address. With the VPN on, use the new address in its settings.') : error
+      })
+  }
   private spellingKey: string
   private readonly unsubscribe: (() => void)[] = []
   private readonly syncFirst: ReturnType<typeof setTimeout>

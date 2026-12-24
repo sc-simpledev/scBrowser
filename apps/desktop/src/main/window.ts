@@ -1214,7 +1214,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   })
   const coderHome = join(app.getPath('userData'), 'terra-code')
   const coderTrust = new KvCoderTrust(kv)
-  const coderMcp = new CoderMcp(kv, coderTrust, (url) => void tabs.create(url, { afterId: tabs.active?.id }), () => pluginServers(coderHome))
+  const coderMcp = new CoderMcp(kv, coderTrust, (url) => void tabs.create(url, { afterId: tabs.active?.id }), () => pluginServers(coderHome), core.toolFetch)
   const coderGithub = new CoderGithub({
     kv,
     access: () => settings.get().coderGithub,

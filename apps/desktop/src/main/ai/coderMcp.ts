@@ -58,7 +58,9 @@ export class CoderMcp implements CoderMcpHost {
     /** Opens a sign-in page for the person, in a tab. */
     private readonly openUrl: (url: string) => void = () => undefined,
     /** Servers from installed plugins that are on. */
-    private readonly plugins: () => Promise<McpServerConfig[]> = async () => []
+    private readonly plugins: () => Promise<McpServerConfig[]> = async () => [],
+    /** Reaches the servers that have an address. */
+    private readonly get: typeof fetch = fetch
   ) {
     this.auth = new McpAuthStore(kv)
   }
@@ -254,7 +256,7 @@ export class CoderMcp implements CoderMcpHost {
         const requestInit = { headers: server.headers }
         // Servers that need an account say so with a 401, and the SDK runs OAuth through this.
         const provider = new McpOAuth(this.auth, server.name)
-        const transport = new StreamableHTTPClientTransport(url, { requestInit, authProvider: provider })
+        const transport = new StreamableHTTPClientTransport(url, { requestInit, authProvider: provider, fetch: this.get })
         try {
           await timeout(client.connect(transport as Transport))
         } catch (error) {
@@ -265,7 +267,7 @@ export class CoderMcp implements CoderMcpHost {
             return
           }
           // Older servers only speak the earlier SSE transport.
-          await timeout(client.connect(new SSEClientTransport(url, { requestInit, authProvider: provider }) as Transport))
+          await timeout(client.connect(new SSEClientTransport(url, { requestInit, authProvider: provider, fetch: this.get }) as Transport))
         }
       }
       // A server may give its tools a page at a time. One that never stops is left after a few.

@@ -671,10 +671,9 @@ test('Back in a woken tab that’s still loading goes back, with nothing loaded 
   expect(await main((g) => g.loads as string[])).toEqual(['/beta', '/alpha'])
 })
 
-test('with the VPN on, extensions come from the Chrome Web Store through it', async () => {
-  site = await serveSite({})
+/** A SOCKS server, for a VPN, that takes down what it's asked for and passes on only `known`, to the test's own site. */
+async function socksTo(known: string) {
   const asked: string[] = []
-  // A SOCKS server that takes down what it's asked for, and passes on only the test's own picture.
   const socks = createSocket((client) => {
     client.on('error', () => undefined)
     client.once('data', () => {
@@ -682,7 +681,7 @@ test('with the VPN on, extensions come from the Chrome Web Store through it', as
       client.once('data', (request) => {
         const host = request.subarray(5, 5 + request[4]!).toString()
         asked.push(host)
-        if (host !== 'icon.test') return void client.end(Buffer.from([5, 5, 0, 1, 0, 0, 0, 0, 0, 0]))
+        if (host !== known) return void client.end(Buffer.from([5, 5, 0, 1, 0, 0, 0, 0, 0, 0]))
         const { hostname, port } = new URL(site!.url('/'))
         const upstream = connect(Number(port), hostname, () => {
           client.write(Buffer.from([5, 0, 0, 1, 0, 0, 0, 0, 0, 0]))
@@ -693,11 +692,17 @@ test('with the VPN on, extensions come from the Chrome Web Store through it', as
     })
   })
   await new Promise<void>((done) => socks.listen(0, '127.0.0.1', done))
+  return { port: (socks.address() as AddressInfo).port, asked, close: () => socks.close() }
+}
+
+test('with the VPN on, extensions come from the Chrome Web Store through it', async () => {
+  site = await serveSite({})
+  const { port, asked, close } = await socksTo('icon.test')
   h = await launch()
   await main(async (g, port) => {
     await g.scbVpn.add(`socks5://127.0.0.1:${port}#Local`, null)
     await g.scbVpn.setEnabled(true)
-  }, (socks.address() as AddressInfo).port)
+  }, port)
   // What the store's page asks for when Add to scTerra is pressed.
   const result = await h.app.evaluate(async ({ dialog, ipcMain }) => {
     dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as never
@@ -706,7 +711,41 @@ test('with the VPN on, extensions come from the Chrome Web Store through it', as
     const manifest = JSON.stringify({ manifest_version: 3, name: 'Test', version: '1' })
     return begin({ sender: scbTabs.contentsFor(scbTabs.active.id), senderFrame: { origin: 'https://chromewebstore.google.com', isDestroyed: () => false } }, { id: 'a'.repeat(32), manifest, localizedName: 'Test', iconUrl: 'http://icon.test/icon.png' })
   })
-  socks.close()
+  close()
   expect(asked).toEqual(expect.arrayContaining(['icon.test', 'clients2.google.com']))
   expect(result).toMatchObject({ result: 'install_error' })
+})
+
+test('with the VPN on, a tool server is reached through it, and one that has moved says so', async () => {
+  const tools = createServer((request, response) => {
+    let sent = ''
+    request.on('data', (data) => (sent += data)).on('end', () => {
+      if (request.url === '/moved') return void response.writeHead(307, { location: '/mcp' }).end()
+      if (request.method !== 'POST') return void response.writeHead(405).end()
+      const { id, method } = JSON.parse(sent) as { id?: number; method: string }
+      if (id === undefined) return void response.writeHead(202).end()
+      const result = method === 'initialize' ? { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'Test', version: '1' } } : { tools: [{ name: 'look', inputSchema: { type: 'object' } }] }
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id, result }))
+    })
+  })
+  await new Promise<void>((done) => tools.listen(0, '127.0.0.1', done))
+  site = { url: (path: string) => `http://127.0.0.1:${(tools.address() as AddressInfo).port}${path}`, server: tools } as Site
+  // A name only the VPN knows.
+  const { port, asked, close } = await socksTo('tools.test')
+  h = await launch()
+  await go(h, 'sc://assistant/?mode=code')
+  const page = await h.page('sc://assistant')
+  const ask = (channel: string, ...args: unknown[]) => page.evaluate(([name, rest]) => (window as any).scbInternal.invoke(name, ...(rest as unknown[])), [channel, args] as const)
+  const shown = async (name: string) => ((await ask('coder:setup')) as { mcp: { name: string; state: string; error: string | null; tools: string[] }[] }).mcp.find((one) => one.name === name)!
+  for (const [name, path] of [['tools', 'mcp'], ['old', 'moved']]) await ask('coder:mcp-save', { name, type: 'http', url: `http://tools.test/${path}`, headers: {}, enabled: true })
+  await main(async (g, at) => {
+    await g.scbVpn.add(`socks5://127.0.0.1:${at}#Local`, null)
+    await g.scbVpn.setEnabled(true)
+  }, port)
+  await ask('coder:mcp-restart', 'tools')
+  await ask('coder:mcp-restart', 'old')
+  expect(await shown('tools')).toMatchObject({ state: 'ready', error: null, tools: ['look'] })
+  expect(asked).toContain('tools.test')
+  expect((await shown('old')).error).toContain('use the new address')
+  close()
 })

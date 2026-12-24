@@ -461,7 +461,7 @@ function closedTabRows(tabs: BrowserActions['tabs']): MenuItemConstructorOptions
   return [
     { label: 'Reopen closed tab', accelerator: keyFor('reopen-tab'), enabled: closed.length > 0, click: () => tabs.reopenClosed() },
     ...(closed.length > 1
-      ? [{ label: 'Recently closed', submenu: closed.map((tab, index) => ({ label: literal(name(tab)), click: () => tabs.reopenClosed(index) })) }]
+      ? [{ label: 'Recently closed', submenu: closed.map((tab) => ({ label: literal(name(tab)), click: () => tabs.reopenClosedKey(tab.key) })) }]
       : [])
   ]
 }
