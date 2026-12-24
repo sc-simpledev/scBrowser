@@ -27,7 +27,7 @@ import type { Highlight } from './highlights'
 import type { ReadingItem } from './readingList'
 import type { SidebarToday } from './newSidebar'
 import type { LeakCheck, PasswordEntry, PasswordState, PasswordSummary, Identity, TotpCode } from './passwords'
-import type { PrintChoice, PrinterChoice } from './print'
+import type { PrintChoice, PrintDocument, PrinterChoice } from './print'
 import type { Report, ReportFormat, ReportThemeId } from './report'
 import type { ReportPreset } from './reportPresets'
 import type { CardProgress, QuizProgress } from './quiz'
@@ -755,7 +755,7 @@ export interface InternalCommands {
   'pdf:load': () => Uint8Array | null
   'pdf:save': () => void
   /** With no choice, the system's own print dialog. Says why if it couldn't print. */
-  'pdf:print': (choice?: PrintChoice, pageCount?: number) => string | null
+  'pdf:print': (document: PrintDocument, choice?: PrintChoice) => string | null
   'pdf:printers': () => PrinterChoice[]
   /** Reopens this PDF in Chromium's own viewer. */
   'pdf:basic': () => void

@@ -33,14 +33,13 @@ interface PageProps {
   scale: number
   rotation: number
   size: { width: number; height: number }
-  renderAll: boolean
   observer: IntersectionObserver | null
   /** Words recognised in a scan, which make it searchable and selectable. */
   words: ScanWord[]
 }
 
 /** Draws only when near the screen, so long documents stay quick. */
-function Page({ doc, number, scale, rotation, size, renderAll, observer, words }: PageProps) {
+function Page({ doc, number, scale, rotation, size, observer, words }: PageProps) {
   const holder = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const textLayer = useRef<HTMLDivElement>(null)
@@ -59,7 +58,7 @@ function Page({ doc, number, scale, rotation, size, renderAll, observer, words }
   }, [observer])
 
   useEffect(() => {
-    if (!near && !renderAll) return
+    if (!near) return
     let cancelled = false
     let task: ReturnType<PDFPageProxy['render']> | null = null
     void doc.getPage(number).then(async (page) => {
@@ -83,13 +82,13 @@ function Page({ doc, number, scale, rotation, size, renderAll, observer, words }
       cancelled = true
       task?.cancel()
     }
-  }, [doc, number, scale, rotation, near, renderAll])
+  }, [doc, number, scale, rotation, near])
 
   const turned = rotation % 180 !== 0
   const width = (turned ? size.height : size.width) * scale
   const height = (turned ? size.width : size.height) * scale
   return (
-    <div ref={holder} data-page={number} className="sc-pdf-page relative mx-auto bg-[white]" style={{ width, height, marginBottom: PAGE_GAP }}>
+    <div ref={holder} data-page={number} className="relative mx-auto bg-[white]" style={{ width, height, marginBottom: PAGE_GAP }}>
       <canvas ref={canvas} aria-label={`Page ${number}`} className="block size-full" />
       <div ref={textLayer} className="textLayer" />
       {rotation === 0 &&
@@ -141,7 +140,6 @@ export function PdfPage() {
   const [page, setPage] = useState(1)
   const [pageInput, setPageInput] = useState('1')
   const [thumbnails, setThumbnails] = useState(false)
-  const [printing, setPrinting] = useState(false)
   const [printBox, setPrintBox] = useState(false)
   const [observer, setObserver] = useState<IntersectionObserver | null>(null)
   const [isScan, setIsScan] = useState(false)
@@ -261,17 +259,13 @@ export function PdfPage() {
     setScale((current) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, current * factor)))
   }
 
-  /** With no choice, it's the system's own print box. Ours stays until it's done, to say if it couldn't. */
-  const print = async (choice?: PrintChoice): Promise<string | null> => {
-    if (!choice) setPrintBox(false)
-    setPrinting(true)
-    try {
-      // Long enough for every page to finish drawing.
-      await new Promise((resolve) => setTimeout(resolve, 300 + (doc?.numPages ?? 0) * 60))
-      return await api().invoke('pdf:print', choice, doc?.numPages ?? 1)
-    } finally {
-      setPrinting(false)
-    }
+  /** Prints these pages of the PDF itself, not this page. With no choice, it's the system's own print box. */
+  const print = async (pages: number[], choice?: PrintChoice): Promise<string | null> => {
+    if (!doc) return null
+    const all = pages.length === doc.numPages
+    const bytes = await (all ? doc.getData() : doc.extractPages([{ document: null, includePages: pages.map((number) => number - 1) }])).catch(() => null)
+    if (!bytes) return 'scTerra couldn’t take those pages out of this PDF. Print all of it, or use the basic viewer.'
+    return api().invoke('pdf:print', { bytes, pages: pages.length }, choice)
   }
 
   // Ctrl P opens this box rather than the system's.
@@ -306,7 +300,7 @@ export function PdfPage() {
   return (
     <TooltipProvider>
       <div inert={printBox} className="flex h-full flex-col">
-        <header role="toolbar" aria-label="PDF" className="sc-pdf-chrome flex h-13 shrink-0 items-center gap-1 bg-page px-3">
+        <header role="toolbar" aria-label="PDF" className="flex h-13 shrink-0 items-center gap-1 bg-page px-3">
           <IconButton label="Pages" aria-pressed={thumbnails} onClick={() => setThumbnails(!thumbnails)}>
             <PanelLeft size={18} />
           </IconButton>
@@ -353,28 +347,28 @@ export function PdfPage() {
           </IconButton>
         </header>
         {isScan && !scanWords && (
-          <div role="status" className="sc-pdf-chrome mx-3 mb-3 flex min-h-13 shrink-0 items-center gap-3 rounded-md bg-panel px-4 py-1.5">
+          <div role="status" className="mx-3 mb-3 flex min-h-13 shrink-0 items-center gap-3 rounded-md bg-panel px-4 py-1.5">
             <span className="min-w-0 flex-1">{scanProgress ?? 'This is a scan. Read its text to search and select it. It stays on this computer.'}</span>
             {!scanProgress && <Button size="sm" className="bg-raised" onClick={() => void startScan()}>Read text</Button>}
           </div>
         )}
         <div className="flex min-h-0 flex-1 bg-soft">
           {thumbnails && doc && (
-            <nav aria-label="Pages" className="sc-pdf-chrome flex w-44 shrink-0 flex-col items-center gap-3 overflow-y-auto bg-sidebar p-3">
+            <nav aria-label="Pages" className="flex w-44 shrink-0 flex-col items-center gap-3 overflow-y-auto bg-sidebar p-3">
               {Array.from({ length: doc.numPages }, (_, index) => (
                 <Thumbnail key={index} doc={doc} number={index + 1} active={page === index + 1} onPick={() => goTo(index + 1)} />
               ))}
             </nav>
           )}
-          <div ref={scroller} className="sc-pdf-scroll min-w-0 flex-1 overflow-auto p-6">
+          <div ref={scroller} className="min-w-0 flex-1 overflow-auto p-6">
             {!doc && <p className="text-center text-ink-2">Opening…</p>}
             {doc && Array.from({ length: doc.numPages }, (_, index) => (
-              <Page key={index} doc={doc} number={index + 1} scale={scale} rotation={rotation} size={size} renderAll={printing} observer={observer} words={scanWords?.[index + 1] ?? NO_WORDS} />
+              <Page key={index} doc={doc} number={index + 1} scale={scale} rotation={rotation} size={size} observer={observer} words={scanWords?.[index + 1] ?? NO_WORDS} />
             ))}
           </div>
         </div>
       </div>
-      {printBox && doc && <PrintDialog doc={doc} onClose={() => setPrintBox(false)} onPrint={(choice) => print(choice)} onSystem={() => void print()} />}
+      {printBox && doc && <PrintDialog doc={doc} onClose={() => setPrintBox(false)} onPrint={print} />}
     </TooltipProvider>
   )
 }

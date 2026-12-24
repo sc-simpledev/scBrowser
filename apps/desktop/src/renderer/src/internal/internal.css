@@ -68,29 +68,6 @@
   line-height: 1;
 }
 
-/* Paper only, when printing a PDF. */
-@media print {
-  .sc-pdf-chrome {
-    display: none;
-  }
-
-  html,
-  body,
-  #root,
-  .sc-pdf-scroll {
-    height: auto;
-    overflow: visible;
-    padding: 0;
-    background: none;
-  }
-
-  .sc-pdf-page {
-    margin: 0 !important;
-    box-shadow: none;
-    break-after: page;
-  }
-}
-
 /* Settings search: sections and pages with no matching setting left in them step aside. */
 [data-settings-searching] [data-settings-section]:not(:has([data-setting])),
 [data-settings-searching] [data-settings-group]:not(:has([data-setting])) {

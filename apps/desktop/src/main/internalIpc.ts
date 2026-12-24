@@ -15,7 +15,7 @@ import { disableWindowsAdmin, enableWindowsAdmin, windowsAdminRights } from './w
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { documentText } from './ai/documentText'
-import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
+import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, isPrintDocument, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
 import type { AiService } from './ai/service'
 import type { BrowserCore } from './browserCore'
 import type { BrowserActions } from './actions'
@@ -1276,12 +1276,12 @@ export function registerInternalIpc(services: InternalServices): () => void {
       const address = caller && pdfSource(caller)
       if (address) caller!.downloadURL(address)
     },
-    'pdf:print': async (choice, pageCount) => {
+    'pdf:print': async (document, choice) => {
       const contents = caller
       if (!contents || !tabs.tabIdFor(contents)) return null
       if (choice !== undefined && !isPrintChoice(choice)) throw new Error('Not a print choice')
-      const pages = typeof pageCount === 'number' && Number.isInteger(pageCount) && pageCount > 0 && pageCount < 100_000 ? pageCount : 1
-      return printWith(contents, window, pages, choice)
+      if (!isPrintDocument(document)) throw new Error('Not a document to print')
+      return printWith(contents, window, document, choice)
     },
     'pdf:printers': () => (caller ? listPrinters(caller) : []),
     'pdf:basic': () => {
