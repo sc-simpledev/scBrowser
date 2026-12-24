@@ -6,6 +6,8 @@ const calls: { channel: string; args: unknown[] }[] = []
 const listeners = new Map<string, (payload: never) => void>()
 const answers: Record<string, unknown> = {}
 vi.stubGlobal('window', {
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
   scb: {
     invoke: async (channel: string, ...args: unknown[]) => (calls.push({ channel, args }), answers[channel]),
     on: (channel: string, listener: (payload: never) => void) => (listeners.set(channel, listener), () => undefined)
@@ -63,4 +65,16 @@ describe('a prompt from a menu', () => {
     expect(sent()).toHaveLength(1)
     expect(useAssistant.getState().turns).toEqual([])
   })
+})
+
+it('says a note wasn’t kept when there’s no room for it, rather than that it was', async () => {
+  useAssistant.setState({ turns: [{ role: 'user', content: 'Hi' }, { role: 'assistant', content: 'Hello' }] })
+  answers['memory:add'] = null
+  useAssistant.getState().settleRemember(1, true, 'Likes short answers')
+  await settled()
+  expect(useAssistant.getState().turns[1]!.remembered).toBe('full')
+  answers['memory:add'] = { id: 'n1', text: 'Likes short answers', createdAt: 1 }
+  useAssistant.getState().settleRemember(1, true, 'Likes short answers')
+  await settled()
+  expect(useAssistant.getState().turns[1]!.remembered).toBe('kept')
 })

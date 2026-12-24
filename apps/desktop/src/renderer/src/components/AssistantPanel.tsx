@@ -1,7 +1,7 @@
 import { AtSign, Columns2, Download, FileText, Globe, Hand, History, Maximize2, MessageCircleDashed, PenLine, Quote, Square, SquarePen, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, Chip, cx, IconButton } from '@scbrowser/ui'
-import { calendarDaysBetween, CODER_EFFORTS, CONTINUE_PROMPT, isCodeChat, REPLY_STYLES, contextWindowFor, type ChatSummary, isHttpUrl, noteMarkdown, reportVersions, shortCount, shownMessage, splitRemember, SUMMARISE_PROMPT, effectiveUrl, PDF_PAGE_URL, summarisePromptFor, VIDEO_SUMMARY_PROMPT } from '@scbrowser/shared'
+import { MEMORY_FULL, calendarDaysBetween, CODER_EFFORTS, CONTINUE_PROMPT, isCodeChat, REPLY_STYLES, contextWindowFor, type ChatSummary, isHttpUrl, noteMarkdown, reportVersions, shortCount, shownMessage, splitRemember, SUMMARISE_PROMPT, effectiveUrl, PDF_PAGE_URL, summarisePromptFor, VIDEO_SUMMARY_PROMPT } from '@scbrowser/shared'
 import { splitPartner, useAssistant, type Turn } from '../state/assistant'
 import { useActiveTab, useTabs } from '../state/tabs'
 import { CopyReply, RememberOffer, ReplyContent, RetryReply, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../shared/ReplyContent'
@@ -246,6 +246,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
       {streaming && !turn.content && !waiting && <Thinking />}
       {offered?.remember && !turn.remembered && <RememberOffer text={offered.remember} onAnswer={(keep) => useAssistant.getState().settleRemember(index, keep, offered.remember!)} />}
       {offered?.remember && turn.remembered === 'kept' && <p className="text-sm text-ink-2">Remembered. Change it in AI setup, under Memory.</p>}
+      {offered?.remember && turn.remembered === 'full' && <p className="text-sm text-danger">{MEMORY_FULL}</p>}
       {!streaming && turn.content && (
         <div className={cx(UNDER_MESSAGE, '-ml-1.5 opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100')}>
           <CopyReply text={answer} />

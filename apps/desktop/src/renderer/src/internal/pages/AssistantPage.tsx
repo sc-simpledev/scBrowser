@@ -1,7 +1,7 @@
 import { Check, FileText, FolderClosed, FolderOpen, GitBranch, MessageCircleDashed, Pencil, Globe, ImagePlus, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
-import { chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, asWritten, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount } from '@scbrowser/shared'
+import { chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, MEMORY_FULL, asWritten, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount } from '@scbrowser/shared'
 import { markdownBody } from '../../shared/printPdf'
 import { CopyReply, latestReport, RememberOffer, ReplyContent, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
 import { ATTACHED, BOX, BOX_FOOT, BOX_GAP, BOX_TEXT, ON_BOX, SAID, UNDER_MESSAGE } from '../../shared/chatLook'
@@ -398,7 +398,7 @@ export function AssistantPage() {
 
   /** Older messages /compact summed up: the summary goes in their place. Forgotten with the chat. */
   const summary = useRef<{ text: string; upTo: number } | null>(null)
-  const [remembered, setRemembered] = useState<Record<number, 'kept' | 'dismissed'>>({})
+  const [remembered, setRemembered] = useState<Record<number, 'kept' | 'dismissed' | 'full'>>({})
 
   /** The newest message replaces one that was answered (Retry, or edited): what's saved stays until the new reply is in. */
   const replacing = useRef(false)
@@ -781,7 +781,7 @@ export function AssistantPage() {
     const note = rememberCommand(draft)
     if (note !== null) {
       setDraft('')
-      void api().invoke('memory:add', note).then((saved) => setNotice(saved ? 'Remembered. You can see and edit notes in AI setup.' : 'Your notes are full. Remove some in AI setup.'))
+      void api().invoke('memory:add', note).then((saved) => setNotice(saved ? 'Remembered. You can see and edit notes in AI setup.' : MEMORY_FULL))
       return
     }
     const task = codeCommand(draft)
@@ -1405,12 +1405,14 @@ export function AssistantPage() {
                               <RememberOffer
                                 text={offered.remember}
                                 onAnswer={(keep) => {
-                                  setRemembered((current) => ({ ...current, [index]: keep ? 'kept' : 'dismissed' }))
-                                  if (keep) void api().invoke('memory:add', offered.remember!)
+                                  const settle = (as: 'kept' | 'dismissed' | 'full') => setRemembered((current) => ({ ...current, [index]: as }))
+                                  if (keep) void api().invoke('memory:add', offered.remember!).then((note) => settle(note ? 'kept' : 'full'))
+                                  else settle('dismissed')
                                 }}
                               />
                             )}
                             {offered.remember && remembered[index] === 'kept' && <p className="text-sm text-ink-2">Remembered. Change it in AI setup, under Memory.</p>}
+                            {offered.remember && remembered[index] === 'full' && <p className="text-sm text-danger">{MEMORY_FULL}</p>}
                             <div className={cx(UNDER_MESSAGE, '-ml-1.5', !newest && 'opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100')}>
                               <CopyReply text={offered.text} />
                               <SaveNoteReply onSave={() => api().invoke('notes:save', noteMarkdown(offered.text, { question, page: null, date: new Date() }), question ?? turn.pageTitle ?? 'Answer')} />

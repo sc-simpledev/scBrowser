@@ -53,10 +53,16 @@ function MemoryEditor() {
       setSuggest(settings.memorySuggestions)
     })
   }, [])
+  const [full, setFull] = useState(false)
   const add = () => {
     if (!draft.trim()) return
-    void api().invoke('memory:add', draft).then(load)
-    setDraft('')
+    void api().invoke('memory:add', draft).then((note) => {
+      setFull(!note)
+      // With no room for it, the words stay to be added once there is.
+      if (!note) return
+      setDraft('')
+      load()
+    })
   }
   return (
     <Card plain title="Memory" description="Notes the assistant is told with every message. Type /remember in the assistant to add one. It never keeps anything without your click." flush>
@@ -94,6 +100,11 @@ function MemoryEditor() {
           Add
         </Button>
       </form>
+      {full && (
+        <p role="alert" className="sc-error">
+          Your notes are full. Remove some to make room.
+        </p>
+      )}
       {notes.length > 0 && (
         <ul aria-label="Notes" className={cx(LIST, 'gap-1 pt-2')}>
           {notes.map((note) => (
@@ -106,7 +117,7 @@ function MemoryEditor() {
                 defaultValue={note.text}
                 onBlur={(e) => e.target.value.trim() && e.target.value !== note.text && void api().invoke('memory:update', note.id, e.target.value).then(load)}
               />
-              <IconButton size="sm" label="Remove note" className="mr-2" onClick={() => void api().invoke('memory:remove', note.id).then(load)}>
+              <IconButton size="sm" label="Remove note" className="mr-2" onClick={() => void api().invoke('memory:remove', note.id).then(() => (setFull(false), load()))}>
                 <X size={16} />
               </IconButton>
             </li>

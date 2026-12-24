@@ -145,3 +145,23 @@ test('a report can be edited again after words with Markdown’s marks were type
   await expect(again.getByText('Run npm test now')).toBeVisible()
   await expect(again.getByText('Changed too')).toBeVisible()
 })
+
+test('a note that doesn’t fit in memory stays in the box in AI setup, and says why', async () => {
+  await h.chrome.evaluate(async () => {
+    for (let n = 0; n < 100; n++) await window.scb.invoke('memory:add', `Note ${n}`)
+  })
+  // Left and come back to, so the page lists them.
+  await go(h, site.url('/article'))
+  await expect(activeTab(h)).toHaveText('Long read')
+  await go(h, 'sc://ai')
+  const page = await h.page('sc://ai')
+  const box = page.getByRole('textbox', { name: 'New note' })
+  await box.fill('One more')
+  await box.press('Enter')
+  await expect(page.getByText('Your notes are full')).toBeVisible()
+  await expect(box).toHaveValue('One more')
+  await page.getByRole('button', { name: 'Remove note' }).first().click()
+  await box.press('Enter')
+  await expect(box).toHaveValue('')
+  await expect(page.getByRole('textbox', { name: 'Note', exact: true }).first()).toHaveValue('One more')
+})
