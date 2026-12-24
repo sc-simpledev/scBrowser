@@ -185,6 +185,15 @@ describe('TabManager sorting tabs into groups', () => {
     tabs.applyGroups([{ name: 'Work', ids: [a!] }])
     expect(tabs.snapshot().tabs.map((tab) => [tab.id, tab.group])).toEqual([[a, 'Work'], [c, 'Work'], [b, null]])
   })
+
+  it('joins a group given the name of another to it, rather than leaving one in two places', () => {
+    const tabs = setup()
+    const [a, b, c] = ['a', 'b', 'c'].map((name) => tabs.create(`https://${name}.example/`))
+    tabs.setGroup([a!], 'Work')
+    tabs.setGroup([c!], 'Later')
+    tabs.renameGroup('Later', 'Work')
+    expect(tabs.snapshot().tabs.map((tab) => [tab.id, tab.group])).toEqual([[a, 'Work'], [c, 'Work'], [b, null]])
+  })
 })
 
 describe('TabManager archiving', () => {

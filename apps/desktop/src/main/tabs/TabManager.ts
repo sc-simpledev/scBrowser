@@ -653,6 +653,8 @@ export class TabManager {
       const tab = this.tabs.get(id)!
       if (tab.state.group === from) tab.state.group = name
     }
+    // The name of another group joins the two.
+    this.settleGroups()
     this.emitChange()
   }
 
