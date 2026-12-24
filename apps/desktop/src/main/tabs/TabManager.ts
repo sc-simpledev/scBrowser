@@ -1951,8 +1951,9 @@ export class TabManager {
       if (saved && saved.entries.length > 0 && page === tab.state.url) {
         contents.navigationHistory
           .restore({ index: saved.entryIndex, entries: saved.entries })
-          // A tab closed while its history came back has nothing left to load into.
-          .catch(() => (contents.isDestroyed() ? undefined : contents.loadURL(saved.url).catch(() => undefined)))
+          // Only for a history Chromium won't take. One with an `errno` was a load: the site can't be reached, which
+          // did-fail-load shows, or the person pressed Back meanwhile, and loading this page over that undid it.
+          .catch((error: unknown) => (contents.isDestroyed() || (error as { errno?: number }).errno !== undefined ? undefined : contents.loadURL(saved.url).catch(() => undefined)))
       } else {
         contents.loadURL(page).catch(() => undefined)
       }
