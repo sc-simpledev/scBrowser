@@ -29,6 +29,19 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 
 ## Any machine, new in this round
 
+**Printing, dragging, retries and the screensaver (1.2.2)**
+- [ ] Print pages 2-3 of a long PDF from the viewer to a real printer: two pages come out, at their own size. Windows and the Mac have never been tried
+- [ ] Print on both sides, Long edge and then Short edge: the back of the sheet reads the right way when turned as the box says
+- [ ] A PDF with a landscape page among upright ones: each prints its own way
+- [ ] Use the system's print box from the same place: its page range holds too
+- [ ] Drag a link from a real page to the bookmarks bar, then a "drag this to your bookmarks" script button (a bookmarklet), and press it on another page
+- [ ] Drop one bookmark on another: a folder of both, with its name to type. Drag a tab onto another and hold: a group; pass over quickly: only the order changes. On Windows, KDE (Wayland and X11) and the Mac
+- [ ] sc://flags, Screensaver, Restart; on a new tab Ctrl K, Screensaver: the whole screen, no toolbar or taskbar, and Escape comes back. With two screens, the right one fills
+- [ ] With a real provider (your OK first), turn Wi-Fi off for a few seconds in the middle of a reply: it says it's trying again and finishes
+- [ ] Sign in to a site that forgets you when the browser closes, close scTerra, open it: still signed in (Settings › Privacy › Stay signed in after closing)
+- [ ] Linux .deb: Restart from Settings or sc://flags brings scTerra back
+- [ ] A PDF with Chinese or Japanese text, and a scan: both show, and Ctrl F finds words on the last page of a long one
+
 **The new look and the fixes with it (1.2.0)**
 - [ ] Update a copy of 1.1.7: it restarts into 1.2.0 and the What's New chip shows these notes once
 - [ ] Windows and the Mac at 100%, 125%, 150% and 175%: the strip behind the window buttons matches the toolbar in light, dark and with another accent, nothing in the toolbar is cut, and the Snap Layouts menu still opens

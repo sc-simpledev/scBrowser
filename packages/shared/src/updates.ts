@@ -42,6 +42,27 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.2.2',
+    date: '2026-12-24',
+    items: [
+      'Printing a PDF prints only the pages you choose, each at its own size. It used to print extra pages and make some of them bigger or smaller. Print on both sides now says which edge to flip on, long or short, and what each is for.',
+      'Drop a link, a button that’s a script or a tab on the bookmarks to keep it, in the bar, the sidebar or the Bookmarks page. Drop one bookmark on another and both go in a new folder, ready to name. Hold a tab over another and the two become a group.',
+      'The assistant tries again by itself when the AI provider is busy or fails, up to three times. It says why it’s waiting, what it wrote before stays until the new reply takes over, and Stop ends the wait.',
+      'New, to try: a screensaver. Turn on Screensaver at sc://flags and restart, then press Ctrl K on a new tab. The new tab’s background fills the screen, with the time if you like (Customise), and any key or click ends it.',
+      'Tidier menus. Customise, workspaces, the assistant’s style menu, a tab group’s menu and Settings › About show less until you ask for more. In the new sidebar, New tab sits under your tabs.',
+      'Fixed, PDFs: pages of different sizes each keep their shape, Ctrl F finds words on every page, and Ctrl + and Ctrl - zoom the pages and keep your place. Chinese, Japanese and Korean letters and more kinds of scan are drawn. A PDF a form sends you opens.',
+      'Fixed: Stay signed in after closing works again. Since a change in Chromium it kept nothing.',
+      'Fixed, privacy: sites can’t list the names of your cameras and microphones until you let them use one. What you type for search suggestions, calls in the side panel and pages from link previews go through the VPN like the rest. Forgetting a site takes its tabs out of Recently closed, and translating a page no longer sends Google’s cookies along.',
+      'Fixed: Restart brings scTerra back on Linux, a link opened while scTerra starts or closes isn’t lost, and private windows follow your flags. The side panel and link previews ask for a password where a page wants one, and say when a page doesn’t load.',
+      'Fixed, tabs: a link that turns out to be a download leaves no empty tab, a tab with words you’ve typed or a recording under way isn’t put to sleep, split view keeps its sides and comes back with its workspace, and renaming a group to another’s name joins them.',
+      'Fixed, address bar: addresses with spaces, file paths, names on your network such as nas:5000, very long addresses and domains in other alphabets open instead of being searched for.',
+      'Fixed, focus: a site already open when Focus Mode starts is blocked as you move around it, a rule from 00:00 to 00:00 blocks all day, and the stopwatch doesn’t count while the computer sleeps.',
+      'Fixed, your data: History shows pages older than the newest 200 and finds words in any order, a login’s note keeps its lines, dates in an attached spreadsheet are read as dates, and words typed just before a tab closes are saved.',
+      'Fixed, the assistant: a chat open in the side panel and in a tab no longer loses what was said in the other, long chats with many sources are saved, and more chats are listed and found. Reports as slides leave nothing out, and a quiz saved as a PDF has its answers.',
+      'Fixed, Terra Code: it never writes over a file you changed while it was asking, undo keeps files moved in from ignored folders, a stopped command really ends, and a separate copy has its own terminal and files. A very long session goes on being saved.'
+    ]
+  },
+  {
     version: '1.2.1',
     date: '2026-12-23',
     items: [

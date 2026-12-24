@@ -30,13 +30,14 @@ describe('the page while the sidebar slides (1.2.1)', () => {
 })
 
 describe('1.2.1', () => {
-  it('has What’s New first, before 1.2.0', () => {
-    expect(WHATS_NEW[0]!.version).toBe('1.2.1')
-    expect(WHATS_NEW[1]!.version).toBe('1.2.0')
+  const notes = WHATS_NEW.findIndex((one) => one.version === '1.2.1')
+
+  it('has What’s New, before 1.2.0', () => {
+    expect(WHATS_NEW[notes + 1]!.version).toBe('1.2.0')
   })
 
   it('says what changed, and where the new setting is', () => {
-    const all = WHATS_NEW[0]!.items.join(' ')
+    const all = WHATS_NEW[notes]!.items.join(' ')
     for (const said of ['New sidebar at sc://flags', 'right side of the window', 'tabs from last time', 'went blank', 'broke off', 'Terra Code on Windows', 'Shorter menus', 'slides in and out', 'Settings › Tabs and bookmarks › Show it over the page', 'Not on a Mac', 'isn’t maximised', 'marked on the page again', 'beside the one you’re on', 'Fixed, VPN', 'Fixed, privacy', 'GitHub token', 'Stop works at once', 'watched site', 'GPT-5', 'beside an open report', 'raw code']) expect(all).toContain(said)
   })
 })
