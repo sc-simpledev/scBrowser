@@ -592,7 +592,7 @@ test('an import from another browser that fails says so', async () => {
   const chrome = join(home, '.config', 'google-chrome', 'Default')
   mkdirSync(chrome, { recursive: true })
   writeFileSync(join(chrome, 'Bookmarks'), 'cut off half w')
-  h = await launch(undefined, [], { HOME: home })
+  h = await launch(undefined, [], { HOME: home, XDG_CONFIG_HOME: join(home, '.config') })
   await go(h, 'sc://settings/#data')
   const settings = await h.page('sc://settings')
   await settings.getByRole('button', { name: 'Import', exact: true }).first().click()

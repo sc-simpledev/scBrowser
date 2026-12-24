@@ -9,7 +9,8 @@ const ask = (program: string, args: string[]) => new Promise<string>((resolve) =
 /** Whether this process is a core of scTerra's. Numbers are used again, so the system is asked what it runs now. */
 async function isCore(pid: number): Promise<boolean> {
   if (process.platform === 'win32') return /^"xray\.exe"/i.test(await ask('tasklist.exe', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH']))
-  if (process.platform === 'darwin') return CORE_LINE.test(await ask('/bin/ps', ['-p', String(pid), '-o', 'command=']))
+  // Without -ww, a Mac cuts the line at 79 letters.
+  if (process.platform === 'darwin') return CORE_LINE.test(await ask('/bin/ps', ['-ww', '-p', String(pid), '-o', 'command=']))
   return CORE_LINE.test((await readFile(`/proc/${pid}/cmdline`, 'utf8').catch(() => '')).replaceAll('\0', ' ').trim())
 }
 

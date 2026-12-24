@@ -113,7 +113,7 @@ test("Welcome's Import imports once however fast it's pressed", async () => {
   mkdirSync(chrome, { recursive: true })
   const bookmark = (name: string, url: string) => ({ type: 'url', name, url })
   writeFileSync(join(chrome, 'Bookmarks'), JSON.stringify({ roots: { bookmark_bar: { type: 'folder', name: 'Bookmarks bar', children: [bookmark('Alpha', 'https://alpha.example/'), bookmark('Beta', 'https://beta.example/')] } } }))
-  h = await launch(newProfile(), [], { SCB_WELCOME: '1', HOME: home })
+  h = await launch(newProfile(), [], { SCB_WELCOME: '1', HOME: home, XDG_CONFIG_HOME: join(home, '.config') })
   const page = await h.page('sc://welcome')
   await page.getByRole('button', { name: 'Skip intro' }).click()
   await expect(page.getByRole('heading', { name: 'Bring your world with you' })).toBeVisible()
