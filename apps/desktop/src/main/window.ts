@@ -2000,7 +2000,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
    * A login waiting on the person's answer. Only ever held here, and for a minute at most. While
    * the vault is locked or not set up, nothing can say if it's already saved, so it asks anyway.
    */
-  let pendingLogin: { origin: string; username: string; password: string; heldLocked: boolean; saveOnUnlock: boolean; timer: NodeJS.Timeout } | null = null
+  let pendingLogin: { origin: string; username: string; password: string; replaces?: string; heldLocked: boolean; saveOnUnlock: boolean; timer: NodeJS.Timeout } | null = null
   /** Sites told "Not now" while locked, which has no lasting answer until the vault is open. */
   const dismissedWhileLocked = new Set<string>()
   const clearPendingLogin = () => {
@@ -2014,6 +2014,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   }
   /** What to ask, now the vault can answer. */
   const offerOpenVault = (login: NonNullable<typeof pendingLogin>) => {
+    if (login.replaces !== undefined) login.username = passwords.nameChanging(login.origin, login.replaces) ?? login.username
     const offer = passwords.offerFor(login.origin, login.username, login.password)
     if (!offer) return clearPendingLogin()
     if (login.saveOnUnlock) {

@@ -19,12 +19,20 @@ const PICK_FIELDS = `
   const passwordsIn = (root) => [...root.querySelectorAll('input[type=password]')].filter(visible)
   /** A sign-up or change-password form: a new-password hint, or two or more password fields. */
   const isNewPassword = (pass) => /new-password/.test(hint(pass)) || (!/current-password/.test(hint(pass)) && passwordsIn(pass.form ?? document).length >= 2) || /confirm|repeat|new.?pass|create/i.test([pass.name, pass.id, pass.placeholder, pass.getAttribute('aria-label')].join(' '))
-  /** Sets a value the way typing does, so frameworks watching the field see it. */
+  /**
+   * Which of a form's passwords is the one to keep. Changing a password asks for the old one first, so
+   * the first field's would save what no longer works.
+   */
+  const passwordToKeep = (filled) => {
+    const isNew = (el) => !/current-password/.test(hint(el)) && (/new-password/.test(hint(el)) || /new/i.test([el.name, el.id, el.placeholder, el.getAttribute('aria-label'), ...[...(el.labels ?? [])].map((label) => label.textContent)].join(' ')))
+    return filled.find(isNew) ?? (filled.length > 2 && filled[1].value === filled[2].value ? filled[1] : filled[0])
+  }
+  /** Sets a value the way typing does, so frameworks watching the field see it. In a frame this runs beside them, and one like React only sees it past its own setter. */
   const put = (el, value) => {
     // Focusing it here mustn't bring the list of logins straight back.
     globalThis.scFillingUntil = Date.now() + 400
     el.focus()
-    el.value = value
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value)
     el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText', data: value }))
     el.dispatchEvent(new Event('change', { bubbles: true }))
   }
@@ -138,8 +146,12 @@ const WATCH = `new Promise((resolve) => {
     resolve(login)
   }
   const read = () => {
-    const pass = [...document.querySelectorAll('input[type=password]')].find((el) => el.value && visible(el))
-    if (pass) return done({ username: nameBefore(pass)?.value ?? '', password: pass.value })
+    const filled = passwordsIn(document).filter((el) => el.value)
+    const [first] = filled
+    if (first) {
+      const keep = passwordToKeep(filled.filter((el) => el.form === first.form))
+      return done({ username: nameBefore(first)?.value ?? '', password: keep.value, ...(keep.value === first.value ? {} : { replaces: first.value }) })
+    }
     // The first step of a sign-in that asks for the name on a page of its own.
     const name = [...document.querySelectorAll('input')].find((el) => isText(el) && visible(el) && el.value && looksLikeName(el))
     if (name && passwordsIn(document).length === 0) done({ username: name.value, password: '' })
@@ -247,6 +259,8 @@ export function fillDetails(contents: WebContents, identity: Identity): Promise<
 export interface EnteredLogin {
   username: string
   password: string
+  /** The password this one takes the place of, when the form was for changing it. */
+  replaces?: string
 }
 
 /**
@@ -255,9 +269,9 @@ export interface EnteredLogin {
  */
 export async function watchForSignIn(contents: WebContents): Promise<EnteredLogin | null> {
   const found = (await contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: WATCH }]).catch(() => null)) as Partial<EnteredLogin> | null
-  const { username, password } = found ?? {}
+  const { username, password, replaces } = found ?? {}
   if (typeof username !== 'string' || typeof password !== 'string' || (!password && !username) || username.length > MAX_FIELD || password.length > MAX_FIELD) return null
-  return { username, password }
+  return { username, password, ...(typeof replaces === 'string' ? { replaces } : {}) }
 }
 
 /** Clears itself, unless something else has been copied since. */

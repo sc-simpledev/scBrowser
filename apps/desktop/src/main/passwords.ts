@@ -428,6 +428,12 @@ export class PasswordVault {
     return existing.password === password ? null : 'update'
   }
 
+  /** Whose password was changed, as the form for it seldom says: the login that has the old one, or the site's only one. */
+  nameChanging(origin: string, replaces: string): string | null {
+    const logins = this.touch().logins.filter((login) => login.origin === origin)
+    return (logins.find((login) => login.password === replaces) ?? (logins.length === 1 ? logins[0] : undefined))?.username ?? null
+  }
+
   neverFor(origin: string): void {
     const contents = this.touch()
     if (!contents.never.includes(origin)) contents.never.push(origin)

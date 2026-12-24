@@ -89,7 +89,7 @@ const SCRIPT = String.raw`((dark) => {
   bar.append(prettyButton, rawButton, make('span', 'sep'), expandButton, collapseButton, make('span', 'sep'), copyButton)
 
   const tree = make('div', 'tree')
-  const rawView = make('pre', 'raw', JSON.stringify(data, null, 2))
+  const rawView = make('pre', 'raw', raw)
   const isLink = (text) => /^https?:\/\/\S+$/.test(text)
   const keyLabel = (key) => (typeof key === 'number' ? make('span', 'hint', key + ': ') : make('span', 'key', JSON.stringify(key) + ': '))
   const isValue = (item) => item === null || typeof item !== 'object' || JSON.isRawJSON(item)
