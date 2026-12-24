@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, realpath, stat } from 'node:fs/promises'
+import { lstat, mkdir, readFile, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { findSecrets, secretWarning, type CoderWorktree } from '@scbrowser/shared'
 import { clip, commandEnv } from './coderTools'
@@ -52,17 +52,24 @@ export async function removeWorktree(project: string, worktree: CoderWorktree): 
   await runGit(project, ['branch', '-d', worktree.branch])
 }
 
+/** A larger new file is named, not read. */
+const MAX_NEW_FILE_BYTES = 2_000_000
+
 /** What changed, in a form short enough to write a commit message from. */
 export async function changeSummary(folder: string, paths: string[] | null): Promise<string> {
   const only = paths ? ['--', ...paths] : []
-  const status = await runGit(folder, ['status', '--short', ...only])
-  const diff = await runGit(folder, ['diff', 'HEAD', ...only])
+  // Names as they are: git would take the brackets in app/[id] for a pattern, and write é as \303\251.
+  const read = (args: string[]) => runGit(folder, ['--literal-pathspecs', '-c', 'core.quotePath=false', ...args, ...only])
+  const status = await read(['status', '--short'])
+  const diff = await read(['diff', 'HEAD'])
   const parts = [`Status:\n${status.out || '(nothing)'}`, `Diff:\n${clip(diff.out, 30_000)}`]
-  // New files aren't in git's diff until they're added, so their start is shown too.
-  for (const line of status.out.split('\n').filter((entry) => entry.startsWith('??')).slice(0, 10)) {
-    const path = line.slice(3).trim()
-    const text = await readFile(join(folder, path), 'utf8').catch(() => null)
-    if (text !== null) parts.push(`New file ${path}:\n${clip(text, 2000)}`)
+  // New files aren't in git's diff until they're added, so their start is shown too. The status names only the folder when that's new as well.
+  const fresh = await read(['ls-files', '-z', '--others', '--exclude-standard'])
+  for (const path of fresh.ok ? fresh.out.split('\0').filter(Boolean).slice(0, 10) : []) {
+    const full = join(folder, path)
+    const readable = await lstat(full).then((info) => info.isFile() && info.size <= MAX_NEW_FILE_BYTES, () => false)
+    const text = readable ? await readFile(full, 'utf8').catch(() => null) : null
+    if (text !== null && !text.includes('\0')) parts.push(`New file ${path}:\n${clip(text, 2000)}`)
   }
   return parts.join('\n\n')
 }
