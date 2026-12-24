@@ -898,9 +898,9 @@ export interface InternalCommands {
   'coder:setup': () => CoderSetup
   'coder:set-rules': (rules: { allow: string[]; deny: string[] }) => void
   /** Adds a note to the project's TERRA.md. Returns the file. */
-  'coder:remember': (note: string) => string
+  'coder:remember': (sessionId: string, note: string) => string
   /** Files in the project matching what's typed after @. */
-  'coder:files': (query: string) => string[]
+  'coder:files': (sessionId: string, query: string) => string[]
   /** Open tabs to pick with @. */
   'coder:tabs': () => { id: number; title: string; url: string }[]
   'coder:job-stop': (sessionId: string, jobId: number) => void
@@ -929,7 +929,7 @@ export interface InternalCommands {
   'coder:commit': (sessionId: string, message: string, branch: string | null, all: boolean, force?: boolean, only?: string[] | null) => string
   'coder:git-log': (sessionId: string) => CoderCommit[]
   /** A shell in the project folder, for the terminal under the conversation. `kind` says whether it's a full terminal. */
-  'coder:terminal-start': (cols: number, rows: number) => TerminalStarted
+  'coder:terminal-start': (sessionId: string, cols: number, rows: number) => TerminalStarted
   'coder:terminal-write': (id: string, data: string) => void
   'coder:terminal-resize': (id: string, cols: number, rows: number) => void
   'coder:terminal-stop': (id: string) => void

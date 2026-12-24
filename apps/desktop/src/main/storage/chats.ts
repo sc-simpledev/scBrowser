@@ -68,7 +68,12 @@ export class ChatsRepo {
   /** A Terra Code chat: what its screen showed, and the folder it was working in. */
   saveCode(id: string, title: string, folder: string, data: string, now = Date.now()): void {
     if (!id.startsWith(CODE_CHAT_PREFIX)) throw new Error('Invalid chat')
-    this.upsert.run(id, title.replace(/\s+/g, ' ').trim().slice(0, TITLE_LENGTH) || 'Code', JSON.stringify({ folder, data }), now)
+    const name = title.replace(/\s+/g, ' ').trim().slice(0, TITLE_LENGTH) || 'Code'
+    const turns = JSON.stringify({ folder, data })
+    // A session that's only looked at is saved again as it was: it keeps its place in the list.
+    const saved = this.getQuery.get(id) as (Row & { turns: string }) | undefined
+    if (saved?.title === name && saved.turns === turns) return
+    this.upsert.run(id, name, turns, now)
   }
 
   getCode(id: string): { folder: string; data: string } | null {

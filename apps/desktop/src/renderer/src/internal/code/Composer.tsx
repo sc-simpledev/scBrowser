@@ -39,6 +39,9 @@ const MAX_TEXT_BYTES = 200 * 1024
 const TEXT_EXTENSIONS = /\.(txt|md|markdown|json|ya?ml|toml|csv|tsv|log|xml|html?|css|scss|less|js|jsx|mjs|cjs|ts|tsx|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh|bash|zsh|sql|ini|env|conf|cfg|gradle|lua|r|dart|vue|svelte)$/i
 const isText = (file: File) => file.size <= MAX_TEXT_BYTES && (file.type.startsWith('text/') || /json|xml|javascript|typescript|yaml|toml/.test(file.type) || TEXT_EXTENSIONS.test(file.name))
 
+/** `# ` and one line is a note for TERRA.md. More lines are a message in Markdown, such as a pasted plan that starts with its title. */
+export const isMemory = (text: string) => /^# [^\n]*$/.test(text.trimEnd())
+
 interface MenuRow {
   key: string
   /** Files and tabs show what they are; commands need no icon, as they start with a slash. */
@@ -162,6 +165,8 @@ function Attachment({ icon: Drawn, name, title, removeLabel, onRemove }: { icon:
 }
 
 export interface ComposerProps {
+  /** The session on screen, whose files @ looks through. */
+  sessionId: string
   enabled: boolean
   ready: boolean
   working: boolean
@@ -191,7 +196,8 @@ export interface ComposerProps {
   onPins?: (pins: string[]) => void
   /** Opens the keys sheet when it changes, from the palette. */
   keysRequest?: number
-  onSend: (payload: SendPayload) => void
+  /** False when it couldn't be sent as things are: it stays in the box, with what goes with it. */
+  onSend: (payload: SendPayload) => boolean
   onStop: () => void
 }
 
@@ -199,7 +205,7 @@ export interface ComposerProps {
  * The box at the bottom: the message with /commands, @files, @tabs and pictures, and in its foot a +
  * for what can go with it, the mode, model and thinking as quiet menus, and Send.
  */
-export function Composer({ enabled, ready, working, placeholder, mode, onMode, commands, defaultModel, model, effort, onModel, onEffort, history, modelMenuRequest, context, seed, aside, attach, pins = [], onPins, keysRequest = 0, onSend, onStop }: ComposerProps) {
+export function Composer({ sessionId, enabled, ready, working, placeholder, mode, onMode, commands, defaultModel, model, effort, onModel, onEffort, history, modelMenuRequest, context, seed, aside, attach, pins = [], onPins, keysRequest = 0, onSend, onStop }: ComposerProps) {
   const [draft, setDraft] = useState('')
   const [images, setImages] = useState<string[]>([])
   const [mentions, setMentions] = useState<{ token: string; mention: CoderMention }[]>([])
@@ -261,10 +267,10 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
 
   useEffect(() => {
     if (at === null || !enabled) return
-    const timer = setTimeout(() => void api().invoke('coder:files', at).then(setFiles, () => setFiles([])), 80)
+    const timer = setTimeout(() => void api().invoke('coder:files', sessionId, at).then(setFiles, () => setFiles([])), 80)
     if (tabs === null) void api().invoke('coder:tabs').then(setTabs, () => setTabs([]))
     return () => clearTimeout(timer)
-  }, [at, enabled, tabs])
+  }, [at, enabled, tabs, sessionId])
 
   const replaceToken = (insert: string, token: RegExp) => {
     const start = before.replace(token, '')
@@ -335,7 +341,11 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
           label: tab.title || tab.url,
           detail: 'Tab',
           pick: () => {
-            const token = `@tab:${(tab.title || 'page').replace(/\s+/g, '-').replace(/[^\w.-]/g, '').slice(0, 30) || 'page'}`
+            const name = (tab.title || 'page').replace(/\s+/g, '-').replace(/[^\p{L}\p{M}\p{N}_.-]/gu, '').slice(0, 30) || 'page'
+            // Two tabs can have one title, and each needs a name of its own here.
+            const taken = (token: string) => mentions.some((entry) => entry.token === token && !(entry.mention.kind === 'tab' && entry.mention.tabId === tab.id))
+            let token = `@tab:${name}`
+            for (let n = 2; taken(token); n++) token = `@tab:${n}-${name}`
             setMentions((current) => [...current.filter((entry) => entry.token !== token), { token, mention: { kind: 'tab', tabId: tab.id } }])
             replaceToken(`${token} `, /@[^\s@]*$/)
           }
@@ -343,7 +353,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
       return [...fileRows, ...tabRows]
     }
     return []
-  }, [dismissed, slash, at, commands, files, tabs, before, draft, caret])
+  }, [dismissed, slash, at, commands, files, tabs, before, draft, caret, mentions])
 
   const highlighted = Math.min(selected, Math.max(0, rows.length - 1))
   const list = useRef<HTMLUListElement>(null)
@@ -364,7 +374,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
     // Pinned files go with every message, as if attached with @.
     const picked = mentions.filter((entry) => typed.includes(entry.token)).map((entry) => entry.mention)
     const pinned = pins.filter((path) => !picked.some((mention) => mention.kind === 'file' && mention.path === path)).map((path): CoderMention => ({ kind: 'file', path }))
-    onSend({ text, images, mentions: [...picked, ...pinned].slice(0, CODER_MAX_MENTIONS), ...(shown ? { shown } : {}) })
+    if (!onSend({ text, images, mentions: [...picked, ...pinned].slice(0, CODER_MAX_MENTIONS), ...(shown ? { shown } : {}) })) return
     setDraft('')
     setImages([])
     setTexts([])
@@ -396,7 +406,7 @@ export function Composer({ enabled, ready, working, placeholder, mode, onMode, c
   const modeInfo = MODES.find((candidate) => candidate.id === mode) ?? MODES[1]!
   const canSend = (!!draft.trim() || images.length > 0 || texts.length > 0) && enabled && ready
   // `!` runs a command yourself and `# ` adds a line to TERRA.md, as in Claude Code.
-  const special = draft.startsWith('!') ? 'shell' : draft.startsWith('# ') ? 'memory' : null
+  const special = draft.startsWith('!') ? 'shell' : isMemory(draft) ? 'memory' : null
   const modelLabel = model?.model ?? defaultModel ?? 'Model'
 
   return (

@@ -47,7 +47,7 @@ import { gitIsRepo, githubClientId, type CoderGithub } from './coderGithub'
 import { installAutomations } from './coderAutomations'
 import { cloneRepo, deviceStart, deviceWait, hasCommits, linkRepo, projectSetup, pushBranch, type DeviceCode } from './coderSetup'
 import { loadDefs, loadHooks, loadSkills, projectSettings, detectDiagnostics } from './coderProject'
-import { clip, globFiles, inside, openToRead, runCommand } from './coderTools'
+import { clip, projectFiles, inside, openToRead, runCommand } from './coderTools'
 import { runDoctor } from './coderDoctor'
 import { CoderTerminals } from './coderTerminal'
 import { prepareTerminal } from '../scTerminal'
@@ -653,19 +653,18 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       const list = (value: unknown) => (Array.isArray(value) ? value.map((rule) => text(rule, 500)).slice(0, 200) : [])
       trust.setRules(projectFolder(), { allow: list(rules.allow), deny: list(rules.deny) })
     },
-    'coder:remember': (note) => {
+    'coder:remember': (sessionId, note) => {
       coderOnly()
       const said = text(note, 2000).trim()
       if (!said) throw new Error('Write the note after /remember.')
-      return rememberNote(projectFolder(), said)
+      return rememberNote(folderFor(text(sessionId, 64)) || projectFolder(), said)
     },
-    'coder:files': async (query) => {
+    'coder:files': async (sessionId, query) => {
       coderOnly()
-      const folder = projectFolder()
+      const folder = folderFor(text(sessionId, 64)) || projectFolder()
       const wanted = text(query, 300).toLowerCase()
       if (!fileCache || fileCache.folder !== folder || Date.now() - fileCache.at > 10_000) {
-        const listed = await globFiles(folder, '**/*').catch(() => '')
-        fileCache = { folder, at: Date.now(), files: listed.split('\n').filter((line) => line && !line.startsWith('…') && line !== 'No files match.') }
+        fileCache = { folder, at: Date.now(), files: await projectFiles(folder).catch(() => []) }
       }
       // Names that start with what's typed first, then paths that hold it, shortest first.
       const score = (path: string) => {
@@ -800,9 +799,9 @@ export function coderHandlers(services: CoderIpcServices): CoderHandlers {
       const sessions = chats.codeContaining(longest, settings.get().coderFolder || null).map((session) => ({ ...session, title: flags[session.id]?.name ?? session.title }))
       return searchMessages(sessions, words.join(' '))
     },
-    'coder:terminal-start': async (cols, rows) => {
+    'coder:terminal-start': async (sessionId, cols, rows) => {
       const owner = coderOnly()
-      const folder = settings.get().coderFolder
+      const folder = folderFor(text(sessionId, 64))
       if (!folder) throw new Error('Choose a project folder first.')
       if (typeof cols !== 'number' || typeof rows !== 'number') throw new Error('Invalid size')
       // The person's own terminal, so scTerminal's sudo and terra too. Terra Code's own commands never come through here.
