@@ -75,7 +75,14 @@ class Server {
       rootUri: pathToFileURL(root).href,
       workspaceFolders: [{ uri: pathToFileURL(root).href, name: 'project' }],
       capabilities: { textDocument: { hover: { contentFormat: ['plaintext', 'markdown'] }, definition: {}, references: {}, documentSymbol: { hierarchicalDocumentSymbolSupport: true }, publishDiagnostics: {} } }
-    }).then(() => this.notify('initialized', {}))
+    }).then(
+      () => this.notify('initialized', {}),
+      (error: Error) => {
+        // One that never got going is of no use to the next question, which starts another.
+        this.stop()
+        throw error
+      }
+    )
   }
 
   private fail(message: string): void {
