@@ -165,3 +165,11 @@ test('a note that doesn’t fit in memory stays in the box in AI setup, and says
   await expect(box).toHaveValue('')
   await expect(page.getByRole('textbox', { name: 'Note', exact: true }).first()).toHaveValue('One more')
 })
+
+test('the address of a deleted project says so, with a way back to the others', async () => {
+  await go(h, 'sc://assistant/?project=long-gone')
+  const page = await h.page('sc://assistant')
+  await expect(page.getByText('This project isn’t here any more')).toBeVisible()
+  await page.getByRole('button', { name: 'All projects' }).click()
+  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
+})
