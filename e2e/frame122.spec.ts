@@ -554,3 +554,33 @@ test('a page in the side panel or a link preview that wants a password can be si
   await signIn('/panel')
   await expect.poll(() => h.chrome.evaluate(() => window.scb.invoke('sidebar-sites:state'))).toMatchObject({ title: 'Inside' })
 })
+
+test('a mail address pressed in the side panel or a link preview asks to open the mail app', async () => {
+  const mail = (name: string) => titled(name, `<a id="write" href="mailto:sam@example.com">Write</a><a id="blank" target="_blank" href="mailto:kim@example.com">Write too</a>`)
+  site = await serveSite({ '/start': titled('Start'), '/panel': mail('Panel'), '/look': mail('Look') })
+  h = await launch()
+  await h.app.evaluate(({ app, shell }) => {
+    app.getApplicationNameForProtocol = () => 'Letters'
+    const seen = Object.assign(globalThis as unknown as { opened: string[] }, { opened: [] })
+    shell.openExternal = async (url) => void seen.opened.push(url)
+  })
+  await setSetting(h, { httpsOnly: false, sidebarSites: [{ url: site.url('/panel'), title: 'Panel' }] })
+  await go(h, site.url('/start'))
+  await expect(activeTab(h)).toContainText('Start')
+  const overlay = await h.overlay()
+  const question = overlay.getByRole('dialog').filter({ hasText: 'Letters' }).or(overlay.getByRole('alertdialog').filter({ hasText: 'Letters' }))
+  const ask = async (path: string, link: string, choice: string) => {
+    // Playwright's own click waits for the page a link leads to, and this one leads to none.
+    await (await h.page(path)).evaluate((selector) => document.querySelector<HTMLElement>(selector)!.click(), link)
+    await expect(question).toBeVisible()
+    await question.getByRole('button', { name: choice, exact: true }).click()
+    await expect(question).toHaveCount(0)
+  }
+  await main((g, url) => g.scbActions.previewLink(url, g.scbTabs.contentsFor(g.scbTabs.active.id)), site.url('/look'))
+  await ask('/look', '#write', 'Open')
+  await ask('/look', '#blank', 'Cancel')
+  await overlay.getByRole('dialog', { name: /^Preview of/ }).getByRole('button', { name: /close/i }).click()
+  await h.chrome.evaluate((url) => window.scb.invoke('sidebar-sites:toggle', url), site.url('/panel'))
+  await ask('/panel', '#blank', 'Open')
+  expect(await main((g) => g.opened as string[])).toEqual(['mailto:sam@example.com', 'mailto:kim@example.com'])
+})

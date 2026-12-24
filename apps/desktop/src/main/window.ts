@@ -1510,6 +1510,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       if (how === 'split') tabs.startSplit(id)
     },
     popupsAllowed,
+    onAppLink: (contents, url) => appLinks.request(url, contents.getURL(), contents),
     // No offer of plain HTTP, which only a tab's page can take up.
     errorUrl: (url, reason) => errorPageUrl(url, reason),
     watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
@@ -1523,10 +1524,12 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       if (window.isDestroyed()) return
       permissionService.refresh()
       httpAuth.refresh()
+      appLinks.activeChanged()
     },
     raiseOverlay: () => overlay.raise(),
     openTab: (url) => tabs.create(url, { afterId: tabs.active?.id }),
     popupsAllowed,
+    onAppLink: (contents, url) => appLinks.request(url, contents.getURL(), contents),
     // No offer of plain HTTP, which only a tab's page can take up.
     errorUrl: (url, reason) => errorPageUrl(url, reason),
     watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
@@ -2508,7 +2511,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   const appLinks = new AppLinks(core.services.permissions, {
     show: (prompt) => overlay.setAppLink(prompt && { ...prompt, x: tabs.page.x + 8, y: tabs.page.y + 8 }),
     notify: (text) => notify(text),
-    activeContents: () => (tabs.active ? tabs.contentsFor(tabs.active.id) : undefined)
+    inSight: (contents) => (!!tabs.active && tabs.contentsFor(tabs.active.id) === contents) || inPanel(contents)
   })
   chromeUi.once('did-finish-load', () => send('privacy:changed', privacy.offHosts()))
 
