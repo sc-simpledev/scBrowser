@@ -361,10 +361,13 @@ export class TabManager {
     const next = this.workspaces.find((w) => w.id === id)
     if (!next || id === this.workspaceId) return
     const previous = this.workspace
-    this.endSplit()
+    this.parkSplit()
     if (this.activeId !== null) {
       const tab = this.tabs.get(this.activeId)
-      if (tab) this.leaveFullscreen(tab)
+      if (tab) {
+        this.floatVideo(tab)
+        this.leaveFullscreen(tab)
+      }
       tab?.view?.setVisible(false)
       tab?.view?.webContents.stopFindInPage('clearSelection')
       if (tab) tab.lastActiveAt = Date.now()
@@ -994,17 +997,14 @@ export class TabManager {
       this.emitChange()
       return
     }
-    if (this.split) {
-      if (this.options.keepSplitPairs?.() ?? true) this.parked = { ids: [...this.split], ratio: this.splitRatio, linked: this.splitLinked }
-      this.endSplit()
-    }
+    this.parkSplit()
     // Back to one side of a pair left a moment ago: the pair comes back together.
     const pair = this.parked?.ids.includes(id) ? this.parked : null
     const partner = pair ? this.tabs.get(pair.ids.find((other) => other !== id)!) : undefined
     if (this.activeId !== null && this.activeId !== id) {
       const previous = this.tabs.get(this.activeId)
       if (previous) {
-        if (previous.state.media === 'playing' && previous.view && this.options.autoPictureInPicture?.()) void runMedia(previous.view.webContents, 'enterPip')
+        this.floatVideo(previous)
         this.leaveFullscreen(previous)
         if (this.options.tabPreviews?.()) this.capturePreview(previous)
         previous.view?.setVisible(false)
@@ -1031,6 +1031,18 @@ export class TabManager {
     }
     this.options.onActivate(next.state)
     this.emitChange()
+  }
+
+  /** Ends split view as its tabs are left, to come back with either of them. */
+  private parkSplit(): void {
+    if (!this.split) return
+    if (this.options.keepSplitPairs?.() ?? true) this.parked = { ids: [...this.split], ratio: this.splitRatio, linked: this.splitLinked }
+    this.endSplit()
+  }
+
+  /** A video playing in a tab being left goes into a small window of its own, if the person has that on. */
+  private floatVideo(tab: Tab): void {
+    if (tab.state.media === 'playing' && tab.view && this.options.autoPictureInPicture?.()) void runMedia(tab.view.webContents, 'enterPip')
   }
 
   /** The two tabs of split view, for saving them as a pair. */

@@ -100,7 +100,8 @@ function setup(onTabCreated: () => void = () => undefined) {
     onZoom: noop,
     onWorkspaceChange: noop,
     newTabPage: () => null,
-    onAppLink: noop
+    onAppLink: noop,
+    autoPictureInPicture: () => true
   })
   return tabs
 }
@@ -174,6 +175,27 @@ describe('TabManager split view after a restart', () => {
     later.restore(kept, activeIndex, split, splitRatio)
     expect(later.splitPair()!.map((id) => later.snapshot().tabs.find((tab) => tab.id === id)!.url)).toEqual(['https://left.example/', 'https://right.example/'])
     expect([later.active?.url, later.snapshot().splitRatio]).toEqual(['https://right.example/', 0.3])
+  })
+})
+
+describe('TabManager leaving a workspace', () => {
+  it('brings a split back when the person comes back, and floats a video playing in it, as opening another tab does', () => {
+    const tabs = setup()
+    tabs.setWorkspaces([{ id: 'main', name: 'Main', focus: false }, { id: 'play', name: 'Play', focus: false }])
+    const [left, right] = ['left', 'right'].map((name) => tabs.create(`https://${name}.example/`))
+    tabs.activate(left!)
+    tabs.startSplit(right!)
+    const page = tabs.contentsFor(left!)! as unknown as { mainFrame: unknown; emit: (event: string, ...args: unknown[]) => void }
+    const asked: string[] = []
+    const frame = { executeJavaScript: async (code: string) => void asked.push(code) }
+    page.mainFrame = { framesInSubtree: [frame], ...frame }
+    page.emit('media-started-playing')
+    page.emit('audio-state-changed', { audible: true })
+    tabs.switchWorkspace('play')
+    expect(tabs.splitPair()).toBeNull()
+    expect(asked.some((code) => code.includes('requestPictureInPicture'))).toBe(true)
+    tabs.switchWorkspace('main')
+    expect([tabs.splitPair(), tabs.active?.id]).toEqual([[left, right], left])
   })
 })
 
