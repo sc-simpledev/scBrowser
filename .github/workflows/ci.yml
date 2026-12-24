@@ -65,7 +65,7 @@ jobs:
 
   windows:
     # Windows checks types, unit tests and a smoke set of end-to-end tests: the core of browsing,
-    # settings and the coding agent's paths, which once broke only here. The full suite runs on Linux.
+    # settings, printing a PDF and the coding agent's paths, which once broke only here. The full suite runs on Linux.
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,7 +79,7 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - name: End-to-end smoke tests
-        run: pnpm exec playwright test e2e/browser.spec.ts e2e/omnibox.spec.ts e2e/settings.spec.ts e2e/release045.spec.ts e2e/release048.spec.ts e2e/windowSize.spec.ts
+        run: pnpm exec playwright test e2e/browser.spec.ts e2e/omnibox.spec.ts e2e/settings.spec.ts e2e/release045.spec.ts e2e/release048.spec.ts e2e/windowSize.spec.ts e2e/printing.spec.ts
 
   installers:
     # Only when run by hand: releases build their own, and this used to add minutes to every push.
