@@ -1,8 +1,17 @@
 import { readServerEvents } from './sse'
 import { AiError, errorForStatus, imageParts, serverReason, type ChatEffort, type ChatEvent, type ChatMessage, type ChatRequest, type Provider, type ProviderOptions } from './types'
 
+interface CallPart {
+  index?: number
+  id?: string
+  function?: { name?: string; arguments?: string }
+}
+
+/** Mistral's thinking models send their words as a list of parts, the thinking among them. */
+type ContentPart = { type?: string; text?: string; thinking?: ContentPart[] | string }
+
 interface ChatChunk {
-  choices?: { delta?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] }; finish_reason?: string | null }[]
+  choices?: { delta?: { content?: string | ContentPart[] | null; reasoning_content?: string | null; reasoning?: string | null; tool_calls?: CallPart[] }; finish_reason?: string | null }[]
   usage?: { prompt_tokens?: number; completion_tokens?: number } | null
   error?: { message?: string }
 }
@@ -46,6 +55,25 @@ function parsedArguments(text: string): unknown {
   } catch {
     return null
   }
+}
+
+/** The words in a piece of content, or its thinking, whichever way they came. */
+function wordsIn(content: string | ContentPart[] | null | undefined, kind: 'text' | 'thinking'): string {
+  if (typeof content === 'string') return kind === 'text' ? content : ''
+  if (!Array.isArray(content)) return ''
+  return content
+    .map((part) => {
+      if (kind === 'text') return part?.type === 'text' && typeof part.text === 'string' ? part.text : ''
+      return part?.type !== 'thinking' ? '' : typeof part.thinking === 'string' ? part.thinking : wordsIn(part.thinking, 'text')
+    })
+    .join('')
+}
+
+/** Which call a piece belongs to when the gateway doesn't number them: the one with its id, the last one, or a new one. */
+function unnumbered(part: CallPart, calls: Map<number, { id: string }>): number {
+  const same = part.id && [...calls].find(([, call]) => call.id === part.id)
+  if (same) return same[0]
+  return !part.id && !part.function?.name && calls.size > 0 ? Math.max(...calls.keys()) : calls.size
 }
 
 /** Speaks the OpenAI chat format, which OpenRouter, Gemini, Ollama and most gateways also accept. */
@@ -99,6 +127,8 @@ export function createOpenAiProvider({ config, secret, fetch }: ProviderOptions)
       if (!response.body) throw new AiError('server', `${config.name} sent an empty response.`)
 
       let stopReason: string | null = null
+      // Some servers send a running total with every piece, so only the last one counts.
+      let usage: ChatEvent | null = null
       const calls = new Map<number, { id: string; name: string; args: string }>()
       /** Where a gateway's call number now leads, once it has been used for a second call. */
       const moved = new Map<number, number>()
@@ -117,15 +147,17 @@ export function createOpenAiProvider({ config, secret, fetch }: ProviderOptions)
         }
         const choice = chunk.choices?.[0]
         // DeepSeek, Qwen and vLLM name it reasoning_content; OpenRouter and Ollama, reasoning.
-        const thought = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning
+        const thought = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning ?? wordsIn(choice?.delta?.content, 'thinking')
         if (typeof thought === 'string' && thought) yield { type: 'reasoning', text: thought }
-        if (choice?.delta?.content) yield { type: 'text', text: choice.delta.content }
+        const words = wordsIn(choice?.delta?.content, 'text')
+        if (words) yield { type: 'text', text: words }
         for (const part of choice?.delta?.tool_calls ?? []) {
-          const given = part.index ?? calls.size
+          const given = part.index ?? unnumbered(part, calls)
           // Some gateways number every call 0. A different id there is the next call, not more of the
-          // last one, whose arguments would otherwise run together into JSON that can't be read.
+          // last one, whose arguments would otherwise run together into JSON that can't be read. The
+          // next call starts with its name, though: older vLLM gives every piece of one call a new id.
           const current = calls.get(moved.get(given) ?? given)
-          if (part.id && current?.id && current.id !== part.id) moved.set(given, Math.max(...calls.keys()) + 1)
+          if (part.id && part.function?.name && current?.id && current.id !== part.id) moved.set(given, Math.max(...calls.keys()) + 1)
           const index = moved.get(given) ?? given
           const call = calls.get(index) ?? { id: '', name: '', args: '' }
           call.id ||= part.id ?? ''
@@ -135,14 +167,9 @@ export function createOpenAiProvider({ config, secret, fetch }: ProviderOptions)
           if (call.name && part.function?.arguments) yield { type: 'tool-delta', index, name: call.name, text: part.function.arguments }
         }
         if (choice?.finish_reason) stopReason = choice.finish_reason
-        if (chunk.usage) {
-          yield {
-            type: 'usage',
-            inputTokens: chunk.usage.prompt_tokens ?? 0,
-            outputTokens: chunk.usage.completion_tokens ?? 0
-          }
-        }
+        if (chunk.usage) usage = { type: 'usage', inputTokens: chunk.usage.prompt_tokens ?? 0, outputTokens: chunk.usage.completion_tokens ?? 0 }
       }
+      if (usage) yield usage
       // Some gateways leave the id out, and a result has to name the call it answers.
       for (const [index, call] of [...calls].sort(([a], [b]) => a - b)) if (call.name) yield { type: 'tool', use: { id: call.id || `call_${index}`, name: call.name, input: parsedArguments(call.args) } }
       yield { type: 'stop', reason: stopReason }
