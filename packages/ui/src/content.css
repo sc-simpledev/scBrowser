@@ -688,6 +688,11 @@
   .sc-report .quiz > li {
     break-inside: avoid;
   }
+
+  /* Paper and a PDF have nothing to press, so the answers are there. */
+  .sc-report .quiz details::details-content {
+    content-visibility: visible;
+  }
 }
 
 /* Modern: bold and roomy, headings marked by a square of the accent. */

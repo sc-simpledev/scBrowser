@@ -551,3 +551,26 @@ test('an import from another browser that fails says so', async () => {
   await settings.getByRole('button', { name: 'Import', exact: true }).first().click()
   await expect(settings.getByRole('alert')).toContainText('Couldn’t read Google Chrome’s files')
 })
+
+test('a quiz saved as a PDF has its answers, as there’s nothing to press there', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'scb-quiz-'))
+  h = await launch()
+  await setSetting(h, { saveChats: true })
+  const report = { title: 'Bus quiz', summary: '', theme: 'clean', blocks: [{ type: 'quiz', items: [{ question: 'What is a headway?', answer: 'The time between buses.' }] }] }
+  await h.chrome.evaluate(
+    (content) => (window as never as { scb: { invoke(channel: string, ...args: unknown[]): Promise<unknown> } }).scb.invoke('chats:save', 'quiz', [{ role: 'user', content: 'Quiz me' }, { role: 'assistant', content }]),
+    `Here.\n\n\`\`\`scterra-report\n${JSON.stringify(report)}\n\`\`\``
+  )
+  await go(h, 'sc://assistant/?chat=quiz')
+  const page = await h.page('sc://assistant/?chat=')
+  await page.getByRole('button', { name: 'Open report' }).click()
+  await h.app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+  }, join(folder, 'quiz.pdf'))
+  const pane = page.getByRole('region', { name: 'Report' })
+  await pane.getByRole('button', { name: 'Download' }).click()
+  await pane.getByRole('menuitem', { name: 'PDF', exact: true }).click()
+  await expect(pane.getByRole('status')).toHaveText('Saved')
+  await go(h, `file://${folder}/quiz.pdf`)
+  await expect(sheet(await h.page('sc://pdf'), 1)).toContainText('The time between buses.')
+})

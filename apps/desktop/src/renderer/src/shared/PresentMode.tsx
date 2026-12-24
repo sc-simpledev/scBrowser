@@ -1,16 +1,16 @@
 import { ChevronLeft, ChevronRight, Maximize2, NotebookPen, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, cx, IconButton } from '@scbrowser/ui'
-import { reportSlides, type Report, type Slide, type SlideLine } from '@scbrowser/shared'
+import { reportSlides, slideWeight, type Report, type Slide, type SlideLine } from '@scbrowser/shared'
 import { Thinking } from './ReplyContent'
 import { useCovers } from './useCovers'
 
-function Line({ line, index }: { line: SlideLine; index: number }) {
+function Line({ line }: { line: SlideLine }) {
   return (
     <li className={cx('flex gap-[0.6em]', line.level === 1 && 'ml-[1.4em]', line.bold && 'font-semibold', line.italic && 'italic', line.accent && 'text-accent-ink')}>
-      {(line.bullet || line.numbered) && (
+      {(line.bullet || line.number) && (
         <span aria-hidden className="w-[1.2em] shrink-0 text-right text-accent-ink tabular-nums">
-          {line.numbered ? `${index}.` : '•'}
+          {line.number ? `${line.number}.` : '•'}
         </span>
       )}
       <span className="min-w-0">
@@ -32,18 +32,15 @@ function SlideView({ slide }: { slide: Slide }) {
       </div>
     )
   }
-  let number = 0
   return (
     <div className="flex h-full flex-col gap-[1.2em] px-[3.2em] py-[2.4em]">
       <h2 className="shrink-0 text-[1.9em] leading-tight font-semibold tracking-[-0.03em]">{slide.title}</h2>
       <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden">
         {slide.kind === 'text' && (
-          <ul className={cx('flex flex-col gap-[0.55em]', slide.lines.length <= 4 ? 'text-[1.35em]' : 'text-[1em]')}>
-            {slide.lines.map((line, index) => {
-              // Numbering starts again after anything that isn't a numbered line.
-              number = line.numbered ? number + 1 : line.level === 1 ? number : 0
-              return <Line key={index} line={line} index={number} />
-            })}
+          <ul className={cx('flex flex-col gap-[0.55em]', slide.lines.reduce((sum, line) => sum + slideWeight(line), 0) <= 4 ? 'text-[1.35em]' : 'text-[1em]')}>
+            {slide.lines.map((line, index) => (
+              <Line key={index} line={line} />
+            ))}
           </ul>
         )}
         {slide.kind === 'table' && (
