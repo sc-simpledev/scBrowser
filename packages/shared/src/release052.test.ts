@@ -59,6 +59,12 @@ describe('templates', () => {
     expect(isCustomPreset(preset)).toBe(true)
     expect(shownPresetMessage(presetPrompt(preset, 'Rivers', false))).toBe('My notes: Rivers')
   })
+  it('takes a name with quotes or a line break, which the preset message has no room for', () => {
+    const preset = templateFrom({ ...report, kind: undefined, title: 'The "Big"\nReport' } as Report, '')
+    expect(preset.name).toBe("The 'Big' Report")
+    expect(isCustomPreset(preset)).toBe(true)
+    expect(shownPresetMessage(presetPrompt(templateFrom(report, 'Weekly "sync"'), 'Monday', false))).toBe("Weekly 'sync': Monday")
+  })
   it('refuses templates that could break the preset message', () => {
     expect(isCustomPreset({ ...templateFrom(report, 'x'), name: 'a"b' })).toBe(false)
     expect(isCustomPreset({ ...templateFrom(report, 'x'), id: 'study' })).toBe(false)
