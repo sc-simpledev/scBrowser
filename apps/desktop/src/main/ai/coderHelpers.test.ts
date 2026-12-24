@@ -244,3 +244,13 @@ describe('calls that can’t run', () => {
     expect(results[1]!.output).toMatch(/^These arguments could not be used/)
   })
 })
+
+it('keeps a very long session small enough to save, by what its oldest steps printed', () => {
+  const items: Item[] = [{ kind: 'task', text: 'Fix it all' }, ...Array.from({ length: 200 }, (_, index): Item => ({ kind: 'tool', id: `${index}`, tool: 'run', summary: `Run ${index}`, ok: true, output: 'x'.repeat(5000) })), { kind: 'text', text: 'Done.' }]
+  const kept = savedItems(items, 400_000)
+  expect(JSON.stringify(kept).length).toBeLessThanOrEqual(400_100)
+  expect(kept).toHaveLength(202)
+  expect([kept[1], kept[200]]).toMatchObject([{ summary: 'Run 0', output: '' }, { summary: 'Run 199', output: 'x'.repeat(4000) }])
+  // Any other is kept as it was.
+  expect(savedItems(items.slice(0, 5))).toMatchObject([{}, { output: 'x'.repeat(4000) }, {}, {}, {}])
+})

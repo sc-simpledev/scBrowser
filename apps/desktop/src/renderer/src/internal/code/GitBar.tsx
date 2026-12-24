@@ -186,7 +186,7 @@ export function GitMenu({ session, git, busy, working, onAction }: { session: st
           {!git.midway && (git.remote || git.repo) && <MenuSeparator />}
           <MenuLabel>Branches</MenuLabel>
           <div className="sc-scroll-quiet flex max-h-44 shrink-0 flex-col overflow-y-auto">
-            {git.branches.slice(0, 12).map((branch) => (
+            {git.branches.map((branch) => (
               <Row key={branch} icon={GitBranch} label={branch} current={branch === git.branch} disabled={stopped || !!git.midway} onClick={() => act(`switch:${branch}`)} />
             ))}
           </div>

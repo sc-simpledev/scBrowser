@@ -218,21 +218,38 @@ export function sessionStats(items: Item[]) {
   return { messages, tools, commands, reads, edits, failed }
 }
 
-/** What's kept of a chat: long output is cut, and nothing can still be waiting for an answer. */
-export function savedItems(items: Item[]): Item[] {
-  return items.map((item) => {
-    if (item.kind === 'tool') {
-      const { live: _live, ...rest } = item
-      return { ...rest, ok: item.ok ?? false, output: item.output.slice(0, 4000) }
-    }
-    if (item.kind === 'approval') return { ...item, answer: item.answer ?? 'deny', detail: item.detail.slice(0, 4000) }
-    if (item.kind === 'reasoning') return { ...item, text: item.text.slice(0, 8000) }
-    if (item.kind === 'question' && item.answers === undefined) return { ...item, answers: null }
-    if (item.kind === 'shell') return { ...item, output: item.output.slice(-4000), code: item.code === undefined ? null : item.code }
-    // One still being set up when the page went away never got a run of its own.
-    if (item.kind === 'cloud') return { kind: 'cloud', run: item.run.id.startsWith('pending-') ? { ...item.run, state: 'failed', endedAt: item.run.endedAt ?? Date.now(), error: item.run.error ?? 'It didn’t finish starting. Send the task again.' } : item.run }
-    return item
-  })
+/** The most a session's screen is saved as, a little under what the main process takes. */
+const MAX_SAVED_CHARS = 5_500_000
+
+/**
+ * What's kept of a chat: long output is cut, and nothing can still be waiting for an answer. In a very
+ * long one the oldest steps lose what they printed first, or the whole session would stop being saved.
+ */
+export function savedItems(items: Item[], most = MAX_SAVED_CHARS): Item[] {
+  const kept = items.map(savedItem)
+  let over = kept.reduce((sum, item) => sum + JSON.stringify(item).length + 1, 0) - most
+  for (let at = 0; at < kept.length && over > 0; at++) {
+    const item = kept[at]!
+    if (item.kind !== 'tool' && item.kind !== 'shell' && item.kind !== 'reasoning') continue
+    const shorter: Item = item.kind === 'reasoning' ? { ...item, text: '…' } : { ...item, output: '' }
+    over -= JSON.stringify(item).length - JSON.stringify(shorter).length
+    kept[at] = shorter
+  }
+  return kept
+}
+
+function savedItem(item: Item): Item {
+  if (item.kind === 'tool') {
+    const { live: _live, ...rest } = item
+    return { ...rest, ok: item.ok ?? false, output: item.output.slice(0, 4000) }
+  }
+  if (item.kind === 'approval') return { ...item, answer: item.answer ?? 'deny', detail: item.detail.slice(0, 4000) }
+  if (item.kind === 'reasoning') return { ...item, text: item.text.slice(0, 8000) }
+  if (item.kind === 'question' && item.answers === undefined) return { ...item, answers: null }
+  if (item.kind === 'shell') return { ...item, output: item.output.slice(-4000), code: item.code === undefined ? null : item.code }
+  // One still being set up when the page went away never got a run of its own.
+  if (item.kind === 'cloud') return { kind: 'cloud', run: item.run.id.startsWith('pending-') ? { ...item.run, state: 'failed', endedAt: item.run.endedAt ?? Date.now(), error: item.run.error ?? 'It didn’t finish starting. Send the task again.' } : item.run }
+  return item
 }
 
 /** The screen of a session as Markdown, for saving. */

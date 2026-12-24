@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { startAiMock, type AiMock } from './aiMock'
-import { go, launch, setSetting, type Harness } from './app'
+import { go, launch, serveSite, setSetting, titled, type Harness } from './app'
 
 /** 1.2.2's bug hunt through Terra Code's screen. */
 let h: Harness
@@ -103,4 +103,24 @@ test('the terminal of a session in a separate copy opens in that copy', async ()
   const where = await terminal.locator('header [title]').first().getAttribute('title')
   await expect.poll(() => existsSync(join(where!, 'from-the-terminal'))).toBe(true)
   expect(existsSync(join(folder, 'from-the-terminal'))).toBe(false)
+})
+
+test('two tabs whose titles aren’t in Latin letters both go with a message', async () => {
+  // The test pages say no charset, so the titles are Новости and Погода by their numbers.
+  const site = await serveSite({ '/one': titled('&#1053;&#1086;&#1074;&#1086;&#1089;&#1090;&#1080;', '<p>About rhubarb.</p>'), '/two': titled('&#1055;&#1086;&#1075;&#1086;&#1076;&#1072;', '<p>About cardamom.</p>') })
+  await go(h, site.url('/one'))
+  await h.chrome.getByRole('button', { name: 'New tab' }).first().click()
+  await go(h, site.url('/two'))
+  await h.chrome.getByRole('button', { name: 'New tab' }).first().click()
+  const page = await open()
+  await box(page).pressSequentially('Compare @tab:')
+  await page.getByRole('option', { name: /Новости/ }).click()
+  await box(page).pressSequentially('and @tab:')
+  await page.getByRole('option', { name: /Погода/ }).click()
+  await expect(page.getByRole('list', { name: 'Attached' }).getByRole('listitem')).toHaveCount(2)
+  await box(page).press('Enter')
+  await expect(page.getByText('Hello there')).toBeVisible()
+  expect(sent()).toContain('rhubarb')
+  expect(sent()).toContain('cardamom')
+  site.server.close()
 })
