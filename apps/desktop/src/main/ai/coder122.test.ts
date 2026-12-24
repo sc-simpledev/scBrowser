@@ -1,0 +1,128 @@
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { CoderEvent } from '@scbrowser/shared'
+import { Coder } from './coder'
+import { CoderCheckpoints } from './coderStorage'
+
+/** These steps use POSIX shell commands; on Windows Terra Code's commands go through cmd.exe. */
+const posixOnly = process.platform === 'win32'
+
+let root = ''
+let home = ''
+beforeEach(async () => {
+  root = await realpath(await mkdtemp(join(tmpdir(), 'coder-122-')))
+  home = await realpath(await mkdtemp(join(tmpdir(), 'coder-122-home-')))
+  await writeFile(join(root, 'a.txt'), 'hello\n')
+})
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true })
+  await rm(home, { recursive: true, force: true })
+})
+
+const tool = (call: object) => `Working.\n\`\`\`tool\n${JSON.stringify(call)}\n\`\`\``
+
+function scripted(replies: string[], extra: Partial<ConstructorParameters<typeof Coder>[0]> = {}) {
+  const seen: string[][] = []
+  const coder = new Coder({
+    home,
+    chat: async (messages) => {
+      seen.push(messages.map((message) => message.content))
+      return replies.shift() ?? 'Done.'
+    },
+    ...extra
+  })
+  return { coder, seen }
+}
+
+type Approval = Extract<CoderEvent, { type: 'approval' }>
+/** What a run showed, answering each question once `before` has had its say. */
+const answering = (coder: Coder, answer: 'allow' | 'deny' = 'allow', before: (event: Approval) => Promise<unknown> = async () => undefined) => {
+  const events: CoderEvent[] = []
+  const emit = (event: CoderEvent) => {
+    events.push(event)
+    if (event.type === 'approval') void before(event).then(() => coder.answer(event.id, answer))
+  }
+  return { events, emit, asked: () => events.filter((event): event is Approval => event.type === 'approval').map((event) => event.summary) }
+}
+
+describe('a file the person changes while Terra Code waits for their yes', () => {
+  for (const [name, call] of [
+    ['an edit', { tool: 'edit', path: 'a.txt', find: 'hello', replace: 'goodbye' }],
+    ['a rewrite', { tool: 'write', path: 'a.txt', content: 'goodbye\n' }],
+    ['a patch', { tool: 'patch', files: [{ path: 'a.txt', edits: [{ find: 'hello', replace: 'goodbye' }] }] }],
+    ['a deletion', { tool: 'delete', path: 'a.txt' }]
+  ] as const) {
+    it(`keeps their words from ${name}`, async () => {
+      const { coder, seen } = scripted([tool({ tool: 'read', path: 'a.txt' }), tool(call), 'Done.'])
+      const { emit } = answering(coder, 'allow', () => writeFile(join(root, 'a.txt'), 'hello\nand my own line\n'))
+      await coder.run('s', root, 'change it', 'ask', emit)
+      expect(await readFile(join(root, 'a.txt'), 'utf8')).toBe('hello\nand my own line\n')
+      expect(seen[2]!.at(-1)).toContain('changed while the person was being asked')
+      expect(await coder.changes('s')).toEqual([])
+    })
+  }
+
+  it('never writes a new file over one made meanwhile', async () => {
+    const { coder } = scripted([tool({ tool: 'write', path: 'new.txt', content: 'the model’s' }), 'Done.'])
+    await coder.run('s', root, 'make it', 'ask', answering(coder, 'allow', () => writeFile(join(root, 'new.txt'), 'mine')).emit)
+    expect(await readFile(join(root, 'new.txt'), 'utf8')).toBe('mine')
+  })
+})
+
+describe.skipIf(posixOnly)('a project’s hooks, allowed for one session', () => {
+  const hooks = (command: string) => writeFile(join(root, '.terra', 'hooks.json'), JSON.stringify({ beforePrompt: [command] }))
+
+  it('are asked about again once they change, and the changed ones never run before', async () => {
+    await mkdir(join(root, '.terra'))
+    await hooks('echo first >> ran.log')
+    const { coder } = scripted([])
+    const first = answering(coder)
+    await coder.run('s', root, 'one', 'edits', first.emit)
+    await coder.run('s', root, 'two', 'edits', first.emit)
+    // Once for this session is enough while they stay the same.
+    expect(first.asked()).toEqual(["Run this project's hooks?"])
+    await hooks('echo changed >> ran.log')
+    const second = answering(coder, 'deny')
+    await coder.run('s', root, 'three', 'edits', second.emit)
+    expect(second.asked()).toEqual(["Run this project's hooks?"])
+    expect(await readFile(join(root, 'ran.log'), 'utf8')).toBe('first\nfirst\n')
+  })
+})
+
+describe('a long session whose summary can’t be had', () => {
+  it('carries on with the task, rather than ending on it', async () => {
+    const summaries: string[] = []
+    const { coder } = scripted([], {
+      chat: async (_messages, system) => {
+        if (!system.includes('summarise a coding session')) return 'All done.'
+        summaries.push(system)
+        throw new Error('scTerra AI had a problem. Try again in a moment.')
+      }
+    })
+    const resume = Array.from({ length: 30 }, (_, index) => ({ role: index % 2 ? ('assistant' as const) : ('user' as const), content: 'x'.repeat(10_000) }))
+    const { events, emit } = answering(coder)
+    await coder.run('s', root, 'finish it', 'ask', emit, resume)
+    expect(summaries).toHaveLength(1)
+    expect(events.filter((event) => event.type === 'error')).toEqual([])
+    expect(events).toContainEqual(expect.objectContaining({ type: 'text', text: 'All done.' }))
+    expect(events.at(-1)).toMatchObject({ type: 'done', reason: 'finished' })
+  })
+})
+
+describe('a folder added with /add-dir', () => {
+  it('has its changes undone after a restart too', async () => {
+    const shared = join(home, 'shared')
+    await mkdir(shared)
+    await writeFile(join(shared, 'lib.txt'), 'before\n')
+    const deps = { extraDirs: () => [shared], checkpoints: new CoderCheckpoints(join(home, 'checkpoints')) }
+    const { coder } = scripted([tool({ tool: 'write', path: join(shared, 'lib.txt'), content: 'after\n' }), 'Done.'], deps)
+    await coder.run('s', root, 'change the library', 'edits', answering(coder).emit)
+    expect(await readFile(join(shared, 'lib.txt'), 'utf8')).toBe('after\n')
+    const { coder: reopened } = scripted([], deps)
+    expect(await reopened.changes('s')).toHaveLength(1)
+    expect(await reopened.undo('s')).toBe(1)
+    expect(await readFile(join(shared, 'lib.txt'), 'utf8')).toBe('before\n')
+  })
+})

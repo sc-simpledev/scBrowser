@@ -200,8 +200,8 @@ interface Session {
   emit: Emit | null
   /** Running commands the person can stop on their own, by tool id. */
   toolStops: Map<string, AbortController>
-  /** Whether a project's hooks were allowed for this session (null: not asked yet). */
-  hooksAllowed: boolean | null
+  /** What the person said to a project's hooks for this session, and to which hooks: changed ones are asked about again (null: not asked yet). */
+  hooksAllowed: { hash: string; yes: boolean } | null
   /** Each step that changed files, by tool id, so it alone can be undone and redone. */
   steps: Map<string, CoderStep>
   /** Formatters the person answered about this session: true to run, false not to. */
@@ -574,7 +574,9 @@ export class Coder {
     // Another call may have got here first while this one was reading.
     const raced = this.sessions.get(sessionId)
     if (raced) return raced
-    const within = ([full]: [string, unknown]) => full.startsWith(saved.folder + sep)
+    // Files in folders added with /add-dir are the session's too: without them, their undo was gone after a restart.
+    const roots = [saved.folder, ...(this.deps.extraDirs?.(saved.folder) ?? [])]
+    const within = ([full]: [string, unknown]) => roots.some((root) => full.startsWith(root + sep))
     const session = this.fresh(saved.folder, saved.messages)
     session.native = saved.native && !!this.deps.native?.available()
     session.originals = new Map(saved.originals.filter(within))
@@ -584,7 +586,7 @@ export class Coder {
     session.moved = new Map((saved.moved ?? []).filter(([to, from]) => within([to, null]) && within([from, null])))
     session.renamed = new Map((saved.renamed ?? []).filter(([to, from]) => within([to, null]) && within([from, null])))
     session.marks = new Map((saved.marks ?? []).map(([id, mark]) => [id, { ...mark, files: mark.files.filter(within) }]))
-    session.steps = new Map((saved.steps ?? []).filter(([, step]) => step.files.every(([full]) => full.startsWith(saved.folder + sep))))
+    session.steps = new Map((saved.steps ?? []).filter(([, step]) => step.files.every(([full]) => within([full, null]))))
     if (saved.native && !session.native) session.messages = flattenToolTurns(session.messages)
     this.sessions.set(sessionId, session)
     return session
@@ -1101,6 +1103,8 @@ export class Coder {
       let verifyAsked = false
       const repeats = new Map<string, number>()
       let refusedRepeats = 0
+      /** Off for the rest of the run once summing up has failed, rather than failing at every step. */
+      let compacts = true
       for (let step = 1; ; step++) {
         if (signal.aborted) return await end({ sessionId, type: 'done', reason: 'stopped' })
         if (step > CODER_MAX_STEPS) {
@@ -1122,7 +1126,14 @@ export class Coder {
           session.messages.push({ role: 'user', content: `(${session.todoNote})` })
           session.todoNote = null
         }
-        if (this.deps.autoCompact?.() !== false) await this.compact(sessionId, session, signal, emit, false)
+        if (compacts && this.deps.autoCompact?.() !== false) {
+          // A busy model or a dropped connection here isn't worth ending the run over: the oldest output goes instead.
+          await this.compact(sessionId, session, signal, emit, false).catch((error: unknown) => {
+            if (signal.aborted) throw error
+            compacts = false
+            emit({ sessionId, type: 'note', text: 'The conversation couldn’t be summarised just now, so it carries on without.' })
+          })
+        }
         trimContext(session.messages)
         let lastStream = 0
         let lastThought = 0
@@ -1638,10 +1649,10 @@ export class Coder {
   /** Hooks from this project need the person's yes once, and again whenever they change. */
   private async checkHooks(sessionId: string, session: Session, project: Project, signal: AbortSignal, emit: Emit): Promise<void> {
     const set = project.hooks.find((hooks) => hooks.source === 'project')
-    if (!set || session.hooksAllowed !== null || this.trust.trusted(session.folder, 'hooks') === set.hash) return
+    if (!set || session.hooksAllowed?.hash === set.hash || this.trust.trusted(session.folder, 'hooks') === set.hash) return
     const detail = set.hooks.map((hook) => `${hook.event}${hook.match ? ` (${hook.match})` : ''}: ${hook.command}`).join('\n')
     const answer = await this.ask(sessionId, 'command', "Run this project's hooks?", detail, signal, emit, { always: "Always allow this project's hooks" })
-    session.hooksAllowed = answer !== 'deny'
+    session.hooksAllowed = { hash: set.hash, yes: answer !== 'deny' }
     if (answer === 'always') this.trust.trust(session.folder, 'hooks', set.hash)
   }
 
@@ -1659,7 +1670,8 @@ export class Coder {
     let block: string | null = null
     const quiet = event === 'notification'
     for (const set of project.hooks) {
-      if (set.source === 'project' && !(session.hooksAllowed || this.trust.trusted(session.folder, 'hooks') === set.hash)) continue
+      const allowed = session.hooksAllowed?.hash === set.hash && session.hooksAllowed.yes
+      if (set.source === 'project' && !allowed && this.trust.trusted(session.folder, 'hooks') !== set.hash) continue
       for (const hook of set.hooks) {
         if (hook.event !== event) continue
         if (vars.file && hook.match && !globToRegExp(hook.match).test(vars.file)) continue
@@ -1788,6 +1800,10 @@ export class Coder {
     }
     const looking = mode === 'plan' || mode === 'review'
     const noteSeen = async (full: string) => session.seen.set(full, (await stat(full)).mtimeMs)
+    /** A question can wait a long time, and the person may have changed the file by the time they say yes: their words are never written over. */
+    const stillThere = async (full: string, before: string | null) => {
+      if ((await textNow(full)) !== before) throw new ToolError(`${shown(root, full)} changed while the person was being asked. Read it again, then redo this change.`)
+    }
     const announce = (summary: string) => emit({ sessionId, type: 'tool', id, tool: call.tool, summary, ...(by ? { agent: by.run } : {}) })
     const approve = async (kind: CoderApprovalKind, summary: string, detail: string, rule?: string, toolKey?: string) => {
       if (kind === 'change' && (mode === 'edits' || mode === 'auto')) return true
@@ -1967,6 +1983,7 @@ export class Coder {
           const summary = call.tool === 'write' ? `${exists ? 'Replace' : 'Create'} ${name}` : `Edit ${name}`
           const detail = exists ? lineDiff(before, after) : lineDiff('', after, 0).replace(/^@@.*\n/, '')
           if (!(await approve('change', summary, detail))) return report(false, 'The person declined this change. Ask what they want instead, or try another way.', true)
+          await stillThere(full, exists ? before : null)
           await this.remember(session, full)
           await writeText(full, after)
           await noteSeen(full)
@@ -1998,6 +2015,7 @@ export class Coder {
           if (planned.length === 0) return report(true, 'No change: the files already have that text.')
           const detail = planned.map((file) => `=== ${file.name}\n${lineDiff(file.before, file.after)}`).join('\n\n')
           if (!(await approve('change', `Edit ${planned.length} ${planned.length === 1 ? 'file' : 'files'}`, clip(detail, 40_000)))) return report(false, 'The person declined this change. Ask what they want instead, or try another way.', true)
+          for (const file of planned) await stillThere(file.full, file.before)
           const lines: string[] = []
           for (const file of planned) {
             await this.remember(session, file.full)
@@ -2016,6 +2034,7 @@ export class Coder {
           const name = shown(root, full)
           const before = await readEditable(full)
           if (!(await approve('change', `Delete ${name}`, lineDiff(before, '', 0)))) return report(false, 'The person declined deleting this file.', true)
+          await stillThere(full, before)
           await this.remember(session, full)
           await deleteFile(full)
           session.seen.delete(full)
