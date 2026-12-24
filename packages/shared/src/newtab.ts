@@ -56,6 +56,8 @@ export interface NewTabConfig {
   blur: number
   clock24: boolean
   clockSeconds: boolean
+  /** Whether the screensaver shows the time. Until it's chosen, it does while the new tab has a clock. */
+  screensaverClock?: boolean
   /** Used in the greeting. */
   name: string
   align: 'center' | 'top'
@@ -92,6 +94,11 @@ export const DEFAULT_NEW_TAB: NewTabConfig = {
   notes: ''
 }
 
+/** The Screensaver switch at sc://flags. */
+export const SCREENSAVER_FLAG = 'screensaver'
+
+export const screensaverHasClock = ({ screensaverClock, widgets }: Pick<NewTabConfig, 'screensaverClock' | 'widgets'>): boolean => screensaverClock ?? widgets.some(({ id }) => id === 'clock')
+
 export const MAX_NEW_TAB_LINKS = 12
 export const MAX_NOTES_LENGTH = 8000
 export const MAX_BACKGROUND_BYTES = 25 * 1024 * 1024
@@ -117,6 +124,7 @@ const fields: { [K in keyof NewTabConfig]-?: (value: unknown) => boolean } = {
   blur: (v) => inRange(v, 24),
   clock24: (v) => typeof v === 'boolean',
   clockSeconds: (v) => typeof v === 'boolean',
+  screensaverClock: (v) => typeof v === 'boolean',
   name: (v) => typeof v === 'string' && v.length <= 40,
   align: (v) => v === 'center' || v === 'top',
   width: (v) => v === 'narrow' || v === 'wide',

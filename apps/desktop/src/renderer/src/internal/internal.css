@@ -68,6 +68,15 @@
   line-height: 1;
 }
 
+/* The screensaver's time, to be read from across a room. */
+.sc-screensaver-clock {
+  font-size: clamp(72px, 17vw, 26vh);
+  font-weight: var(--sc-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
 /* Settings search: sections and pages with no matching setting left in them step aside. */
 [data-settings-searching] [data-settings-section]:not(:has([data-setting])),
 [data-settings-searching] [data-settings-group]:not(:has([data-setting])) {

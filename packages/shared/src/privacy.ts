@@ -124,6 +124,8 @@ export const PALETTE_COMMANDS: PaletteCommand[] = [
   { id: 'chat-artifacts', label: 'Artifacts: everything the assistant made' },
   { id: 'chat-projects', label: 'Assistant projects' },
   { id: 'print', label: 'Print', shortcut: 'Ctrl P' },
+  // Only there with its flag on and a new tab in front.
+  { id: 'screensaver', label: 'Screensaver' },
   { id: 'fullscreen', label: 'Full screen', shortcut: 'F11' },
   { id: 'devtools', label: 'Developer tools', shortcut: 'F12' }
 ]

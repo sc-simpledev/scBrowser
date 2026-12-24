@@ -180,9 +180,10 @@ test('the PDF print box takes the keyboard, and says so when it couldn’t save'
   await expect(zoom).toBeFocused()
 
   await page.keyboard.press('Control+p')
-  await h.app.evaluate(({ dialog }) => {
-    dialog.showSaveDialog = (async () => ({ canceled: false, filePath: '/nowhere/at/all.pdf' })) as typeof dialog.showSaveDialog
-  })
+  const gone = join(mkdtempSync(join(tmpdir(), 'scb-print-')), 'gone', 'all.pdf')
+  await h.app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+  }, gone)
   await box.getByRole('combobox', { name: 'Destination' }).selectOption('pdf')
   await box.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(box.getByRole('alert')).toContainText('ENOENT')

@@ -4,7 +4,7 @@ import { sharedAppControl } from './desktopApps'
 import { trackPageErrors } from './pageErrors'
 import { certificateOf } from './certificates'
 import { extractContext } from './ai/pageText'
-import { type Settings, type SidebarToday, type TabState, nextToRead, TODAY_LIMITS, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, downloadsForAll, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, CODER_EFFORTS } from '@scbrowser/shared'
+import { type Settings, type SidebarToday, type TabState, nextToRead, TODAY_LIMITS, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, downloadsForAll, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, CODER_EFFORTS, SCREENSAVER_FLAG } from '@scbrowser/shared'
 import { pictureAt, pictureOfRegion } from './imageAsk'
 import { tabTextMatches } from './tabText'
 import { randomFillSync } from 'node:crypto'
@@ -642,7 +642,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         .catch(() => notify("Reader view can't open this page"))
     },
     togglePalette: () => {
-      overlay.togglePalette({ recent: paletteFavourites(readPaletteUsage()), skills: isPrivate ? [] : aiStore.skills().map(({ id, name }) => ({ id, name })), hidden: settings.get().vpnInstalled ? [] : VPN_PALETTE_IDS, keys: Object.fromEntries(Object.entries(PALETTE_SHORTCUTS).map(([command, shortcut]) => [command, shortcutKeysNow(shortcut)[0] ?? ''])) })
+      overlay.togglePalette({ recent: paletteFavourites(readPaletteUsage()), skills: isPrivate ? [] : aiStore.skills().map(({ id, name }) => ({ id, name })), hidden: [...(settings.get().vpnInstalled ? [] : VPN_PALETTE_IDS), ...(canScreensave() ? [] : ['screensaver'])], keys: Object.fromEntries(Object.entries(PALETTE_SHORTCUTS).map(([command, shortcut]) => [command, shortcutKeysNow(shortcut)[0] ?? ''])) })
       core.onboarding.mark('palette')
     },
     searchTabs: () => overlay.toggleTabSearch(searchRowsEverywhere(), putAwayRows()),
@@ -1815,6 +1815,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     if (active && isNewTabUrl(active.url)) tabs.navigate(active.id, url)
     else tabs.create(url, { afterId: active?.id })
   }
+  /** A flag's (sc://flags), and only for scTerra's own new tab, which has the background it shows. */
+  const canScreensave = () => !!tabs.active && isNewTabUrl(tabs.active.url) && readFlags().includes(SCREENSAVER_FLAG)
   const paletteActions: Record<string, () => void> = {
     'new-tab': () => tabs.create(),
     'new-window': () => actions.openWindow(),
@@ -1947,6 +1949,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     'temporary-chat': () => freshAssistant('?temporary=1'),
     'chat-artifacts': () => freshAssistant('?view=artifacts'),
     'chat-projects': () => freshAssistant('?view=projects'),
+    // The new tab page does it by itself, as a video would: it asks for the whole screen, and Escape gives it back.
+    screensaver: onActive((id) => canScreensave() && void tabs.contentsFor(id)?.executeJavaScript("window.dispatchEvent(new Event('scb-screensaver'))", true).catch(() => undefined)),
     fullscreen: actions.toggleFullscreen,
     devtools: onActive((id) => tabs.toggleDevTools(id))
   }

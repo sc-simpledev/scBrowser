@@ -36,7 +36,9 @@ import {
   type Settings,
   type Suggestion,
   type SuggestionKind,
-  takeBack
+  takeBack,
+  SCREENSAVER_FLAG,
+  screensaverHasClock
 } from '@scbrowser/shared'
 import { ReplyContent } from '../../shared/ReplyContent'
 import { useSpeak } from '../../shared/speak'
@@ -48,6 +50,8 @@ import { IconTile } from '../IconTile'
 import { CARD_ROW, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
 import { SiteTile } from '../SiteTile'
 import { useStudy } from '../useStudy'
+import { clockTime, useNow } from './newTabClock'
+import { Screensaver, useScreensaver } from './Screensaver'
 import { siteLabel } from '../../shared/urls'
 
 const NOTES_SAVE_DELAY_MS = 500
@@ -87,26 +91,11 @@ const MoreLink = ({ label, page }: { label: string; page: string }) => (
   </button>
 )
 
-function useNow(everySecond: boolean): Date {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), everySecond ? 1000 : 10_000)
-    return () => clearInterval(timer)
-  }, [everySecond])
-  return now
-}
-
 function ClockWidget({ config }: { config: NewTabConfig }) {
   const now = useNow(config.clockSeconds)
-  const time = now.toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-    second: config.clockSeconds ? '2-digit' : undefined,
-    hour12: !config.clock24
-  })
   return (
     <div role="timer" aria-label="Clock" className="sc-newtab-text @container pb-4 text-center">
-      <div className="sc-newtab-clock">{time}</div>
+      <div className="sc-newtab-clock">{clockTime(now, config)}</div>
       <div className="sc-newtab-quiet mt-1 text-md">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
     </div>
   )
@@ -1268,6 +1257,8 @@ function ShortcutOptions({ config, update }: { config: NewTabConfig; update: Upd
 }
 
 function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; update: Update; onClose: () => void }) {
+  const [canScreensave, setCanScreensave] = useState(false)
+  useEffect(() => void api().invoke('flags:get').then((flags) => setCanScreensave(flags.includes(SCREENSAVER_FLAG))), [])
   return (
     <aside aria-label="Customise new tab" className="fixed inset-y-0 right-0 z-10 flex w-90 max-w-full flex-col bg-sidebar text-ink">
       <header className="flex items-center justify-between py-4 pr-4 pl-6">
@@ -1286,6 +1277,11 @@ function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; upd
           <Row label="Show seconds">
             <Switch label="Show seconds" checked={config.clockSeconds} onChange={(clockSeconds) => update({ clockSeconds })} />
           </Row>
+          {canScreensave && (
+            <Row label="Time in the screensaver">
+              <Switch label="Time in the screensaver" checked={screensaverHasClock(config)} onChange={(screensaverClock) => update({ screensaverClock })} />
+            </Row>
+          )}
           <Row label="Your name">
             <Input aria-label="Your name" maxLength={40} className="w-40" value={config.name} onChange={(e) => update({ name: e.target.value })} />
           </Row>
@@ -1438,6 +1434,7 @@ export function NewTabPage() {
   const config = useMemo(() => ({ ...DEFAULT_NEW_TAB, ...settings?.newTab }), [settings])
   const briefs = useBriefs()
   const picture = useBackgroundImage(config.imageVersion, config.background === 'image')
+  const saving = useScreensaver()
 
   const update = useCallback<Update>((patch) => {
     // Based on the latest saved value, so that the delayed notes save can't undo another change.
@@ -1457,6 +1454,14 @@ export function NewTabPage() {
   const dark = onPicture ? !picture.colour || isDarkPicture(picture.colour, shown.dim) : shown.background === 'color' ? isDarkColor(shown.color) : undefined
   const tone = dark === undefined ? undefined : dark ? 'light' : 'dark'
   const layout: CSSProperties = { maxWidth: config.width === 'wide' ? 'var(--sc-newtab-wide)' : 'var(--sc-newtab-narrow)' }
+
+  if (saving)
+    return (
+      <div className="sc-newtab relative isolate h-full" data-tone={tone} data-picture={onPicture || undefined}>
+        <Backdrop config={shown} image={picture.url} />
+        <Screensaver config={config} clock={screensaverHasClock(config)} />
+      </div>
+    )
 
   return (
     <div className="sc-newtab relative isolate h-full overflow-y-auto" data-tone={tone} data-picture={onPicture || undefined}>
