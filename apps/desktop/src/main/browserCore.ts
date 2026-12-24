@@ -740,7 +740,9 @@ export class BrowserCore {
   /** Clears what this computer remembers about a site, then loads its open tabs again so they start fresh. */
   async forgetSite(base: string): Promise<void> {
     // Its pages go first, as some write a sign-in back as they go, which would undo the forgetting.
-    const loadAgain = this.windows.map((handle) => handle.tabs.putAway((url) => /^https?:/.test(url) && URL.canParse(url) && belongsToSite(new URL(url).hostname, base)))
+    const isIts = (url: string) => /^https?:/.test(url) && URL.canParse(url) && belongsToSite(new URL(url).hostname, base)
+    const loadAgain = this.windows.map((handle) => handle.tabs.putAway(isIts))
+    for (const { tabs } of this.windows) tabs.forgetClosed(isIts)
     try {
       await pagesUnloaded()
       await forgetSite(base, this.services)

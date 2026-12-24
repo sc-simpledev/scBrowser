@@ -290,7 +290,7 @@ export class TabManager {
   /** How many closed tabs were ever remembered, so a caller can tell how many of a batch can come back. */
   private rememberedTotal = 0
   /** Each closed tab's own number, which stays its own as others close and come back while a list of them is up. */
-  private readonly closedKeys = new WeakMap<SavedTab, number>()
+  private readonly closedKeys = new WeakMap<SavedTab, { key: number; at: number }>()
   private changeQueued = false
   private fullscreen = false
   /** The tab whose video is full screen. */
@@ -499,7 +499,7 @@ export class TabManager {
     if (remember && !isNewTabUrl(tab.state.url) && !isUnrepeatable(tab.state.url)) {
       const saved = this.toSaved(tab)
       this.closed = [saved, ...this.closed].slice(0, CLOSED_TABS_LIMIT)
-      this.closedKeys.set(saved, ++this.rememberedTotal)
+      this.closedKeys.set(saved, { key: ++this.rememberedTotal, at: Date.now() })
     }
 
     this.destroyView(tab)
@@ -923,13 +923,21 @@ export class TabManager {
 
   /** The newest closed tabs, for the Recently closed menu and tab search. */
   recentlyClosed(limit = 10): { title: string; url: string; key: number }[] {
-    return this.closed.slice(0, limit).map((tab) => ({ title: tab.title, url: tab.url, key: this.closedKeys.get(tab)! }))
+    return this.closed.slice(0, limit).map((tab) => ({ title: tab.title, url: tab.url, key: this.closedKeys.get(tab)!.key }))
   }
 
   /** The closed tab with this key, wherever it is in the list by now. */
   reopenClosedKey(key: number): void {
-    const index = this.closed.findIndex((tab) => this.closedKeys.get(tab) === key)
+    const index = this.closed.findIndex((tab) => this.closedKeys.get(tab)?.key === key)
     if (index !== -1) this.reopenClosed(index)
+  }
+
+  /** Closed tabs are history too: clearing that, or forgetting a site, takes theirs. */
+  forgetClosed(gone: (url: string, closedAt: number) => boolean): void {
+    const kept = this.closed.filter((tab) => !gone(tab.url, this.closedKeys.get(tab)!.at))
+    if (kept.length === this.closed.length) return
+    this.closed = kept
+    this.emitChange()
   }
 
   /** `index` counts the tabs in view, which may have others in between them. */

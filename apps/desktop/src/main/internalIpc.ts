@@ -7,7 +7,7 @@ import type { CoderServer } from './ai/coderServer'
 import type { CoderGithub } from './ai/coderGithub'
 import type { CoderTrust } from './ai/coderTrust'
 import { speakerNotes } from './reportNotes'
-import { artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCUMENT_BYTES, isCodeChat, projectPrompt, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport } from '@scbrowser/shared'
+import { artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCUMENT_BYTES, isCodeChat, projectPrompt, clearSince, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport } from '@scbrowser/shared'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, Notification, session, shell, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { adminRights, disableAdminRights, enableAdminRights } from './adminRights'
@@ -294,9 +294,16 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'history:list': (query, limit, offset) => history.list(text(query, 1024), Math.min(Math.max(int(limit), 0), 500), Math.max(int(offset), 0)),
     'history:delete': (url) => history.delete(text(url)),
     'history:forget-site': (url) => actions.forgetSite(text(url, 2048)),
-    'history:clear': () => history.clear(),
+    'history:clear': () => {
+      history.clear()
+      for (const handle of core.windows) handle.tabs.forgetClosed(() => true)
+    },
     'data:clear': async (range, kinds) => {
       if (!isClearRange(range) || !Array.isArray(kinds) || kinds.length === 0 || !kinds.every(isClearKind)) throw new Error('Pick what to clear.')
+      if (kinds.includes('history')) {
+        const since = clearSince(range)
+        for (const handle of core.windows) handle.tabs.forgetClosed((_url, closedAt) => closedAt >= since)
+      }
       await clearBrowsingData(range, kinds, { history, downloads })
     },
     'startup:open-tabs': () => tabs.linksOf().map((link) => link.url).filter((url) => isWebAddress(url)).slice(0, MAX_STARTUP_PAGES),
