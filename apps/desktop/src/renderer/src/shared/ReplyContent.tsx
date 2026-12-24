@@ -586,7 +586,7 @@ function ChatQuestion({ questions, onAnswer }: { questions: CoderQuestion[]; onA
 
 /** A reply's text, reports and files, in the order they were written. */
 export const ReplyContent = memo(function ReplyContent({ text: whole, fileChanges = [], onOpenFile, openFile, onAnswer, ...rest }: ReplyContentProps) {
-  const asked = splitQuestion(splitRemember(whole).text)
+  const asked = splitQuestion(splitRemember(whole).text, !rest.streaming)
   const text = asked.text
   const segments = splitFiles(text, !rest.streaming)
   let fileIndex = 0

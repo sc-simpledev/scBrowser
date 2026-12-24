@@ -24,6 +24,15 @@ describe('questions', () => {
     expect(splitQuestion('Plain answer.')).toEqual({ text: 'Plain answer.', questions: null, writing: false })
   })
 
+  it('reads a block the reply ended without closing, once nothing more is coming', () => {
+    const open = `Sure.\n\`\`\`${QUESTION_FENCE}\n{"questions":[{"question":"Which trip?","options":["Weekend","Week"]}]}`
+    expect(splitQuestion(open).writing).toBe(true)
+    expect(splitQuestion(open, true)).toMatchObject({ text: 'Sure.', questions: [{ question: 'Which trip?' }], writing: false })
+    // Cut off half way through, it shows as written rather than as one still being written.
+    const cut = open.slice(0, -20)
+    expect(splitQuestion(cut, true)).toEqual({ text: cut, questions: null, writing: false })
+  })
+
   it('words the answers for the model', () => {
     const qs = parseQuestions([{ question: 'Trip?', header: 'Trip', options: ['Weekend'] }, { question: 'Budget?', header: 'Budget', options: ['Low'] }])!
     expect(questionAnswerMessage(qs, [['Weekend'], []])).toBe('**Trip:** Weekend\n**Budget:** your call')
