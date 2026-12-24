@@ -1,9 +1,12 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { slideWeight, type Report } from '@scbrowser/shared'
 import { reportPptx, reportSlides } from './reportPptx'
+import { reportFileName } from './reportExport'
 import { parseNotes, speakerNotes } from './reportNotes'
+
+vi.mock('electron', () => ({ BrowserWindow: class {}, dialog: {} }))
 
 const SAMPLE: Report = {
   kind: 'Study notes',
@@ -92,4 +95,10 @@ describe('speaker notes', () => {
     expect(notes[0]).toBe('Note 1')
     expect(notes).toHaveLength(reportSlides(SAMPLE).length)
   })
+})
+
+it('names a saved report with its letters whole, in any language', () => {
+  expect(reportFileName('हिन्दी रिपोर्ट: 2026/27')).toBe('हिन्दी रिपोर्ट 202627')
+  expect(reportFileName('แผนที่?')).toBe('แผนที่')
+  expect(reportFileName('???')).toBe('Report')
 })

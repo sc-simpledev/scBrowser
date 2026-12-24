@@ -465,6 +465,8 @@ describe('the assistant looking through history', () => {
     expect(asked).toEqual([[['rust', 'ownership'], 7]])
     expect(out.output).toBe('- Rust ownership explained | https://example.com/rust | last visited 2 days ago, 3 visits')
     expect(steps).toEqual(['Looked through your history for “rust ownership”'])
+    await tools.run({ id: '2', name: 'search_history', input: { words: 'हिन्दी, แผนที่' } }, [], { streamId: 's', tabId: null, emit: () => undefined, signal: new AbortController().signal }, new Set())
+    expect(asked[1]).toEqual([['हिन्दी', 'แผนที่'], 0])
     expect(historyLines([])).toMatch(/^Nothing in the history/)
     // Late last night is yesterday, however few hours ago.
     const lateLastNight = { title: 'Late', url: 'https://example.com/', lastVisit: new Date(2026, 11, 21, 23, 30).getTime(), visitCount: 1 }
