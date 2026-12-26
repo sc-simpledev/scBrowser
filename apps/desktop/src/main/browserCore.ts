@@ -25,6 +25,7 @@ import { PermissionService } from './permissions'
 import { PrivacyService } from './privacy/service'
 import { isPrivate, privateRoutePath } from './private'
 import { RouteReader, RouteWriter } from './vpn/privateRoute'
+import { listenForPictures, QrReader } from './pageTools/qrReader'
 import type { Reporter } from './reporter'
 import { loadSession, SessionSaver, type SavedSession } from './session'
 import type { SettingsStore } from './settings'
@@ -122,6 +123,8 @@ export interface BrowserWindowHandle {
   /** A download began in this page. A tab or link preview opened only for that goes. */
   downloadBegan: (contents: WebContents) => void
   raiseOverlay: () => void
+  /** What a QR code in a picture on this page says. */
+  showQrResult: (contents: WebContents, text: string) => void
   setExtensionFrame: (rect: PageRect | null, view: WebContentsView | null) => void
   openExtensionsPopup: (popup: ExtensionsPopupState, refresh?: boolean) => void
   passwordsChanged: () => void
@@ -217,6 +220,8 @@ export class BrowserCore {
   readonly extensions: ExtensionManager
   readonly blocker: SiteBlocker
   readonly privacy: PrivacyService
+  /** Reads QR codes in pictures, for every window. */
+  readonly qrReader = new QrReader()
   readonly downloads: DownloadManager
   readonly sync: SyncService
   readonly vpn: VpnService
@@ -360,6 +365,19 @@ export class BrowserCore {
     // A private window is its own copy of the browser in an empty folder, and starts with these lists rather than fetch them all again.
     if (!isPrivate) process.env[LISTS_FOLDER] = this.privacy.listsFolder
     this.privacyStats = isPrivate ? null : new PrivacyStats(kv)
+    listenForPictures({
+      reader: this.qrReader,
+      wanted: (contents) => settings.get().qrDoubleClick && !!this.ownerOf(contents)?.tabs.shownBounds(contents),
+      origin: (contents) => {
+        const owner = this.ownerOf(contents)
+        const view = owner?.tabs.shownBounds(contents)
+        if (!owner || !view) return null
+        // Wayland tells nobody where a window is: it's at 0, 0 here and in what pages are told alike.
+        const { x, y } = owner.window.getContentBounds()
+        return { x: x + view.x, y: y + view.y }
+      },
+      found: (contents, text) => this.ownerOf(contents)?.showQrResult(contents, text)
+    })
     onBannerRejected(() => this.privacyStats?.noteBanner())
     // The last counts are saved on will-quit, while the database is still open. app.exit skips that,
     // and by `quit` the database has closed, so then the timer only stops.

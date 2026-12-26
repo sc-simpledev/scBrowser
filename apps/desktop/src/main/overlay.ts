@@ -27,6 +27,7 @@ import {
   type OverlayState,
   type OverlayView,
   type PermissionPopupState,
+  type QrResultState,
   type TabId,
   type TabSearchRow,
   type PutAwayTab,
@@ -67,6 +68,7 @@ export class Overlay {
   /** A link preview's page, kept above the card the overlay draws for it. */
   private previewView: WebContentsView | null = null
   private linkPreview: LinkPreviewState | null = null
+  private qrResult: QrResultState | null = null
   private toast: OverlayView['toast'] = null
   private toastAction: (() => void) | null = null
   private bookmarkEditor: BookmarkEditorState | null = null
@@ -105,6 +107,7 @@ export class Overlay {
       onPaletteRun: (id: string) => void
       onPaletteClose: () => void
       onAppLinkAnswer: (choice: 'open' | 'always' | 'cancel') => void
+      onQrAnswer: (choice: 'open' | 'copy' | 'close') => void
       onExtensionsAction: (action: 'open' | 'pin' | 'menu' | 'store' | 'manage', id: string, x: number, y: number) => void
       onTabSearchPick: (id: TabId, find: string | null) => void
       onTabSearchText: (query: string) => Promise<TabTextMatch[]>
@@ -267,6 +270,11 @@ export class Overlay {
     handle('overlay:app-link-answer', (choice) => {
       if (choice !== 'open' && choice !== 'always' && choice !== 'cancel') throw new Error('Invalid arguments')
       this.hooks.onAppLinkAnswer(choice)
+      this.hooks.onPopupClosed()
+    })
+    handle('overlay:qr-answer', (choice) => {
+      if (choice !== 'open' && choice !== 'copy' && choice !== 'close') throw new Error('Invalid arguments')
+      this.hooks.onQrAnswer(choice)
       this.hooks.onPopupClosed()
     })
     handle('overlay:extensions-action', (action, id, x, y) => {
@@ -432,6 +440,18 @@ export class Overlay {
     this.appLink = prompt
     this.render()
     if (changed && this.previewView) this.raise()
+  }
+
+  /** It leaves focus in the page, as someone who double-clicked may be about to do something else. */
+  setQrResult(result: QrResultState | null): void {
+    if (!result && !this.qrResult) return
+    this.qrResult = result
+    this.render()
+  }
+
+  /** For one asked for from the menu, so the keyboard reaches it. */
+  focusQrResult(): void {
+    if (this.qrResult) this.view.webContents.focus()
   }
 
   /** Pressing the button again closes it: the list has just gone, as the press took its focus. */
@@ -660,7 +680,7 @@ export class Overlay {
   }
 
   private current(): OverlayView {
-    return { ...this.state, passwordPrompt: this.passwordPrompt, passwordSuggest: this.passwordSuggest, permission: this.permission, palette: this.palette, tabSearch: this.tabSearch, appLink: this.appLink, extensionsPopup: this.extensionsPopup, extensionFrame: this.extensionFrame, accent: this.hooks.accent(), performance: this.hooks.performance(), toast: this.toast, bookmarkEditor: this.bookmarkEditor, auth: this.auth, cleanup: this.cleanup, workspaceEditor: this.workspaceEditor, linkPreview: this.linkPreview, siteControls: this.siteControls, downloads: this.downloads, lists: this.lists, menu: this.menu }
+    return { ...this.state, passwordPrompt: this.passwordPrompt, passwordSuggest: this.passwordSuggest, permission: this.permission, palette: this.palette, tabSearch: this.tabSearch, appLink: this.appLink, extensionsPopup: this.extensionsPopup, extensionFrame: this.extensionFrame, accent: this.hooks.accent(), performance: this.hooks.performance(), toast: this.toast, bookmarkEditor: this.bookmarkEditor, auth: this.auth, cleanup: this.cleanup, workspaceEditor: this.workspaceEditor, linkPreview: this.linkPreview, siteControls: this.siteControls, downloads: this.downloads, lists: this.lists, qrResult: this.qrResult, menu: this.menu }
   }
 
   private render(): void {

@@ -182,6 +182,8 @@ export interface Settings {
   trackingProtection: 'off' | 'standard' | 'strict'
   /** Extra lists for sites in these languages. Null follows the computer's own. */
   blockingLanguages: BlockingLanguage[] | null
+  /** Double-clicking a picture with a QR code in it shows what it says. */
+  qrDoubleClick: boolean
   /** The person's own blocking rules, one a line, as uBlock Origin writes them. */
   blockingRules: string
   httpsOnly: boolean
@@ -458,6 +460,7 @@ export const DEFAULT_SETTINGS: Settings = {
   trackingProtection: 'standard',
   blockingLanguages: null,
   blockingRules: '',
+  qrDoubleClick: true,
   httpsOnly: true,
   cleanLinks: true,
   linkPreview: true,
@@ -629,6 +632,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   httpsOnly: (v) => typeof v === 'boolean',
   cleanLinks: (v) => typeof v === 'boolean',
   linkPreview: (v) => typeof v === 'boolean',
+  qrDoubleClick: (v) => typeof v === 'boolean',
   rejectCookieBanners: (v) => typeof v === 'boolean',
   forgetOnClose: (v) => Array.isArray(v) && v.length <= 200 && v.every(isSiteHost),
   forgetOnTabsClose: (v) => Array.isArray(v) && v.length <= 200 && v.every(isSiteHost),

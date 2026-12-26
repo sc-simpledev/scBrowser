@@ -20,6 +20,7 @@ import { AppLinkPrompt } from './AppLinkPrompt'
 import { AuthPopup } from './AuthPopup'
 import { PasswordPrompt } from './PasswordPrompt'
 import { PasswordSuggest } from './PasswordSuggest'
+import { QrResult } from './QrResult'
 import { BookmarkEditor } from './BookmarkEditor'
 import { CleanupPopup } from './CleanupPopup'
 import { CommandPalette } from './CommandPalette'
@@ -52,7 +53,7 @@ export function OverlayApp() {
     return () => window.removeEventListener('pointermove', clear)
   }, [])
 
-  const { omnibox, tooltip, permission, palette, tabSearch, appLink, extensionsPopup, extensionFrame, accent, performance, toast, bookmarkEditor, auth, passwordPrompt, passwordSuggest, cleanup, workspaceEditor, linkPreview, siteControls, downloads, lists, menu } = state
+  const { omnibox, tooltip, permission, palette, tabSearch, appLink, extensionsPopup, extensionFrame, accent, performance, toast, bookmarkEditor, auth, passwordPrompt, passwordSuggest, cleanup, workspaceEditor, linkPreview, siteControls, downloads, lists, qrResult, menu } = state
 
   useEffect(() => {
     document.documentElement.dataset.accent = accent
@@ -121,6 +122,7 @@ export function OverlayApp() {
       )}
       {extensionsPopup && <ExtensionsPopup popup={extensionsPopup} x={extensionsPopup.x - origin.x} y={extensionsPopup.y - origin.y} />}
       {appLink && <AppLinkPrompt key={appLink.url} prompt={appLink} x={appLink.x - origin.x} y={appLink.y - origin.y} />}
+      {qrResult && <QrResult key={JSON.stringify(qrResult.finding)} result={qrResult} x={qrResult.x - origin.x} y={qrResult.y - origin.y} />}
       {auth && <AuthPopup key={auth.requestId} auth={auth} x={auth.x - origin.x} y={auth.y - origin.y} />}
       {cleanup && <CleanupPopup cleanup={cleanup} x={cleanup.x - origin.x} y={cleanup.y - origin.y} />}
       {siteControls && <SiteControls state={siteControls} x={siteControls.x - origin.x} y={siteControls.y - origin.y} />}

@@ -5,6 +5,7 @@ import { clipboard, Menu, MenuItem, nativeImage, type NativeImage, type BaseWind
 import type { RewriteStyle } from '@scbrowser/ai'
 import { SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, appScheme, CONTAINERS, isVideoPage, MAX_MENTIONED_TABS, presetById, presetPrompt, videoReportPrompt, TRANSLATE_LANGUAGES, effectiveUrl, folderTree, isJavascriptUrl, summarisePromptFor, resolveOmniboxInput, DEFAULT_SEARCH_ENGINE, cleanUrl, highlightLink, markdownLink, isReaderUrl, type BarItem, type Bookmark, type BookmarkGroup, type TabId, type UpdateState } from '@scbrowser/shared'
 import type { BrowserActions } from './actions'
+import { clickedPicture } from './pageTools/qrReader'
 import { listProfiles, openProfile } from './profiles'
 import type { BookmarksRepo } from './storage/bookmarks'
 
@@ -83,6 +84,7 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
   const sourcePage = /^(https?|file):/i.test(params.pageURL)
   const secret = params.formControlType === 'input-password'
   const selection = params.selectionText.trim()
+  const readQr = { label: 'Read QR code', click: () => actions.readQr(contents, params.srcURL, params.x, params.y) }
 
   if (isWeb(params.linkURL)) {
     groups.push([
@@ -111,7 +113,7 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
       { label: 'Save image as…', click: () => contents.downloadURL(params.srcURL) },
       { label: 'Copy image', click: () => contents.copyImageAt(params.x, params.y) },
       { label: 'Copy image address', click: () => clipboard.writeText(params.srcURL) },
-      ...(sourcePage ? [{ type: 'separator' as const }, { label: 'Ask AI about this image', click: () => actions.askAboutImage(contents, params.srcURL, params.x, params.y) }] : [])
+      ...(sourcePage ? [{ type: 'separator' as const }, { label: 'Ask AI about this image', click: () => actions.askAboutImage(contents, params.srcURL, params.x, params.y) }, readQr] : [])
     ])
   }
   if (params.mediaType === 'video' || params.mediaType === 'audio') {
@@ -226,6 +228,8 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
         }
       },
       { label: 'Screenshot', accelerator: keyFor('screenshot'), registerAccelerator: false, click: actions.screenshot },
+      // A code can be drawn on the page rather than be a picture in it, as many for signing in are.
+      ...(sourcePage && clickedPicture(contents) ? [readQr] : []),
       ...(isLocalPage(params.pageURL) && pageErrorsOf(contents).length > 0
         ? [
             {

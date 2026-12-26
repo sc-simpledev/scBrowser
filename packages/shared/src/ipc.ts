@@ -380,6 +380,8 @@ export interface OverlayCommands {
   'overlay:tooltip-clear': () => void
   /** A row of the menu drawn in place of the system's, or null when it closed without one. */
   'overlay:menu-pick': (key: number, id: number | null) => void
+  /** The buttons beside what a QR code says. */
+  'overlay:qr-answer': (choice: 'open' | 'copy' | 'close') => void
   /** The toast's button, such as Reopen after closing a tab. */
   'overlay:toast-action': () => void
   /** The buttons on a link preview, or a click on the page behind it. */
@@ -592,7 +594,7 @@ export const EVENT_CHANNELS = [
   'ui:sidebar-reach'
 ] as const satisfies readonly EventChannel[]
 
-export const OVERLAY_COMMAND_CHANNELS = ['overlay:lists-close', 'overlay:lists-height', 'overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-every', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:workspace-hours', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]
+export const OVERLAY_COMMAND_CHANNELS = ['overlay:lists-close', 'overlay:lists-height', 'overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-every', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:qr-answer', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:workspace-hours', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]
 export const OVERLAY_EVENT_CHANNELS = ['overlay:state'] as const satisfies readonly (keyof OverlayEvents)[]
 
 /**

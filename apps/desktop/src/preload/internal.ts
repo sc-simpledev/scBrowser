@@ -1,13 +1,16 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { INTERNAL_COMMAND_CHANNELS, SIGN_IN_HOSTS, type AssistantEvent, type CoderEvent, type InternalBridge, type PagePrefs, type TerminalEvent } from '@scbrowser/shared'
 import { holdAutoplay, middleClickScroll, mouseGestures } from './pageExtras'
+import { watchPictures } from './pictures'
 import { followTheme } from './theme'
 
 declare const navigator: { userAgent: string }
 declare const process: { versions: Record<string, string>; isMainFrame: boolean }
 
 // Preloads run in every frame of a tab, for ad blocking (preload/blocking.ts). This one is for the
-// tab's own page, so in a frame there's no page as far as anything here is concerned.
+// tab's own page, so in a frame there's no page as far as the rest is concerned: only pictures
+// with a QR code in them may be anywhere.
+if (/^(https?|file|about|blob|data):$/.test((globalThis as unknown as { location: { protocol: string } }).location.protocol)) watchPictures()
 const { location } = process.isMainFrame ? (globalThis as unknown as { location: { protocol: string; hostname: string; href: string } }) : { location: { protocol: '', hostname: '', href: '' } }
 
 // This preload runs in every tab, but websites get nothing: the bridge exists only on
