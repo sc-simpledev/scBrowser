@@ -1,6 +1,6 @@
 ; scTerra's own setup window, in place of the Windows wizard (electron-builder still does the installing).
 ;
-; The window has no Windows frame: it is a flat page in theme.html's look (white, or #121212 when
+; The window has no Windows frame: it is a flat page in notes/old/theme.html's look (white, or #121212 when
 ; Windows apps are dark), with Geist words, hairline rows and near-black buttons, sized for the screen's
 ; scale. Pages: Install (or Update), Installing, Ready. The uninstaller has the same three: Remove,
 ; Removing, Removed. Silent installs (updates from the app) show none of it.

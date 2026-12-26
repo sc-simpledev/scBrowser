@@ -52,7 +52,7 @@ const pages: Record<InternalPage, { title: string; icon: IconName; component: Co
   briefs: { title: 'Briefs', icon: 'briefs', component: BriefsPage, bare: true },
   focus: { title: 'Focus timer', icon: 'timer', component: FocusPage, bare: true, wide: true },
   stats: { title: 'Focus stats', icon: 'stats', component: FocusStatsPage, wide: true },
-  flags: { title: 'Flags', icon: 'flags', component: FlagsPage, summary: 'Experiments, and a few for fun. They may cause problems, and take effect after a restart.' },
+  flags: { title: 'Flags', icon: 'flags', component: FlagsPage, summary: 'Experiments, and a few for fun. They may cause problems, and most take effect after a restart.' },
   // Drawn by itself, the whole tab (see InternalPage); listed here for the sidebar.
   terminal: { title: 'scTerminal', icon: 'terminal', component: TerminalPage, bare: true }
 }

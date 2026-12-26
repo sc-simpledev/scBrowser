@@ -68,7 +68,7 @@ mac:
   extendInfo:
     NSCameraUsageDescription: Websites you allow can use your camera.
     NSMicrophoneUsageDescription: Websites you allow can use your microphone.
-# The disk image's window: theme.html's white page with a line from the app to Applications
+# The disk image's window: notes/old/theme.html's white page with a line from the app to Applications
 # (build/background.png and @2x, drawn with the Windows pictures). Icons are placed by their centres.
 dmg:
   background: build/background.png

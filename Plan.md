@@ -209,7 +209,7 @@ The owner asked for these in three building parts and one testing part, with all
 - [x] **Part 4: testing.** 46 new unit tests (311 in all) and 14 new end-to-end tests in `e2e/release044.spec.ts` (186 in all, all passing), screenshots of every new screen in light and dark, and a Linux beta. Released as 0.4.4. AI features ran against the mock AI only. Windows TUN and the wintun checksum are still unchecked.
 
 ### 0.4.5 (2026-11-07)
-The owner's list plus everything in `PLS_FIX_OR_ELSE.md`, in one round.
+The owner's list plus everything in `notes/old/PLS_FIX_OR_ELSE.md`, in one round.
 
 - [x] **Developer tools** open beside the page with no second window, and the device toolbar (viewport) works: they're opened as undockable (`mode: 'detach'`) inside our own view, which stops DevTools moving the device toolbar into a frame Electron could only show as a window. A bar above them has a close button.
 - [x] **Force dark pages** looks at what's drawn across the window, not just `body`, so dark sites painted on a wrapper stay dark. Softer contrast, page-level CSS that can be taken off again, and a second look after load.
