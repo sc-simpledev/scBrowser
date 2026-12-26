@@ -1,5 +1,8 @@
-import { createServer, type Server } from 'node:http'
+import { createServer, type Server, type ServerResponse } from 'node:http'
+import { mkdtempSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { encodeQr } from '../packages/shared/src/qr'
@@ -53,11 +56,13 @@ function picture(text: string, { scale = 6, width = 0, height = 0, left = 0, top
   })
 }
 
-async function serve(files: Record<string, string | Buffer>): Promise<(address: string) => string> {
+type Served = string | Buffer | ((response: ServerResponse) => void)
+async function serve(files: Record<string, Served>): Promise<(address: string) => string> {
   asked = []
   server = createServer((request, response) => {
     asked.push(request.url!)
     const file = files[request.url!]
+    if (typeof file === 'function') return file(response)
     response.writeHead(file ? 200 : 404, { 'content-type': typeof file === 'string' ? 'text/html' : 'image/png' })
     response.end(typeof file === 'string' ? file.replaceAll('PORT', String((server.address() as AddressInfo).port)) : (file ?? 'not found'))
   })
@@ -123,7 +128,7 @@ test('the picture’s menu reads its code, shows the whole address, and opens it
 })
 
 test('a double-click reads a code too, and Open makes a tab of it', async () => {
-  const files: Record<string, string | Buffer> = { '/page': titled('Page', '<img id="code" src="/code.png" width="240">'), '/next': titled('Next page') }
+  const files: Record<string, Served> = { '/page': titled('Page', '<img id="code" src="/code.png" width="240">'), '/next': titled('Next page') }
   const at = await serve(files)
   // Only now, as the address has the port in it.
   files['/code.png'] = picture(at('site.test/next'))
@@ -250,7 +255,7 @@ test('what mustn’t be opened is only shown, a link for an app is asked about, 
     '/': titled('Codes', ['script', 'wifi', 'lookalike', 'mail'].map((id) => `<img id="${id}" src="/${id}.png" width="240">`).join('')),
     '/script.png': picture('javascript:document.title="taken"'),
     '/wifi.png': picture('WIFI:T:WPA;S:Cafe;P:flat white;;'),
-    '/lookalike.png': picture('https://аpple.com/id'),
+    '/lookalike.png': picture('https://bank.test@аpple.com/' + 'id/'.repeat(120)),
     '/mail.png': picture('mailto:someone@example.com')
   })
   const page = await open(at('site.test/'))
@@ -267,11 +272,60 @@ test('what mustn’t be opened is only shown, a link for an app is asked about, 
 
   await press(page, page.locator('#lookalike'), 'left', 2)
   await expect(shown).toContainText('xn--pple-43d.com')
-  await expect(shown).toContainText('letters from another alphabet')
+  // However long the address is, what's wrong with it stays in sight.
+  await expect(shown.getByText('letters from another alphabet')).toBeInViewport({ ratio: 1 })
+  await expect(shown.getByText('The part before the @ isn’t the site')).toBeInViewport({ ratio: 1 })
 
   await press(page, page.locator('#mail'), 'left', 2)
   await expect(shown).toContainText('mailto:someone@example.com')
   await expect(shown.getByRole('button', { name: 'Open in an app' })).toBeVisible()
   await press(page, page.locator('h1'), 'left', 1)
   await expect(shown).toHaveCount(0)
+})
+
+test('a file that never ends, or unpacks to an enormous picture, is given up on, and the next is still read', async () => {
+  const photo = png(400, 400, (x, y) => 128 + Math.round(90 * Math.sin(x / 19) * Math.cos(y / 13)))
+  // The page gets a plain picture, and whoever asks for it again gets the bad one.
+  const then = (next: (response: ServerResponse) => void) => {
+    let first = true
+    return (response: ServerResponse) => {
+      response.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' })
+      if (first) response.end(photo)
+      else next(response)
+      first = false
+    }
+  }
+  let sent = 0
+  const at = await serve({
+    '/': titled('Traps', '<img id="endless" src="/endless.png" width="200"><img id="huge" src="/huge.png" width="200"><img id="code" src="/code.png" width="200">'),
+    '/endless.png': then((response) => {
+      const more = () => {
+        while (!response.destroyed && response.write(Buffer.alloc(1_000_000))) sent += 1
+        if (!response.destroyed) response.once('drain', () => ((sent += 1), more()))
+      }
+      more()
+    }),
+    '/huge.png': then((response) => response.end(png(12_000, 12_000, () => 0))),
+    '/code.png': picture('still here')
+  })
+  const page = await open(at('site.test/'))
+  const overlay = await h.overlay()
+  for (const id of ['endless', 'huge']) {
+    await readFromMenu(page, page.locator(`#${id}`))
+    await expect(overlay.getByText('No QR code found in this picture'), id).toBeVisible({ timeout: 9000 })
+    await expect(overlay.getByText('No QR code found in this picture')).toHaveCount(0, { timeout: 15_000 })
+  }
+  expect(sent).toBeLessThan(200)
+  await readFromMenu(page, page.locator('#code'))
+  await expect(await result()).toContainText('still here')
+})
+
+test('a private window reads them too', async () => {
+  await h.close()
+  h = await launch(undefined, [`--private=${mkdtempSync(join(tmpdir(), 'scterra-private-'))}`, '--host-resolver-rules=MAP *.test 127.0.0.1'])
+  const at = await serve({ '/': titled('Private', '<img id="code" src="/code.png" width="240">'), '/code.png': picture('kept private') })
+  await h.chrome.evaluate(() => window.scb.invoke('settings:set', { httpsOnly: false }))
+  const page = await open(at('site.test/'))
+  await press(page, page.locator('#code'), 'left', 2)
+  await expect(await result()).toContainText('kept private')
 })

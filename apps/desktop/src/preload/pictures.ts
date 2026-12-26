@@ -17,6 +17,7 @@ const MIN_SIDE = 64
 const DEEP = 6
 /** The full picture is drawn no bigger than this, which is plenty for a code. */
 const MOST_PIXELS = 16_000_000
+const TOO_MANY_PIXELS = 120_000_000
 
 const PICTURES = 'img, canvas, svg, picture, input[type=image]'
 
@@ -52,7 +53,7 @@ async function drawn(element: any): Promise<{ data: Uint8Array; width: number; h
   const source = element?.localName === 'picture' ? element.querySelector('img') : element
   if (!source || !/^(img|canvas)$/.test(source.localName)) return null
   const [width, height] = source.localName === 'img' ? [source.naturalWidth, source.naturalHeight] : [source.width, source.height]
-  if (!width || !height) return null
+  if (!width || !height || width * height > TOO_MANY_PIXELS) return null
   const fit = Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)))
   const canvas = new page.OffscreenCanvas(Math.max(1, Math.round(width * fit)), Math.max(1, Math.round(height * fit)))
   const context = canvas.getContext('2d')

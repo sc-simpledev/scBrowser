@@ -38,6 +38,14 @@ export function QrResult({ result, x, y }: { result: QrResultState; x: number; y
           <X aria-hidden size={16} />
         </button>
       </div>
+      {/* Above the address and out of its scrolling, so a long one can't push them out of sight. */}
+      {finding.kind === 'web' && finding.notes.length > 0 && (
+        <div className="flex shrink-0 flex-col gap-1 text-sm text-danger">
+          {finding.notes.map((note) => (
+            <div key={note}>{QR_NOTES[note]}</div>
+          ))}
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto text-sm whitespace-pre-wrap [overflow-wrap:anywhere]" tabIndex={0}>
         {finding.kind === 'wifi' ? (
           <>
@@ -47,11 +55,6 @@ export function QrResult({ result, x, y }: { result: QrResultState; x: number; y
         ) : (
           (finding.kind === 'text' ? finding.text : finding.url)
         )}
-        {finding.kind === 'web' && finding.notes.map((note) => (
-          <div key={note} className="mt-1 text-danger">
-            {QR_NOTES[note]}
-          </div>
-        ))}
       </div>
       <div className="flex justify-end gap-2">
         {qrCopyText(finding) !== null && (

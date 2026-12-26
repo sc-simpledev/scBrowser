@@ -15,6 +15,8 @@ export type QrJob = { id: number; pixels: { data: Uint8Array; width: number; hei
 
 /** A photo from a phone is 12 million pixels. More is made smaller first. */
 const MOST_PIXELS = 16_000_000
+/** Unpacked, a small file can be a picture of any size. One this big would take all the memory there is. */
+const TOO_MANY_PIXELS = 120_000_000
 /** What the reader may spend on second tries at one size of the picture. */
 const TRY_MS = 400
 
@@ -64,7 +66,7 @@ async function read(job: QrJob): Promise<string | null> {
     source = await load(job.file, job.type)
     width = source.naturalWidth
     height = source.naturalHeight
-    if (!width || !height) return null
+    if (!width || !height || width * height > TOO_MANY_PIXELS) return null
     const fit = Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)))
     width = Math.max(1, Math.round(width * fit))
     height = Math.max(1, Math.round(height * fit))
