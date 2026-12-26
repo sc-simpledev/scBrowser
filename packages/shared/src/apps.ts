@@ -97,6 +97,21 @@ const NEVER_WORDS: Record<AppNeverKind, string[]> = {
   self: ['scterra', 'scbrowser']
 }
 
+/** An app the person lets the assistant open without asking, on this computer. */
+export interface AllowedApp {
+  id: string
+  /** What it runs. The same id running something else is another app, and asks. */
+  program: string
+  name: string
+}
+
+export const MAX_ALLOWED_APPS = 100
+
+export const isAllowedApps = (value: unknown): value is AllowedApp[] =>
+  Array.isArray(value) && value.length <= MAX_ALLOWED_APPS && value.every((app: AllowedApp | null) => [app?.id, app?.program, app?.name].every((part) => typeof part === 'string' && part.length <= 1000))
+
+export const sameApp = (a: Pick<AllowedApp, 'id' | 'program'>, b: Pick<AllowedApp, 'id' | 'program'>): boolean => a.id === b.id && a.program === b.program
+
 /** What each kind of risky app could do, as the warning says it. */
 export const APP_RISK_TEXT: Record<AppRiskKind, string> = {
   terminal: 'a terminal: from it, the assistant could run any command on your computer',

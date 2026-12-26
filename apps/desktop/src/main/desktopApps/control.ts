@@ -16,6 +16,7 @@ import {
   nextTypedLine,
   riskyAppText,
   adminAppText,
+  type AllowedApp,
   type AppAction,
   type AppRisk,
   type ChatPermission
@@ -43,6 +44,8 @@ export interface AppControlDeps {
    * Esc to the app while the stop keys let it through, as Esc is one of them.
    */
   banner: { show: (app: string, stop: () => void) => void; hide: () => void; passEscape?: (send: () => Promise<void>) => Promise<void> }
+  /** Apps the person lets it open without asking. */
+  allowed?: { has: (app: AllowedApp) => boolean; add: (app: AllowedApp) => void }
   /** scTerra's own processes, which it never drives. */
   ownPids: () => number[]
   /** Something the computer needs before it can be used, such as macOS permissions; null when ready. */
@@ -58,7 +61,8 @@ export interface AppToolContext {
   streamId: string
   signal: AbortSignal
   permission: ChatPermission
-  ask: (text: string, reason: string) => Promise<boolean>
+  /** `always` offers a third answer in those words, for this app from now on. */
+  ask: (text: string, reason: string, always?: string) => Promise<boolean | 'always'>
   step: (text: string) => void
   /** Stops the whole reply, from the banner or the stop key. */
   stop: () => void
@@ -223,8 +227,10 @@ export class AppControl {
     // Opening an app asks in every mode: it's the person's yes for this app, for this reply. A risky
     // one says plainly what it could reach. Under Full auto they agreed beforehand, except for a
     // password manager, which asks even then (1.1.7).
-    const unasked = context.permission === 'full' && risk?.kind !== 'secrets'
-    const yes = unasked || await context.ask(
+    const yes = await this.agreed(
+      entry,
+      risk,
+      context,
       risk ? `Let the assistant open and use ${entry.name}? It’s a risky app.` : `Let the assistant open and use ${entry.name}?`,
       `${risk ? `${this.warning(entry, risk)}\n\n` : ''}${APPS_CONTROLS} The stop keys are Esc and ${APPS_STOP_KEY_LABEL}.`
     )
@@ -239,7 +245,7 @@ export class AppControl {
     } catch {
       return { output: `${entry.name} couldn't be started. Tell the person; they can open it themselves.` }
     }
-    context.step(unasked ? `Opened ${entry.name}${risk ? `, a risky app,` : ''} without asking (Full auto)` : `Opened ${entry.name}`)
+    context.step(`Opened ${entry.name}${yes === 'asked' ? '' : `${risk ? `, a risky app,` : ''} without asking (${yes === 'full' ? 'Full auto' : 'you always allow it'})`}`)
     // Its window: a new one, or, for an app that was running already, one of its own.
     const program = entry.program.split(/[\\/]/).at(-1)?.toLowerCase() ?? ''
     const ownWindow = (window: AppWindow) =>
@@ -276,9 +282,28 @@ export class AppControl {
     return { output: `${entry.name} is open.${others} ${look.output}`, ...(look.images ? { images: look.images } : {}) }
   }
 
+  /**
+   * The person's yes to one app, and where it came from: asked just now, given before for this app, or
+   * for all of them by Full auto. A password manager asks every time, whatever was said before.
+   */
+  private async agreed(entry: AppEntry, risk: AppRisk | null, context: AppToolContext, text: string, reason: string): Promise<'asked' | 'before' | 'full' | null> {
+    const everyTime = risk?.kind === 'secrets'
+    if (!everyTime && context.permission === 'full') return 'full'
+    const { allowed } = this.deps
+    // By all of what it runs, so a desktop file changed since then asks.
+    const app: AllowedApp = { id: entry.id, program: entry.exec ?? entry.program, name: entry.name }
+    if (!everyTime && allowed?.has(app)) return 'before'
+    const answer = await context.ask(text, reason, everyTime || !allowed ? undefined : `Always for ${entry.name}`)
+    if (answer === 'always' && !everyTime) allowed?.add(app)
+    return answer ? 'asked' : null
+  }
+
   /** Opens an app for the person, after their yes, and leaves it to them. */
   private async handOver(entry: AppEntry, risk: AppRisk | null, context: AppToolContext): Promise<AppToolResult> {
-    const yes = (context.permission === 'full' && risk?.kind !== 'secrets') || await context.ask(
+    const yes = await this.agreed(
+      entry,
+      risk,
+      context,
       risk ? `Let the assistant open ${entry.name}? It’s a risky app.` : `Let the assistant open ${entry.name}?`,
       `${risk ? `${this.warning(entry, risk)}\n\n` : ''}It opens ${entry.name} for you and leaves it to you. This model can’t see apps, so it won’t click or type in it.`
     )

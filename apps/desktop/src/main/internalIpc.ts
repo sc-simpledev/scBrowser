@@ -638,9 +638,9 @@ export function registerInternalIpc(services: InternalServices): () => void {
       })
     },
     'ai:cancel': (streamId) => ai.cancel(text(streamId, 64)),
-    'ai:agent-answer': (approvalId, allow) => {
+    'ai:agent-answer': (approvalId, allow, always) => {
       if (typeof allow !== 'boolean') throw new Error('Invalid answer')
-      ai.answerApproval(text(approvalId, 64), allow)
+      ai.answerApproval(text(approvalId, 64), allow, always === true)
     },
     'ai:take-prompt': () => ai.takePendingPrompt(),
     'extensions:list': () => extensions.list(),

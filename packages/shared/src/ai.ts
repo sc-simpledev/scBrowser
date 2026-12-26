@@ -314,7 +314,7 @@ export type AssistantEvent =
   | { streamId: string; type: 'done'; stopReason: string | null }
   /** Agent mode: something it did, or wants permission to do. */
   | { streamId: string; type: 'step'; text: string }
-  | { streamId: string; type: 'approval'; approvalId: string; text: string; reason: string }
+  | { streamId: string; type: 'approval'; approvalId: string; text: string; reason: string; /** A third answer, in these words, that stands from now on. */ always?: string }
   /** `network`: the AI service couldn't be reached at all, which a VPN may get around. */
   | { streamId: string; type: 'error'; message: string; network?: boolean }
   /** The model couldn't answer just now, which may pass: why, and the seconds until it's asked again (0 as it is). */

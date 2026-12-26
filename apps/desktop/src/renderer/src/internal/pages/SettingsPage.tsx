@@ -34,7 +34,7 @@ import {
   type UpdateState,
   type WebApp
 } from '@scbrowser/shared'
-import { APPS_DISCLAIMER, DEFAULT_BROWSER_BOOST, timesLabel, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
+import { type AllowedApp, APPS_DISCLAIMER, DEFAULT_BROWSER_BOOST, timesLabel, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
 import { PageHeader } from '../PageHeader'
 import { api, applyPerformance, applyTint } from '../api'
 import { COLOUR_WHEEL, FIRST_OWN_COLOUR } from '../ColorPicker'
@@ -1337,7 +1337,7 @@ function AppsRow({ on, update }: { on: boolean; update: Update }) {
       label="Let it use apps"
       hint={
         <>
-          When you ask, the assistant can open an app on this computer and click and type in it, with your yes for each app. Esc, Stop or {APPS_STOP_KEY_LABEL} ends it at any moment.
+          When you ask, the assistant can open an app on this computer and click and type in it, with your yes for each app, once or from then on. Esc, Stop or {APPS_STOP_KEY_LABEL} ends it at any moment.
           <span className="mt-1.5 block font-medium text-ink">{APPS_DISCLAIMER}</span>
           {unsupported && <span className="mt-1.5 block">{unsupported}</span>}
         </>
@@ -1353,6 +1353,30 @@ function AppsRow({ on, update }: { on: boolean; update: Update }) {
         }}
       />
     </Row>
+  )
+}
+
+/** The apps it opens without asking, only there once one has been allowed. */
+function AllowedApps({ apps, update }: { apps: AllowedApp[]; update: Update }) {
+  if (apps.length === 0) return null
+  return (
+    <Searchable settings={['appsAllowed']} text={`always allowed apps ${apps.map(({ name }) => name).join(' ')}`}>
+      <div role="group" aria-label="Apps it opens without asking" className="flex flex-col py-3">
+        <h3 className="text-md font-medium">Apps it opens without asking</h3>
+        <ul className="flex flex-col">
+          {apps.map((app) => (
+            <li key={`${app.id} ${app.program}`} className="flex min-h-11 items-center justify-between gap-4">
+              <span className="min-w-0 truncate" title={app.program}>
+                {app.name}
+              </span>
+              <Button size="sm" aria-label={`Ask again for ${app.name}`} onClick={() => update({ appsAllowed: apps.filter((one) => one !== app) })}>
+                Ask again
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Searchable>
   )
 }
 
@@ -1377,6 +1401,7 @@ function AiPage({ settings, update }: { settings: Settings; update: Update }) {
           <Switch label="Let it look through my history" checked={settings.assistantHistory} onChange={(assistantHistory) => update({ assistantHistory })} />
         </Row>
         <AppsRow on={settings.appControl} update={update} />
+        {settings.appControl && <AllowedApps apps={settings.appsAllowed} update={update} />}
         <Row setting="voiceInput" label="Microphone button" hint="Speak instead of typing. The recording goes only to an AI service you set up here (OpenAI, Gemini, Groq or a Whisper server of your own), and only while you hold it on." keywords="voice speech dictation whisper transcribe talk">
           <Switch label="Microphone button" checked={settings.voiceInput} onChange={(voiceInput) => update({ voiceInput })} />
         </Row>

@@ -483,7 +483,7 @@ const proseParagraphs = (reason: string): string[] | null => {
 /** A step in an app that types puts all of its text after this, as the question shortens it. */
 const TYPES = '\n\nIt would type:\n'
 
-export function ApprovalCard({ text, reason: given, onAnswer }: { text: string; reason: string; onAnswer: (allow: boolean) => void }) {
+export function ApprovalCard({ text, reason: given, always, onAnswer }: { text: string; reason: string; /** A third answer, in these words, that stands from now on. */ always?: string; onAnswer: (allow: boolean, always?: boolean) => void }) {
   const at = given.indexOf(TYPES)
   const reason = at === -1 ? given : given.slice(0, at)
   const typed = at === -1 ? null : given.slice(at + TYPES.length)
@@ -513,6 +513,11 @@ export function ApprovalCard({ text, reason: given, onAnswer }: { text: string; 
         <Button variant="primary" onClick={() => onAnswer(true)}>
           Allow
         </Button>
+        {always && (
+          <Button title="From now on, on this computer. Take it back in Settings, under AI." onClick={() => onAnswer(true, true)}>
+            {always}
+          </Button>
+        )}
         <Button onClick={() => onAnswer(false)}>Decline</Button>
       </div>
     </div>

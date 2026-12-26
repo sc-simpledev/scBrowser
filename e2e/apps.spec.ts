@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { startAiMock, type AiMock } from './aiMock'
 import { go, launch, type Harness } from './app'
@@ -31,8 +33,9 @@ test.afterEach(async () => {
   } catch {}
 })
 
-async function addProvider() {
+async function addProvider(model = 'mock-model') {
   mock = await startAiMock()
+  mock.model = model
   await go(h, 'sc://ai')
   const page = await h.page('sc://ai')
   await page.getByRole('combobox', { name: 'Provider', exact: true }).selectOption('custom')
@@ -42,7 +45,7 @@ async function addProvider() {
   await page.getByRole('textbox', { name: 'API key' }).fill('test-key-not-real-12345')
   await page.getByRole('button', { name: 'Add provider' }).click()
   await expect(page.getByText('Connected, 1 model available')).toBeVisible()
-  await page.getByRole('combobox', { name: 'Chat model for Mock AI' }).selectOption('mock-model')
+  await page.getByRole('combobox', { name: 'Chat model for Mock AI' }).selectOption(model)
 }
 
 test('apps are on for a new profile, the first message says so once, and once off only the warning turns them back on', async () => {
@@ -151,4 +154,52 @@ test('the assistant opens a real app and types in it, and a terminal asks with a
   expect(asked).toContain('Untitled 1 - LibreOffice Writer')
   // The reply is over, so the app is let go.
   expect(await main((g) => g.scbCore.services.settings.get().appControl)).toBe(true)
+})
+
+test('an app can be always allowed from its question, then opens without one until it is taken back in Settings', async () => {
+  test.skip(process.platform !== 'linux' || !process.env.DISPLAY, 'Reads a Linux desktop file')
+  const data = mkdtempSync(join(tmpdir(), 'scb-apps-'))
+  mkdirSync(join(data, 'applications'))
+  // It leaves a line each time it's opened, and nothing on the screen.
+  const opened = join(data, 'opened')
+  const script = join(data, 'reefnotes')
+  writeFileSync(script, `#!/bin/sh\necho once >> ${opened}\n`, { mode: 0o755 })
+  writeFileSync(join(data, 'applications', 'reefnotes.desktop'), `[Desktop Entry]\nType=Application\nName=Reef Notes\nExec=${script}\n`)
+  h = await launch(undefined, [], { XDG_DATA_HOME: data })
+  // A model that can't see pictures only opens apps for the person, so no window has to be found.
+  await addProvider('deepseek-chat')
+  await go(h, 'sc://assistant')
+  const page = await h.page('sc://assistant')
+  const box = page.getByRole('textbox', { name: 'Message the assistant' })
+  const ask = async (reply: string) => {
+    mock!.toolNames.push('open_app')
+    mock!.toolQueue.push([JSON.stringify({ name: 'Reef Notes' })])
+    mock!.queue.push(reply)
+    await box.fill('Open Reef Notes')
+    await box.press('Enter')
+  }
+  const times = () => (existsSync(opened) ? readFileSync(opened, 'utf8').trim().split('\n').length : 0)
+  const question = page.getByRole('group', { name: 'Let the assistant open Reef Notes?' })
+
+  await ask('Opened it.')
+  await question.getByRole('button', { name: 'Always for Reef Notes' }).click()
+  await expect(page.getByText('Opened it.')).toBeVisible()
+  await expect.poll(times).toBe(1)
+  await ask('Opened it again.')
+  await expect(page.getByText('Opened it again.')).toBeVisible()
+  await expect(question).toHaveCount(0)
+  await expect.poll(times).toBe(2)
+
+  await go(h, 'sc://settings/#ai')
+  const settings = await h.page('sc://settings')
+  const list = settings.getByRole('group', { name: 'Apps it opens without asking' })
+  await expect(list).toContainText('Reef Notes')
+  await list.getByRole('button', { name: 'Ask again for Reef Notes' }).click()
+  await expect(list).toHaveCount(0)
+  expect(await main((g) => g.scbCore.services.settings.get().appsAllowed)).toEqual([])
+  await go(h, 'sc://assistant')
+  await ask('Not this time.')
+  await question.getByRole('button', { name: 'Decline' }).click()
+  await expect(page.getByText('Not this time.')).toBeVisible()
+  expect(times()).toBe(2)
 })

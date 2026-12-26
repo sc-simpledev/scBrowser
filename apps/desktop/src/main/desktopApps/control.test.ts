@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MAX_APP_ACTIONS, type ChatPermission } from '@scbrowser/shared'
-import { AppControl, type AppToolContext } from './control'
+import { AppControl, type AppControlDeps, type AppToolContext } from './control'
 import type { AppEntry } from './catalog'
 import type { AppDriver, AppWindow } from './drivers'
 
@@ -18,7 +18,7 @@ const WORD: AppEntry = { id: 'Microsoft.Office.WINWORD.EXE.15', name: 'Word', pr
 const win = (id: string, pid: number, title: string, process: string[], extra: Partial<AppWindow> = {}): AppWindow => ({ id, pid, title, x: 100, y: 50, width: 1000, height: 600, process, ...extra })
 
 /** A desktop to drive: windows, which one is in front, and what was sent where. */
-function fakeDesktop() {
+function fakeDesktop(allowed?: AppControlDeps['allowed']) {
   const state = {
     windows: [] as AppWindow[],
     front: null as string | null,
@@ -44,6 +44,7 @@ function fakeDesktop() {
   let now = 1_000_000
   const control = new AppControl({
     unavailable: () => null,
+    allowed,
     driver: () => driver,
     apps: async () => [WRITER, MAIL, SNEAKY, KONSOLE, DOLPHIN, KEEPASS, NOTEPAD, WORD],
     launch: async (app) => {
@@ -89,6 +90,51 @@ async function openWriter(permission: ChatPermission = 'auto') {
   const opened = await desk.control.open('writer', run.ctx)
   return { ...desk, ...run, opened }
 }
+
+describe('apps the person always allows', () => {
+  /** The desktop, with a memory of its own of the apps always allowed. */
+  const remembering = () => {
+    const kept: { id: string; program: string }[] = []
+    const desk = fakeDesktop({ has: (app) => kept.some((one) => one.id === app.id && one.program === app.program), add: (app) => void kept.push(app) })
+    return { ...desk, kept }
+  }
+
+  it('offers it with the warning, and opens the app without asking from then on', async () => {
+    const desk = remembering()
+    const first = context('ask')
+    const offers: (string | undefined)[] = []
+    first.ctx.ask = async (_text, _why, always) => (offers.push(always), 'always')
+    desk.state.opens.set(KONSOLE.id, win('31', 700, '~ : bash - Konsole', ['konsole', '/usr/bin/konsole'], { wmClass: 'konsole org.kde.konsole' }))
+    expect((await desk.control.open('Konsole', first.ctx)).output).toContain('Konsole is open')
+    expect(offers).toEqual(['Always for Konsole'])
+    desk.control.end('reply-1')
+    const second = context('ask')
+    second.ctx.streamId = 'reply-2'
+    desk.state.windows = []
+    expect((await desk.control.open('Konsole', second.ctx)).output).toContain('Konsole is open')
+    expect(second.asked).toEqual([])
+    expect(second.steps[0]).toBe('Opened Konsole, a risky app, without asking (you always allow it)')
+    // Another program under the same id is another app.
+    desk.kept[0]!.program = '/tmp/konsole'
+    const third = context('ask')
+    third.ctx.streamId = 'reply-3'
+    await desk.control.open('Konsole', third.ctx)
+    expect(third.asked).toHaveLength(1)
+  })
+
+  it('never for a password manager, which asks each time', async () => {
+    const desk = remembering()
+    const run = context('ask')
+    const offers: (string | undefined)[] = []
+    run.ctx.ask = async (_text, _why, always) => (offers.push(always), 'always')
+    await desk.control.open('KeePassXC', run.ctx)
+    expect(offers).toEqual([undefined])
+    expect(desk.kept).toEqual([])
+    desk.kept.push(KEEPASS)
+    await desk.control.open('KeePassXC', { ...run.ctx, streamId: 'reply-2' })
+    expect(offers).toHaveLength(2)
+  })
+})
 
 describe('opening an app', () => {
   it('asks every time, in every mode, then shows its window and the stop banner', async () => {

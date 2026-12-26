@@ -6,7 +6,7 @@ import { BrowserWindow, desktopCapturer, globalShortcut, nativeImage, nativeThem
 import { APPS_ESCAPE_KEY, APPS_STOP_KEY, APPS_STOP_KEY_LABEL, appsUnsupported } from '@scbrowser/shared'
 import { themeValues } from '@scbrowser/ui/standalone'
 import { execArgv, listApps, openStartApp, type AppEntry } from './catalog'
-import { AppControl, type WindowPicture } from './control'
+import { AppControl, type AppControlDeps, type WindowPicture } from './control'
 import { MacDriver, WindowsDriver, X11Driver, type AppDriver, type AppWindow, type WindowBitmap } from './drivers'
 import { listenForKey, type XKeyCombo } from './x11Client'
 import { onXWayland, xwaylandLaunch } from './xwayland'
@@ -275,13 +275,13 @@ async function launch(app: AppEntry): Promise<void> {
 let shared: AppControl | null = null
 
 /** The one app control every window's chat shares, so there's one stop banner and one stop key. */
-export function sharedAppControl(enabled: () => boolean): AppControl {
-  shared ??= createAppControl(enabled)
+export function sharedAppControl(enabled: () => boolean, allowed: AppControlDeps['allowed']): AppControl {
+  shared ??= createAppControl(enabled, allowed)
   return shared
 }
 
 /** App control for the assistant's chat, on when the setting is and this computer can do it. */
-function createAppControl(enabled: () => boolean): AppControl {
+function createAppControl(enabled: () => boolean, allowed: AppControlDeps['allowed']): AppControl {
   let driver: AppDriver | null = null
   const getDriver = (): AppDriver => {
     driver ??= process.platform === 'win32' ? new WindowsDriver() : process.platform === 'darwin' ? new MacDriver() : new X11Driver({ xwayland: onXWayland() })
@@ -292,6 +292,7 @@ function createAppControl(enabled: () => boolean): AppControl {
   return new AppControl({
     unavailable: () => (enabled() ? appsUnsupported(process.platform, process.env) : 'Using apps is turned off. The person can turn it on in Settings › AI › Let it use apps.'),
     driver: getDriver,
+    allowed,
     apps: async () => {
       if (cached && Date.now() - cached.at < 60_000) return cached.apps
       const apps = await listApps(process.platform, process.platform === 'win32' ? () => (getDriver() as WindowsDriver).startApps() : undefined).catch(() => [])

@@ -1,5 +1,5 @@
 import { nativeTheme } from 'electron'
-import { DEFAULT_SETTINGS, sanitizeSettings, type Settings } from '@scbrowser/shared'
+import { DEFAULT_SETTINGS, MAX_ALLOWED_APPS, sameApp, sanitizeSettings, type AllowedApp, type Settings } from '@scbrowser/shared'
 import type { KeyValueRepo } from './storage/kv'
 
 const KEY = 'settings'
@@ -59,12 +59,20 @@ export class SettingsStore {
     // only through allowApps, after the person's yes in a dialog of the main process: never from a
     // page, a settings file or sync. Turning them off works from anywhere.
     if (clean.appControl === true) delete clean.appControl
+    // The same for apps that open without a question: they can only be taken off here.
+    if (clean.appsAllowed) clean.appsAllowed = this.settings.appsAllowed.filter((app) => clean.appsAllowed!.some((kept) => sameApp(kept, app)))
     this.apply(clean)
   }
 
   /** Turns on the assistant's use of apps. Only for after the person has said yes to the warning. */
   allowApps(): void {
     this.apply({ appControl: true })
+  }
+
+  /** Lets the assistant open an app without asking. Only for after the person has said so, to its question about that app. */
+  allowApp({ id, program, name }: AllowedApp): void {
+    const others = this.settings.appsAllowed.filter((app) => !sameApp(app, { id, program }))
+    this.apply({ appsAllowed: [...others, { id, program, name }].slice(-MAX_ALLOWED_APPS) })
   }
 
   private apply(clean: Partial<Settings>): void {

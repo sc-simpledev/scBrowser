@@ -4,7 +4,7 @@ import { sharedAppControl } from './desktopApps'
 import { trackPageErrors } from './pageErrors'
 import { certificateOf } from './certificates'
 import { extractContext } from './ai/pageText'
-import { type Settings, type SidebarToday, type TabState, nextToRead, TODAY_LIMITS, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, downloadsForAll, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, CODER_EFFORTS, SCREENSAVER_FLAG } from '@scbrowser/shared'
+import { type Settings, type SidebarToday, type TabState, nextToRead, TODAY_LIMITS, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, downloadsForAll, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, sameApp, CODER_EFFORTS, SCREENSAVER_FLAG } from '@scbrowser/shared'
 import { pictureAt, pictureOfRegion } from './imageAsk'
 import { tabTextMatches } from './tabText'
 import { randomFillSync } from 'node:crypto'
@@ -1267,7 +1267,10 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       ...(isPrivate
         ? {}
         : {
-            apps: sharedAppControl(() => settings.get().appControl),
+            apps: sharedAppControl(() => settings.get().appControl, {
+              has: (app) => settings.get().appsAllowed.some((one) => sameApp(one, app)),
+              add: (app) => settings.allowApp(app)
+            }),
             ...(core.cowork ? { cowork: core.cowork } : {}),
             // Once per profile, on the next message while apps are on and this computer can use them.
             // Tests see it only when they ask for it.

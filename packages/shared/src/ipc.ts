@@ -162,7 +162,7 @@ export interface ChromeCommands {
   /** Follows a citation or a video time in a reply. */
   'ai:open-source': (source: { tabId: number | null; url: string }, target: CitationTarget) => void
   'ai:agent-start': (streamId: string, goal: string, tabId: number) => void
-  'ai:agent-answer': (approvalId: string, allow: boolean) => void
+  'ai:agent-answer': (approvalId: string, allow: boolean, always?: boolean) => void
   'tabs:organise': () => void
   'chats:list': () => ChatSummary[]
   'chats:get': (id: string) => SavedChat | null
@@ -718,7 +718,7 @@ export interface InternalCommands {
   'ai:status': () => AiStatus
   'ai:send': (streamId: string, request: AssistantRequest) => void
   /** Answers a tool the reply wants to use, such as one from an MCP server. */
-  'ai:agent-answer': (approvalId: string, allow: boolean) => void
+  'ai:agent-answer': (approvalId: string, allow: boolean, always?: boolean) => void
   'ai:cancel': (streamId: string) => void
   /** Collects a question sent over from the address bar. */
   'ai:take-prompt': () => string | null

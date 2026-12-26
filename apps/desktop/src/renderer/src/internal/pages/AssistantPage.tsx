@@ -166,10 +166,10 @@ export function AssistantPage() {
     setStreamIdState(next)
   }, [])
   /** A tool the reply wants to use, waiting for the person's yes. */
-  const [approval, setApproval] = useState<{ id: string; text: string; reason: string } | null>(null)
-  const answerApproval = (allow: boolean) => {
+  const [approval, setApproval] = useState<{ id: string; text: string; reason: string; always?: string } | null>(null)
+  const answerApproval = (allow: boolean, always = false) => {
     if (!approval) return
-    void api().invoke('ai:agent-answer', approval.id, allow)
+    void api().invoke('ai:agent-answer', approval.id, allow, always)
     setApproval(null)
   }
   const [chats, setChats] = useState<ChatSummary[]>([])
@@ -577,7 +577,7 @@ export function AssistantPage() {
       if (event.type === 'notice') update((last) => ({ ...last, notice: event.notice }))
       if (event.type === 'reasoning') update((last) => ({ ...last, thinking: (last.thinking ?? '') + event.text }))
       if (event.type === 'usage') update((last) => ({ ...last, tokens: (last.tokens ?? 0) + event.inputTokens + event.outputTokens }))
-      if (event.type === 'approval') setApproval({ id: event.approvalId, text: event.text, reason: event.reason })
+      if (event.type === 'approval') setApproval({ id: event.approvalId, text: event.text, reason: event.reason, always: event.always })
       if (event.type === 'context') update((last) => ({ ...last, pageTitle: event.title, truncated: event.truncated, source: event.source, ...(event.sources ? { sources: event.sources } : {}) }))
       if (event.type === 'error') {
         update((last) => ({ ...last, error: event.message, network: !!event.network }))
@@ -1374,7 +1374,7 @@ export function AssistantPage() {
                           onAnswer={newest && status?.ready && !streaming ? send : undefined}
                         />
                       )}
-                      {newest && approval && <ApprovalCard text={approval.text} reason={approval.reason} onAnswer={answerApproval} />}
+                      {newest && approval && <ApprovalCard text={approval.text} reason={approval.reason} always={approval.always} onAnswer={answerApproval} />}
                       {/* While it waits on the person's answer, nothing says it's thinking. */}
                       {streaming && turn.retrying && <Thinking label={retryText(turn.retrying)} />}
                       {!turn.content && !turn.error && !(streaming && turn.retrying) && (streaming ? !(newest && approval) && <Thinking /> : <p className="text-ink-2">{turn.note ?? 'No reply came back.'}</p>)}

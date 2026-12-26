@@ -416,14 +416,14 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
  * person picked; an MCP tool allowed once stays allowed for the rest of that reply.
  */
 export class ChatTools {
-  private readonly approvals = new Map<string, (allow: boolean) => void>()
+  private readonly approvals = new Map<string, (answer: boolean | 'always') => void>()
   /** The last question each reply has out. */
-  private readonly asking = new Map<string, Promise<boolean>>()
+  private readonly asking = new Map<string, Promise<boolean | 'always'>>()
 
   constructor(private readonly host: ChatToolHost) {}
 
   /** True if this approval was one of the chat's, now answered. */
-  answer(id: string, allow: boolean): boolean {
+  answer(id: string, allow: boolean | 'always'): boolean {
     const settle = this.approvals.get(id)
     if (!settle) return false
     settle(allow)
@@ -465,28 +465,33 @@ export class ChatTools {
    * Asks the person. A reply's questions wait for one another, as the chat shows one at a time: calls
    * that run side by side may both need a yes, and the one it wasn't showing would never be answered.
    */
-  ask(context: ChatToolContext, text: string, reason: string): Promise<boolean> {
+  async ask(context: ChatToolContext, text: string, reason: string): Promise<boolean> {
+    return (await this.askFor(context, text, reason)) !== false
+  }
+
+  /** With `always`, the question has a third answer in those words, which stands from now on. */
+  private askFor(context: ChatToolContext, text: string, reason: string, always?: string): Promise<boolean | 'always'> {
     const before = this.asking.get(context.streamId)
-    const answer = before ? before.then(() => this.askNow(context, text, reason)) : this.askNow(context, text, reason)
+    const answer = before ? before.then(() => this.askNow(context, text, reason, always)) : this.askNow(context, text, reason, always)
     this.asking.set(context.streamId, answer)
     void answer.then(() => this.asking.get(context.streamId) === answer && this.asking.delete(context.streamId))
     return answer
   }
 
-  private askNow(context: ChatToolContext, text: string, reason: string): Promise<boolean> {
+  private askNow(context: ChatToolContext, text: string, reason: string, always?: string): Promise<boolean | 'always'> {
     const approvalId = randomUUID()
     return new Promise((resolve) => {
       // Cancelled during an earlier tool: an abort listener added now would never fire.
       if (context.signal.aborted) return resolve(false)
-      const done = (allow: boolean) => {
+      const done = (answer: boolean | 'always') => {
         this.approvals.delete(approvalId)
         context.signal.removeEventListener('abort', stop)
-        resolve(allow)
+        resolve(answer === 'always' && !always ? true : answer)
       }
       const stop = () => done(false)
       context.signal.addEventListener('abort', stop, { once: true })
       this.approvals.set(approvalId, done)
-      context.emit({ streamId: context.streamId, type: 'approval', approvalId, text, reason })
+      context.emit({ streamId: context.streamId, type: 'approval', approvalId, text, reason, ...(always ? { always } : {}) })
     })
   }
 
@@ -651,7 +656,7 @@ export class ChatTools {
         const apps = this.host.apps
         // A model that can't see pictures only opens apps for the person, whatever it calls.
         if (use.name === USE_APP_TOOL.name && context.appsOpenOnly) return done("use_app isn't offered: this model can't see pictures, so it can't work in an app. Tell the person what's left for them to do in it.")
-        const appContext = { streamId: context.streamId, signal: context.signal, permission, ask: (text: string, reason: string) => this.ask(context, text, reason), step, stop: () => context.stop?.(), ...(context.appsOpenOnly ? { handOver: true } : {}) }
+        const appContext = { streamId: context.streamId, signal: context.signal, permission, ask: (text: string, reason: string, always?: string) => this.askFor(context, text, reason, always), step, stop: () => context.stop?.(), ...(context.appsOpenOnly ? { handOver: true } : {}) }
         const result = use.name === OPEN_APP_TOOL.name ? await apps.open(input.name, appContext) : await apps.use(input, appContext)
         return done(result.output, result.images)
       }

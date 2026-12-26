@@ -2150,7 +2150,8 @@ export class Coder {
             signal,
             // Terra Code's modes map onto the chat's: only Auto lets steps run without asking.
             permission: mode === 'auto' ? ('auto' as const) : mode === 'edits' ? ('edits' as const) : ('ask' as const),
-            ask: (summary: string, detail: string) => this.ask(sessionId, 'tool', by ? `${summary} · ${by.name} agent` : summary, detail, signal, emit).then((answer) => answer !== 'deny', () => false),
+            ask: (summary: string, detail: string, always?: string) =>
+              this.ask(sessionId, 'tool', by ? `${summary} · ${by.name} agent` : summary, detail, signal, emit, { always }).then((answer) => (answer === 'always' && always ? 'always' : answer !== 'deny'), () => false),
             step: () => undefined,
             stop: () => this.stop(sessionId)
           }

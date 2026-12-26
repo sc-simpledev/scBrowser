@@ -74,7 +74,7 @@ interface AssistantStore {
   /** A temporary chat, as on the assistant page: not saved, and memory is neither used nor added to. Chosen before the first message. */
   temporary: boolean
   setTemporary: (temporary: boolean) => void
-  approval: { id: string; text: string; reason: string } | null
+  approval: { id: string; text: string; reason: string; always?: string } | null
   /** Bumped to pull focus into the composer. */
   focusRequest: number
   usage: ChatUsage
@@ -95,7 +95,7 @@ interface AssistantStore {
   clearSelection: () => void
   clearImage: () => void
   setAgentMode: (agentMode: boolean) => void
-  answerApproval: (allow: boolean) => void
+  answerApproval: (allow: boolean, always?: boolean) => void
   mention: (id: number) => void
   unmention: (id: number) => void
   reset: () => void
@@ -167,11 +167,11 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
   clearSelection: () => set({ selection: null }),
   clearImage: () => set({ image: null }),
   setAgentMode: (agentMode) => set({ agentMode }),
-  answerApproval: (allow) => {
+  answerApproval: (allow, always = false) => {
     const { approval } = get()
     if (!approval) return
     set({ approval: null })
-    void window.scb.invoke('ai:agent-answer', approval.id, allow)
+    void window.scb.invoke('ai:agent-answer', approval.id, allow, always)
   },
   mention: (id) => set((s) => (s.mentions.length < MAX_MENTIONED_TABS && !s.mentions.includes(id) ? { mentions: [...s.mentions, id] } : s)),
   unmention: (id) => set((s) => ({ mentions: s.mentions.filter((m) => m !== id) })),
@@ -406,7 +406,7 @@ function onEvent(event: AssistantEvent) {
   } else if (event.type === 'plan') {
     useAssistant.setState({ turns: update({ plan: event.steps }) })
   } else if (event.type === 'approval') {
-    useAssistant.setState({ approval: { id: event.approvalId, text: event.text, reason: event.reason } })
+    useAssistant.setState({ approval: { id: event.approvalId, text: event.text, reason: event.reason, always: event.always } })
   } else if (event.type === 'usage') {
     const { usage } = useAssistant.getState()
     useAssistant.setState({ turns: update({ tokens: (last.tokens ?? 0) + event.inputTokens + event.outputTokens }), usage: { input: usage.input + event.inputTokens, output: usage.output + event.outputTokens, cost: usage.cost === null || event.cost === null ? null : usage.cost + event.cost, context: event.inputTokens + event.outputTokens } })

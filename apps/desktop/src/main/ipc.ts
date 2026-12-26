@@ -315,7 +315,7 @@ const validators: Validators = {
   'ai:open-chat': chatIdArg,
   'ai:agent-start': (args): args is [string, string, number] =>
     args.length === 3 && isShortString(args[0], 64) && isShortString(args[1], 4000) && isId(args[2]),
-  'ai:agent-answer': (args): args is [string, boolean] => args.length === 2 && isShortString(args[0], 64) && typeof args[1] === 'boolean',
+  'ai:agent-answer': (args): args is [string, boolean, boolean?] => (args.length === 2 || (args.length === 3 && typeof args[2] === 'boolean')) && isShortString(args[0], 64) && typeof args[1] === 'boolean',
   'tabs:organise': noArgs,
   'chats:list': noArgs,
   'chats:get': chatIdArg,
@@ -673,7 +673,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
         if (!chromeUi.isDestroyed()) chromeUi.send('ai:event', event)
       })
     },
-    'ai:agent-answer': (approvalId, allow) => ai.answerApproval(approvalId, allow),
+    'ai:agent-answer': (approvalId, allow, always) => ai.answerApproval(approvalId, allow, always),
     'tabs:organise': () => actions.organiseTabs(),
     'chats:list': () => listedChats(chats, core.services.kv),
     'chats:get': (id) => chats.get(id),

@@ -1,3 +1,4 @@
+import { isAllowedApps, type AllowedApp } from './apps'
 import { PASSWORD_LOCK_CHOICES } from './passwords'
 import { isBypassHost, type VpnMethod, type VpnScope } from './vpn'
 import { isChatPermission, TRANSLATE_LANGUAGES, type ChatPermission, type TranslateLanguage } from './ai'
@@ -258,6 +259,8 @@ export interface Settings {
   assistantPermission: ChatPermission
   /** The assistant may open desktop apps and work in them when asked, behind the fixed controls in apps.ts. Off until turned on. */
   appControl: boolean
+  /** Apps the assistant opens without asking. Only a person's answer to its question adds one (`allowApp`). */
+  appsAllowed: AllowedApp[]
   /** How sudo works in scTerminal (sc://terminal). The helper's levels are root's to keep; this follows them. */
   terminalSudo: TerminalSudo
   /** How hard the assistant's model thinks, picked under its box. Null is the model's quick default, with no reasoning shown. */
@@ -492,6 +495,7 @@ export const DEFAULT_SETTINGS: Settings = {
   assistantEffort: null,
   assistantNotify: true,
   appControl: true,
+  appsAllowed: [],
   terminalSudo: 'system',
   voiceInput: true,
   agentPlanFirst: false,
@@ -658,6 +662,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   assistantEffort: (v) => v === null || isCoderEffort(v),
   assistantNotify: (v) => typeof v === 'boolean',
   appControl: (v) => typeof v === 'boolean',
+  appsAllowed: isAllowedApps,
   terminalSudo: isTerminalSudo,
   voiceInput: (v) => typeof v === 'boolean',
   agentPlanFirst: (v) => typeof v === 'boolean',

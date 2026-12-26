@@ -601,10 +601,15 @@ export function AssistantPanel() {
                 <div role="alertdialog" aria-label="Approve this step" className={cx(CHAT_CARD, 'p-4!')}>
                   <div className="font-semibold [overflow-wrap:anywhere]">{approval.text}</div>
                   {approval.reason && <div className="sc-scroll-quiet max-h-40 overflow-y-auto text-sm whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">{approval.reason}</div>}
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="primary" onClick={() => answerApproval(true)}>
                       Allow
                     </Button>
+                    {approval.always && (
+                      <Button size="sm" title="From now on, on this computer. Take it back in Settings, under AI." onClick={() => answerApproval(true, true)}>
+                        {approval.always}
+                      </Button>
+                    )}
                     <Button size="sm" onClick={() => answerApproval(false)}>
                       Decline
                     </Button>

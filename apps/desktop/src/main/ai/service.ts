@@ -348,8 +348,8 @@ export class AiService {
     return `data:image/jpeg;base64,${shown.toJPEG(80).toString('base64')}`
   }
 
-  answerApproval(approvalId: string, allow: boolean): void {
-    if (!this.chatTools?.answer(approvalId, allow)) this.agent.answer(approvalId, allow)
+  answerApproval(approvalId: string, allow: boolean, always = false): void {
+    if (!this.chatTools?.answer(approvalId, allow && always ? 'always' : allow)) this.agent.answer(approvalId, allow)
   }
 
   /**
