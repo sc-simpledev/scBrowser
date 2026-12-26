@@ -42,6 +42,21 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.2.3',
+    date: '2026-12-26',
+    items: [
+      'Claude or ChatGPT in the side panel. Press the arrow by the assistant’s name and pick one: it opens there as its own website, signed in with your own account, and stays until you pick another. scTerra sends it nothing from your pages.',
+      'Adverts and trackers are blocked on the page as well as on the way in. Adverts are hidden as they’re drawn, advert windows close, and pages that check for a blocker carry on working. The lists renew every few days, Settings › Privacy has ones for other languages and room for your own rules, and Strict also clears away cookie notices and newsletter boxes.',
+      'New, to try: a new topbar, for tabs across the top. Turn on New topbar at sc://flags, with no restart. Tab groups sit on cards, pinned tabs are tiles, and buttons open Today, your bookmarks, reading list, history and chats over the page. It’s this or the new sidebar.',
+      'Start typing on a new tab and it goes straight to the search box, with nothing to click. Turn it off in Settings › Search.',
+      'Private windows go through the VPN while it’s on for just scTerra. If your main window closes, their pages wait until you choose to carry on without it. You can turn this off on the VPN page.',
+      'Double-click a picture with a QR code in it, or right-click it, and scTerra reads the code. It shows where the address leads before anything opens. A site that uses the double-click for itself keeps it, and you can turn it off in Settings.',
+      'Always for this app: when the assistant asks to open an app such as your file manager, you can say yes for good. Settings › AI lists them, to be asked again. Password managers always ask.',
+      'A project can have its own model and reply style, for all the chats in it.',
+      'Fixed: the screensaver’s clock stays in the middle of the screen, with seconds or without.'
+    ]
+  },
+  {
     version: '1.2.2',
     date: '2026-12-24',
     items: [
