@@ -86,7 +86,7 @@ function OwnRules({ settings, update }: { settings: Settings; update: (patch: Pa
   const hint = rules === 0 ? 'Written as for uBlock Origin. To hide just one thing, right-click it and pick This site, then Hide part of this page.' : `${plural(rules, 'rule', 'rules')}${text === null && problems.length ? `, ${problems.length} of them can’t be used` : ''}.`
   return (
     <>
-      <Row setting={text === null ? 'blockingRules' : undefined} label="Your own blocking rules" hint={hint} keywords="ublock custom filters my filters block hide element allow">
+      <Row setting={text === null ? 'blockingRules' : undefined} written label="Your own blocking rules" hint={hint} keywords="ublock custom filters my filters block hide element allow">
         {text === null && <Button onClick={() => setText(saved)}>{rules === 0 ? 'Add' : 'Edit'}</Button>}
       </Row>
       {text !== null && (

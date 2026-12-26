@@ -231,6 +231,8 @@ test('the person’s own rules are checked as they’re typed, and work as soon 
   await expect(settings.getByText('Line 4: scTerra doesn’t know the option nonsense.')).toBeVisible()
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(settings.locator('#set-blockingRules')).toContainText('3 rules, 1 of them can’t be used.')
+  // One press on a cross mustn't throw away what somebody wrote.
+  await expect(settings.getByRole('button', { name: /^Reset Your own/ })).toHaveCount(0)
 
   reached = []
   await go(h, at('site.test/page?again'))

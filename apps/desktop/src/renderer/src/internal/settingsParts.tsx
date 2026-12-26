@@ -98,20 +98,20 @@ export function Section({ title, description, keywords = '', children }: { title
 }
 
 /** A setting: its name and what it does on the left, its control on the right. */
-export function Row({ label, hint, keywords = '', tone, setting, children }: { label: string; hint?: ReactNode; keywords?: string; tone?: 'danger'; setting?: keyof Settings; children?: ReactNode }) {
+export function Row({ label, hint, keywords = '', tone, setting, written = false, children }: { label: string; hint?: ReactNode; keywords?: string; tone?: 'danger'; setting?: keyof Settings; /** It holds what the person wrote, which no reset takes away. */ written?: boolean; children?: ReactNode }) {
   const shown = useShown(`${label} ${typeof hint === 'string' ? hint : ''} ${keywords}`)
   const { values, changedOnly, reset } = useContext(Values)
   const { words } = useContext(SearchScope)
   const scope = useContext(GroupScope)
   const register = scope?.register
   useEffect(() => {
-    if (!setting || !register) return
+    if (!setting || !register || written) return
     register(setting, true)
     return () => register(setting, false)
-  }, [setting, register])
+  }, [setting, register, written])
   useEffect(() => {
-    if (setting && scope && !SETTING_LABELS.has(setting)) SETTING_LABELS.set(setting, { label, group: scope.id })
-  }, [setting, scope, label])
+    if (setting && scope && !written && !SETTING_LABELS.has(setting)) SETTING_LABELS.set(setting, { label, group: scope.id })
+  }, [setting, scope, written, label])
   const changed = !!setting && !!values && isChangedSetting(setting, values[setting])
   if (!shown || (changedOnly && !changed)) return null
   // In search results the name leads to the setting on its own page.
@@ -131,7 +131,7 @@ export function Row({ label, hint, keywords = '', tone, setting, children }: { l
         </div>
         {hint && <div className="max-w-[60ch] text-sm text-ink-2">{hint}</div>}
       </div>
-      {changed ? (
+      {changed && !written ? (
         <div className="flex items-center gap-1">
           <IconButton size="sm" label={`Reset ${label} to default`} onClick={() => reset(setting!)}>
             <RotateCcw aria-hidden size={14} />
