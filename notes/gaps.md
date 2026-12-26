@@ -46,6 +46,8 @@ Mostly from reading the code, not from seeing them happen.
 **Small and long-running**
 - An update that's ready stops later checks until a restart. `Limiter.active` (server), `siteNotifications`' `recent` and `downloads`' sessions grow a little over a long run. The Deno tests in `server/src/*_test.ts` aren't run in CI. `flags.ts` writes its file in place.
 
+**Seen once on CI, passed on its retry:** `phase10.spec.ts:613` (installing a site as an app, 2026-12-26).
+
 **Never read in any scan:** `x11Client.ts`, `xwayland.ts`, part of `ReportPane.tsx`, long paths and extensions on Windows.
 
 ## Not yet checked by a person

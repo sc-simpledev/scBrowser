@@ -21,8 +21,10 @@ Also [SUGGESTIONS.md](SUGGESTIONS.md) (open ideas only: built ones are deleted),
 
 ## Where things stand (2026-12-26)
 
-- **Ready to release:** 1.2.3, on `main`; the owner pushes its tag. Asked for in one message: Claude or ChatGPT in the assistant's side panel; ad and tracker blocking rebuilt to work on the page too; the New topbar flag; typing on a new tab going to its search box; private windows through the VPN; reading QR codes in pictures; Always for an app; a project's own model and style; the screensaver's clock in the middle; and this tidy-up (these notes split by area, SUGGESTIONS.md by subject, `main/` in folders). The Worker was last changed in 1.2.2 and the owner deploys it.
-- **Latest published:** 1.2.2 (tag `v1.2.2` at `30a7efa`, 2026-12-24).
+- **Latest published:** 1.2.3 (tag `v1.2.3` at `f78b223`, 2026-12-26): Claude or ChatGPT in the assistant's side panel; ad and tracker blocking rebuilt to work on the page too; the New topbar flag; typing on a new tab going to its search box; private windows through the VPN; QR codes read from pictures; Always for an app; a project's own model and style; the screensaver's clock in the middle. How each works is in the notes above.
+- **Nothing is waiting to be released.** The next version is 1.2.4 or whatever the owner calls it; `apps/desktop/package.json` still says 1.2.3.
+- **The hosted Worker** was last changed in 1.2.2. The owner deploys it, and whether they have since isn't known here.
+- **1.2.3 moved files:** `main/` is in folders by subject (see "Layout"), the side panel is `components/assistant/`, and `releaseNNN.test.ts` files are in `releases/`. Older commits and notes give the old paths.
 - **Built:** a full browser (tabs down the side or across the top, groups, split view, workspaces, containers, private windows, installed sites, extensions with side panels, DRM), an AI assistant (side panel and sc://assistant with reports, projects, artifacts, briefs, agent mode), Terra Code (a coding agent like Claude Code, with git, GitHub, cloud and SSH runs), a VPN with a bundled Xray core, a password vault, folder sync, a focus timer and site blocker, and custom installers.
 - **On hold until the owner says otherwise:** code signing (Authenticode, Apple), store distribution and extra update channels. Widevine VMP signing is separate and is done.
 - **Settled by the owner, not to be brought back:** nested tabs (the tab tree, removed in 1.1.2), a separate Cowork mode (it's in the main chat), the website's "New in" list.

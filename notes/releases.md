@@ -4,6 +4,7 @@ All published on sc-simpledev/scTerra for Linux, Windows and both Macs unless no
 
 | Version | Date | Tag commit | In a line |
 |---|---|---|---|
+| 1.2.3 | 2026-12-26 | `f78b223` | Claude or ChatGPT in the side panel, blocking on the page as well as on requests, the New topbar flag, private windows through the VPN, QR codes in pictures, notes and `main/` reorganised. Release run 51910014371, every job passed first time, published at 06:43 UTC |
 | 1.2.2 | 2026-12-24 | `30a7efa` | PDFs print as they are, drops on bookmarks and tabs, the assistant's own retries, a screensaver flag, shorter menus, about 90 fixes. Release run 51511528372; the first tag's run (51508666466) failed on the Intel Mac's unit tests, so the tag was moved before publishing |
 | 1.2.1 | 2026-12-23 | `dfb6bd7` | Shorter menus, the sliding sidebar, the New sidebar flag, Windows' window size, about 70 fixes |
 | 1.2.0 | 2026-12-23 | `d368840` | The scStudios look everywhere, Focus timer and stats, Act on page on a real mouse, about 40 fixes. Carries 1.1.8, which was never published |
