@@ -11,9 +11,16 @@ import { isGoogleSignIn } from '../googleSignIn'
  */
 
 const HTTP = /^https?:/i
-/** How many messages one tab may have waiting to be answered, and how quickly that room comes back. */
-const BURST = 120
-const PER_SECOND = 30
+/**
+ * What one tab may ask for at once, and how quickly that room comes back. A small question is one, about
+ * a twentieth of a millisecond, so a page with a hundred frames of adverts has plenty, and one that
+ * never stops asking takes a fiftieth of this process at most.
+ */
+const BURST = 2000
+const PER_SECOND = 400
+/** This many names in a question cost as much as the question. */
+const NAMES_FOR_ONE = 100
+const START = 5
 
 /** Where the library's scriptlets take what a rule gives them, as it writes it. */
 const GIVEN = `[${Array.from({ length: 10 }, (_, index) => `\`{{${index + 1}}}\``).join(',')}].filter((a,i) => a !== '{{'+(i+1)+'}}').map((a) => decodeURIComponent(a))`
@@ -102,13 +109,13 @@ interface PagesOptions {
 /** Answers pages' preloads. Once per process, as every session's pages ask over the same channels. */
 export function answerPages({ rulesFor, loading }: PagesOptions): void {
   const budgets = new WeakMap<object, { left: number; at: number }>()
-  const mayAsk = (sender: object, now = Date.now()) => {
+  const mayAsk = (sender: object, cost: number, now = Date.now()) => {
     const budget = budgets.get(sender) ?? { left: BURST, at: now }
     budget.left = Math.min(BURST, budget.left + ((now - budget.at) / 1000) * PER_SECOND)
     budget.at = now
     budgets.set(sender, budget)
-    if (budget.left < 1) return false
-    budget.left--
+    if (budget.left < cost) return false
+    budget.left -= cost
     return true
   }
 
@@ -139,7 +146,7 @@ export function answerPages({ rulesFor, loading }: PagesOptions): void {
   })
 
   ipcMain.handle('blocking:start-late', async (event: IpcMainInvokeEvent): Promise<PageRules | null> => {
-    if (!mayAsk(event.sender)) return null
+    if (!mayAsk(event.sender, START)) return null
     await loading()
     try {
       return start(event.senderFrame)
@@ -150,10 +157,11 @@ export function answerPages({ rulesFor, loading }: PagesOptions): void {
 
   const seen = (event: IpcMainInvokeEvent | IpcMainEvent, message: unknown): string => {
     try {
-      const parts = mayAsk(event.sender) ? pageParts(message) : null
-      const at = parts && place(event.senderFrame)
+      const parts = pageParts(message)
+      if (!parts || !mayAsk(event.sender, 1 + (parts.classes.length + parts.ids.length + parts.links.length) / NAMES_FOR_ONE)) return ''
+      const at = place(event.senderFrame)
       const engine = at && rulesFor(at.top)
-      return parts && at && engine ? stylesForParts(engine, at.url, parts) : ''
+      return at && engine ? stylesForParts(engine, at.url, parts) : ''
     } catch {
       return ''
     }
