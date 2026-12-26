@@ -36,7 +36,7 @@ Mostly from reading the code, not from seeing them happen.
 
 **AI and Terra Code**
 - The checks that keep apps' control out of admin and password windows read English titles, with the program's own name beside them on Windows and Linux. The always-ask words are English only.
-- A quick answer that reads a tab with a private-looking title asks where nobody can see it (SUGGESTIONS 287). The page watch, briefs and page's `alert()` may show a message box.
+- A quick answer that reads a tab with a private-looking title asks where nobody can see it (SUGGESTIONS 287). A watched page's `alert()` may show a message box.
 - Terra Code: a language server installed outside the project starts without asking; in edits mode the model can change files that trusted formatters run; a command given as a list is joined with spaces; undo for `/add-dir` files is lost after a restart, and undoing a command that moved a file out of an ignored folder may delete it; an undone deletion of a script loses its executable bit; removing a separate copy also removes it for sessions forked from it; the explore helper has no cap on calls at once; Files stops at 500 entries a folder.
 - JSON in a reply that starts with "title" shows as a report, on purpose.
 
@@ -60,6 +60,7 @@ Ask about these when the work touches them.
 - **VPN:** real servers with failover, TUN and the system proxy on a real desktop, the starting VPN's real list, and (1.2.3) a private window through a real server.
 - **DRM:** Netflix, Spotify or any real licence server.
 - **Printing:** a real printer, "flip on short edge" on paper, Windows and the Mac.
+- **Blocking and QR codes (1.2.3):** the real lists were fetched, built and tried on made-up pages here (ready 2.6 s after a first start; no measurable delay to a page of 3,000 rows). Real websites weren't, as this container can't reach them: whether video sites' adverts go, whether any site breaks, and QR codes in real pictures and on scaled screens.
 - **Real sites:** Discord across sleep and restart, the pop-up blocker, cookie banners, autoplay, password fill and save on multi-step sign-ins, the Chrome Web Store, a real extension's side panel.
 - **Claude and ChatGPT in the side panel (1.2.3):** tested with local pages standing in for both, never claude.ai or chatgpt.com, which this container can't reach: signing in, Google's sign-in window, uploads, the microphone, and whether either site objects to the browser.
 - **GitHub and servers:** a real device sign-in, creating and pushing a repository, an Actions cloud run, a pull request, a run over SSH, MCP sign-in.

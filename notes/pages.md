@@ -31,6 +31,12 @@
 - Settings › Privacy has Standard and Strict (which adds cookie notices, newsletter boxes and other clutter), lists for other languages (`BLOCKING_LANGUAGES` in shared `blocking.ts`) and the person's own rules, with `ruleProblems` saying which lines do nothing.
 - Tests give rules through `SCB_FILTERS` and scripts through `SCB_FILTER_RESOURCES`, so nothing is fetched. `sendSync` holds a page's first draw for at most 25 ms in all (`HOLD_MS`).
 
+## Reading QR codes in pictures (1.2.3)
+
+- `preload/pictures.ts` runs in every frame and only tells main which picture was right-clicked or double-clicked, and where. `main/pageTools/qrReader.ts` captures what's on the screen there, so any site's picture works and nothing is fetched; from the menu, one that's too small to read is fetched or drawn in full.
+- The reading itself (`qr`, MIT) happens in `preload/qrReader.ts`, an empty sandboxed page with no network, closed 30 s after the last picture and ended if it takes over 6 s.
+- A page that uses the double-click for itself (stops it, or its effect) keeps it. Made-up clicks don't count. `QrResult.tsx` shows what the code says as text, with the site's real name first (`xn--` for other alphabets) and warnings (`QR_NOTES`); Open waits half a second, so a click a page lured there doesn't land on it. `readQrText` in shared decides what may be opened: web and app links only, never `javascript:` or `sc://`.
+
 ## Stuck pages
 
 - A tab that froze until closed was a hung renderer (a loop, or a JS dialog it couldn't show). `TabManager` listens to Chromium's `unresponsive`/`responsive` (state `unresponsive`, logged as a `page` crash with reason `unresponsive`), and `StuckPageBar` offers Wait or Restart page. Reload first asks the page a question in an isolated world (`isAlive`, 2 s); no answer means `restart()`: crash the renderer if it's stuck, rebuild the view from `toSaved(tab)`, same tab, place and history. The tab menu's Restart page does the same for a page that draws nothing but still answers.
