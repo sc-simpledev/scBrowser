@@ -12,7 +12,7 @@ import type { HistoryEntry, Suggestion } from './omnibox'
 import type { CrashEntry } from './reports'
 import type { SyncStatus } from './sync'
 import type { BookmarkEdit, OverlayState, OverlayView, SiteAction, WorkspaceEdit } from './overlay'
-import type { Settings } from './settings'
+import type { ReplyStyle, Settings } from './settings'
 import type { SidebarSiteState } from './sidebarSites'
 import type { CitationTarget } from './citations'
 import type { PageWatch, WatchInterval, WatchTarget } from './watch'
@@ -914,7 +914,7 @@ export interface InternalCommands {
   'projects:list': () => ProjectSummary[]
   'projects:get': (id: string) => Project | null
   'projects:create': (name: string) => Project
-  'projects:update': (id: string, patch: { name?: string; description?: string; instructions?: string }) => Project
+  'projects:update': (id: string, patch: { name?: string; description?: string; instructions?: string; model?: ModelRef | null; style?: ReplyStyle | null }) => Project
   /** Deletes the project; its chats stay, out of it. */
   'projects:delete': (id: string) => void
   /** Asks for text files and adds them to the project's files. Says what couldn't be added. */

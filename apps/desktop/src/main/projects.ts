@@ -10,6 +10,8 @@ import {
   MAX_PROJECT_KNOWLEDGE_CHARS,
   MAX_PROJECT_NAME,
   MAX_PROJECTS,
+  projectModel,
+  projectStyle,
   summariseProject,
   type Project,
   type ProjectSummary
@@ -31,6 +33,8 @@ function readProject(value: unknown): Project | null {
     description: typeof p.description === 'string' ? p.description : '',
     instructions: typeof p.instructions === 'string' ? p.instructions : '',
     files: p.files.filter((f): f is Project['files'][number] => !!f && typeof f === 'object' && typeof (f as { name?: unknown }).name === 'string' && typeof (f as { content?: unknown }).content === 'string'),
+    model: projectModel(p.model),
+    style: projectStyle(p.style),
     createdAt: typeof p.createdAt === 'number' ? p.createdAt : Date.now(),
     updatedAt: typeof p.updatedAt === 'number' ? p.updatedAt : Date.now()
   }
@@ -62,7 +66,7 @@ export class ProjectsStore {
   create(name: string, now = Date.now()): Project {
     const projects = this.all()
     if (projects.length >= MAX_PROJECTS) throw new Error(`There can be up to ${MAX_PROJECTS} projects`)
-    const project: Project = { id: randomUUID(), name: oneLine(name, MAX_PROJECT_NAME) || 'Untitled project', description: '', instructions: '', files: [], createdAt: now, updatedAt: now }
+    const project: Project = { id: randomUUID(), name: oneLine(name, MAX_PROJECT_NAME) || 'Untitled project', description: '', instructions: '', files: [], model: null, style: null, createdAt: now, updatedAt: now }
     this.save([...projects, project])
     return project
   }
@@ -77,12 +81,14 @@ export class ProjectsStore {
     return next
   }
 
-  update(id: string, patch: { name?: unknown; description?: unknown; instructions?: unknown }): Project {
+  update(id: string, patch: { name?: unknown; description?: unknown; instructions?: unknown; model?: unknown; style?: unknown }): Project {
     return this.change(id, (project) => ({
       ...project,
       ...(typeof patch.name === 'string' ? { name: oneLine(patch.name, MAX_PROJECT_NAME) || project.name } : {}),
       ...(typeof patch.description === 'string' ? { description: oneLine(patch.description, MAX_PROJECT_DESCRIPTION) } : {}),
-      ...(typeof patch.instructions === 'string' ? { instructions: patch.instructions.slice(0, MAX_PROJECT_INSTRUCTIONS) } : {})
+      ...(typeof patch.instructions === 'string' ? { instructions: patch.instructions.slice(0, MAX_PROJECT_INSTRUCTIONS) } : {}),
+      ...('model' in patch ? { model: projectModel(patch.model) } : {}),
+      ...('style' in patch ? { style: projectStyle(patch.style) } : {})
     }))
   }
 

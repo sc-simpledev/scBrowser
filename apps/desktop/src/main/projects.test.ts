@@ -46,4 +46,16 @@ describe('projects', () => {
     expect(again.project.files[0]!.content).toBe('Second version')
     expect(projects.removeFile(id, 'brief.md').files).toEqual([])
   })
+
+  it('keep a model and a style of their own, and read back only ones that make sense', () => {
+    const projects = store()
+    const { id } = projects.create('Biology')
+    expect(projects.get(id)).toMatchObject({ model: null, style: null })
+    projects.update(id, { model: { providerId: 'p1', model: 'patient-one' }, style: 'explanatory' })
+    // Another change leaves them be.
+    projects.update(id, { description: 'Exam in May' })
+    expect(projects.list()[0]).toMatchObject({ model: { providerId: 'p1', model: 'patient-one' }, style: 'explanatory' })
+    projects.update(id, { model: { providerId: 7 }, style: 'shouting' })
+    expect(projects.get(id)).toMatchObject({ model: null, style: null })
+  })
 })

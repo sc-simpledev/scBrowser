@@ -1,5 +1,7 @@
+import type { ModelRef } from './ai'
 import { conversationFiles } from './files'
 import { repliesReports, reportMarkdown, type Report } from './report'
+import { REPLY_STYLES, type ReplyStyle } from './settings'
 
 /**
  * Projects, as Claude has them: a name, instructions every chat in it follows, and files it can
@@ -19,6 +21,10 @@ export interface Project {
   instructions: string
   /** Text the model reads with each message, like a style guide or notes. */
   files: ProjectFile[]
+  /** The model its chats use, or null for the usual one. */
+  model: ModelRef | null
+  /** How its chats are answered, or null for the usual style. */
+  style: ReplyStyle | null
   createdAt: number
   updatedAt: number
 }
@@ -29,6 +35,8 @@ export interface ProjectSummary {
   description: string
   updatedAt: number
   files: number
+  model: ModelRef | null
+  style: ReplyStyle | null
 }
 
 export const MAX_PROJECTS = 50
@@ -40,7 +48,15 @@ export const MAX_PROJECT_FILES = 20
 export const MAX_PROJECT_FILE_CHARS = 100_000
 export const MAX_PROJECT_KNOWLEDGE_CHARS = 300_000
 
-export const summariseProject = ({ id, name, description, updatedAt, files }: Project): ProjectSummary => ({ id, name, description, updatedAt, files: files.length })
+export const summariseProject = ({ id, name, description, updatedAt, files, model, style }: Project): ProjectSummary => ({ id, name, description, updatedAt, files: files.length, model, style })
+
+/** A model picked for a project, from what was saved or sent. Whether it's still set up is for the chat to see. */
+export const projectModel = (value: unknown): ModelRef | null => {
+  const { providerId, model } = (value ?? {}) as Partial<ModelRef>
+  return typeof providerId === 'string' && providerId.length <= 64 && typeof model === 'string' && model.trim() !== '' && model.length <= 200 ? { providerId, model } : null
+}
+
+export const projectStyle = (value: unknown): ReplyStyle | null => REPLY_STYLES.find((style) => style.id === value)?.id ?? null
 
 export const knowledgeChars = (project: Pick<Project, 'files'>) => project.files.reduce((sum, file) => sum + file.content.length, 0)
 

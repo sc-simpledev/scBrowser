@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowUp, FileText, FolderClosed, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Button, cx, Icon, IconButton, Input, Textarea } from '@scbrowser/ui'
-import { calendarDaysBetween, knowledgeChars, MAX_PROJECT_INSTRUCTIONS, MAX_PROJECT_KNOWLEDGE_CHARS, type ChatSummary, type Project, type ProjectSummary } from '@scbrowser/shared'
+import { Button, cx, Icon, IconButton, Input, Select, Textarea } from '@scbrowser/ui'
+import { calendarDaysBetween, knowledgeChars, projectStyle, REPLY_STYLES, MAX_PROJECT_INSTRUCTIONS, MAX_PROJECT_KNOWLEDGE_CHARS, type ChatSummary, type Project, type ProjectSummary } from '@scbrowser/shared'
 import { api } from '../api'
 import { ConfirmButton } from '../ConfirmButton'
 import { EmptyState, NoMatches } from '../EmptyState'
@@ -10,6 +10,10 @@ import { CARD_ROW, LIST, ROW, ROW_END, ROW_LINK, ROW_META, ROW_TEXT, ROW_TITLE }
 import { PageHeader } from '../PageHeader'
 import { BOX, BOX_FOOT, BOX_TEXT } from '../../shared/chatLook'
 import { isComposing } from '../../shared/composing'
+import { ModelPicker } from './AssistantParts'
+
+/** The model's button, the size and look of the Select under it. */
+const PICK = 'sc-input flex! w-44! min-w-0 items-center justify-between gap-2 text-left transition-colors hover:bg-hover'
 
 const ago = (time: number) => {
   const days = calendarDaysBetween(time, Date.now())
@@ -139,7 +143,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
       </div>
     )
   if (!project) return null
-  const save = (patch: { name?: string; description?: string; instructions?: string }) =>
+  const save = (patch: Partial<Pick<Project, 'name' | 'description' | 'instructions' | 'model' | 'style'>>) =>
     void api()
       .invoke('projects:update', project.id, patch)
       .then((next) => {
@@ -291,6 +295,24 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
             ) : (
               <p className={cx('line-clamp-6 whitespace-pre-wrap', !project.instructions && 'text-ink-2')}>{project.instructions || 'Tell every chat here how to answer: who it’s for, the tone, what to keep in mind.'}</p>
             )}
+          </section>
+          <section aria-label="Model and style" className="flex flex-col gap-2">
+            <h2 className="text-lg! leading-[1.3]!">Model and style</h2>
+            <div className="flex min-h-11 items-center justify-between gap-3">
+              <span className="shrink-0">Model</span>
+              <ModelPicker model={project.model?.model ?? 'Your usual model'} onChanged={() => undefined} project={{ name: project.name, model: project.model, onPick: (model) => save({ model }) }} button={PICK} />
+            </div>
+            <div className="flex min-h-11 items-center justify-between gap-3">
+              <span className="shrink-0">Reply style</span>
+              <Select aria-label={`Reply style in ${project.name}`} className="w-44" value={project.style ?? ''} onChange={(e) => save({ style: projectStyle(e.target.value) })}>
+                <option value="">Your usual style</option>
+                {REPLY_STYLES.map((style) => (
+                  <option key={style.id} value={style.id}>
+                    {style.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </section>
           <section aria-label="Files" className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">

@@ -276,8 +276,18 @@ export function RetryMenu({ current, onRetry }: { current: string | null; onRetr
   )
 }
 
-/** The model chats use, picked from the box. AI setup has the rest. */
-export function ModelPicker({ model, onChanged }: { model: string | null | undefined; onChanged: () => void }) {
+/** A project's own model, for its page and for the box of a chat in it. */
+export interface ProjectModelChoice {
+  name: string
+  model: ModelRef | null
+  onPick: (model: ModelRef | null) => void
+}
+
+/**
+ * The model chats use, picked from the box. AI setup has the rest. With `project` it's that project's,
+ * and picking one leaves other chats as they are; `button` is how it looks on the project's page.
+ */
+export function ModelPicker({ model, onChanged, project, button }: { model: string | null | undefined; onChanged: () => void; project?: ProjectModelChoice; button?: string }) {
   const [state, setState] = useState<AiState | null>(null)
   const [lists, setLists] = useState<Record<string, string[]>>({})
   const load = () =>
@@ -287,17 +297,18 @@ export function ModelPicker({ model, onChanged }: { model: string | null | undef
         setState(next)
         for (const provider of next.providers) void modelsOf(provider.id, provider.models).then((models) => setLists((current) => ({ ...current, [provider.id]: models })))
       })
-  const chosen = state?.roles.chat
+  const usual = state?.roles.chat
+  const chosen = project ? project.model : usual
   return (
     <Menu
-      label="Model for chats"
+      label={project ? `Model for chats in ${project.name}` : 'Model for chats'}
       align="end"
       className="min-w-0"
-      placement="above"
+      placement={button ? 'below' : 'above'}
       width="w-64"
       onOpenChange={(open) => open && load()}
       trigger={(props) => (
-        <button type="button" {...props} title="The model chats use" className={BOX_BUTTON}>
+        <button type="button" {...props} title={project ? `The model chats in ${project.name} use` : 'The model chats use'} className={button ?? BOX_BUTTON}>
           <span className="min-w-0 truncate">{model ?? 'Choose a model'}</span>
           <ChevronDown aria-hidden size={14} className="shrink-0" />
         </button>
@@ -306,6 +317,17 @@ export function ModelPicker({ model, onChanged }: { model: string | null | undef
       {(close) => (
         <>
           {state === null && <MenuLabel>Loading models…</MenuLabel>}
+          {project && state && (
+            <MenuItem
+              label="Your usual model"
+              hint={usual?.model}
+              checked={!chosen}
+              onClick={() => {
+                close()
+                project.onPick(null)
+              }}
+            />
+          )}
           {state?.providers.map((provider) => {
             const models = lists[provider.id]
             return (
@@ -323,7 +345,9 @@ export function ModelPicker({ model, onChanged }: { model: string | null | undef
                       checked={chosen?.providerId === provider.id && chosen.model === name}
                       onClick={() => {
                         close()
-                        void api().invoke('ai:set-role', 'chat', { providerId: provider.id, model: name }).then(onChanged)
+                        const picked = { providerId: provider.id, model: name }
+                        if (project) project.onPick(picked)
+                        else void api().invoke('ai:set-role', 'chat', picked).then(onChanged)
                       }}
                     />
                   ))

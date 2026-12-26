@@ -1,7 +1,7 @@
 import { Check, FileText, FolderClosed, FolderOpen, GitBranch, MessageCircleDashed, Pencil, Globe, ImagePlus, Layers, LayoutTemplate, PanelLeft, Plus, Square, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@scbrowser/ui'
-import { MEMORY_FULL, chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount, retryText, takeBack, type RetryNotice, asWritten } from '@scbrowser/shared'
+import { MEMORY_FULL, chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, visionGuess, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount, retryText, takeBack, type RetryNotice, asWritten } from '@scbrowser/shared'
 import { markdownBody } from '../../shared/printPdf'
 import { CopyReply, latestReport, RememberOffer, ReplyContent, ReplyError, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
 import { ATTACHED, BOX, BOX_FOOT, BOX_GAP, BOX_TEXT, ON_BOX, SAID, UNDER_MESSAGE } from '../../shared/chatLook'
@@ -218,6 +218,11 @@ export function AssistantPage() {
   /** The project this conversation is in: its instructions and files go with each message. */
   const projectRef = useRef<string | null>(null)
   const [chatProject, setChatProject] = useState<string | null>(null)
+  /** The project this chat is in, and what answers here: its own model, or the usual one. */
+  const inProject = projects.find((project) => project.id === chatProject)
+  const own = inProject?.model && inProject.model.model !== status?.model ? inProject.model : null
+  const model = own?.model ?? status?.model
+  const vision = own ? visionGuess(own.model) : status?.vision
   const showSection = useCallback((next: AssistantSection | null, project: string | null = null) => {
     setSectionState(next)
     setOpenProjectState(project)
@@ -457,7 +462,7 @@ export function AssistantPage() {
   const addPhotos = async (files: File[]) => {
     const pictures = files.filter((file) => file.type.startsWith('image/'))
     if (pictures.length === 0) return
-    if (status?.vision === false) return setNotice(`${status.model ?? 'This model'} doesn’t take photos. Pick a model that does, under the box.`)
+    if (vision === false) return setNotice(`${model ?? 'This model'} doesn’t take photos. Pick a model that does, under the box.`)
     const room = MAX_CHAT_IMAGES - photosRef.current.length
     const read = (await Promise.all(pictures.slice(0, Math.max(0, room)).map(readPhoto))).filter((url): url is string => !!url)
     if (pictures.length > room) setNotice(`Up to ${MAX_CHAT_IMAGES} photos go with a message.`)
@@ -829,7 +834,7 @@ export function AssistantPage() {
     setTurns([])
     send(text)
   }
-  const projectName = projects.find((project) => project.id === chatProject)?.name
+  const projectName = inProject?.name
   const sidebar = (
     <ChatSidebar
       chats={chats}
@@ -890,12 +895,12 @@ export function AssistantPage() {
 
   // How big the message is before it goes, once it's big, so one too big for the model is caught here (1.1.6).
   const outgoing = estimateTokens(draft.length + documents.reduce((sum, document) => sum + Math.min(document.text.length, MAX_DOCUMENT_CHARS), 0))
-  const room = status?.model ? contextWindowFor(status.model) : null
+  const room = model ? contextWindowFor(model) : null
   const messageSize =
     outgoing >= BIG_MESSAGE_TOKENS ? (
       <p role="status" className={cx('px-1 text-xs tabular-nums', room && outgoing > room * 0.8 ? 'text-danger' : 'text-ink-2')}>
         About {shortCount(outgoing)} tokens
-        {room && outgoing > room * 0.8 ? `: more than ${status?.model ?? 'this model'} can comfortably take (about ${shortCount(room)}). Take some out, or pick a model with more room.` : ''}
+        {room && outgoing > room * 0.8 ? `: more than ${model ?? 'this model'} can comfortably take (about ${shortCount(room)}). Take some out, or pick a model with more room.` : ''}
       </p>
     ) : null
   const composer = (
@@ -1070,13 +1075,13 @@ export function AssistantPage() {
                   icon={<ImagePlus size={16} />}
                   label="Photos"
                   hint={
-                    status?.vision === false
-                      ? `${status.model ?? 'This model'} doesn’t take photos`
-                      : status?.vision === null
+                    vision === false
+                      ? `${model ?? 'This model'} doesn’t take photos`
+                      : vision === null
                         ? 'This model may not take photos. If not, it says so'
                         : `Up to ${MAX_CHAT_IMAGES}. Or paste or drop them in the box`
                   }
-                  disabled={status?.vision === false || photos.length >= MAX_CHAT_IMAGES}
+                  disabled={vision === false || photos.length >= MAX_CHAT_IMAGES}
                   onClick={() => {
                     close()
                     photoInput.current?.click()
@@ -1181,7 +1186,12 @@ export function AssistantPage() {
             </Chip>
           )}
           <span className={BOX_GAP} />
-          <ModelPicker model={status?.model} onChanged={refreshStatus} />
+          <ModelPicker
+            model={model}
+            onChanged={refreshStatus}
+            // A project with a model of its own keeps it to itself; otherwise the box picks for every chat.
+            project={inProject?.model ? { name: inProject.name, model: inProject.model, onPick: (picked) => void api().invoke('projects:update', inProject.id, { model: picked }).then(refreshProjects) } : undefined}
+          />
           {/* Words on the buttons, rather than an arrow. */}
           {streamId ? (
             <Button size="sm" title="Stop (Esc)" onClick={() => void api().invoke('ai:cancel', streamId)} className={cx(ON_BOX, 'ml-auto shrink-0')}>
@@ -1337,7 +1347,7 @@ export function AssistantPage() {
                     <div key={index} data-turn={index} data-reply className="group/reply flex flex-col gap-2">
                       <h2 className="sr-only">scAI</h2>
                       {/* The box names the model, so a reply only does when another one wrote it. */}
-                      {turn.model && turn.model !== status?.model && (
+                      {turn.model && turn.model !== model && (
                         <p className="truncate text-sm text-ink-2" title="The model that wrote this reply">
                           {turn.model}
                         </p>
@@ -1421,7 +1431,7 @@ export function AssistantPage() {
                               <CopyReply text={offered.text} />
                               <SaveNoteReply onSave={() => api().invoke('notes:save', noteMarkdown(offered.text, { question, page: null, date: new Date() }), question ?? turn.pageTitle ?? 'Answer')} />
                               <SpeakReply id={`page:${chatId.current ?? 'new'}:${index}`} text={offered.text} />
-                              {newest && status?.ready && !turn.error && <RetryMenu current={turn.model ?? status.model ?? null} onRetry={retryWith} />}
+                              {newest && status?.ready && !turn.error && <RetryMenu current={turn.model ?? model ?? null} onRetry={retryWith} />}
                               {newest && !streamId && (
                                 <IconButton
                                   size="sm"

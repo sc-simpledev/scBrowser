@@ -391,7 +391,7 @@ export class AiService {
   }
 
   /** `files` is set by the main process, for sc://assistant only, never by what the page sends. */
-  async send(streamId: string, request: AssistantRequest, emit: (event: AssistantEvent) => void, { files = false, project = null, chatTab = null, folder = null, before }: { files?: boolean; /** The project's own words, added after the usual instructions. */ project?: string | null; /** The tab the chat is in, which its tools leave open. */ chatTab?: number | null; /** The folder the person handed this chat, resolved by the main process from its id. */ folder?: CoworkFolder | null; /** Waits first, such as for sleeping tabs to load so they can be read. */ before?: () => Promise<unknown> } = {}): Promise<void> {
+  async send(streamId: string, request: AssistantRequest, emit: (event: AssistantEvent) => void, { files = false, project = null, projectModel = null, projectStyle = null, chatTab = null, folder = null, before }: { files?: boolean; /** The project's own words, added after the usual instructions. */ project?: string | null; /** What the project's chats use in place of the usual model and style. */ projectModel?: ModelRef | null; projectStyle?: ReplyStyle | null; /** The tab the chat is in, which its tools leave open. */ chatTab?: number | null; /** The folder the person handed this chat, resolved by the main process from its id. */ folder?: CoworkFolder | null; /** Waits first, such as for sleeping tabs to load so they can be read. */ before?: () => Promise<unknown> } = {}): Promise<void> {
     const controller = new AbortController()
     this.running.set(streamId, controller)
     // Getting ready can wait on others for a long time (an MCP server gets 90 seconds to start): Stop ends the reply all the same.
@@ -401,7 +401,8 @@ export class AiService {
       if (before) await Promise.race([before(), new Promise((resolve) => controller.signal.addEventListener('abort', resolve, { once: true }))])
       if (controller.signal.aborted) return emit({ streamId, type: 'done', stopReason: 'cancelled' })
       // Retry with another model names one for this reply; it must be a provider that's set up (1.1.7).
-      const chat = (request.model && this.store.provider(request.model.providerId) ? request.model : null) ?? this.store.roles().chat
+      // Then the chat's project, if it has one of its own; a model whose provider has gone gives way to the usual one.
+      const chat = [request.model, projectModel].find((ref) => ref && this.store.provider(ref.providerId)) ?? this.store.roles().chat
       if (!chat) throw new AiError('not-found', 'Choose a model in AI setup first.')
       const provider = await this.provider(chat.providerId)
       // A page that hangs, a PDF being recognised or a slow search can hold this up for minutes.
@@ -420,7 +421,7 @@ export class AiService {
       let stopReason: string | null = null
       // A temporary chat neither reads memory nor offers to add to it.
       const memory = request.temporary ? false : this.memoryOn()
-      const system = (files ? WORKSPACE_PROMPT : SYSTEM_PROMPT) + (memory ? memoryPrompt(this.store.memory()) : '') + (memory === 'suggest' ? REMEMBER_INSTRUCTIONS : '') + replyStylePrompt(this.replyStyle()) + (project ? `\n\n${project}` : '') + (request.messages.some((message) => message.role === 'user' && splitDocuments(message.content).documents.length > 0) ? `\n\n${DOCUMENTS_PROMPT}` : '')
+      const system = (files ? WORKSPACE_PROMPT : SYSTEM_PROMPT) + (memory ? memoryPrompt(this.store.memory()) : '') + (memory === 'suggest' ? REMEMBER_INSTRUCTIONS : '') + replyStylePrompt(projectStyle ?? this.replyStyle()) + (project ? `\n\n${project}` : '') + (request.messages.some((message) => message.role === 'user' && splitDocuments(message.content).documents.length > 0) ? `\n\n${DOCUMENTS_PROMPT}` : '')
       const firstParty = !!this.store.provider(chat.providerId)?.firstParty
       const convo: ChatMessage[] = [...withContext(request.messages, pages, request.selection)]
       const key = `${chat.providerId}\n${chat.model}`

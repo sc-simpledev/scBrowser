@@ -626,10 +626,10 @@ export function registerInternalIpc(services: InternalServices): () => void {
           // Its own tab, which the chat's close_tabs leaves open.
           chatTab,
           // A chat in a project carries its instructions and files.
-          project: request.projectId ? (() => {
-            const found = core.projects.get(request.projectId)
-            return found ? projectPrompt(found) : null
-          })() : null
+          ...(() => {
+            const found = request.projectId ? core.projects.get(request.projectId) : null
+            return found ? { project: projectPrompt(found), projectModel: found.model, projectStyle: found.style } : {}
+          })()
         }
       ).finally(() => {
         if (!sender || sender.isDestroyed()) return
