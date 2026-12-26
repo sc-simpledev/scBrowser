@@ -53,7 +53,7 @@ npx pnpm@10.34.9 build
 npx playwright test --timeout 20000
 ```
 
-End-to-end tests run the built app, so build first (`pnpm e2e:hidden` does not build). There are about 2,000 unit tests and about 600 end-to-end tests, some of them hand-run tools that skip themselves. Locally the suite runs on 3 workers; 5 overload the screen. [e2e/README.md](e2e/README.md) says where it runs, the hand-run tools and the pitfalls: **read it before writing or chasing an end-to-end test.**
+End-to-end tests run the built app, so build first (`pnpm e2e:hidden` does not build). There are about 1,850 unit tests and about 700 end-to-end ones, some of them hand-run tools that skip themselves. Locally the suite runs on 3 workers; 5 overload the screen. [e2e/README.md](e2e/README.md) says where it runs, the hand-run tools and the pitfalls: **read it before writing or chasing an end-to-end test.**
 
 To build and test the packaged app, fetch the Xray core once (packaging stops without it), build, then package. `electron-builder` packages whatever is already in `out/`. The beta lands in `apps/desktop/release/<version>/` (git ignores it).
 

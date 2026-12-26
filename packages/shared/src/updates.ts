@@ -46,7 +46,7 @@ export const WHATS_NEW: ReleaseNotes[] = [
     date: '2026-12-26',
     items: [
       'Claude or ChatGPT in the side panel. Press the arrow by the assistant’s name and pick one: it opens there as its own website, signed in with your own account, and stays until you pick another. scTerra sends it nothing from your pages.',
-      'Adverts and trackers are blocked on the page as well as on the way in. Adverts are hidden as they’re drawn, advert windows close, and pages that check for a blocker carry on working. The lists renew every few days, Settings › Privacy has ones for other languages and room for your own rules, and Strict also clears away cookie notices and newsletter boxes.',
+      'Adverts and trackers are blocked on the page as well as on the way in. Adverts are hidden as they’re drawn, advert windows close, and a page that needs an advert’s script gets a harmless stand-in so it carries on working. The lists renew every few days, Settings › Privacy has ones for other languages and room for your own rules, and Strict also clears away cookie notices and newsletter boxes.',
       'New, to try: a new topbar, for tabs across the top. Turn on New topbar at sc://flags, with no restart. Tab groups sit on cards, pinned tabs are tiles, and buttons open Today, your bookmarks, reading list, history and chats over the page. It’s this or the new sidebar.',
       'Start typing on a new tab and it goes straight to the search box, with nothing to click. Turn it off in Settings › Search.',
       'Private windows go through the VPN while it’s on for just scTerra. If your main window closes, their pages wait until you choose to carry on without it. You can turn this off on the VPN page.',
