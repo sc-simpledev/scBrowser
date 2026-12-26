@@ -27,6 +27,17 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 - [ ] Passwords save and autofill on one real site
 - [ ] A site that reloaded forever on Windows no longer does
 
+## New in 1.2.3
+
+- [ ] New topbar at sc://flags: tabs, pinned tiles, groups, dragging a tab onto a button, and each list opening under its button
+- [ ] The screensaver's clock with seconds on is in the middle of the screen
+- [ ] Assistant › the arrow by its name › Claude, then ChatGPT: sign in (also with Google), send a message, add a file, close scTerra and open it again
+- [ ] With the VPN on for just scTerra, a private window's pages show the VPN's address. Closing the main window stops them until you choose to carry on without it
+- [ ] Ask the assistant to open the file manager, choose Always, and it opens the next time with no question
+- [ ] A few sites you know are full of adverts (news, video, a shop), on Standard and on Strict: adverts gone, nothing broken
+- [ ] Double-click a picture with a QR code in it
+- [ ] A project with its own model and style, with two providers set up
+
 ## Any machine, new in this round
 
 **Printing, dragging, retries and the screensaver (1.2.2)**
