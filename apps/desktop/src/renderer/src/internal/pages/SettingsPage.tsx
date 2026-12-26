@@ -789,6 +789,9 @@ function BrowsingPage({ settings, update }: { settings: Settings; update: Update
           <Switch label="Mouse gestures" checked={settings.mouseGestures} onChange={(mouseGestures) => update({ mouseGestures })} />
         </Row>
         {settings.mouseGestures && <GestureList />}
+        <Row setting="qrDoubleClick" label="Double-click a QR code to read it" hint="Shows what a code in a picture says, and opens nothing by itself. A right click on the picture has Read QR code either way." keywords="qr code scan picture image barcode">
+          <Switch label="Double-click a QR code to read it" checked={settings.qrDoubleClick} onChange={(qrDoubleClick) => update({ qrDoubleClick })} />
+        </Row>
       </Section>
       <Section title="Pages">
         <Row setting="blockAutoplay" label="Block autoplay" hint="Sound and video wait until you press play or click the page, as in Safari and Firefox. Muted video still plays. Applies to pages as they load. Change it for one site from the padlock." keywords="autoplay video sound audio mute play">

@@ -10,6 +10,7 @@ const SWITCHES: [keyof Settings, string][] = [
   ['rejectCookieBanners', 'rejecting cookie banners'],
   ['keepSignIns', 'staying signed in after closing'],
   ['linkPreview', 'link preview with Shift-click'],
+  ['qrDoubleClick', 'reading QR codes with a double-click'],
   ['memorySaver', 'memory saver'],
   ['tabSleepButton', 'sleep button on tabs'],
   ['spellCheck', 'spell checking'],

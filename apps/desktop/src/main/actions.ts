@@ -70,6 +70,8 @@ export interface BrowserActions {
   askAssistant: (prompt: AssistantPrompt) => void
   /** Sends the picture at this point of the page to the side assistant, to ask about. */
   askAboutImage: (contents: WebContents, src: string, x: number, y: number) => void
+  /** Reads the QR code in the picture just right-clicked, and shows what it says. */
+  readQr: (contents: WebContents, src: string, x: number, y: number) => void
   /** Now playing's menu for a tab: speed, picture in picture, mute. */
   mediaMenu: (tabId: number, x: number, y: number) => void
   /** Now playing's buttons. */

@@ -42,6 +42,10 @@ import {
   identityName,
   originOf,
   PASSWORD_POPUP,
+  QR_RESULT_POPUP,
+  qrCopyText,
+  readQrText,
+  type QrFinding,
   PASSWORD_SUGGEST,
   passwordSuggestHeight,
   BOOKMARK_POPUP,
@@ -108,6 +112,7 @@ import { readFlags } from './flags'
 import { darkenPage, recheckDark } from './forceDark'
 import { rejectCookieBanner, watchConsentFrames } from './cookieBanners'
 import { applySiteTweaks, pickElement } from './siteTweaks'
+import { readClickedPicture, trackPress } from './qrReader'
 import { LinkPreview } from './linkPreview'
 import { SidebarSites } from './sidebarSites'
 import { copySecret, fillDetails, fillLogin, fillLoginInFrame, fillNewPassword, hasLoginForm, loginFrames, nextLoginField, watchForSignIn, type LoginFieldFocus } from './passwordFill'
@@ -266,6 +271,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   /** Cookie banners are left alone where the person turned tracking protection off. */
   const rejectsBanners = (url: string) => settings.get().rejectCookieBanners && /^https?:/i.test(url) && !privacy.isOff(new URL(url).host)
   const translatedInto = new WeakMap<Electron.WebContents, string>()
+  let qrShown: { contents: Electron.WebContents; finding: QrFinding } | null = null
   const publishSiteColour = () => {
     if (!siteColours) return
     const contents = tabs.active && tabs.contentsFor(tabs.active.id)
@@ -326,10 +332,16 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     },
     onTabCreated: (contents) => {
       trackPageErrors(contents)
+      trackPress(contents)
+      contents.on('before-input-event', (_event, input) => {
+        if (qrShown?.contents === contents && input.type === 'keyDown' && input.key === 'Escape') closeQrResult()
+      })
       attachShortcuts(contents, actions)
       attachPageMenu(contents, actions, window, (page, params) => extensions.menuItems(page, params))
       extensions.addTab(contents, window)
       contents.on('input-event', (_event, input) => {
+        // Going back to the page puts away what a QR code said.
+        if (qrShown?.contents === contents && input.type === 'mouseDown') closeQrResult()
         if (input.type === 'mouseMove' || input.type === 'mouseLeave') {
           if (input.type === 'mouseMove') overlay.clearTooltip()
           reachSidebar(contents, input as Electron.MouseInputEvent)
@@ -344,6 +356,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       })
       contents.on('did-start-navigation', (details) => {
         if (details.isMainFrame && suggestFor?.contents === contents) closeSuggest()
+        if (details.isMainFrame && qrShown?.contents === contents) closeQrResult()
       })
       watchConsentFrames(contents, () => rejectsBanners(contents.getURL()))
       if (siteColours) {
@@ -398,6 +411,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     onActivate: (tab) => {
       // A preview belongs to the page it was opened from.
       preview.close()
+      closeQrResult()
       const contents = tabs.contentsFor(tab.id)
       appLinks.activeChanged()
       publishSiteColour()
@@ -805,6 +819,16 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         if (!image) return notify("Couldn't read that image")
         send('ui:assistant-prompt', { text: '', selection: null, includePage: false, image })
       })
+    },
+    readQr: (contents, src, x, y) => {
+      void readClickedPicture(core.qrReader, contents, src, x, y)
+        .catch(() => null)
+        .then((text) => {
+          if (window.isDestroyed() || contents.isDestroyed()) return
+          if (text === null || !readQrText(text)) return notify('No QR code found in this picture')
+          showQrResult(contents, text)
+          overlay.focusQrResult()
+        })
     },
     askAboutRegion: () => {
       const contents = tabs.active && tabs.contentsFor(tabs.active.id)
@@ -1422,6 +1446,19 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       },
       onPaletteClose: () => tabs.focusActive(),
       onAppLinkAnswer: (choice) => appLinks.answer(choice),
+      onQrAnswer: (choice) => {
+        const { finding } = qrShown ?? {}
+        closeQrResult()
+        if (!finding || choice === 'close') return
+        const words = qrCopyText(finding)
+        if (choice === 'copy') {
+          if (words !== null) clipboard.writeText(words)
+          notify('Copied')
+        }
+        // As a typed address goes, and nothing but a website's or another app's ever gets this far.
+        else if (finding.kind === 'web') tabs.create(finding.url, { afterId: tabs.active?.id, container: tabs.active?.container })
+        else if (finding.kind === 'app') appLinks.request(finding.url, null, null)
+      },
       onExtensionsAction: (action, id, x, y) => extensions.listAction(action, id, x, y, window),
       onTabSearchPick: (id, find) => {
         const owner = ownerOf(id)
@@ -2088,6 +2125,20 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   const recentNames = new Map<string, { username: string; at: number }>()
   /** The page whose sign-in field the list of logins hangs from. */
   let suggestFor: { contents: Electron.WebContents; origin: string; kind: LoginFieldFocus['kind'] } | null = null
+  /** What a QR code in a picture says, at the corner of its page until the person goes on. */
+  function showQrResult(contents: Electron.WebContents, text: string): void {
+    const finding = readQrText(text)
+    // A side panel's page has its answer over the tab beside it, as the panel is narrow. A tab no longer in front has none.
+    const page = tabs.owns(contents) ? tabs.shownBounds(contents) : tabs.page
+    if (!finding || !page) return
+    qrShown = { contents, finding }
+    overlay.setQrResult({ finding, x: Math.max(0, page.x + page.width - QR_RESULT_POPUP.width - QR_RESULT_POPUP.inset), y: page.y + QR_RESULT_POPUP.inset })
+  }
+  function closeQrResult(): void {
+    if (!qrShown) return
+    qrShown = null
+    overlay.setQrResult(null)
+  }
   const closeSuggest = () => {
     suggestFor = null
     overlay.setPasswordSuggest(null)
@@ -2431,6 +2482,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     downloadBegan: (contents) => (preview.owns(contents) ? preview.downloadBegan() : tabs.downloadBegan(contents)),
     inPanel,
     raiseOverlay: () => overlay.raise(),
+    showQrResult,
     setExtensionFrame: (rect, view) => overlay.setExtensionFrame(rect, view),
     openExtensionsPopup: (popup, refresh) => overlay.openExtensionsPopup(popup, refresh),
     coderBusy: () => ({ working: ai.coder.runningSessions().length, waiting: ai.coder.waitingSessions().length }),

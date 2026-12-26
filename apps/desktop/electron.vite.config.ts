@@ -90,6 +90,7 @@ export default defineConfig(({ command }) => ({
           internal: resolve(__dirname, 'src/preload/internal.ts'),
           blocking: resolve(__dirname, 'src/preload/blocking.ts'),
           extensions: resolve(__dirname, 'src/preload/extensions.ts'),
+          qrReader: resolve(__dirname, 'src/preload/qrReader.ts'),
           installer: resolve(__dirname, 'src/preload/installer.ts')
         }
       }

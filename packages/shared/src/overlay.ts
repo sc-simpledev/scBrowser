@@ -3,6 +3,7 @@ import type { SiteFont } from './siteFont'
 import type { BookmarkGroup, DownloadAction, DownloadInfo, PermissionPrompt } from './library'
 import type { Suggestion } from './omnibox'
 import type { AccentId } from './privacy'
+import type { QrFinding } from './qrRead'
 import type { CleanupRow, PageRect, PutAwayTab, TabSearchRow } from './tabs'
 import type { SiteContentBlock } from './siteContent'
 
@@ -181,6 +182,24 @@ export interface AppLinkPromptState {
   host: string | null
   x: number
   y: number
+}
+
+/** What a QR code in a picture says, with what can be done about it. */
+export interface QrResultState {
+  finding: QrFinding
+  x: number
+  y: number
+}
+
+/** Up to `maxLines` of what it says show at once, and the rest scrolls. A line holds about `lineChars`. */
+export const QR_RESULT_POPUP = { width: 380, inset: 8, chrome: 128, line: 20, lineChars: 46, maxLines: 6, note: 44 }
+
+export function qrResultHeight({ finding }: Pick<QrResultState, 'finding'>): number {
+  const { chrome, line, lineChars, maxLines, note } = QR_RESULT_POPUP
+  const linesOf = (text: string) => Math.min(maxLines, text.split('\n').reduce((sum, part) => sum + Math.max(1, Math.ceil(part.length / lineChars)), 0))
+  if (finding.kind === 'wifi') return chrome + line * (finding.password ? 2 : 1)
+  if (finding.kind === 'web') return chrome + line * linesOf(finding.url) + finding.notes.length * note + (finding.host.length > 32 ? line : 0)
+  return chrome + line * linesOf(finding.kind === 'app' ? finding.url : finding.text)
 }
 
 export interface ExtensionRow {
@@ -385,6 +404,8 @@ export interface OverlayView extends OverlayState {
   linkPreview: LinkPreviewState | null
   siteControls: SiteControlsState | null
   downloads: DownloadsPopupState | null
+  /** Optional, as the menu below is. */
+  qrResult?: QrResultState | null
   /** Optional, so a view written before menus came along is still whole. */
   menu?: MenuPopupState | null
 }
@@ -447,6 +468,7 @@ export function overlayRegions(state: OverlayView): PageRect[] {
   const popups = [
     state.auth && { ...state.auth, ...AUTH_POPUP },
     state.passwordPrompt && { ...state.passwordPrompt, width: PASSWORD_POPUP.width, height: PASSWORD_POPUP.height },
+    state.qrResult && { ...state.qrResult, width: QR_RESULT_POPUP.width, height: qrResultHeight(state.qrResult) },
     state.passwordSuggest && { ...state.passwordSuggest, height: passwordSuggestHeight(state.passwordSuggest) },
     state.appLink && { ...state.appLink, ...APP_LINK_POPUP },
     state.extensionsPopup && { ...state.extensionsPopup, width: EXTENSIONS_POPUP.width },
@@ -499,7 +521,7 @@ export function overlayRegions(state: OverlayView): PageRect[] {
 }
 
 /** Most important first: anything that needs an answer outranks what's only passing through. */
-const OVERLAY_LAYERS: (keyof OverlayView)[] = ['menu', 'linkPreview', 'auth', 'permission', 'passwordPrompt', 'appLink', 'palette', 'tabSearch', 'bookmarkEditor', 'workspaceEditor', 'cleanup', 'siteControls', 'downloads', 'extensionFrame', 'extensionsPopup', 'omnibox', 'passwordSuggest', 'toast', 'tooltip']
+const OVERLAY_LAYERS: (keyof OverlayView)[] = ['menu', 'linkPreview', 'auth', 'permission', 'passwordPrompt', 'appLink', 'qrResult', 'palette', 'tabSearch', 'bookmarkEditor', 'workspaceEditor', 'cleanup', 'siteControls', 'downloads', 'extensionFrame', 'extensionsPopup', 'omnibox', 'passwordSuggest', 'toast', 'tooltip']
 
 const touches = (a: PageRect, b: PageRect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
