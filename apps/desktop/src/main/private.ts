@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { app } from 'electron'
 import { DEFAULT_NEW_TAB, type Bookmark, type NewTabConfig, type Settings } from '@scbrowser/shared'
+import { isRoutePath, sweepRoutes } from './privateRoute'
 import type { SettingsStore } from './settings'
 import type { BookmarksRepo } from './storage/bookmarks'
 
@@ -15,6 +16,8 @@ const SEED = 'seed.json'
 const PID = 'owner.pid'
 
 interface Seed {
+  /** Where the main window says how its VPN goes (`privateRoute.ts`). */
+  route?: string | null
   settings: Settings
   bookmarks: Pick<Bookmark, 'url' | 'title' | 'icon'>[]
 }
@@ -61,9 +64,9 @@ function watchForExit(dir: string): void {
 }
 
 /** Bookmarks, settings and flags come along. AI keys, history, extensions and saved logins don't. */
-export function openPrivateWindow(settings: Settings, bookmarks: Bookmark[]): void {
+export function openPrivateWindow(settings: Settings, bookmarks: Bookmark[], route: string | null = null): void {
   const dir = mkdtempSync(join(tmpdir(), PREFIX))
-  const seed: Seed = { settings, bookmarks: bookmarks.map(({ url, title, icon }) => ({ url, title, icon })) }
+  const seed: Seed = { route, settings, bookmarks: bookmarks.map(({ url, title, icon }) => ({ url, title, icon })) }
   writeFileSync(join(dir, SEED), JSON.stringify(seed), { mode: 0o600 })
   // Read before anything is drawn: someone who needs the graphics card off would get a blank window.
   writeFileSync(join(dir, FLAGS_FILE), JSON.stringify(readFlags()))
@@ -84,6 +87,10 @@ function privateNewTab(saved: NewTabConfig): NewTabConfig {
   }
 }
 
+let route: string | null = null
+/** The file this private window follows the main window's VPN by, once `seedPrivate` has run. */
+export const privateRoutePath = (): string | null => route
+
 export function seedPrivate(settings: SettingsStore, bookmarks: BookmarksRepo): void {
   const path = join(folder!, SEED)
   let seed: Seed
@@ -94,6 +101,7 @@ export function seedPrivate(settings: SettingsStore, bookmarks: BookmarksRepo): 
     return
   }
   rmSync(path, { force: true })
+  route = isRoutePath(seed.route) ? seed.route : null
   settings.set({ ...seed.settings, theme: 'dark', startup: 'new-tab', saveChats: false, crashReports: false, usageStats: false, newTab: privateNewTab(seed.settings.newTab) })
   bookmarks.importMany(seed.bookmarks)
   for (const { url, icon } of seed.bookmarks) if (icon && URL.canParse(url)) bookmarks.setIcon(new URL(url).host, icon)
@@ -113,6 +121,7 @@ const SETTING_UP_MS = 10 * 60_000
 
 /** Clears anything left by a private window that crashed, or lost a race with its own shutdown. */
 export function sweepPrivate(): void {
+  sweepRoutes()
   for (const name of readdirSync(tmpdir()).filter((entry) => entry.startsWith(PREFIX))) {
     const dir = join(tmpdir(), name)
     let owner: number | null = null

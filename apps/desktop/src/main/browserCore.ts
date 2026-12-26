@@ -7,7 +7,9 @@ import { startMemorySaver } from './memorySaver'
 import { startFocusTimer, STUDY_BREAK_MINUTES, STUDY_FOCUS_MINUTES } from './focusTimer'
 import { hostname } from 'node:os'
 import { app, ipcMain, nativeImage, nativeTheme, net, Notification, powerMonitor, safeStorage, session, shell, webContents as allContents, type Session, type WebContents } from 'electron'
-import { autoplayBlocked, holdNotification, isGestureAction, isReaderUrl, siteBlocks, type DownloadInfo, type PagePrefs } from '@scbrowser/shared'
+import {
+  type PrivateVpn,
+  type VpnSummary, autoplayBlocked, holdNotification, isGestureAction, isReaderUrl, siteBlocks, type DownloadInfo, type PagePrefs } from '@scbrowser/shared'
 import { SiteNotifications } from './siteNotifications'
 import { setReaderStyle } from './internal/reader'
 import { WATCH_SUMMARY_PROMPT, watchSummaryMessage, IP_TRACE_URL, parseTraceIp, SECURE_DNS, type Settings as AppSettings, readTunToggle, TUN_TOGGLE_URL, belongsToSite, bypassRules, containerPartition, DEFAULT_WORKSPACE, isWorkspaceSchedule, routineDue, routineLabel, routineRan, workspaceScheduledNow, workspaceScheduleLabel, textFragmentUrl, videoTimeUrl, type CitationTarget, type Workspace } from '@scbrowser/shared'
@@ -21,7 +23,8 @@ import { handleInternalPages } from './internal/protocol'
 import { PasswordVault } from './passwords'
 import { PermissionService } from './permissions'
 import { PrivacyService } from './privacy/service'
-import { isPrivate } from './private'
+import { isPrivate, privateRoutePath } from './private'
+import { RouteReader, RouteWriter } from './privateRoute'
 import type { Reporter } from './reporter'
 import { loadSession, SessionSaver, type SavedSession } from './session'
 import type { SettingsStore } from './settings'
@@ -72,6 +75,7 @@ const READING_PROGRESS_MS = 15_000
 
 /** Lets a page's calls go through the proxy or not at all. */
 const PROXIED_WEBRTC = 'disable_non_proxied_udp'
+const PRIVATE_VPN_LOST = 'The VPN stopped with your main window, so pages won’t load here.'
 const SYNC_FIRST_MS = 20_000
 const SYNC_EVERY_MS = 10 * 60_000
 const WORKSPACES_KEY = 'workspaces'
@@ -181,7 +185,11 @@ export class BrowserCore {
   /** Pages outside tabs, like link previews and sidebar sites, that the site blocker still screens. */
   private readonly extraPages = new WeakMap<WebContents, (url: string) => void>()
   private readonly triedIcons = new Set<string>()
-  private proxyRules: string | null = null
+  /** The main window's VPN, in a private window. Read before anything here could go out without it. */
+  private readonly followed = isPrivate ? new RouteReader(privateRoutePath(), () => this.followRoute()) : null
+  private proxyRules: string | null = this.followed?.rules() ?? null
+  /** Tells private windows how this one's VPN goes. */
+  private readonly routes = isPrivate ? null : new RouteWriter(() => (this.services.settings.get().vpnPrivateWindows ? { rules: this.proxyRules, vpn: this.vpn.summary() } : { rules: null, vpn: { available: false, enabled: false, connecting: false, name: null, error: null } }))
   /**
    * How tool servers (MCP) are reached: through the VPN while it's on, as the assistant's own requests go. Electron's
    * fetch can't hand a redirect back, which their library asks for, so a server that has moved says so rather than being
@@ -411,17 +419,8 @@ export class BrowserCore {
       systemProxy: systemProxyFor(),
       // On Windows, through the admin helper once Remember admin rights is on, without Windows' prompt.
       tun: ((tunnel) => (tunnel && process.platform === 'win32' ? windowsTunnel(tunnel) : tunnel))(tunnelFor()),
-      applyProxy: async (rules) => {
-        this.proxyRules = rules
-        // The assistant and the updater have their own sessions, and their requests should take the same route as tabs.
-        for (const target of this.routedSessions()) {
-          await this.applySessionProxy(target)
-          await target.closeAllConnections()
-        }
-        // WebRTC would otherwise reveal the real address by skipping the proxy: in the side panel, link previews
-        // and extensions' pages as much as in tabs.
-        for (const contents of allContents.getAllWebContents()) if (!contents.isDestroyed()) contents.setWebRTCIPHandlingPolicy(rules ? PROXIED_WEBRTC : 'default')
-      },
+      // A private window with a connection of its own on goes by that, and otherwise by the main window's.
+      applyProxy: (rules) => this.routeThrough(rules ?? this.followed?.rules() ?? null),
       probeTarget: probeTarget(),
       // Node's own fetch follows the computer's routes rather than the browser's proxy, which is the point.
       traceIp: async () => {
@@ -436,7 +435,10 @@ export class BrowserCore {
         return response.text()
       },
       installed: () => settings.get().vpnInstalled,
-      onChange: () => this.broadcast('vpn:changed', this.vpn.summary())
+      onChange: () => {
+        this.routes?.publish()
+        this.broadcast('vpn:changed', this.vpnSummary())
+      }
     })
     // Asked to always connect, nothing goes out until it has. (`openWindow` does this for a workspace that wants it.)
     if (settings.get().vpnAutoConnect && settings.get().vpnInstalled && !isPrivate) void this.vpn.holdPages().then(() => this.vpn.connectAtStart())
@@ -458,6 +460,7 @@ export class BrowserCore {
         if (vpnInstalled) this.vpn.install()
         else void this.vpn.uninstall(false)
       }),
+      settings.subscribe(() => this.routes?.publish()),
       settings.subscribe((next) => {
         const wanted = JSON.stringify([next.vpnBypass, next.vpnDirectContainers])
         if (wanted === bypassInUse) return
@@ -957,6 +960,9 @@ export class BrowserCore {
     this.sync.stop()
     this.updates.stop()
     this.vpn.stop()
+    // Private windows left open wait rather than go on without it.
+    this.routes?.dispose()
+    this.followed?.dispose()
     this.unsubscribe.forEach((stop) => stop())
     powerMonitor.off('lock-screen', this.lockPasswords)
     powerMonitor.off('suspend', this.lockPasswords)
@@ -1151,6 +1157,49 @@ export class BrowserCore {
   }
 
   /** Every session whose requests follow the VPN. The updater's is made with the same options electron-updater uses. */
+  private async routeThrough(rules: string | null): Promise<void> {
+    this.proxyRules = rules
+    this.routes?.publish()
+    // The assistant and the updater have their own sessions, and their requests should take the same route as tabs.
+    for (const target of this.routedSessions()) {
+      await this.applySessionProxy(target)
+      await target.closeAllConnections()
+    }
+    // WebRTC would otherwise reveal the real address by skipping the proxy: in the side panel, link previews
+    // and extensions' pages as much as in tabs.
+    for (const contents of allContents.getAllWebContents()) if (!contents.isDestroyed()) contents.setWebRTCIPHandlingPolicy(rules ? PROXIED_WEBRTC : 'default')
+  }
+
+  /** The main window's VPN has changed, moved to another server or gone, and this private window goes with it. */
+  private followRoute(): void {
+    const rules = this.followed!.rules()
+    if (!this.vpn.summary().enabled && rules !== this.proxyRules) void this.routeThrough(rules)
+    this.broadcast('vpn:changed', this.vpnSummary())
+  }
+
+  /** The VPN for the toolbar. In a private window without one of its own, that's the main window's. */
+  vpnSummary(): VpnSummary {
+    const own = this.vpn.summary()
+    const main = own.available ? null : this.privateVpn()
+    if (!main) return own
+    const error = main.state === 'lost' ? PRIVATE_VPN_LOST : main.error
+    return { installed: true, available: true, enabled: main.state === 'on' || main.state === 'lost', connecting: main.state === 'connecting', name: main.name, error }
+  }
+
+  privateVpn(): PrivateVpn | null {
+    return this.followed?.vpn() ?? null
+  }
+
+  /** Carries on without the main window's VPN, once that window has gone. */
+  leavePrivateVpn(): void {
+    this.followed?.leave()
+  }
+
+  /** What a private window needs to follow this one's VPN. Opened from a private window, it follows the same main window. */
+  privateRoute(): string | null {
+    return this.followed ? (this.followed.vpn() ? this.followed.path : null) : (this.routes?.path() ?? null)
+  }
+
   private routedSessions(): Session[] {
     return [...this.prepared, session.fromPartition(AI_PARTITION), session.fromPartition(SUGGESTIONS_PARTITION), session.fromPartition(UPDATER_PARTITION, { cache: false })]
   }

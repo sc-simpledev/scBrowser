@@ -4,6 +4,7 @@ import { Button, Chip, cx, Icon, IconButton, Input, Select, Switch, Textarea } f
 import {
   CONTAINERS, containerColour, STARTING_VPN_NOTE, type TunCheck, byPing, parseBypassList, type Settings, type VpnAddResult, type VpnConnection, type VpnGroup, type VpnMethod, type VpnPingProgress, type VpnPings, type VpnScope, type VpnState } from '@scbrowser/shared'
 import { Card } from '../Card'
+import { PrivateVpnNote } from '../PrivateVpnNote'
 import { ConfirmButton } from '../ConfirmButton'
 import { api } from '../api'
 import { LIST, ROW, ROW_END, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
@@ -176,7 +177,7 @@ function TunCheckNote({ check }: { check: TunCheck }) {
   )
 }
 
-type VpnSettings = Pick<Settings, 'vpnAutoConnect' | 'vpnAutoFastest' | 'vpnFailover' | 'vpnBypass' | 'vpnDirectContainers'>
+type VpnSettings = Pick<Settings, 'vpnAutoConnect' | 'vpnAutoFastest' | 'vpnFailover' | 'vpnPrivateWindows' | 'vpnBypass' | 'vpnDirectContainers'>
 
 /** The VPN's own settings, saved as each one changes so there's nothing to forget to press. */
 function useVpnSettings() {
@@ -217,6 +218,9 @@ function Coverage({ state, setState, reload, usesTun, settings, change }: { stat
       </div>
       {settings && (
         <>
+          <Row label="Private windows" hint="Their pages go through the VPN while it’s on. If scTerra closes and leaves one open, its pages wait rather than go out without it.">
+            <Switch label="Private windows" checked={settings.vpnPrivateWindows} onChange={(vpnPrivateWindows) => change({ vpnPrivateWindows })} />
+          </Row>
           <SkipList value={settings.vpnBypass} onSave={(vpnBypass) => change({ vpnBypass })}>
             Subdomains are included. These sites see your real address{computerWide ? '. This only applies inside scTerra, not to other apps' : ''}{usesTun ? ', though with TUN they still go through the connection' : ''}.
           </SkipList>
@@ -391,6 +395,7 @@ export function VpnPage() {
 
   return (
     <>
+      <PrivateVpnNote className="mb-6" />
       <section aria-label="Status" className="sc-panel flex items-center justify-between gap-6">
         <div className="min-w-0">
           <h2 className="text-xl leading-[1.3]">{state.enabled ? 'Connected' : state.connecting ? (usesTun ? 'Waiting for your password…' : 'Connecting…') : 'Off'}</h2>

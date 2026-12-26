@@ -36,7 +36,8 @@ import {
   type Settings,
   type SidebarSlide,
   type SidebarToday,
-  type Suggestion
+  type Suggestion,
+  type VpnSummary
 } from '@scbrowser/shared'
 import type { BrowserActions } from './actions'
 import type { AiService } from './ai/service'
@@ -400,7 +401,7 @@ interface IpcServices {
   ai: AiService
   chats: ChatsRepo
   privacy: PrivacyService
-  core: { openSource: (source: { tabId: number | null; url: string }, target: { quote: string | null; seconds: number | null }) => void; briefs: { summary: () => BriefSummary; markSeen: (id: string | null) => void } | null; study: { summary: () => StudySummary } | null; onboarding: { mark: (id: 'assistant') => void }; services: { kv: KeyValueRepo }; cowork: CoworkFiles | null }
+  core: { vpnSummary: () => VpnSummary; openSource: (source: { tabId: number | null; url: string }, target: { quote: string | null; seconds: number | null }) => void; briefs: { summary: () => BriefSummary; markSeen: (id: string | null) => void } | null; study: { summary: () => StudySummary } | null; onboarding: { mark: (id: 'assistant') => void }; services: { kv: KeyValueRepo }; cowork: CoworkFiles | null }
   sidebar: { sites: SidebarSites; addCurrent: () => void; menu: (url: string, x: number, y: number) => void }
 }
 
@@ -581,7 +582,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
       if (bookmark) popupBookmarkMenu(bookmark, menuHooks)
     },
     'bookmarks:groups': () => bookmarks.groups(),
-    'vpn:summary': () => vpn.summary(),
+    'vpn:summary': () => core.vpnSummary(),
     'vpn:use-default': () => useVpnForAi(vpn),
     'browser:is-private': () => isPrivate,
     'vpn:menu': (x, y) => openVpnMenu(x, y),

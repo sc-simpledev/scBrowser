@@ -32,7 +32,7 @@ import type { PrintChoice, PrintDocument, PrinterChoice } from './print'
 import type { Report, ReportFormat, ReportThemeId } from './report'
 import type { ReportPreset } from './reportPresets'
 import type { CardProgress, QuizProgress } from './quiz'
-import type { VpnAddResult, VpnMethod, VpnPingProgress, VpnScope, VpnState, VpnSummary } from './vpn'
+import type { PrivateVpn, VpnAddResult, VpnMethod, VpnPingProgress, VpnScope, VpnState, VpnSummary } from './vpn'
 import type { PageRect, SidebarSlide, TabId, TabsSnapshot, TabTextMatch } from './tabs'
 import type { UpdateState } from './updates'
 import type { DrmStatus, SiteNotification } from './siteContent'
@@ -819,6 +819,10 @@ export interface InternalCommands {
   'passwords:import': () => number | null
   'passwords:export': () => boolean
   'vpn:state': () => VpnState
+  /** The main window's VPN, in a private window that follows it. */
+  'vpn:private': () => PrivateVpn | null
+  /** Carries on without it once the main window has closed. */
+  'vpn:private-leave': () => void
   'vpn:use-default': () => VpnSummary
   'vpn:add': (text: string, groupId: string | null) => VpnAddResult
   'vpn:subscribe': (url: string, name: string) => VpnAddResult
@@ -1357,6 +1361,8 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'passwords:import',
   'passwords:export',
   'vpn:state',
+  'vpn:private',
+  'vpn:private-leave',
   'vpn:use-default',
   'vpn:add',
   'vpn:subscribe',

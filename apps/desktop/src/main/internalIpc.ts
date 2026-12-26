@@ -702,7 +702,7 @@ export function registerInternalIpc(services: InternalServices): () => void {
     },
     'browser:restart': () => {
       // A private window's folder goes as it closes, so "again" is a new one, with what this one has.
-      if (isPrivate) openPrivateWindow(settings.get(), bookmarks.list())
+      if (isPrivate) openPrivateWindow(settings.get(), bookmarks.list(), core.privateRoute())
       else restartOnQuit(app)
       app.quit()
     },
@@ -864,6 +864,8 @@ export function registerInternalIpc(services: InternalServices): () => void {
       await writeFile(result.filePath, passwords.exportCsv(), { mode: 0o600 })
       return true
     },
+    'vpn:private': () => core.privateVpn(),
+    'vpn:private-leave': () => core.leavePrivateVpn(),
     'vpn:state': () => vpn.state(),
     'vpn:use-default': () => useVpnForAi(vpn),
     'vpn:add': (links, groupId) => vpn.add(text(links, 4_000_000), optionalId(groupId)),

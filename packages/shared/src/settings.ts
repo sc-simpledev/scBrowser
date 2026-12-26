@@ -272,6 +272,8 @@ export interface Settings {
   vpnAutoFastest: boolean
   /** Sites that go direct instead of through the VPN, like example.com. */
   vpnBypass: string[]
+  /** Private windows go through the VPN while the main window's is on. */
+  vpnPrivateWindows: boolean
   /** Containers whose tabs go direct rather than through the VPN, when it covers just scTerra. */
   vpnDirectContainers: string[]
   /** Sites kept in a rail at the right edge, each opening in a panel beside the page. */
@@ -495,6 +497,7 @@ export const DEFAULT_SETTINGS: Settings = {
   agentPlanFirst: false,
   vpnAutoFastest: false,
   vpnBypass: [],
+  vpnPrivateWindows: true,
   vpnDirectContainers: [],
   assistantWidth: 360,
   extensionPanelWidth: 360,
@@ -659,6 +662,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   voiceInput: (v) => typeof v === 'boolean',
   agentPlanFirst: (v) => typeof v === 'boolean',
   vpnAutoFastest: (v) => typeof v === 'boolean',
+  vpnPrivateWindows: (v) => typeof v === 'boolean',
   vpnBypass: (v) => Array.isArray(v) && v.length <= 500 && v.every(isBypassHost),
   vpnDirectContainers: (v) => Array.isArray(v) && v.every((id) => CONTAINERS.some((container) => container.id === id)),
   assistantWidth: isWidth,

@@ -73,6 +73,13 @@ export interface VpnSummary {
   error: string | null
 }
 
+/** The main window's VPN, as a private window has it: 'lost' is with that window gone, when pages wait. */
+export interface PrivateVpn {
+  state: 'on' | 'off' | 'connecting' | 'lost'
+  name: string | null
+  error: string | null
+}
+
 export interface VpnAddResult {
   added: number
   skipped: number

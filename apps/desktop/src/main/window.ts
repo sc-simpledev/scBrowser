@@ -1026,7 +1026,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       ]).popup({ window, x: Math.round(x), y: Math.round(y) })
     },
     quit: () => app.quit(),
-    openPrivateWindow: () => openPrivateWindow(settings.get(), bookmarks.list()),
+    openPrivateWindow: () => openPrivateWindow(settings.get(), bookmarks.list(), core.privateRoute()),
     installUpdate: () => updates.install(),
     extensionMenu: () => extensions.menu(),
     addToSidebar: () => addSidebarSite(),
@@ -2238,6 +2238,14 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
 
   const openVpnMenu = (x: number, y: number) => {
     const { enabled, connections, activeId, groups, pings } = vpn.state()
+    const main = connections.length === 0 ? core.privateVpn() : null
+    if (main) {
+      const says = { on: `On, as in your main window${main.name ? `: ${literal(main.name)}` : ''}`, off: 'Off, as in your main window', connecting: 'Connecting in your main window…', lost: 'Your main window has closed, and its VPN with it' }
+      return Menu.buildFromTemplate([
+        { label: says[main.state], enabled: false },
+        ...(main.state === 'lost' ? [{ label: 'Carry on without the VPN', click: () => core.leavePrivateVpn() }] : [])
+      ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+    }
     const pick = (id: string) => void vpn.select(id).then(() => (vpn.summary().enabled ? undefined : vpn.setEnabled(true))).catch(() => notify('Couldn’t switch the VPN'))
     const row = (connection: (typeof connections)[number]) => ({
       label: `${literal(connection.name)}${pings[connection.id] ? `  ${pings[connection.id]} ms` : pings[connection.id] === null ? '  not working' : ''}`,

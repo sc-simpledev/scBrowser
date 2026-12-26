@@ -25,6 +25,7 @@ import { TUN_OFF_REASON, TUN_SWITCHED_NOTE, TUN_TOGGLE_EVERY_MS, type TunCheck,
   type VpnSummary
 } from '@scbrowser/shared'
 import { endLeftoverCore } from './leftoverCore'
+import { HOLD_RULE } from './privateRoute'
 import type { KeyVault } from './sync'
 import type { ProxyPorts, SystemProxy } from './systemProxy'
 import type { Tunnel, TunnelHandle } from './tun'
@@ -55,8 +56,6 @@ export const DEFAULT_VPN_URL = 'https://raw.githubusercontent.com/rtwo2/FastNode
 export const DEFAULT_VPN_NAME = 'Default'
 /** How many of the fastest starting connections to try before giving up, as free servers come and go. */
 const DEFAULT_TRIES = 4
-/** Points at a port nothing listens on, so pages fail rather than go out directly. */
-const HOLD_RULE = 'socks5://127.0.0.1:9'
 const FASTEST_LIMIT = 300
 /** What the system proxy was before we changed it, so it survives a crash. */
 const RESTORE_KEY = 'vpn:system-proxy'

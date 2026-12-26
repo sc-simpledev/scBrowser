@@ -45,6 +45,7 @@ import { useSpeak } from '../../shared/speak'
 import { useAutofill } from '../../shared/useAutofill'
 import { api, applyPerformance, applyTint } from '../api'
 import { Card } from '../Card'
+import { PrivateVpnNote } from '../PrivateVpnNote'
 import { ColorPicker } from '../ColorPicker'
 import { IconTile } from '../IconTile'
 import { CARD_ROW, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
@@ -1502,9 +1503,12 @@ export function NewTabPage() {
       <main className={cx('@container flex min-h-full w-full flex-col px-8 pt-8 pb-20 max-[560px]:px-5', config.align === 'center' ? 'justify-center' : 'justify-start', customising && 'min-[900px]:pr-98')}>
         <div className="mx-auto grid w-full grid-cols-2 gap-4" style={layout}>
           {isPrivate && (
-            <p className="sc-newtab-text sc-newtab-quiet col-span-2 text-center text-sm text-balance">
-              This window is private. When it closes, its history, cookies and site data are deleted. Downloads stay, and websites and your network can still see what you do.
-            </p>
+            <>
+              <p className="sc-newtab-text sc-newtab-quiet col-span-2 text-center text-sm text-balance">
+                This window is private. When it closes, its history, cookies and site data are deleted. Downloads stay, and websites and your network can still see what you do.
+              </p>
+              <PrivateVpnNote className="col-span-2 mx-auto" />
+            </>
           )}
           {!isPrivate && <BriefBanner issues={briefs} />}
           {config.widgets.filter((widget) => widgetShownAt(widget.when, new Date())).map(({ id, size }, index, shown) => (
