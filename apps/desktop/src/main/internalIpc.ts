@@ -7,7 +7,7 @@ import type { CoderServer } from './ai/coderServer'
 import type { CoderGithub } from './ai/coderGithub'
 import type { CoderTrust } from './ai/coderTrust'
 import { speakerNotes } from './reportNotes'
-import { MAX_ADDRESS_CHARS, artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCUMENT_BYTES, isCodeChat, projectPrompt, clearSince, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport, GRACE_PASS_MS } from '@scbrowser/shared'
+import { MAX_ADDRESS_CHARS, MAX_OWN_RULES, artifactContent, bookmarksHtml, chatArtifacts, runsWhenOpened, MAX_DOCUMENT_BYTES, isCodeChat, projectPrompt, clearSince, isClearKind, isClearRange, isWebAddress, localDay, MAX_BOOKMARK_FILE_BYTES, MAX_STARTUP_PAGES, parseBookmarksHtml, toReport, GRACE_PASS_MS } from '@scbrowser/shared'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, Notification, session, shell, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { adminRights, disableAdminRights, enableAdminRights } from './adminRights'
@@ -709,6 +709,8 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'privacy:off-hosts': () => privacy.offHosts(),
     'privacy:toggle-site': (host) => privacy.toggleSite(text(host, 512)),
     'privacy:allow-http': (url) => privacy.allowHttp(text(url, MAX_ADDRESS_CHARS)),
+    'privacy:blocking': () => privacy.blockingState(),
+    'privacy:check-rules': (rules) => privacy.checkRules(text(rules, MAX_OWN_RULES)),
     'newtab:pick-background': async () => {
       const result = await dialog.showOpenDialog(window as Electron.BrowserWindow, {
         properties: ['openFile'],

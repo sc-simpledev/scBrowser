@@ -418,14 +418,14 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         core.snoozed?.visited(url)
       }
     },
-    onPageLoaded: (contents) => void privacy.applyCosmetics(contents),
     // Only the fact goes in the log: crash entries never hold addresses.
     onUnresponsive: () => core.services.reporter.record('page', 'unresponsive'),
+    // What the person hides on a site goes before it's drawn, as adverts do.
+    onArrived: (contents) => void applySiteTweaks(contents, settings.get()).catch(() => undefined),
     onDomReady: (contents) => {
       // A page can finish loading while scTerra quits, after the database has closed.
       // Every page, as a site can be darkened from the padlock with Force dark pages off; the rest is cheap.
       void darkenPage(contents, () => siteDarkened(settings.get().siteDark, contents.getURL(), forceDark)).catch(() => undefined)
-      void applySiteTweaks(contents, settings.get()).catch(() => undefined)
       void core.highlights?.paint(contents).catch(() => undefined)
       if (rejectsBanners(contents.getURL())) rejectCookieBanner(contents)
       if (settings.get().jsonViewer) void showJsonViewer(contents)
@@ -474,6 +474,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     fontSizes: () => ({ defaultFontSize: settings.get().fontSize, minimumFontSize: settings.get().minimumFontSize }),
     popupsAllowed,
     popupsBlocked: (url) => siteBlocks(settings.get().siteContent, url, 'popups'),
+    isAdvertWindow: (url, opener) => privacy.isAdvertWindow(url, opener),
+    onAdvertBlocked: (contents, url) => core.countBlocked(contents.id, url),
     siteMuted: (url) => {
       const host = siteOf(url)
       return !!host && settings.get().mutedSites.some((muted) => host === muted || host.endsWith(`.${muted}`))

@@ -45,7 +45,7 @@ export function withScheme(text: string): string {
 
 /** Schemes that are the browser's own, or that have been used to attack the apps behind them. */
 const NOT_APP_SCHEMES = new Set([
-  'http', 'https', 'ws', 'wss', 'ftp', 'ftps', 'sftp', 'file', 'sc', 'about', 'view-source', 'chrome', 'chrome-extension', 'chrome-untrusted', 'devtools',
+  'http', 'https', 'ws', 'wss', 'ftp', 'ftps', 'sftp', 'file', 'sc', 'sc-stand-in', 'about', 'view-source', 'chrome', 'chrome-extension', 'chrome-untrusted', 'devtools',
   'javascript', 'vbscript', 'data', 'blob', 'filesystem', 'jar', 'res', 'mhtml', 'shell', 'hcp', 'smb', 'cifs', 'nfs', 'afp', 'dav', 'ssh', 'telnet',
   'ms-msdt', 'ms-search', 'search-ms', 'search', 'ms-officecmd', 'ms-cxh', 'ms-cxh-full', 'ms-excel', 'ms-word', 'ms-powerpoint'
 ])

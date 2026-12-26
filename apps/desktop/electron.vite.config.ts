@@ -88,6 +88,7 @@ export default defineConfig(({ command }) => ({
           index: resolve(__dirname, 'src/preload/index.ts'),
           overlay: resolve(__dirname, 'src/preload/overlay.ts'),
           internal: resolve(__dirname, 'src/preload/internal.ts'),
+          blocking: resolve(__dirname, 'src/preload/blocking.ts'),
           extensions: resolve(__dirname, 'src/preload/extensions.ts'),
           installer: resolve(__dirname, 'src/preload/installer.ts')
         }
