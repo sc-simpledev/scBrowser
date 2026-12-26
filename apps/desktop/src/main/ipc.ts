@@ -11,7 +11,10 @@ import {
   isBookmarkPlace,
   isCitationTarget,
   isChatImage,
+  isListView,
   isOmniboxScope,
+  LIST_COMMAND_CHANNELS,
+  LIST_LEAVES,
   MAX_ADDRESS_CHARS,
   MAX_CHAT_IMAGES,
   MAX_MENTIONED_TABS,
@@ -26,6 +29,7 @@ import {
   type BookmarkPlace,
   type ChromeCommands,
   type CommandChannel,
+  type ListView,
   type OverlayState,
   type PageRect,
   type SavedTurn,
@@ -321,6 +325,7 @@ const validators: Validators = {
   'privacy:toggle-site': (args): args is [string] => args.length === 1 && isShortString(args[0], 512),
   'reader:toggle': noArgs,
   'coder:open-github': noArgs,
+  'lists:toggle': (args): args is [ListView, PageRect] => args.length === 2 && isListView(args[0]) && isRect(args[1]),
   'downloads:panel': (args): args is [{ x: number; y: number; width: number; height: number }, boolean] =>
     args.length === 2 && typeof args[1] === 'boolean' && !!args[0] && typeof args[0] === 'object' && ['x', 'y', 'width', 'height'].every((key) => Number.isFinite((args[0] as Record<string, unknown>)[key])),
   'permissions:show-quiet': (args): args is [number] => args.length === 1 && isId(args[0]),
@@ -686,6 +691,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'reader:toggle': () => actions.toggleReader(),
     'coder:open-github': () => actions.openGithubInCode(),
     'downloads:panel': (anchor, started) => actions.downloadsPanel(anchor, started),
+    'lists:toggle': (view, anchor) => overlay.toggleLists(view, anchor),
     'permissions:show-quiet': (requestId) => actions.showQuietPermission(requestId),
     'tabs:cleanup': () => actions.cleanupTabs(),
     'workspaces:switch': (id) => tabs.switchWorkspace(id),
@@ -736,11 +742,20 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'media:menu': (id, x, y) => actions.mediaMenu(id, x, y)
   }
 
-  const channels = Object.keys(handlers) as CommandChannel[]
-  for (const channel of channels) {
-    route(chromeUi, channel, (_event, ...args: unknown[]) => {
-      if (!validators[channel](args)) throw new Error(`Invalid arguments for ${channel}`)
-      return (handlers[channel] as (...a: unknown[]) => unknown)(...args)
+  const call = (channel: CommandChannel, args: unknown[]) => {
+    if (!validators[channel](args)) throw new Error(`Invalid arguments for ${channel}`)
+    return (handlers[channel] as (...a: unknown[]) => unknown)(...args)
+  }
+  for (const channel of Object.keys(handlers) as CommandChannel[]) route(chromeUi, channel, (_event, ...args: unknown[]) => call(channel, args))
+  // The lists under the new topbar are the sidebar's, drawn by the overlay. Its own places start at its
+  // corner, not the window's.
+  const fromCorner = (value: unknown, by: 'x' | 'y') => (typeof value === 'number' ? value + overlay.view.getBounds()[by] : value)
+  for (const channel of LIST_COMMAND_CHANNELS) {
+    route(overlay.view.webContents, channel, (_event, ...args: unknown[]) => {
+      if (channel === 'study:menu') args = [fromCorner(args[0], 'x'), fromCorner(args[1], 'y')]
+      if (channel === 'bookmarks:group-menu') args = [args[0], fromCorner(args[1], 'x'), fromCorner(args[2], 'y')]
+      if (LIST_LEAVES.includes(channel)) overlay.closeLists()
+      return call(channel, args)
     })
   }
   return () => unroute(chromeUi)

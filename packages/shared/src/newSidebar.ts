@@ -3,6 +3,23 @@ import type { TabState } from './tabs'
 
 /** The flag on sc://flags that brings in the new sidebar. */
 export const NEW_SIDEBAR_FLAG = 'new-sidebar'
+/** The same for tabs across the top. Only one of the two is on at a time. */
+export const NEW_TOPBAR_FLAG = 'new-topbar'
+
+/** Turning either of these on turns the other off, and puts tabs where it draws them. */
+export const TAB_LAYOUT_FLAGS: Record<string, 'horizontal' | 'vertical'> = { [NEW_SIDEBAR_FLAG]: 'vertical', [NEW_TOPBAR_FLAG]: 'horizontal' }
+
+/** The flags once `id` is switched, for whoever shows them. */
+export function switchFlag(flags: readonly string[], id: string, on: boolean): string[] {
+  const rival = on && Object.hasOwn(TAB_LAYOUT_FLAGS, id) ? Object.keys(TAB_LAYOUT_FLAGS).filter((other) => other !== id) : []
+  const others = flags.filter((flag) => flag !== id && !rival.includes(flag))
+  return on ? [...others, id] : others
+}
+
+/** The lists the new sidebar and topbar open without leaving the page. */
+export const LIST_VIEWS = ['today', 'bookmarks', 'reading', 'history', 'chats'] as const
+export type ListView = (typeof LIST_VIEWS)[number]
+export const isListView = (value: unknown): value is ListView => (LIST_VIEWS as readonly unknown[]).includes(value)
 
 /** What the new sidebar's Today shows, each list short enough to take in at a glance. */
 export interface SidebarToday {

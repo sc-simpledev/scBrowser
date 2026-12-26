@@ -16,6 +16,11 @@ import {
   type CleanupPopupState,
   type ExtensionsPopupState,
   type DownloadsPopupState,
+  LIST_EVENT_CHANNELS,
+  LISTS_POPUP,
+  type ListsPopupState,
+  type ListView,
+  placeLists,
   type DownloadAction,
   isDownloadAction,
   type PageRect,
@@ -73,11 +78,17 @@ export class Overlay {
   private siteControls: SiteControlsState | null = null
   private downloads: DownloadsPopupState | null = null
   private downloadsClosedAt = 0
+  /** The list open under one of the new topbar's buttons. */
+  private lists: ListsPopupState | null = null
+  private listsClosed: { view: ListView; at: number } | null = null
   /** A menu drawn in place of the system's, and what to tell when it closes. */
   private menu: MenuPopupState | null = null
   private menuPick: ((id: number | null) => void) | null = null
   private menuKey = 0
-  private readonly closeMenuOnResize = () => this.closeMenu()
+  private readonly closeMenuOnResize = () => {
+    this.closeMenu()
+    this.closeLists()
+  }
   private toastTimer: ReturnType<typeof setTimeout> | undefined
   private destroyed = false
   private readonly channels: string[] = []
@@ -118,6 +129,7 @@ export class Overlay {
       onDownloadsDrag: (id: string) => void
       onDownloadsClear: () => void
       onDownloadsEvery: (action: 'pause' | 'resume') => void
+      onListsShown: (view: ListView | null) => void
       onPopupClosed: () => void
       onTooltipCleared: () => void
       onPreviewAction: (action: 'open' | 'background' | 'split' | 'close' | 'summarise') => void
@@ -275,6 +287,18 @@ export class Overlay {
       this.hooks.onDownloadsAll()
     })
     handle('overlay:downloads-close', () => this.closeDownloads())
+    handle('overlay:lists-height', (height) => {
+      if (!this.lists || !Number.isFinite(height)) return
+      const fitting = Math.max(LISTS_POPUP.minHeight, Math.min(this.lists.maxHeight, Math.round(height as number)))
+      if (fitting === this.lists.height) return
+      this.lists = { ...this.lists, height: fitting }
+      this.render()
+    })
+    handle('overlay:lists-close', (back) => {
+      this.closeLists()
+      // Closed from inside it, rather than by a press somewhere else, which has the keys now.
+      if (back === true) this.hooks.onPopupClosed()
+    })
     handle('overlay:downloads-drag', (id) => typeof id === 'string' && this.hooks.onDownloadsDrag(id))
     handle('overlay:downloads-clear', () => this.hooks.onDownloadsClear())
     handle('overlay:downloads-every', (action) => {
@@ -449,6 +473,30 @@ export class Overlay {
     this.render()
   }
 
+  /** Its own button closes it again: the list has just gone, as the press took its focus. Another button swaps it. */
+  toggleLists(view: ListView, anchor: PageRect): void {
+    if (this.lists?.view === view) return this.closeLists()
+    if (this.listsClosed?.view === view && Date.now() - this.listsClosed.at < 250) return
+    this.lists = placeLists(view, anchor, this.window.getContentBounds())
+    this.render()
+    this.hooks.onListsShown(view)
+    this.view.webContents.focus()
+  }
+
+  /** What the open list follows, such as the tabs; the browser UI is told the same. */
+  sendToLists(channel: string, ...payload: unknown[]): void {
+    const contents = this.view.webContents
+    if (this.lists && (LIST_EVENT_CHANNELS as readonly string[]).includes(channel) && !contents.isDestroyed()) contents.send(channel, ...payload)
+  }
+
+  closeLists(): void {
+    if (!this.lists) return
+    this.listsClosed = { view: this.lists.view, at: Date.now() }
+    this.lists = null
+    this.render()
+    this.hooks.onListsShown(null)
+  }
+
   private closeExtensionsPopup(): void {
     if (!this.extensionsPopup) return
     this.extensionsPopup = null
@@ -612,7 +660,7 @@ export class Overlay {
   }
 
   private current(): OverlayView {
-    return { ...this.state, passwordPrompt: this.passwordPrompt, passwordSuggest: this.passwordSuggest, permission: this.permission, palette: this.palette, tabSearch: this.tabSearch, appLink: this.appLink, extensionsPopup: this.extensionsPopup, extensionFrame: this.extensionFrame, accent: this.hooks.accent(), performance: this.hooks.performance(), toast: this.toast, bookmarkEditor: this.bookmarkEditor, auth: this.auth, cleanup: this.cleanup, workspaceEditor: this.workspaceEditor, linkPreview: this.linkPreview, siteControls: this.siteControls, downloads: this.downloads, menu: this.menu }
+    return { ...this.state, passwordPrompt: this.passwordPrompt, passwordSuggest: this.passwordSuggest, permission: this.permission, palette: this.palette, tabSearch: this.tabSearch, appLink: this.appLink, extensionsPopup: this.extensionsPopup, extensionFrame: this.extensionFrame, accent: this.hooks.accent(), performance: this.hooks.performance(), toast: this.toast, bookmarkEditor: this.bookmarkEditor, auth: this.auth, cleanup: this.cleanup, workspaceEditor: this.workspaceEditor, linkPreview: this.linkPreview, siteControls: this.siteControls, downloads: this.downloads, lists: this.lists, menu: this.menu }
   }
 
   private render(): void {

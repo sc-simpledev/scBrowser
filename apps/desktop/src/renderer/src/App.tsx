@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { cx, TooltipProvider } from '@scbrowser/ui'
+import { NEW_TOPBAR_FLAG } from '@scbrowser/shared'
 import { AppWindowBar } from './components/AppWindowBar'
 import { AssistantPanel, AssistantReport } from './components/AssistantPanel'
 import { BookmarksBar } from './components/BookmarksBar'
 import { ExtensionPanel } from './components/ExtensionPanel'
 import { SidebarRail, SidebarSitePanel } from './components/SidebarSites'
+import { NewTopbar } from './components/NewTopbar'
 import { FindBar } from './components/FindBar'
 import { PageSlot } from './components/PageSlot'
 import { StuckPageBar } from './components/StuckPageBar'
@@ -15,6 +17,7 @@ import { BookmarksSidebar, useVerticalBookmarks } from './components/VerticalBoo
 import { VerticalTabs } from './components/VerticalTabs'
 import { connectApp, useApp } from './state/app'
 import { connectAssistant } from './state/assistant'
+import { useFlag } from './state/flags'
 import { connectFrame } from './state/frame'
 import { connectLinkDrag } from './state/linkDrag'
 import { connectOverlay, overlayTooltipHost } from './state/overlay'
@@ -35,6 +38,7 @@ export function App() {
   const vertical = useApp((s) => s.settings.tabLayout === 'vertical')
   const sideBookmarks = useVerticalBookmarks()
   const bookmarksDown = useApp((s) => s.settings.bookmarksLayout === 'vertical')
+  const renewed = useFlag(NEW_TOPBAR_FLAG)
   const hideToolbar = useApp((s) => s.settings.toolbarAutoHide)
 
   if (isAppWindow) {
@@ -57,7 +61,7 @@ export function App() {
     <TooltipProvider host={overlayTooltipHost}>
       <UpdatingScreen />
       <div className="flex h-full flex-col">
-        {!vertical && <TabStrip />}
+        {!vertical && (renewed ? <NewTopbar /> : <TabStrip />)}
         {vertical && hideToolbar ? (
           <HidingToolbar bookmarks={!bookmarksDown} />
         ) : vertical ? (

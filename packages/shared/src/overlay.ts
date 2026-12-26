@@ -5,6 +5,7 @@ import type { Suggestion } from './omnibox'
 import type { AccentId } from './privacy'
 import type { CleanupRow, PageRect, PutAwayTab, TabSearchRow } from './tabs'
 import type { SiteContentBlock } from './siteContent'
+import type { ListView } from './newSidebar'
 
 /**
  * The overlay is a transparent view stacked above web pages so popups drawn by the chrome
@@ -219,6 +220,32 @@ export const downloadsForAll = (items: readonly DownloadInfo[], action: 'pause' 
 
 export const isDownloadAction = (value: unknown): value is DownloadAction => value === 'pause' || value === 'resume' || value === 'cancel' || value === 'open' || value === 'show' || value === 'remove' || value === 'open-when-done' || value === 'copy-image' || value === 'retry'
 
+/** One of the lists under the new topbar's buttons. What's in it comes from the browser's own channels, as in the new sidebar. */
+export interface ListsPopupState {
+  view: ListView
+  x: number
+  y: number
+  /** As tall as its list turned out, up to `maxHeight`. */
+  height: number
+  maxHeight: number
+}
+
+export const LISTS_POPUP = { width: 372, minHeight: 180, maxHeight: 600, gap: 6, inset: 8 }
+
+/** Under the button it hangs from, inside the window, and shorter in a short one. */
+export function placeLists(view: ListView, anchor: PageRect, windowSize: { width: number; height: number }): ListsPopupState {
+  const y = Math.round(anchor.y + anchor.height + LISTS_POPUP.gap)
+  const maxHeight = Math.max(LISTS_POPUP.minHeight, Math.min(LISTS_POPUP.maxHeight, windowSize.height - y - OVERLAY_MARGIN))
+  const middle = anchor.x + anchor.width / 2 - LISTS_POPUP.width / 2
+  return {
+    view,
+    x: Math.round(Math.max(LISTS_POPUP.inset, Math.min(windowSize.width - LISTS_POPUP.width - LISTS_POPUP.inset, middle))),
+    y,
+    height: maxHeight,
+    maxHeight
+  }
+}
+
 export interface WorkspaceEditorState {
   /** Null while creating one. */
   id: string | null
@@ -385,6 +412,7 @@ export interface OverlayView extends OverlayState {
   linkPreview: LinkPreviewState | null
   siteControls: SiteControlsState | null
   downloads: DownloadsPopupState | null
+  lists?: ListsPopupState | null
   /** Optional, so a view written before menus came along is still whole. */
   menu?: MenuPopupState | null
 }
@@ -454,6 +482,7 @@ export function overlayRegions(state: OverlayView): PageRect[] {
     state.cleanup && { ...state.cleanup, ...CLEANUP_POPUP },
     state.workspaceEditor && { ...state.workspaceEditor, width: WORKSPACE_POPUP.width, height: workspacePopupHeight(state.workspaceEditor) },
     state.siteControls && { ...state.siteControls, width: SITE_POPUP.width, height: siteControlsHeight(state.siteControls) },
+    state.lists && { ...state.lists, width: LISTS_POPUP.width },
     state.downloads && { ...state.downloads, width: DOWNLOADS_POPUP.width, height: downloadsPopupHeight(state.downloads) }
   ]
   for (const popup of popups) {
@@ -499,7 +528,7 @@ export function overlayRegions(state: OverlayView): PageRect[] {
 }
 
 /** Most important first: anything that needs an answer outranks what's only passing through. */
-const OVERLAY_LAYERS: (keyof OverlayView)[] = ['menu', 'linkPreview', 'auth', 'permission', 'passwordPrompt', 'appLink', 'palette', 'tabSearch', 'bookmarkEditor', 'workspaceEditor', 'cleanup', 'siteControls', 'downloads', 'extensionFrame', 'extensionsPopup', 'omnibox', 'passwordSuggest', 'toast', 'tooltip']
+const OVERLAY_LAYERS: (keyof OverlayView)[] = ['menu', 'linkPreview', 'auth', 'permission', 'passwordPrompt', 'appLink', 'palette', 'tabSearch', 'bookmarkEditor', 'workspaceEditor', 'cleanup', 'siteControls', 'downloads', 'lists', 'extensionFrame', 'extensionsPopup', 'omnibox', 'passwordSuggest', 'toast', 'tooltip']
 
 const touches = (a: PageRect, b: PageRect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 

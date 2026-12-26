@@ -87,6 +87,8 @@ interface TabProps {
   grouped?: boolean
   /** Only its icon follows the pointer when it's dragged, beside it, so what it could be dropped on stays in sight. */
   dragIcon?: boolean
+  /** A quiet fill of its own while it isn't open, as pinned tabs down the side have, so an icon alone still reads as something to press. */
+  tile?: boolean
 }
 
 /** Shows when a tab has sound or is muted, and switches that with a click. */
@@ -132,7 +134,7 @@ function FaviconCloseButton({ tab, onClose }: { tab: TabState; onClose: () => vo
   )
 }
 
-export function Tab({ tab, active, split, layout, index, draggingId, onDragState, grouped = false, dragIcon = false }: TabProps) {
+export function Tab({ tab, active, split, layout, index, draggingId, onDragState, grouped = false, dragIcon = false, tile = false }: TabProps) {
   const close = () => void window.scb.invoke('tabs:close', tab.id)
   const side = layout !== 'horizontal'
   const iconOnly = tab.pinned || layout === 'rail'
@@ -197,6 +199,7 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
       }}
       data-tab-id={tab.id}
       data-index={index}
+      data-row={layout === 'horizontal' ? tab.id : undefined}
       onMouseDown={(e) => {
         card.hide()
         if (e.button !== 0) return
@@ -232,11 +235,12 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
         'transition-[background-color,color,box-shadow] duration-(--sc-duration-fast)',
         'rounded-md',
         // Across the top, quiet lines part the tabs that aren't open (sc-htab in index.css).
-        layout === 'horizontal' && 'sc-htab',
+        layout === 'horizontal' && !tile && 'sc-htab',
         // A size container has no width of its own to offer the strip, so it says how wide it would like to be.
         layout === 'horizontal' && !tab.pinned && 'min-w-10 flex-[0_1_224px] gap-2.5 pr-1.5 pl-3 [contain-intrinsic-inline-size:224px]',
         layout === 'horizontal' && tab.pinned && 'w-11 shrink-0 justify-center',
         layout === 'horizontal' && 'h-9',
+        tile && !active && 'bg-tile hover:bg-soft-hover',
         layout === 'vertical' && !tab.pinned && 'h-9 w-full shrink-0 gap-2.5 pr-1.5 pl-2.5',
         // A pinned tile has a quiet fill of its own, so an icon alone still reads as something to press.
         layout === 'vertical' && tab.pinned && 'h-10 w-full justify-center',

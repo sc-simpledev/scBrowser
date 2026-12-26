@@ -21,11 +21,13 @@ export function toggleGroup(name: string) {
  * place, and right-clicking has the rest. Folded, it shows its first few tabs' icons, so what's
  * inside still shows without a count.
  */
-export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: TabState[]; layout: 'vertical' | 'horizontal' | 'card' }) {
+export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: TabState[]; layout: 'vertical' | 'horizontal' | 'card' | 'card-across' }) {
   const collapsed = useApp((s) => s.settings.collapsedTabGroups.includes(name))
   // Own keys only: a group called "constructor" would otherwise find one on every object.
   const colour = useApp((s) => (Object.hasOwn(s.settings.tabGroupColours, name) ? s.settings.tabGroupColours[name] : undefined))
   const count = tabs.length
+  /** On a card, of the new sidebar's or the new topbar's, it's the card's title. */
+  const onCard = layout === 'card' || layout === 'card-across'
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(name)
   // A double-click renames, so a single click waits a moment before folding.
@@ -65,7 +67,7 @@ export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: Tab
         }}
         className={cx(
           'sc-no-drag shrink-0 rounded-sm border border-outline bg-page px-2 text-xs text-ink',
-          layout === 'vertical' ? 'mt-1.5 h-7.5 w-full' : layout === 'card' ? 'h-8 min-w-0 flex-1' : 'mx-1 h-7.5 w-32'
+          layout === 'vertical' ? 'mt-1.5 h-7.5 w-full' : layout === 'card' ? 'h-8 min-w-0 flex-1' : layout === 'card-across' ? 'h-8 w-32' : 'mx-1 h-7.5 w-32'
         )}
       />
     )
@@ -78,7 +80,7 @@ export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: Tab
       className={cx(
         'shrink-0 transition-[transform,opacity] duration-(--sc-duration-fast)',
         !collapsed && 'rotate-90',
-        layout === 'card' && !collapsed && 'opacity-0 group-focus-within/head:opacity-100 group-hover/head:opacity-100 [@media(hover:none)]:opacity-100'
+        onCard && !collapsed && 'opacity-0 group-focus-within/head:opacity-100 group-hover/head:opacity-100 [@media(hover:none)]:opacity-100'
       )}
     />
   )
@@ -102,15 +104,15 @@ export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: Tab
       className={cx(
         'sc-no-drag flex shrink-0 items-center gap-1.5 rounded-sm transition-colors hover:bg-hover',
         over && layout !== 'card' && 'outline-2 -outline-offset-2 outline-accent',
-        // On a card of the new sidebar it's the card's title, and gives the button beside it its room.
-        layout === 'card' ? 'h-8 min-w-0 flex-1 shrink! px-2 text-left text-sm font-medium text-ink-nav' : 'text-xs text-ink-2',
-        layout === 'card' ? '' : layout === 'vertical' ? 'mt-1.5 h-7.5 w-full px-2' : cx('mx-1 h-7.5 shrink-0 bg-hover px-2.5 text-ink-nav hover:bg-press', collapsed ? 'max-w-52' : 'max-w-36')
+        // In the new sidebar it gives the button beside it its room.
+        onCard ? 'h-8 px-2 text-left text-sm font-medium text-ink-nav' : 'text-xs text-ink-2',
+        layout === 'card' ? 'min-w-0 flex-1 shrink!' : layout === 'card-across' ? (collapsed ? 'max-w-52' : 'max-w-40') : layout === 'vertical' ? 'mt-1.5 h-7.5 w-full px-2' : cx('mx-1 h-7.5 shrink-0 bg-hover px-2.5 text-ink-nav hover:bg-press', collapsed ? 'max-w-52' : 'max-w-36')
       )}
     >
-      {layout !== 'card' && chevron}
+      {!onCard && chevron}
       {colour && <span aria-hidden data-group-colour={colour} className="size-2.5 shrink-0 rounded-xs" style={{ background: `var(--sc-group-${colour})` }} />}
       <span className="min-w-0 truncate">{name}</span>
-      {layout === 'card' && chevron}
+      {onCard && chevron}
       {collapsed && (
         <span aria-hidden data-testid="folded-icons" className="ml-1 flex shrink-0 items-center gap-1 opacity-80">
           {tabs.slice(0, FOLDED_ICONS).map((tab) => (

@@ -256,8 +256,11 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   })
   const chromeUi = window.webContents
 
+  let listsHost: Overlay | null = null
   const send: Send = (channel, ...payload) => {
     if (!chromeUi.isDestroyed()) chromeUi.send(channel, ...payload)
+    // A list open under the new topbar follows along.
+    listsHost?.sendToLists(channel, ...payload)
   }
   const publishBookmarks = () => core.publishBookmarks()
   const siteColours = readFlags().includes('site-colours')
@@ -1506,11 +1509,13 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       onWorkspaceRemove: (id) => {
         core.removeWorkspace(id)
       },
+      onListsShown: (view) => send('ui:lists-open', view),
       onPopupClosed: () => tabs.focusActive(),
       onTooltipCleared: () => send('overlay:clear-tooltip'),
       onPreviewAction: (action) => (action === 'close' ? preview.close() : action === 'summarise' ? summarisePreview() : preview.promote(action))
     }
   )
+  listsHost = overlay
   let previewContainer: string | null = null
   const preview = new LinkPreview({
     window,

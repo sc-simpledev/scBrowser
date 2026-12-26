@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, cx, TooltipBubble } from '@scbrowser/ui'
 import {
   EMPTY_OVERLAY,
@@ -32,6 +32,9 @@ import { SiteControls } from './SiteControls'
 import { LinkPreviewCard } from './LinkPreviewCard'
 import { ContextMenu } from './ContextMenu'
 
+// Only the new topbar has these, so their code waits until one is opened.
+const ListsPopup = lazy(() => import('./ListsPopup'))
+
 type Payload = OverlayEvents['overlay:state']
 
 /** As for app links: long enough that a click meant for the page underneath can't land on Allow. */
@@ -49,7 +52,7 @@ export function OverlayApp() {
     return () => window.removeEventListener('pointermove', clear)
   }, [])
 
-  const { omnibox, tooltip, permission, palette, tabSearch, appLink, extensionsPopup, extensionFrame, accent, performance, toast, bookmarkEditor, auth, passwordPrompt, passwordSuggest, cleanup, workspaceEditor, linkPreview, siteControls, downloads, menu } = state
+  const { omnibox, tooltip, permission, palette, tabSearch, appLink, extensionsPopup, extensionFrame, accent, performance, toast, bookmarkEditor, auth, passwordPrompt, passwordSuggest, cleanup, workspaceEditor, linkPreview, siteControls, downloads, lists, menu } = state
 
   useEffect(() => {
     document.documentElement.dataset.accent = accent
@@ -111,6 +114,11 @@ export function OverlayApp() {
         />
       )}
       {downloads && <DownloadsPanel popup={downloads} x={downloads.x - origin.x} y={downloads.y - origin.y} />}
+      {lists && (
+        <Suspense>
+          <ListsPopup key={lists.view} popup={lists} menuOpen={!!menu} x={lists.x - origin.x} y={lists.y - origin.y} />
+        </Suspense>
+      )}
       {extensionsPopup && <ExtensionsPopup popup={extensionsPopup} x={extensionsPopup.x - origin.x} y={extensionsPopup.y - origin.y} />}
       {appLink && <AppLinkPrompt key={appLink.url} prompt={appLink} x={appLink.x - origin.x} y={appLink.y - origin.y} />}
       {auth && <AuthPopup key={auth.requestId} auth={auth} x={auth.x - origin.x} y={auth.y - origin.y} />}

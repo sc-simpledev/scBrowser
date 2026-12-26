@@ -1,18 +1,15 @@
 import { ExternalLink, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { cx, Icon, IconButton, Input } from '@scbrowser/ui'
-import { isCodeChat, isHalfRead, minutesLeft, shortWhen, type BriefSummary, type ChatSummary, type HistoryEntry, type ReadingItem, type SidebarToday } from '@scbrowser/shared'
+import { isCodeChat, isHalfRead, minutesLeft, shortWhen, type BriefSummary, type ChatSummary, type HistoryEntry, type ListView, type ReadingItem, type SidebarToday } from '@scbrowser/shared'
 import { siteLabel } from '../../shared/urls'
 import { useApp } from '../../state/app'
-import { useSidebarView, type SidebarView } from '../../state/sidebarView'
 import { useTabs } from '../../state/tabs'
 import { Favicon } from '../Favicon'
 import { SidebarTimer } from '../SidebarTimer'
 import { VerticalBookmarks } from '../VerticalBookmarks'
 
-type Panel = Exclude<SidebarView, 'tabs'>
-
-const PANELS: Record<Panel, { title: string; page: string | null; find?: string }> = {
+const PANELS: Record<ListView, { title: string; page: string | null; find?: string }> = {
   today: { title: 'Today', page: null },
   bookmarks: { title: 'Bookmarks', page: 'sc://bookmarks/' },
   reading: { title: 'Reading list', page: 'sc://reading/' },
@@ -164,7 +161,7 @@ const askReading = () => window.scb.invoke('reading:list')
 function Reading() {
   const [items, reload] = useList(askReading, SETTLE_MS)
   if (!items) return null
-  if (items.length === 0) return <Empty>Drop a tab on the Reading list button below to read it later.</Empty>
+  if (items.length === 0) return <Empty>Drop a tab on the Reading list button to read it later.</Empty>
   const unread = items.filter((item) => item.readAt === null || isHalfRead(item))
   const read = items.filter((item) => !unread.includes(item))
   return (
@@ -227,8 +224,8 @@ function Chats({ query }: { query: string }) {
   )
 }
 
-/** One of the dock's lists, in the tabs' place. Escape, or its button again, brings the tabs back. */
-export function SidebarPanel({ view }: { view: Panel }) {
+/** One of the dock's lists: in the new sidebar it takes the tabs' place, and under the new topbar it's a popup. Escape, or its button again, closes it. */
+export function ListPanel({ view, onClose, closeLabel }: { view: ListView; onClose: () => void; closeLabel: string }) {
   const { title, page, find } = PANELS[view]
   const [typed, setTyped] = useState('')
   const [query, setQuery] = useState('')
@@ -236,7 +233,6 @@ export function SidebarPanel({ view }: { view: Panel }) {
     const timer = setTimeout(() => setQuery(typed), TYPING_MS)
     return () => clearTimeout(timer)
   }, [typed])
-  const back = () => useSidebarView.setState({ view: 'tabs' })
   return (
     <section
       aria-label={title}
@@ -244,7 +240,7 @@ export function SidebarPanel({ view }: { view: Panel }) {
         if (e.key !== 'Escape') return
         // The first one clears what's typed, as in a search box anywhere.
         if (typed) setTyped('')
-        else back()
+        else onClose()
       }}
       className="sc-rise flex min-h-0 flex-1 flex-col gap-1.5"
     >
@@ -255,7 +251,7 @@ export function SidebarPanel({ view }: { view: Panel }) {
             <ExternalLink size={16} />
           </IconButton>
         )}
-        <IconButton size="sm" label="Back to tabs" onClick={back}>
+        <IconButton size="sm" label={closeLabel} onClick={onClose}>
           <X size={16} />
         </IconButton>
       </header>

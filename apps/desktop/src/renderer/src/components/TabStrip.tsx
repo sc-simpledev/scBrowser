@@ -1,10 +1,11 @@
 import { Plus, Search } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { IconButton } from '@scbrowser/ui'
 import { useApp } from '../state/app'
 import { useTabs } from '../state/tabs'
 import { Tab } from './Tab'
 import { TabGroupHeader } from './TabGroupHeader'
+import { useOpenTabInView } from './useOpenTabInView'
 import { WorkspaceBar } from './WorkspaceBar'
 
 export function TabStrip() {
@@ -14,21 +15,7 @@ export function TabStrip() {
   const [draggingId, setDraggingId] = useState<number | null>(null)
   const folded = useApp((s) => s.settings.collapsedTabGroups)
   const list = useRef<HTMLDivElement>(null)
-  // With more tabs than fit, the row scrolls, and keeps the open one in view.
-  useEffect(() => {
-    // A frame later, once new tabs have taken their room and the others have shrunk.
-    const frame = requestAnimationFrame(() => {
-      const row = list.current
-      const tab = row?.querySelector<HTMLElement>(`[data-tab-id="${activeId}"]`)
-      if (!row || !tab) return
-      // Past the open tab's flares, which stick out either side of it.
-      const left = tab.offsetLeft - 12
-      const right = tab.offsetLeft + tab.offsetWidth + 12 - row.clientWidth
-      if (row.scrollLeft > left) row.scrollLeft = left
-      else if (row.scrollLeft < right) row.scrollLeft = right
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [activeId, tabs.length])
+  useOpenTabInView(list, activeId, tabs.length)
 
   return (
     <div className="sc-drag sc-wco-inset relative z-10 flex h-(--sc-tabstrip-height) shrink-0 items-center pl-1.5">

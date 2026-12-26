@@ -78,6 +78,8 @@
 }
 
 [role='tablist'] > .sc-htab:first-child::before,
+[data-group-card] > .sc-htab:nth-child(2)::before,
+[data-group-card] + .sc-htab::before,
 .sc-htab[data-active] + .sc-htab::before,
 .sc-htab:hover::before,
 .sc-htab:hover + .sc-htab::before,

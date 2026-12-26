@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
-import { BROWSER_FLAGS } from '@scbrowser/shared'
+import { BROWSER_FLAGS, switchFlag, TAB_LAYOUT_FLAGS, type Settings } from '@scbrowser/shared'
 
 export const FLAGS_FILE = 'flags.json'
 const path = () => join(app.getPath('userData'), FLAGS_FILE)
@@ -18,10 +18,10 @@ export function readFlags(): string[] {
 
 export function setFlag(id: string, enabled: boolean): void {
   if (!BROWSER_FLAGS.some((flag) => flag.id === id)) throw new Error('Unknown flag')
-  const others = readFlags().filter((flag) => flag !== id)
+  const flags = switchFlag(readFlags(), id, enabled)
   // Beside it first, so scTerra ending part way (many flags are followed by a restart) can't leave half a file, which reads as no flags.
   const partial = `${path()}.partial`
-  writeFileSync(partial, JSON.stringify(enabled ? [...others, id] : others))
+  writeFileSync(partial, JSON.stringify(flags))
   renameSync(partial, path())
 }
 
@@ -49,4 +49,24 @@ export function applyFlags(): void {
   const flags = readFlags()
   if (flags.includes('no-gpu')) app.disableHardwareAcceleration()
   if (flags.includes('no-smooth-scrolling')) app.commandLine.appendSwitch('disable-smooth-scrolling')
+}
+
+const LAYOUT_BEFORE = 'flags:layout-before'
+
+/**
+ * The new sidebar and topbar need no restart: each puts tabs where it draws them as it's turned on, and
+ * turned off, they go back to where they were, unless they've been moved since.
+ */
+export function layoutForFlag(id: string, on: boolean, settings: { get: () => Settings; set: (patch: Partial<Settings>) => void }, kv: { get: (key: string) => unknown; set: (key: string, value: unknown) => void }): void {
+  const wants = Object.hasOwn(TAB_LAYOUT_FLAGS, id) ? TAB_LAYOUT_FLAGS[id]! : null
+  if (!wants) return
+  const { tabLayout } = settings.get()
+  const before = kv.get(LAYOUT_BEFORE)
+  if (on) {
+    if (before !== 'horizontal' && before !== 'vertical') kv.set(LAYOUT_BEFORE, tabLayout)
+    if (tabLayout !== wants) settings.set({ tabLayout: wants })
+    return
+  }
+  kv.set(LAYOUT_BEFORE, null)
+  if (tabLayout === wants && (before === 'horizontal' || before === 'vertical') && before !== wants) settings.set({ tabLayout: before })
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Switch } from '@scbrowser/ui'
-import { BROWSER_FLAGS } from '@scbrowser/shared'
+import { BROWSER_FLAGS, switchFlag, TAB_LAYOUT_FLAGS } from '@scbrowser/shared'
 import { api } from '../api'
 import { Card } from '../Card'
 
@@ -12,8 +12,9 @@ export function FlagsPage() {
 
   const toggle = (id: string, enabled: boolean) => {
     void api().invoke('flags:set', id, enabled)
-    setFlags(enabled ? [...flags, id] : flags.filter((flag) => flag !== id))
-    setChanged(true)
+    setFlags(switchFlag(flags, id, enabled))
+    // The new sidebar and topbar come and go at once.
+    if (!Object.hasOwn(TAB_LAYOUT_FLAGS, id)) setChanged(true)
   }
 
   const list = (flagsToShow: typeof BROWSER_FLAGS) => (

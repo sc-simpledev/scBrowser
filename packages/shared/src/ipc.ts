@@ -26,7 +26,7 @@ import type { ArchivedTab, ClosedGroup } from './archive'
 import type { CoderAnswer, CoderAutomations, CoderChange, CoderCommit, CoderDirEntry, CoderIssue, CoderCloudRun, CoderDecision, CoderEffort, CoderProjectSetup, GithubRepo, CoderEvent, CoderGithubStatus, CoderModelChoice, CoderQuestionAnswer, CoderReview, CoderRunOptions, CoderServerCheck, CoderShellResult, CoderContextBreakdown, CoderDoctorItem, CoderMode, CoderSetup, CoderStatus, CoderTodo, CoderWorktree, McpServerConfig, CoderGitState, CoderMergeMethod, CoderPrDraft, CoderPullRequest, CoderPlugin, CoderPluginPreview, CoderStatusLineInput, TerminalEvent } from './coder'
 import type { Highlight } from './highlights'
 import type { ReadingItem } from './readingList'
-import type { SidebarToday } from './newSidebar'
+import type { ListView, SidebarToday } from './newSidebar'
 import type { LeakCheck, PasswordEntry, PasswordState, PasswordSummary, Identity, TotpCode } from './passwords'
 import type { PrintChoice, PrintDocument, PrinterChoice } from './print'
 import type { Report, ReportFormat, ReportThemeId } from './report'
@@ -175,6 +175,8 @@ export interface ChromeCommands {
   'coder:open-github': () => void
   /** Opens or closes the downloads panel under the button at this place; `started` opens it only, as a download begins. */
   'downloads:panel': (anchor: { x: number; y: number; width: number; height: number }, started: boolean) => void
+  /** Opens one of the lists under its button on the new topbar, or closes it if it's the one showing. */
+  'lists:toggle': (view: ListView, anchor: PageRect) => void
   /** Shows a quietly held permission request as the usual popup. */
   'permissions:show-quiet': (requestId: number) => void
   'vpn:summary': () => VpnSummary
@@ -265,6 +267,10 @@ export interface ChromeEvents {
   'coder:attention': boolean
   /** A notification request held quietly for the active tab, or none. */
   'permissions:quiet': { requestId: number; origin: string } | null
+  /** Which list shows under the new topbar, for its button to say so. */
+  'ui:lists-open': ListView | null
+  /** The flags changed at sc://flags; the new sidebar and topbar come and go with them. */
+  'flags:changed': string[]
   /** With letters typed on a new tab that has no search box of its own, for the address bar to carry on from. */
   'ui:focus-omnibox': string | undefined
   /** Something from the menu for several tabs was done, so the pick is cleared. */
@@ -316,6 +322,9 @@ export interface OverlayCommands {
   'overlay:pick': (index: number) => void
   'overlay:downloads-action': (id: string, action: DownloadAction) => void
   'overlay:downloads-all': () => void
+  /** `back` gives the page the keys again. */
+  'overlay:lists-close': (back: boolean) => void
+  'overlay:lists-height': (height: number) => void
   /** Drags a finished download out of the panel, into a folder or another app. */
   'overlay:downloads-drag': (id: string) => void
   'overlay:downloads-clear': () => void
@@ -466,6 +475,7 @@ export const COMMAND_CHANNELS = [
   'reader:toggle',
   'coder:open-github',
   'downloads:panel',
+  'lists:toggle',
   'permissions:show-quiet',
   'vpn:summary',
   'vpn:use-default',
@@ -527,6 +537,8 @@ export const EVENT_CHANNELS = [
   'coder:attention',
   'permissions:quiet',
   'ui:focus-omnibox',
+  'ui:lists-open',
+  'flags:changed',
   'tabs:selection-done',
   'sidebar-sites:changed',
   'omnibox:pick',
@@ -558,8 +570,21 @@ export const EVENT_CHANNELS = [
   'ui:sidebar-reach'
 ] as const satisfies readonly EventChannel[]
 
-export const OVERLAY_COMMAND_CHANNELS = ['overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-every', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:workspace-hours', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]
+export const OVERLAY_COMMAND_CHANNELS = ['overlay:lists-close', 'overlay:lists-height', 'overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-every', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:workspace-hours', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]
 export const OVERLAY_EVENT_CHANNELS = ['overlay:state'] as const satisfies readonly (keyof OverlayEvents)[]
+
+/**
+ * What the lists under the new topbar use. They're drawn by the overlay, so it gets these of the
+ * browser UI's own channels, and no others.
+ */
+export const LIST_COMMAND_CHANNELS = [
+  'tabs:snapshot', 'tabs:create', 'tabs:open-in-background', 'tabs:navigate', 'settings:get', 'sidebar:today', 'sidebar:bring-back', 'briefs:summary', 'briefs:open',
+  'reading:list', 'reading:open', 'reading:set-read', 'reading:remove', 'history:recent', 'chats:list', 'ai:open-chat',
+  'bookmarks:list', 'bookmarks:groups', 'bookmarks:context-menu', 'bookmarks:group-menu', 'bookmarks:rename-group', 'bookmarks:drop', 'study:summary', 'study:toggle', 'study:menu', 'study:open'
+] as const satisfies readonly CommandChannel[]
+export const LIST_EVENT_CHANNELS = ['tabs:changed', 'settings:changed', 'bookmarks:changed', 'bookmark-groups:changed', 'briefs:changed', 'study:changed'] as const satisfies readonly EventChannel[]
+/** These go somewhere, which ends the list; the rest leave it open. */
+export const LIST_LEAVES: readonly CommandChannel[] = ['tabs:create', 'tabs:navigate', 'sidebar:bring-back', 'briefs:open', 'reading:open', 'ai:open-chat', 'study:open']
 
 /** A typed `invoke`/`on` pair over a set of command and event channels. */
 export interface Bridge<Commands extends { [K in keyof Commands]: (...args: never[]) => unknown }, Events> {

@@ -40,7 +40,7 @@ import { saveChatMarkdown, savePdf, saveNote } from './chatExport'
 import { replyNotice } from './ai/replyNotice'
 import { forgetZoom, zoomedSites, zoomSite } from './siteZoom'
 import { allowBasicPdf, downloadPdf, fetchPdf, pdfSource } from './internal/pdf'
-import { readFlags, setFlag } from './flags'
+import { layoutForFlag, readFlags, setFlag } from './flags'
 import { listPrinters, printWith } from './printing'
 import { fetchSearchSuggestions } from './omnibox/searchSuggestions'
 import { listProfiles, openProfile } from './profiles'
@@ -694,7 +694,12 @@ export function registerInternalIpc(services: InternalServices): () => void {
       return result
     },
     'flags:get': () => readFlags(),
-    'flags:set': (id, enabled) => setFlag(text(id, 32), enabled === true),
+    'flags:set': (flag, enabled) => {
+      const id = text(flag, 32)
+      setFlag(id, enabled === true)
+      layoutForFlag(id, enabled === true, settings, core.services.kv)
+      core.broadcast('flags:changed', readFlags())
+    },
     'browser:restart': () => {
       // A private window's folder goes as it closes, so "again" is a new one, with what this one has.
       if (isPrivate) openPrivateWindow(settings.get(), bookmarks.list())
