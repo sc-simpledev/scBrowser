@@ -1,11 +1,12 @@
+import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Request } from '@ghostery/adblocker'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { LISTS_LAST_MS, listsFor, RESOURCES, RuleLists, type BuildJob, type Wanted } from './lists'
-import { buildRules, packRules, type Rules } from './rules'
+import { buildLists, LISTS_LAST_MS, listsFor, RESOURCES, RuleLists, type BuildJob, type Wanted } from './lists'
+import { buildRules, type Rules } from './rules'
 
 let folder: string
 beforeEach(() => void (folder = mkdtempSync(join(tmpdir(), 'scb-lists-'))))
@@ -28,14 +29,16 @@ const fetcher = (async (address: string, { headers = {} }: { headers?: Record<st
 let builds = 0
 const build = async (job: BuildJob) => {
   builds++
-  const sources = await Promise.all(job.files.map(async ({ name, mayTrust }) => ({ text: await readFile(join(job.folder, name), 'utf8'), mayTrust })))
-  await writeFile(job.into, packRules(buildRules([...sources, { text: job.own, mayTrust: false }], await readFile(join(job.folder, RESOURCES.name), 'utf8').catch(() => null), job.key, job.builtAt)))
+  await buildLists(job)
 }
 
 const standard: Wanted = { level: 'standard', languages: [], own: '' }
-const all = (rule: string) => (address: string) => (address.endsWith('.json') ? '{"scriptlets":[],"redirects":[]}' : address.endsWith('easylist.txt') ? `${filler}${rule}\n` : filler)
+/** Made-up scriptlets, whose sum stands in for the real file's. */
+const SCRIPTS = '{"scriptlets":[{"name":"said.js","aliases":[],"dependencies":[],"body":"function said() { /* é */ }"}],"redirects":[]}'
+const sum = createHash('sha256').update(SCRIPTS).digest('hex')
+const all = (rule: string) => (address: string) => (address === RESOURCES.address ? SCRIPTS : address.endsWith('easylist.txt') ? `${filler}${rule}\n` : filler)
 const blocks = (rules: Rules | null, host: string) => !!rules?.main.match(Request.fromRawDetails({ url: `https://${host}/a.js`, sourceUrl: 'https://site.example/', type: 'script' })).match
-const lists = (more: Partial<ConstructorParameters<typeof RuleLists>[0]> = {}) => new RuleLists({ folder: join(folder, 'blocking'), fetch: fetcher, build, ...more })
+const lists = (more: Partial<ConstructorParameters<typeof RuleLists>[0]> = {}) => new RuleLists({ folder: join(folder, 'blocking'), fetch: fetcher, build, resourcesSum: sum, ...more })
 
 beforeEach(() => {
   asked = []
@@ -58,12 +61,56 @@ it('fetches the lists once, and builds again only when something changed', async
   // Days later the lists are asked for again, with what they were: nothing new, so nothing is built.
   asked = []
   await later.update(standard, kept!.key, Date.now() + LISTS_LAST_MS + 1000)
-  expect(asked.filter(({ etag }) => etag)).toHaveLength(listsFor(standard).length + 1)
+  expect(asked.filter(({ etag }) => etag)).toHaveLength(listsFor(standard).length)
+  // The scriptlets can't have changed, so they aren't.
+  expect(asked.map(({ address }) => address)).not.toContain(RESOURCES.address)
   expect(builds).toBe(1)
 
   serve = all('||second.example^')
   const next = await later.update(standard, kept!.key, Date.now() + 2 * LISTS_LAST_MS + 5000)
   expect([blocks(next.rules, 'second.example'), blocks(next.rules, 'first.example')]).toEqual([true, false])
+})
+
+it('only ever builds with the scriptlets scTerra knows, by their bytes', async () => {
+  const scriptlets = (rules: Rules | null) => rules?.main.resources.scriptlets.map(({ name }) => name)
+  // Someone changed the file: only a letter, and the length is the same.
+  const honest = all('||first.example^')
+  serve = (address) => (address === RESOURCES.address ? SCRIPTS.replace('é', 'è') : honest(address))
+  const one = lists()
+  const without = await one.update(standard, undefined)
+  expect([scriptlets(without.rules), blocks(without.rules, 'first.example'), without.complete]).toEqual([[], true, false])
+  expect(existsSync(join(folder, 'blocking', RESOURCES.name))).toBe(false)
+
+  // The next update asks again, and nothing else has to be fetched.
+  serve = honest
+  asked = []
+  const withThem = await one.update(standard, without.rules!.key)
+  expect([scriptlets(withThem.rules), withThem.complete, asked.map(({ address }) => address)]).toEqual([['said.js'], true, [RESOURCES.address]])
+
+  // What's in the folder is held to the same, such as an older version's, or one copied into a private window's.
+  writeFileSync(join(folder, 'blocking', RESOURCES.name), SCRIPTS.replace('é', 'e'))
+  asked = []
+  const own = lists({ folder: join(folder, 'private'), from: join(folder, 'blocking') })
+  await own.kept('standard')
+  await own.update(standard, withThem.rules!.key)
+  expect(asked.map(({ address }) => address)).toEqual([RESOURCES.address])
+  expect(readFileSync(join(folder, 'private', RESOURCES.name), 'utf8')).toBe(SCRIPTS)
+
+  // Rules built with others are used until there are new ones, but without their scriptlets.
+  const next = lists({ resourcesSum: 'another' })
+  const kept = await next.kept('standard')
+  expect([blocks(kept, 'first.example'), scriptlets(kept)]).toEqual([true, []])
+  expect(scriptlets(await one.kept('standard'))).toEqual(['said.js'])
+
+  // Changed between the check and the build.
+  const job = { folder: join(folder, 'blocking'), files: [], resources: sum, own: '', key: '', builtAt: 0, into: join(folder, 'built') }
+  await expect(buildLists(job)).rejects.toThrow('scriptlets')
+  expect(existsSync(job.into)).toBe(false)
+})
+
+it('takes the scriptlets from the library’s own version, so a new version of it needs a new address and sum', () => {
+  const { version } = createRequire(import.meta.url)('@ghostery/adblocker/package.json') as { version: string }
+  expect(RESOURCES.address).toContain(`/v${version}/`)
 })
 
 it('takes in the person’s own rules without fetching anything again', async () => {
@@ -112,10 +159,12 @@ it('keeps the old rules when a build fails', async () => {
 })
 
 it('uses what an older version kept until it has its own, then clears it away', async () => {
-  const old = buildRules([{ text: '||old.example^', mayTrust: false }], null).main.serialize()
+  const old = buildRules([{ text: '||old.example^', mayTrust: false }], SCRIPTS).main.serialize()
   writeFileSync(join(folder, 'filters-standard.bin'), old)
   const one = lists({ oldFiles: folder })
-  expect(blocks(await one.kept('standard'), 'old.example')).toBe(true)
+  const before = await one.kept('standard')
+  // Its scriptlets came from wherever the library's lists were that day.
+  expect([blocks(before, 'old.example'), before!.main.resources.scriptlets]).toEqual([true, []])
   expect(await one.kept('strict')).toBeNull()
   await one.update(standard, '')
   await expect.poll(() => existsSync(join(folder, 'filters-standard.bin'))).toBe(false)

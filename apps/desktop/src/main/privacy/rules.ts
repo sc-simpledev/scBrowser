@@ -123,8 +123,8 @@ export function sortRules(sources: RuleSource[], needTrust: Set<string>): Record
   return Object.fromEntries(PARTS.map((part) => [part, into[part].join('\n')])) as Record<Part, string>
 }
 
-export function buildRules(sources: RuleSource[], resources: string | null, key = '', builtAt = Date.now()): Rules {
-  const known = resources ? Resources.parse(resources, { checksum: key }) : null
+export function buildRules(sources: RuleSource[], resources: string | null, key = '', builtAt = Date.now(), resourcesSum = ''): Rules {
+  const known = resources ? Resources.parse(resources, { checksum: resourcesSum }) : null
   const sorted = sortRules(sources, trustedScriptlets(known?.scriptlets ?? []))
   const engines = Object.fromEntries(PARTS.map((part) => [part, FiltersEngine.parse(sorted[part], { loadExtendedSelectors: true })])) as Record<Part, FiltersEngine>
   if (known) engines.main.resources = known
