@@ -7,7 +7,7 @@ Automatic updates for the AppImage, .deb, Windows and macOS builds, while the so
 | `scBrowser` | Private | All source code and CI |
 | `sc-simpledev/scTerra` | Public | GitHub Releases containing only installers and update files, plus a short README |
 
-The app uses `electron-updater` in `apps/desktop/src/main/updater.ts`. It checks 30 seconds after starting and every 4 hours, reading the public release, so it needs no token and no source access.
+The app uses `electron-updater` in `apps/desktop/src/main/system/updater.ts`. It checks 30 seconds after starting and every 4 hours, reading the public release, so it needs no token and no source access.
 
 ## Publishing a version
 

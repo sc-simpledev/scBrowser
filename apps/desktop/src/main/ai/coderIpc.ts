@@ -50,8 +50,8 @@ import { loadDefs, loadHooks, loadSkills, projectSettings, detectDiagnostics } f
 import { clip, projectFiles, inside, openToRead, runCommand } from './coderTools'
 import { runDoctor } from './coderDoctor'
 import { CoderTerminals, MAX_TERMINAL_PASTE } from './coderTerminal'
-import { prepareTerminal } from '../scTerminal'
-import { takeSeed, terminalSudoState } from '../terminalIpc'
+import { prepareTerminal } from '../terminal/scTerminal'
+import { takeSeed, terminalSudoState } from '../terminal/terminalIpc'
 import type { CoderTrust } from './coderTrust'
 import type { AiService } from './service'
 

@@ -4,7 +4,7 @@ vi.mock('./pdfText', () => ({ parsePdf: async () => null }))
 
 import { markdownReport } from '@scbrowser/shared'
 import { documentText } from './documentText'
-import { reportDocx } from '../reportDocx'
+import { reportDocx } from '../reports/reportDocx'
 
 const bytes = (text: string) => new Uint8Array(Buffer.from(text))
 

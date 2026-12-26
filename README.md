@@ -23,10 +23,12 @@ pnpm dist         # build installers into apps/desktop/release
 | `apps/desktop/src/main` | Main process: window, `TabManager`, keyboard shortcuts, IPC, `sc://` internal pages |
 | `apps/desktop/src/preload` | The only bridge between the chrome UI and the main process (`window.scb`) |
 | `apps/desktop/src/renderer` | Browser UI (React): chrome, the overlay above pages, and the `sc://` pages |
-| `server` | Deno service behind scTerra AI, with rate limits; see [server/README.md](server/README.md) |
+| `server` | The Cloudflare Worker behind scTerra AI, with rate limits; see [server/README.md](server/README.md) |
 | `packages/ai` | AI providers, streaming and prompt context; pure TypeScript with no Electron |
 | `packages/shared` | Typed IPC contract, tab types, omnibox URL/search resolution |
 | `packages/ui` | Design system: tokens, Tailwind theme, base components |
+| `notes` | How each area works, for whoever changes it next. Start from [CONTEXT.md](CONTEXT.md) |
+| `e2e` | End-to-end tests; [its README](e2e/README.md) says how to run them |
 | `scstudios-ui` | The stylesheet, icons and guide shared by the scStudios apps, which the look is built on. Read, never edited here |
 
 ## Design rules

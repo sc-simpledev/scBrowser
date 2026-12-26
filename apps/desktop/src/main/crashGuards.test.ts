@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { countSelfLoad, RELOAD_LOOP_LIMIT, RELOAD_LOOP_WINDOW_MS } from './tabs/TabManager'
-import { mayPress, notePress } from './cookieBanners'
+import { mayPress, notePress } from './pageTools/cookieBanners'
 
 describe('countSelfLoad', () => {
   it('only calls it a loop past the limit inside the window', () => {

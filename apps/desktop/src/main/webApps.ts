@@ -1,4 +1,4 @@
-import { selfLauncher } from './selfLaunch'
+import { selfLauncher } from './system/selfLaunch'
 import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'

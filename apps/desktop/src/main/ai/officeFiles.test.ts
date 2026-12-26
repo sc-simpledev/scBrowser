@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { markdownReport } from '@scbrowser/shared'
 import { docxText, partText, pptxText, unzip, xlsxFile, xlsxText } from './officeFiles'
-import { reportDocx, zip } from '../reportDocx'
-import { reportPptx } from '../reportPptx'
+import { reportDocx, zip } from '../reports/reportDocx'
+import { reportPptx } from '../reports/reportPptx'
 
 describe('Office files', () => {
   it('reads back the Word and PowerPoint files it makes', () => {

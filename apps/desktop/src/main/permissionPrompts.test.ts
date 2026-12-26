@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it } from 'vitest'
 import type { PermissionPrompt } from '@scbrowser/shared'
-import { HttpAuthService, type AuthPrompt } from './httpAuth'
+import { HttpAuthService, type AuthPrompt } from './passwords/httpAuth'
 import { PermissionService } from './permissions'
 
 /** A page's WebContents, as far as questions about it go: it navigates and goes away. */

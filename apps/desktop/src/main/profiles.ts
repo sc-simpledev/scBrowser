@@ -1,4 +1,4 @@
-import { selfEnv } from './selfLaunch'
+import { selfEnv } from './system/selfLaunch'
 import { spawn } from 'node:child_process'
 import { mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'

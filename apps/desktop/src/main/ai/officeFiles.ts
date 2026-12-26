@@ -1,6 +1,6 @@
 import { inflateRawSync } from 'node:zlib'
 import { cellNumber, type SheetTable } from '@scbrowser/shared'
-import { xml, zip } from '../reportDocx'
+import { xml, zip } from '../reports/reportDocx'
 
 /**
  * Word, Excel and PowerPoint files, read as text and (Excel) written, for the chat's folder tools.

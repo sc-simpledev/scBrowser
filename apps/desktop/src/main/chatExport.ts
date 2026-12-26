@@ -3,7 +3,7 @@ import { access, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { themeValues } from '@scbrowser/ui/standalone'
 import { chatFileName, chatMarkdown, noteFileName, type SavedTurn } from '@scbrowser/shared'
-import { renderPdf } from './reportExport'
+import { renderPdf } from './reports/reportExport'
 
 /** Asks where, then writes the conversation as Markdown. True once it's saved. */
 export async function saveChatMarkdown(window: BaseWindow, turns: SavedTurn[], folder: string): Promise<boolean> {

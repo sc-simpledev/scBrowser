@@ -28,7 +28,7 @@ import {
   type TabState,
   type TabsSnapshot,
   type Workspace, PDF_PAGE_URL, MAX_BLOCKED_POPUPS } from '@scbrowser/shared'
-import { guardPreviewFrames, isPreviewUrl } from '../filePreview'
+import { guardPreviewFrames, isPreviewUrl } from '../pageTools/filePreview'
 import { tabIcon } from '../siteIcons'
 import { runMedia, setMediaSpeed } from '../media'
 import { ACTIVATING_INPUT, watchPresses } from '../presses'

@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { session, WebContentsView, type BaseWindow, type BrowserWindowConstructorOptions, type WebContents } from 'electron'
 import { appScheme, chatSite, effectiveUrl, type ChatSiteId, type PageRect, type SidebarSiteState } from '@scbrowser/shared'
-import { isPreviewUrl } from './filePreview'
+import { isPreviewUrl } from './pageTools/filePreview'
 import { watchPresses } from './presses'
 import { unloadPage } from './tabs/TabManager'
 import { takeOut } from './takeOut'

@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { isCoworkOutputs, type CoworkFolder, type CoworkOutputs } from '@scbrowser/shared'
 import { CoworkFiles, systemFolder } from './coworkFiles'
 import { docxText, xlsxText } from './officeFiles'
-import { reportDocx } from '../reportDocx'
-import { reportPptx } from '../reportPptx'
+import { reportDocx } from '../reports/reportDocx'
+import { reportPptx } from '../reports/reportPptx'
 
 let base: string
 let work: string

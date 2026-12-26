@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import type { TerminalEvent } from '@scbrowser/shared'
 import { commandEnv, findProgram, killTree, windowsCommand } from './coderTools'
-import { shellFolder } from '../scTerminal'
+import { shellFolder } from '../terminal/scTerminal'
 
 /**
  * A real terminal (a pseudo-terminal, so prompts, colours, Ctrl C and full-screen programs work)

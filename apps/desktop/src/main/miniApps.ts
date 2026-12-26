@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { BrowserWindow, session, type Session } from 'electron'
 import { previewKind, safeFileName } from '@scbrowser/shared'
 import { decodeEntities } from './ai/webSearch'
-import { MAX_PREVIEW_CHARS, PREVIEW_CSP } from './filePreview'
+import { MAX_PREVIEW_CHARS, PREVIEW_CSP } from './pageTools/filePreview'
 import type { KeyValueRepo } from './storage/kv'
 
 export const MINI_APP_SCHEME = 'sc-app'
