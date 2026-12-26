@@ -49,6 +49,9 @@ export interface SavedTab {
   muted?: boolean
 }
 
+/** An advert's window has gone where it's going by now; after this it's left alone. */
+const POPUP_SETTLES_MS = 20_000
+
 interface Tab {
   state: TabState
   /** The tab whose page opened this one as a popup. */
@@ -58,6 +61,8 @@ interface Tab {
    * Chrome does. Never shown, saved or nested: tabs are a flat list.
    */
   openedFrom?: TabId
+  /** The page that opened it, until the person does something in it: where it goes by itself may be an advert. */
+  openedBy?: { url: string; at: number }
   /** The side bar with developer tools in it, while they're open. */
   devTools?: WebContentsView
   /** Null while asleep: the page is unloaded and only `saved` remains. */
@@ -115,7 +120,6 @@ interface TabManagerOptions {
   onVisit: (url: string) => void
   onTitle: (url: string, title: string) => void
   onFavicon: (contents: WebContents, pageUrl: string, iconUrl: string) => void
-  onPageLoaded: (contents: WebContents) => void
   /** A page stopped answering, which is noted in the crash log so a freeze can be told from a slow site. */
   onUnresponsive?: (url: string) => void
   /** As soon as the page's document is ready, before its pictures have loaded. */
@@ -155,6 +159,10 @@ interface TabManagerOptions {
   popupsAllowed?: (url: string) => boolean
   /** Sites whose every pop-up and new window is stopped, even after a click (ctrl- and middle-clicked links still open). */
   popupsBlocked?: (url: string) => boolean
+  /** Whether an address a page opens in a window of its own is an advert's, by the blocking lists. */
+  isAdvertWindow?: (url: string, opener: string) => boolean
+  /** One was stopped, for the page's count. */
+  onAdvertBlocked?: (contents: WebContents, url: string) => void
   /** Sites muted in every tab. */
   siteMuted?: (url: string) => boolean
   /** Hover cards show a picture of the page, taken as the tab is left. */
@@ -1949,6 +1957,7 @@ export class TabManager {
     tab.state.workspace = opener.workspace
     tab.openedFrom = opener.id
     tab.openerId = opener.id
+    tab.openedBy = { url: opener.url, at: Date.now() }
     const { webContents } = options as { webContents?: WebContents }
     this.wake(tab, webContents ? { webContents } : undefined)
     this.activate(tab.state.id)
@@ -1965,6 +1974,8 @@ export class TabManager {
         partition,
         // Only exposes anything on sc:// pages; see preload/internal.ts.
         preload: join(__dirname, '../preload/internal.js'),
+        // Preloads run in frames too, for ad blocking (preload/blocking.ts). They're sandboxed there as well, and get no Node.
+        nodeIntegrationInSubFrames: true,
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
@@ -2120,6 +2131,7 @@ export class TabManager {
     this.presses.set(contents, watchPresses(contents))
     contents.on('input-event', (_event, input) => {
       if (ACTIVATING_INPUT.has(input.type)) tab.unvisited = false
+      if (input.type === 'mouseDown' || input.type === 'keyDown') tab.openedBy = undefined
       if (input.type === 'rawKeyDown' || input.type === 'keyDown' || input.type === 'char') tab.typed = true
     })
     contents.on('did-start-navigation', ({ isMainFrame, isSameDocument, url }) => {
@@ -2204,7 +2216,6 @@ export class TabManager {
       if (/^(https?|file):/i.test(state.url) && title !== state.title) sync({ title, shortTitle: undefined })
       this.options.onDomReady?.(contents)
     })
-    contents.on('did-finish-load', () => this.options.onPageLoaded(contents))
     contents.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
       if (isMainFrame && code !== ABORTED && code !== BLOCKED_BY_CLIENT && !isInternal(url)) void contents.loadURL(this.options.errorUrl(url, description)).catch(() => undefined)
     })
@@ -2280,12 +2291,13 @@ export class TabManager {
       // The pop-up blocker: a website opening windows with no click or key press behind it, as
       // pop-under ads do. The address bar offers what was stopped. Extensions and sc:// pages are trusted.
       const blockedSite = /^https?:/i.test(opener) && disposition !== 'background-tab' && !!this.options.popupsBlocked?.(opener)
-      if (blockedSite || (/^https?:/i.test(opener) && !this.pressedRecently(contents) && !this.options.popupsAllowed?.(opener))) {
+      // A middle or Ctrl click means the page itself, whoever it belongs to.
+      const advert = disposition !== 'background-tab' && !this.options.popupsAllowed?.(opener) && !!this.options.isAdvertWindow?.(url, opener)
+      if (advert) this.options.onAdvertBlocked?.(contents, url)
+      if (advert || blockedSite || (/^https?:/i.test(opener) && !this.pressedRecently(contents) && !this.options.popupsAllowed?.(opener))) {
         // A blank one is a script's window, given its address once open, and one the page made may be gone by then:
         // there's nothing to offer but the site's permission.
-        const shown = blank || made ? 'about:blank' : url
-        state.blockedPopups = [...(state.blockedPopups ?? []).filter((other) => other !== shown), shown].slice(-MAX_BLOCKED_POPUPS)
-        this.emitChange()
+        this.offerPopup(state, blank || made ? 'about:blank' : url)
         return { action: 'deny' }
       }
       // Chromium itself stops a site from opening extension pages that aren't meant for it.
@@ -2408,6 +2420,36 @@ export class TabManager {
 
   private pressedRecently(contents: WebContents): boolean {
     return this.presses.get(contents)?.() ?? false
+  }
+
+  /** Notes a window a page wasn't let open, which the address bar offers. */
+  private offerPopup(state: TabState, url: string): void {
+    state.blockedPopups = [...(state.blockedPopups ?? []).filter((other) => other !== url), url].slice(-MAX_BLOCKED_POPUPS)
+    this.emitChange()
+  }
+
+  /** The page that opened this tab a moment ago, while nobody has clicked or typed in the tab. */
+  openedByPage(contents: WebContents): string | null {
+    const by = this.tabs.get(this.tabIdFor(contents) ?? -1)?.openedBy
+    return by && Date.now() - by.at < POPUP_SETTLES_MS && !this.options.popupsAllowed?.(by.url) ? by.url : null
+  }
+
+  /** A tab a page opened went on to an advert, as pop-ups do that start out blank. It closes, and the page's address bar offers it. */
+  closeAdvert(contents: WebContents, url: string): void {
+    const tab = this.tabs.get(this.tabIdFor(contents) ?? -1)
+    if (!tab) return
+    const { id } = tab.state
+    const opener = tab.openedFrom === undefined ? undefined : this.tabs.get(tab.openedFrom)
+    // Not from inside Chromium's own request for the page.
+    setTimeout(() => {
+      if (this.window.isDestroyed() || !this.tabs.has(id)) return
+      if (opener && this.tabs.has(opener.state.id)) {
+        this.offerPopup(opener.state, url)
+        if (opener.view) this.options.onAdvertBlocked?.(opener.view.webContents, url)
+        if (this.activeId === id) this.activate(opener.state.id)
+      }
+      this.close(id)
+    }, 0)
   }
 
   /** Opens a pop-up the blocker stopped, as a tab beside the page that asked for it. */

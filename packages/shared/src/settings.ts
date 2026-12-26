@@ -6,6 +6,7 @@ import { isTerminalSudo, type TerminalSudo } from './terminal'
 import { CONTAINERS, isToolbarOrder, TOOLBAR_ITEMS, TOOLBAR_SLOTS, type ToolbarItemId, type ToolbarSlot } from './containers'
 import { DEFAULT_BLOCKER, isBlockerConfig, type BlockerConfig } from './blocker'
 import { DEFAULT_NEW_TAB, isNewTabConfig, type NewTabConfig } from './newtab'
+import { BLOCKING_LANGUAGES, isBlockingLanguage, MAX_OWN_RULES, type BlockingLanguage } from './blocking'
 import { ACCENTS, type AccentId } from './privacy'
 import { DEFAULT_SEARCH_KEYWORDS, isSearchKeywords, type SearchEngine, type SearchKeyword } from './url'
 import { isHiddenElements, isSiteCss, isSiteHost } from './siteTweaks'
@@ -173,8 +174,12 @@ export interface Settings {
   downloadRules: DownloadRule[]
   /** Keep assistant chats on this device between sessions. */
   saveChats: boolean
-  /** Standard blocks ads and trackers; strict also blocks annoyances like cookie banners. */
+  /** Standard blocks ads and trackers; strict also hides cookie notices, newsletter boxes and other clutter. */
   trackingProtection: 'off' | 'standard' | 'strict'
+  /** Extra lists for sites in these languages. Null follows the computer's own. */
+  blockingLanguages: BlockingLanguage[] | null
+  /** The person's own blocking rules, one a line, as uBlock Origin writes them. */
+  blockingRules: string
   httpsOnly: boolean
   /** Takes tracking tags like utm_source and fbclid off addresses as pages open. */
   cleanLinks: boolean
@@ -440,6 +445,8 @@ export const DEFAULT_SETTINGS: Settings = {
   downloadRules: [],
   saveChats: true,
   trackingProtection: 'standard',
+  blockingLanguages: null,
+  blockingRules: '',
   httpsOnly: true,
   cleanLinks: true,
   linkPreview: true,
@@ -602,6 +609,8 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   downloadRules: isDownloadRules,
   saveChats: (v) => typeof v === 'boolean',
   trackingProtection: (v) => oneOf(v, ['off', 'standard', 'strict']),
+  blockingLanguages: (v) => v === null || (Array.isArray(v) && v.length <= BLOCKING_LANGUAGES.length && v.every(isBlockingLanguage)),
+  blockingRules: (v) => typeof v === 'string' && v.length <= MAX_OWN_RULES,
   httpsOnly: (v) => typeof v === 'boolean',
   cleanLinks: (v) => typeof v === 'boolean',
   linkPreview: (v) => typeof v === 'boolean',

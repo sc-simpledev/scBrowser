@@ -95,7 +95,6 @@ function setup(onTabCreated: (contents: unknown) => void = () => undefined) {
     onVisit: noop,
     onTitle: noop,
     onFavicon: noop,
-    onPageLoaded: noop,
     onFound: noop,
     onFullscreen: noop,
     engine: () => ({ id: 'test', name: 'Test', template: 'https://search.example/?q=%s' }) as never,

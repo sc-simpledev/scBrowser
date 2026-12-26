@@ -30,6 +30,9 @@ importers:
       '@ghostery/adblocker':
         specifier: ^2.20.3
         version: 2.20.3
+      '@ghostery/adblocker-extended-selectors':
+        specifier: ^2.20.3
+        version: 2.20.3
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)

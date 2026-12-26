@@ -1,0 +1,202 @@
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { expect, test, type Page } from '@playwright/test'
+import { activeTab, go, launch, titled, type Harness } from './app'
+
+/*
+ * Ad and tracker blocking, with made-up rules and servers on this computer. Names ending in .test
+ * all lead to the one server, so a page and its "advertiser" can be different sites.
+ */
+let h: Harness
+let server: Server
+/** Everything the server was asked for, as `host/path`. */
+let reached: string[] = []
+
+type Answer = string | { body: string; type?: string; headers?: Record<string, string | string[]> }
+
+/** Serves pages by path, whatever the host. `PORT` in a page is the server's. */
+async function serve(pages: Record<string, Answer>): Promise<(address: string) => string> {
+  reached = []
+  server = createServer((request, response) => {
+    const path = request.url!.split('?')[0]!
+    reached.push(`${request.headers.host!.replace(/:.*/, '')}${request.url}`)
+    const page = pages[path]
+    const { body, type = 'text/html', headers = {} } = typeof page === 'string' ? { body: page } : (page ?? { body: 'not found' })
+    response.writeHead(page ? 200 : 404, { 'content-type': type, 'access-control-allow-origin': '*', ...headers })
+    response.end(body.replaceAll('PORT', String((server.address() as AddressInfo).port)))
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  const { port } = server.address() as AddressInfo
+  return (address) => `http://${address.replace(/^([^/]*)/, `$1:${port}`)}`
+}
+
+test.afterEach(async () => {
+  await h.close().catch(() => undefined)
+  server.close()
+})
+
+/** Stand-ins and scriptlets as uBlock Origin's lists name them, small enough to read. */
+const RESOURCES = JSON.stringify({
+  scriptlets: [
+    { name: 'set-constant.js', aliases: ['set.js'], dependencies: [], body: "function set(name, value) { Object.defineProperty(window, name, { configurable: true, get: () => value, set: () => {} }) }" },
+    { name: 'trusted-everything.js', aliases: [], dependencies: [], requiresTrust: true, body: 'function all() { document.title = "taken over" }' }
+  ],
+  redirects: [
+    { name: 'noop.js', aliases: ['noopjs'], contentType: 'application/javascript', body: 'window.standIn = "script"' },
+    { name: '1x1.gif', aliases: [], contentType: 'image/gif;base64', body: 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' },
+    { name: 'noop.json', aliases: ['noopjson'], contentType: 'application/json', body: '{"stand":"in"}' }
+  ]
+})
+
+const withRules = (rules: string[]) => launch(undefined, ['--host-resolver-rules=MAP *.test 127.0.0.1'], { SCB_FILTERS: rules.join('\n'), SCB_FILTER_RESOURCES: RESOURCES })
+
+/** Opens a page over plain HTTP, which scTerra would otherwise move to HTTPS first. */
+async function open(address: string, lands = address): Promise<Page> {
+  await h.chrome.evaluate(() => window.scb.invoke('settings:set', { httpsOnly: false }))
+  await go(h, address)
+  return h.page(lands)
+}
+const shield = (count: number) => h.chrome.getByRole('button', { name: `${count} blocked. Turn off for this site` })
+const read = <T>(page: Page, name: string) => page.evaluate((key) => (window as never as Record<string, unknown>)[key], name) as Promise<T>
+
+test('hides adverts before the page is drawn, in frames, and the ones added later', async () => {
+  const at = await serve({
+    '/': titled('Ads', '<div class="ad-slot" id="first">Advert</div><p>Words</p><iframe id="inside" src="/frame"></iframe><iframe id="written" srcdoc="<div class=ad-slot>Advert</div>"></iframe><script>window.atParse = getComputedStyle(document.getElementById("first")).display; addEventListener("load", () => setTimeout(() => { const late = document.createElement("div"); late.className = "late-ad-box"; late.textContent = "Late"; document.body.append(late) }, 300))</script>'),
+    '/frame': titled('Frame', '<div class="late-ad-box">Advert</div>')
+  })
+  h = await withRules(['site.test##.ad-slot', '##.late-ad-box'])
+  const page = await open(at('site.test/'))
+  expect(await read(page, 'atParse')).toBe('none')
+  await expect(page.locator('.late-ad-box')).toHaveCount(1)
+  await expect(page.locator('.late-ad-box')).toBeHidden()
+  await expect(page.frameLocator('#inside').locator('.late-ad-box')).toBeHidden()
+  await expect(page.frameLocator('#written').locator('.ad-slot')).toBeHidden()
+  await expect(page.getByText('Words')).toBeVisible()
+})
+
+test('runs the lists’ scriptlets before a page’s own scripts, whatever its policy, and only on its site', async () => {
+  const strict = { 'content-security-policy': "default-src 'none'; script-src 'nonce-own'; frame-src *" }
+  const page = (title: string, more = '') => ({ body: `<!doctype html><title>${title}</title><script nonce="own">window.first = String(window.adblockSeen)</script>${more}`, headers: strict })
+  const at = await serve({ '/': page('Player', '<iframe src="http://frame.test:PORT/frame"></iframe>'), '/frame': page('Frame'), '/other': page('Other') })
+  h = await withRules(['site.test,frame.test##+js(set-constant, adblockSeen, no)'])
+  const first = await open(at('site.test/'))
+  expect(await read(first, 'first')).toBe('no')
+  const inFrame = () => first.frames().find((one) => one.url().includes('/frame'))?.evaluate(() => (window as never as { first: string }).first)
+  await expect.poll(inFrame).toBe('no')
+  expect(await read(await open(at('elsewhere.test/other')), 'first')).toBe('undefined')
+})
+
+test('gives a page stand-ins for what it’s refused, counted once each', async () => {
+  const at = await serve({
+    '/': {
+      body: `<!doctype html><title>Shop</title><script nonce="own">window.got = {}</script><script nonce="own" src="http://ads.test:PORT/ads.js" onerror=""></script><script nonce="own">
+        got.script = window.standIn
+        const picture = new Image(); picture.onload = () => (got.picture = picture.naturalWidth); picture.src = 'http://ads.test:PORT/pixel.gif'
+        fetch('http://ads.test:PORT/bids.json').then((r) => r.json()).then((bids) => (got.bids = bids.stand))
+        fetch('http://ads.test:PORT/plain').catch(() => (got.plain = 'refused'))
+      </script>`,
+      headers: { 'content-security-policy': "default-src 'self'; script-src 'nonce-own'; img-src http://ads.test:*; connect-src http://ads.test:*" }
+    }
+  })
+  h = await withRules(['||ads.test^', '/ads.js$script,redirect-rule=noopjs', '/pixel.gif$image,redirect=1x1.gif', '/bids.json$xhr,redirect=noopjson'])
+  const page = await open(at('shop.test/'))
+  await expect.poll(() => read(page, 'got')).toEqual({ script: 'script', picture: 1, bids: 'in', plain: 'refused' })
+  expect(reached.filter((address) => address.startsWith('ads.test'))).toEqual([])
+  await expect(shield(4)).toBeVisible()
+})
+
+test('only blocks a request where a stand-in would break the site', async () => {
+  const at = await serve({ '/': titled('Golf', '<script>window.how = ""</script><script src="http://ads.test:PORT/ads.js" onload="how += 1" onerror="how += 2"></script>') })
+  h = await withRules(['/ads.js$script,redirect=noopjs', '@@/ads.js$script,redirect-rule,domain=golf.test'])
+  expect(await read(await open(at('golf.test/')), 'how')).toBe('2')
+  expect(await read(await open(at('tennis.test/')), 'how')).toBe('1')
+})
+
+test('adds a list’s policy to the page’s own', async () => {
+  const at = await serve({
+    '/': { body: '<!doctype html><title>Before</title><script>document.title = "Popunder"</script><script src="/own.js"></script><img src="http://other.test:PORT/a.gif" onerror="1">', headers: { 'content-security-policy': "img-src 'self'" } },
+    '/own.js': { body: 'window.own = "ran"', type: 'text/javascript' }
+  })
+  h = await withRules(["||site.test^$csp=script-src 'self'"])
+  const page = await open(at('site.test/'))
+  expect(await read(page, 'own')).toBe('ran')
+  expect(await page.title()).toBe('Before')
+  // The site's own policy still stands beside it.
+  expect(reached).not.toContain('other.test/a.gif')
+})
+
+test('hides and removes by an element’s words and what’s around it', async () => {
+  const at = await serve({
+    '/': titled('News', '<div class="card" id="paid"><span>Sponsored</span> Buy this</div><div class="card" id="news"><span>Today</span> A story</div><dialog open id="wall">Turn off your ad blocker</dialog><script>setTimeout(() => { const more = document.createElement("div"); more.className = "card"; more.id = "later"; more.innerHTML = "<span>Sponsored</span> And this"; document.body.append(more) }, 400)</script>')
+  })
+  h = await withRules(['news.test##.card > span:has-text(/^Sponsored$/):upward(1)', 'news.test##dialog:has-text(ad blocker):remove()'])
+  const page = await open(at('news.test/'))
+  await expect(page.locator('#paid')).toBeHidden()
+  await expect(page.locator('#later')).toHaveCount(1)
+  await expect(page.locator('#later')).toBeHidden()
+  await expect(page.locator('#wall')).toHaveCount(0)
+  await expect(page.locator('#news')).toBeVisible()
+})
+
+test('leaves alone what the lists say to, and everything on a site it’s turned off for', async () => {
+  const body = '<div class="ad-slot">Advert</div><iframe src="http://frame.test:PORT/frame"></iframe><script>window.seen = String(window.adblockSeen)</script><script src="http://ads.test:PORT/ads.js"></script>'
+  const at = await serve({ '/page': titled('Page', body), '/kept': titled('Kept', body), '/own': titled('Own', '<div class="ad-slot">Advert</div><div class="own-ad">Advert</div>'), '/frame': titled('Frame', '<div class="ad-slot">Advert</div><script src="http://ads.test:PORT/frame.js"></script>'), '/ads.js': { body: 'window.ads = "ran"', type: 'text/javascript' }, '/frame.js': { body: 'window.ads = "ran"', type: 'text/javascript' } })
+  h = await withRules(['##.ad-slot', '||ads.test^', 'site.test##+js(set-constant, adblockSeen, no)', '@@/kept|$document', '@@||generic.test^$generichide', 'generic.test##.own-ad'])
+  const kept = await open(at('site.test/kept'))
+  await expect(kept.locator('.ad-slot')).toBeVisible()
+  expect(await read(kept, 'ads')).toBe('ran')
+
+  const generic = await open(at('generic.test/own'))
+  await expect(generic.locator('.ad-slot')).toBeVisible()
+  await expect(generic.locator('.own-ad')).toBeHidden()
+
+  const page = await open(at('site.test/page'))
+  await expect(page.locator('.ad-slot')).toBeHidden()
+  expect(await read(page, 'seen')).toBe('no')
+  await expect(page.frameLocator('iframe').locator('.ad-slot')).toBeHidden()
+  await shield(2).click()
+  await expect(h.chrome.getByRole('button', { name: 'Tracking protection is off here' })).toBeVisible()
+  await expect(page.locator('.ad-slot')).toBeVisible()
+  await expect(page.frameLocator('iframe').locator('.ad-slot')).toBeVisible()
+  expect([await read(page, 'ads'), await read(page, 'seen')]).toEqual(['ran', 'undefined'])
+  expect(await page.frames().find((one) => one.url().includes('/frame'))!.evaluate(() => (window as never as { ads?: string }).ads)).toBe('ran')
+})
+
+test('takes off the tags the lists know, and leaves the rest of the address as written', async () => {
+  const at = await serve({ '/': titled('Item'), '/other': titled('Other') })
+  h = await withRules(['||shop.test^$removeparam=campaign', '$removeparam=clickref'])
+  await open(at('shop.test/?id=a%2Fb+c&campaign=x&clickref=1&n='), 'shop.test')
+  await expect.poll(() => reached.at(-1)).toBe('shop.test/?id=a%2Fb+c&n=')
+  await go(h, at('other.test/other?campaign=x&clickref=1'))
+  await expect.poll(() => reached.at(-1)).toBe('other.test/other?campaign=x')
+})
+
+test('stops a page’s advert windows, straight away and once they turn out to be one', async () => {
+  const at = await serve({
+    '/': titled('Films', `<button onclick="window.open('http://ads.test:PORT/win')">Play</button><button onclick="const w = window.open('about:blank'); setTimeout(() => (w.location = 'http://hop.test:PORT/go'), 200)">Next</button><a href="http://ads.test:PORT/win?asked">Advert</a><a target="_blank" href="http://good.test:PORT/good">Good</a>`),
+    '/win': titled('You won'),
+    '/go': { body: '<script>location = "http://ads.test:PORT/win?hop"</script>' },
+    '/good': titled('Good page')
+  })
+  h = await withRules(['||ads.test^$popup'])
+  const page = await open(at('films.test/'))
+  const tabs = h.chrome.getByRole('tab')
+  const before = await tabs.count()
+  await page.getByRole('button', { name: 'Play' }).click()
+  await expect(h.chrome.getByRole('button', { name: 'Pop-up blocked' })).toBeVisible()
+  await expect(shield(1)).toBeVisible()
+  await expect(tabs).toHaveCount(before)
+
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(h.chrome.getByRole('button', { name: '2 pop-ups blocked' })).toBeVisible()
+  await expect(tabs).toHaveCount(before)
+  await expect(activeTab(h)).toHaveText('Films')
+  await expect(shield(2)).toBeVisible()
+  expect(reached.filter((address) => address.startsWith('ads.test'))).toEqual([])
+
+  // Asked for with the middle button, or a page nobody minds.
+  await page.getByRole('link', { name: 'Advert' }).click({ button: 'middle' })
+  await expect(h.chrome.getByRole('tab', { name: 'You won' })).toBeVisible()
+  await page.getByRole('link', { name: 'Good' }).click()
+  await expect(activeTab(h)).toHaveText('Good page')
+})

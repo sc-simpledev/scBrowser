@@ -101,13 +101,15 @@ export function withSiteAutoplay(rules: Record<string, SiteAutoplay>, site: stri
   return blocked === everywhere ? rest : { ...rest, [site]: blocked ? 'block' : 'allow' }
 }
 
-/** Adds `script-src 'none'` to a response's headers, keeping any policy the site sent: policies only add up. */
-export function withScriptsBlocked(headers: Record<string, string[]> | undefined): Record<string, string[]> {
+/** Adds a policy to a response's headers, beside any the site sent: policies only add up. */
+export function withPolicy(headers: Record<string, string[]> | undefined, policy: string): Record<string, string[]> {
   const out: Record<string, string[]> = { ...(headers ?? {}) }
   const key = Object.keys(out).find((name) => name.toLowerCase() === 'content-security-policy') ?? 'Content-Security-Policy'
-  out[key] = [...(out[key] ?? []), "script-src 'none'; worker-src 'none'"]
+  out[key] = [...(out[key] ?? []), policy]
   return out
 }
+
+export const withScriptsBlocked = (headers: Record<string, string[]> | undefined): Record<string, string[]> => withPolicy(headers, "script-src 'none'; worker-src 'none'")
 
 /** A notification a site sent, kept in the list under the bell. */
 export interface SiteNotification {

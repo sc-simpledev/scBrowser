@@ -415,7 +415,6 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         core.snoozed?.visited(url)
       }
     },
-    onPageLoaded: (contents) => void privacy.applyCosmetics(contents),
     // Only the fact goes in the log: crash entries never hold addresses.
     onUnresponsive: () => core.services.reporter.record('page', 'unresponsive'),
     onDomReady: (contents) => {
@@ -471,6 +470,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     fontSizes: () => ({ defaultFontSize: settings.get().fontSize, minimumFontSize: settings.get().minimumFontSize }),
     popupsAllowed,
     popupsBlocked: (url) => siteBlocks(settings.get().siteContent, url, 'popups'),
+    isAdvertWindow: (url, opener) => privacy.isAdvertWindow(url, opener),
+    onAdvertBlocked: (contents, url) => core.countBlocked(contents.id, url),
     siteMuted: (url) => {
       const host = siteOf(url)
       return !!host && settings.get().mutedSites.some((muted) => host === muted || host.endsWith(`.${muted}`))

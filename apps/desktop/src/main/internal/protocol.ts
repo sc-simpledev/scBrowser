@@ -4,6 +4,7 @@ import { net, protocol, session } from 'electron'
 import { INTERNAL_PAGES } from '@scbrowser/shared'
 import { handlePreviews, PREVIEW_SCHEME } from '../filePreview'
 import { MINI_APP_SCHEME } from '../miniApps'
+import { STAND_IN_SCHEME } from '../privacy/standIns'
 import { errorPage } from './error'
 import { missingPage } from './missing'
 import { READER_CSP, readerPage } from './reader'
@@ -17,7 +18,9 @@ export function registerInternalScheme(): void {
     // Nothing more than an address of its own: no fetch, no bypassing its policy.
     { scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true } },
     // A kept mini app: an origin of its own so its storage lasts, and nothing else.
-    { scheme: MINI_APP_SCHEME, privileges: { standard: true, secure: true } }
+    { scheme: MINI_APP_SCHEME, privileges: { standard: true, secure: true } },
+    // What a page gets in place of something blocked, which its own policy would otherwise refuse.
+    { scheme: STAND_IN_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, bypassCSP: true, stream: true } }
   ])
 }
 

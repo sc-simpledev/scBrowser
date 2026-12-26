@@ -75,6 +75,8 @@ const PROXIED_WEBRTC = 'disable_non_proxied_udp'
 const SYNC_FIRST_MS = 20_000
 const SYNC_EVERY_MS = 10 * 60_000
 const WORKSPACES_KEY = 'workspaces'
+/** Names the folder of blocking lists to a private window this copy starts. */
+const LISTS_FOLDER = 'SCTERRA_LISTS'
 
 const isWorkspace = (value: unknown): value is Workspace => {
   const { id, name, focus, schedule, vpn } = (value ?? {}) as Workspace
@@ -324,10 +326,7 @@ export class BrowserCore {
       complete: (system, user) => backgroundAi.complete(system, user)
     })
     this.privacy = new PrivacyService(settings, kv, {
-      onBlocked: (id, url) => {
-        this.privacyStats?.noteBlocked(url)
-        this.windows.forEach((handle) => handle.tabs.noteBlocked(id, url))
-      },
+      onBlocked: (id, url) => this.countBlocked(id, url),
       screen: (url, contents): string | null | Promise<string | null> => (this.ownerOf(contents) || this.extraPages.has(contents) ? this.blocker.screen(url) : null),
       onScreenedOut: (url, reason, contents) => {
         this.study?.noteDistraction(url)
@@ -338,6 +337,8 @@ export class BrowserCore {
         if (!contents.isDestroyed()) void contents.loadURL(this.blocker.pageFor(url, reason)).catch(() => undefined)
       },
       isTab: (contents): boolean => !!this.ownerOf(contents),
+      openedBy: (contents) => this.ownerOf(contents)?.tabs.openedByPage(contents) ?? null,
+      onAdvertTab: (url, contents) => this.ownerOf(contents)?.tabs.closeAdvert(contents, url),
       onPdf: (url, contents, referrer) => {
         notePdfOpened(url, referrer)
         if (!isPrivate) history.recordVisit(url)
@@ -345,8 +346,11 @@ export class BrowserCore {
       },
       onChanged: () => this.broadcast('privacy:changed', this.privacy.offHosts()),
       // Through the VPN while it's on, as tabs go. Until it has connected they don't come, and are asked for again in an hour.
-      fetch: (input, init) => (this.proxyRules ? net.fetch(input as string, init) : fetch(input, init))
+      fetch: (input, init) => (this.proxyRules ? net.fetch(input as string, init) : fetch(input, init)),
+      listsFrom: isPrivate ? process.env[LISTS_FOLDER] : undefined
     })
+    // A private window is its own copy of the browser in an empty folder, and starts with these lists rather than fetch them all again.
+    if (!isPrivate) process.env[LISTS_FOLDER] = this.privacy.listsFolder
     this.privacyStats = isPrivate ? null : new PrivacyStats(kv)
     onBannerRejected(() => this.privacyStats?.noteBanner())
     // The last counts are saved on will-quit, while the database is still open. app.exit skips that,
@@ -1032,6 +1036,12 @@ export class BrowserCore {
     const { tabs, window } = this.focused() ?? this.browser()
     tabs.create(target.seconds !== null ? videoTimeUrl(source.url, target.seconds) : textFragmentUrl(source.url, target.quote), { afterId: tabs.active?.id })
     window.focus()
+  }
+
+  /** Counts something stopped: for the week, and for the page in the tab if it was in one. */
+  countBlocked(webContentsId: number | undefined, url: string): void {
+    this.privacyStats?.noteBlocked(url)
+    if (webContentsId !== undefined) for (const { tabs } of this.windows) tabs.noteBlocked(webContentsId, url)
   }
 
   /** Screens a page that isn't a tab, handing anything blocked back to be opened as a tab. */

@@ -3,9 +3,12 @@ import { INTERNAL_COMMAND_CHANNELS, SIGN_IN_HOSTS, type AssistantEvent, type Cod
 import { holdAutoplay, middleClickScroll, mouseGestures } from './pageExtras'
 import { followTheme } from './theme'
 
-declare const location: { protocol: string; hostname: string; href: string }
 declare const navigator: { userAgent: string }
-declare const process: { versions: Record<string, string> }
+declare const process: { versions: Record<string, string>; isMainFrame: boolean }
+
+// Preloads run in every frame of a tab, for ad blocking (preload/blocking.ts). This one is for the
+// tab's own page, so in a frame there's no page as far as anything here is concerned.
+const { location } = process.isMainFrame ? (globalThis as unknown as { location: { protocol: string; hostname: string; href: string } }) : { location: { protocol: '', hostname: '', href: '' } }
 
 // This preload runs in every tab, but websites get nothing: the bridge exists only on
 // sc:// pages, and the main process re-checks the calling frame on each call.
