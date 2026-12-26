@@ -48,6 +48,8 @@ const view = (path: string) =>
   }, path)
 const run = (path: string, code: string) =>
   h.app.evaluate(({ webContents }, [path, code]) => webContents.getAllWebContents().find((one) => one.getURL().endsWith(path!))!.executeJavaScript(code!, true), [path, code])
+/** Whose page main last gave the keys to. A window behind another has none, so it's what was asked for that counts. */
+const keyboard = () => h.app.evaluate(() => (globalThis as any).keysTo as string)
 /** A real press, which the pop-up blocker counts. */
 const press = (path: string, selector: string) =>
   h.app.evaluate(async ({ webContents }, [path, selector]) => {
@@ -105,15 +107,31 @@ test('signing in opens a window that reports back to the panel, and links open a
 
 test('a question for scTerra’s own assistant brings it back until the panel closes', async () => {
   await setSetting(h, { assistantSite: 'claude' })
+  await h.app.evaluate(({ webContents }) => {
+    const proto = Object.getPrototypeOf(webContents.getAllWebContents()[0]!)
+    const focus = proto.focus
+    proto.focus = function (this: Electron.WebContents) {
+      ;(globalThis as any).keysTo = this.getURL()
+      return focus.call(this)
+    }
+  })
   await toggle()
   await expect(panel('Claude')).toBeVisible()
   await h.app.evaluate(() => (globalThis as any).scbActions.askAssistant({ text: '', selection: 'Words to ask about.', includePage: true }))
   await expect(own()).toBeVisible()
   await expect(panel('Claude')).toHaveCount(0)
   await expect.poll(async () => (await view('/claude'))?.shown).toBe(false)
+  await expect.poll(keyboard).toContain('index.html')
   await toggle()
   await toggle()
   await expect(panel('Claude')).toBeVisible()
+  await expect.poll(keyboard).toContain('/claude')
+  // Closed, the keys are the page's again.
+  await toggle()
+  await expect.poll(keyboard).toContain('/page')
+  // Chosen in Settings instead, the site is let go as well.
+  await setSetting(h, { assistantSite: 'scterra' })
+  await expect.poll(() => view('/claude')).toBeNull()
 })
 
 test('a site that crashes says so, with a way to open it again', async () => {

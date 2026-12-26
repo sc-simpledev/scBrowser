@@ -362,7 +362,7 @@ const validators: Validators = {
   'profiles:menu': (args): args is [number, number] => args.length === 2 && Number.isFinite(args[0]) && Number.isFinite(args[1]),
   'ai:open-source': (args): args is [{ tabId: number | null; url: string }, { quote: string | null; seconds: number | null }] => args.length === 2 && isCitationSource(args[0]) && isCitationTarget(args[1]),
   'assistant-site:open': (args): args is [ChatSiteId] => args.length === 1 && isChatSiteId(args[0]),
-  'assistant-site:hide': noArgs,
+  'assistant-site:hide': (args): args is [boolean] => args.length === 1 && typeof args[0] === 'boolean',
   'assistant-site:rect': (args): args is [PageRect] => args.length === 1 && isRect(args[0]),
   'assistant-site:state': noArgs,
   'assistant-site:action': (args): args is ['back' | 'reload' | 'open-tab'] => args.length === 1 && ['back', 'reload', 'open-tab'].includes(args[0] as string),
@@ -414,7 +414,7 @@ interface IpcServices {
   privacy: PrivacyService
   core: { vpnSummary: () => VpnSummary; openSource: (source: { tabId: number | null; url: string }, target: { quote: string | null; seconds: number | null }) => void; briefs: { summary: () => BriefSummary; markSeen: (id: string | null) => void } | null; study: { summary: () => StudySummary } | null; onboarding: { mark: (id: 'assistant') => void }; services: { kv: KeyValueRepo }; cowork: CoworkFiles | null }
   /** A chat site in the assistant's place, and the menu that picks it. */
-  chatSites: { panel: SidebarSites; menu: (x: number, y: number) => void }
+  chatSites: { panel: SidebarSites; menu: (x: number, y: number) => void; /** The keys go to the browser's own page. */ focusPanel: () => void }
   sidebar: { sites: SidebarSites; addCurrent: () => void; menu: (url: string, x: number, y: number) => void }
 }
 
@@ -744,10 +744,12 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
       chatSites.panel.open(chatSiteUrl(id))
       chatSites.panel.focus()
     },
-    'assistant-site:hide': () => {
+    'assistant-site:hide': (closed) => {
       if (!chatSites.panel.state()) return
       chatSites.panel.close()
-      tabs.focusActive()
+      // Going with the panel, the keys go back to the page; making way for scTerra's own, to its box.
+      if (closed) tabs.focusActive()
+      else chatSites.focusPanel()
     },
     'assistant-site:rect': (rect) => chatSites.panel.setBounds(wholeRect(rect)),
     'assistant-site:state': () => chatSites.panel.state(),

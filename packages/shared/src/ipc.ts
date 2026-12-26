@@ -235,16 +235,16 @@ export interface ChromeCommands {
   'study:menu': (x: number, y: number) => void
   'bookmarks:overflow-menu': (items: BarItem[], x: number, y: number) => void
   'profiles:menu': (x: number, y: number) => void
-  /** Opens a sidebar site, or closes it if it's the one showing. */
   /** Shows a chat site in the assistant's panel, with the keys in it. */
   'assistant-site:open': (id: ChatSiteId) => void
   /** Puts it out of sight. It stays loaded, so its chat is there when it's opened again. */
-  'assistant-site:hide': () => void
+  'assistant-site:hide': (closed: boolean) => void
   'assistant-site:rect': (rect: PageRect) => void
   'assistant-site:state': () => SidebarSiteState | null
   'assistant-site:action': (action: 'back' | 'reload' | 'open-tab') => void
   /** The menu under the panel's name, to choose what's in it. */
   'assistant-site:menu': (x: number, y: number) => void
+  /** Opens a sidebar site, or closes it if it's the one showing. */
   'sidebar-sites:toggle': (url: string) => void
   'sidebar-sites:rect': (rect: PageRect) => void
   'sidebar-sites:state': () => SidebarSiteState | null

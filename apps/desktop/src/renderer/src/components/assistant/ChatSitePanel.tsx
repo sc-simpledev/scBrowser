@@ -17,7 +17,7 @@ export function ChatSitePanel({ site }: { site: (typeof CHAT_SITES)[number] }) {
     void window.scb.invoke('assistant-site:open', site.id).then(() => setAsked(true))
     return () => {
       off()
-      void window.scb.invoke('assistant-site:hide')
+      void window.scb.invoke('assistant-site:hide', !useAssistant.getState().open)
     }
   }, [site.id])
   useLayoutEffect(() => watchPlace(slot.current!, (rect) => void window.scb.invoke('assistant-site:rect', rect)), [])

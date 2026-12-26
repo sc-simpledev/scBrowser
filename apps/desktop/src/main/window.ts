@@ -1207,7 +1207,11 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     lastTweaks = tweaks
     for (const contents of tabs.allContents()) void applySiteTweaks(contents, next)
   })
-  const stopSidebarPrune = settings.subscribe((next) => sidebarSites.prune(next.sidebarSites.map((site) => site.url)))
+  const stopSidebarPrune = settings.subscribe((next) => {
+    sidebarSites.prune(next.sidebarSites.map((site) => site.url))
+    // Only one chat site is wanted at a time, and each is a whole website to keep.
+    chatSites.prune(next.assistantSite === 'scterra' ? [] : [chatSiteUrl(next.assistantSite)])
+  })
   // A site muted or unmuted everywhere: open tabs of it follow at once.
   let lastMuted = settings.get().mutedSites
   const stopSiteMutes = settings.subscribe((next) => {
@@ -1563,8 +1567,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     const { assistantSite } = settings.get()
     const pick = (id: Settings['assistantSite']) => {
       settings.set({ assistantSite: id })
-      // Only one is wanted at a time, and each is a whole website to keep.
-      chatSites.prune(id === 'scterra' ? [] : [chatSiteUrl(id)])
+      // Picked again while scTerra's own is in its place for a question: the setting doesn't change, the panel does.
       send('ui:assistant-site', id)
     }
     Menu.buildFromTemplate([
@@ -2532,7 +2535,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     openPasswordMenu,
     extensions,
     sidebar: { sites: sidebarSites, addCurrent: addSidebarSite, menu: sidebarSiteMenu },
-    chatSites: { panel: chatSites, menu: chatSiteMenu },
+    chatSites: { panel: chatSites, menu: chatSiteMenu, focusPanel: () => chromeUi.focus() },
     core
   })
   const disposeInternalIpc = registerInternalIpc({
