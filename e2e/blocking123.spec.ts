@@ -1,5 +1,8 @@
 import { createServer, type Server } from 'node:http'
+import { mkdtempSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { activeTab, go, launch, titled, type Harness } from './app'
 
@@ -264,4 +267,69 @@ test('a part the person hid on a site is gone before the page is drawn', async (
   const page = await open(at('site.test/page'))
   await expect.poll(async () => (await read<string[]>(page, 'seen')).length).toBe(20)
   expect(new Set(await read<string[]>(page, 'seen'))).toEqual(new Set(['none']))
+})
+
+test('a page with a hundred frames has every advert in them hidden', async () => {
+  const at = await serve({
+    '/': titled('Frames', `<script>
+      for (let i = 0; i < 100; i++) {
+        const frame = document.createElement('iframe')
+        frame.srcdoc = '<p class="a' + i + ' b' + i + '">x</p><script>setTimeout(() => { document.body.insertAdjacentHTML("beforeend", "<p class=c' + i + '>y</p>"); setTimeout(() => document.body.insertAdjacentHTML("beforeend", "<div class=late-ad-box>Advert</div>"), 60) }, 60)<' + '/script>'
+        document.body.append(frame)
+      }
+      window.showing = () => [...document.querySelectorAll('iframe')].map((one) => one.contentDocument?.querySelector('.late-ad-box')).map((ad) => (ad ? getComputedStyle(ad).display : 'missing'))</script>`)
+  })
+  h = await withRules(['##.late-ad-box'])
+  const page = await open(at('site.test/'))
+  await expect.poll(() => page.evaluate(() => (window as never as { showing: () => string[] }).showing().filter((one) => one === 'none').length), { timeout: 15_000 }).toBe(100)
+})
+
+test('frames that vanish as they ask, and a page that never stops changing, hold nothing up', async () => {
+  const at = await serve({
+    '/': titled('Restless', `<div class="late-ad-box">Advert</div><script>
+      let turns = 0
+      const churn = () => {
+        const frame = document.createElement('iframe')
+        frame.src = '/inner'
+        document.body.append(frame)
+        fetch('/fine?' + turns)
+        setTimeout(() => frame.remove(), turns % 40)
+        const box = document.createElement('div')
+        for (let i = 0; i < 300; i++) { const one = document.createElement('i'); one.className = 'n' + turns + 'x' + i; box.append(one) }
+        document.body.append(box)
+        if (turns > 20) document.body.querySelector('div[data-old]')?.remove()
+        box.dataset.old = ''
+        if (++turns < 300) setTimeout(churn, 5)
+        else fetch('/fine').then((answer) => answer.text()).then((text) => (window.done = text))
+      }
+      churn()</script>`),
+    '/inner': '<div class="late-ad-box">Advert</div><script src="/tracker.js"></script><img src="/pic"><script>fetch("/asked")</script>',
+    '/fine': { body: 'answered', type: 'text/plain' }
+  })
+  h = await withRules(['##.late-ad-box', '/tracker.js'])
+  const page = await open(at('site.test/'))
+  // The main process answers the browser's own window throughout.
+  const slowest = await h.app.evaluate(async () => {
+    let worst = 0
+    for (let turn = 0; turn < 150; turn++) {
+      const from = performance.now()
+      await new Promise((done) => setTimeout(done, 10))
+      worst = Math.max(worst, performance.now() - from - 10)
+    }
+    return worst
+  })
+  await expect.poll(() => read<string>(page, 'done'), { timeout: 20_000 }).toBe('answered')
+  await expect(page.locator('body > .late-ad-box')).toBeHidden()
+  expect(reached.filter((address) => address.includes('tracker'))).toEqual([])
+  test.info().annotations.push({ type: 'slowest', description: `${slowest.toFixed(0)} ms` })
+  expect(slowest).toBeLessThan(1000)
+})
+
+test('a private window hides and blocks the same', async () => {
+  const at = await serve({ '/': titled('Private', '<div class="ad-slot">Advert</div><script src="/tracker.js"></script>'), '/tracker.js': { body: 'window.tracked = true', type: 'text/javascript' } })
+  h = await launch(undefined, [`--private=${mkdtempSync(join(tmpdir(), 'scterra-private-'))}`, '--host-resolver-rules=MAP *.test 127.0.0.1'], { SCB_FILTERS: '##.ad-slot\n/tracker.js', SCB_FILTER_RESOURCES: RESOURCES })
+  const page = await open(at('site.test/'))
+  await expect(page.locator('.ad-slot')).toBeHidden()
+  expect(await read(page, 'tracked')).toBeUndefined()
+  await expect(shield(1)).toBeVisible()
 })

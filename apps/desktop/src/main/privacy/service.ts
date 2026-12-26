@@ -29,6 +29,15 @@ const ARRIVES_WITHIN_MS = 3000
 
 type RequestKind = Parameters<typeof Request.fromRawDetails>[0]['type']
 
+/** The frame around one. Asking one that has just gone away throws, and its request would never be answered. */
+const parentOf = (frame: WebFrameMain): WebFrameMain | null => {
+  try {
+    return frame.parent
+  } catch {
+    return null
+  }
+}
+
 /** Has the lists built in a process of their own. */
 function buildApart(job: BuildJob): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -308,7 +317,7 @@ export class PrivacyService {
    * give the page before: often sc://newtab, where nothing is blocked, so those trackers went out.
    */
   private committing({ webContents, frame }: OnBeforeRequestListenerDetails): string | null {
-    if (!webContents || webContents.isDestroyed() || (frame && frame.parent)) return null
+    if (!webContents || webContents.isDestroyed() || (frame && parentOf(frame))) return null
     const arriving = this.arriving.get(webContents)
     // A response that became a download, or was given up, never commits: the page before stays.
     if (!arriving || !webContents.isLoadingMainFrame() || webContents.getURL() !== arriving.before) return null
@@ -351,13 +360,8 @@ export class PrivacyService {
     if (!contents || contents.isDestroyed()) return resourceType !== 'other' && /^https?:/i.test(referrer) ? { source: referrer, page: referrer } : null
     const tab = contents.getURL()
     // A frame's own page is asked for by the page around it.
-    let asking: WebFrameMain | null = null
-    try {
-      asking = (resourceType === 'subFrame' ? frame?.parent : frame) ?? null
-    } catch {
-      // It went away as it asked.
-    }
-    if (!asking || !asking.parent) {
+    const asking = frame && resourceType === 'subFrame' ? parentOf(frame) : frame
+    if (!asking || !parentOf(asking)) {
       const source = this.committing(details) || siteOf(asking) || tab
       return /^https?:/i.test(source) ? { source, page: source } : null
     }
