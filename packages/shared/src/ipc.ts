@@ -26,6 +26,7 @@ import type { ArchivedTab, ClosedGroup } from './archive'
 import type { CoderAnswer, CoderAutomations, CoderChange, CoderCommit, CoderDirEntry, CoderIssue, CoderCloudRun, CoderDecision, CoderEffort, CoderProjectSetup, GithubRepo, CoderEvent, CoderGithubStatus, CoderModelChoice, CoderQuestionAnswer, CoderReview, CoderRunOptions, CoderServerCheck, CoderShellResult, CoderContextBreakdown, CoderDoctorItem, CoderMode, CoderSetup, CoderStatus, CoderTodo, CoderWorktree, McpServerConfig, CoderGitState, CoderMergeMethod, CoderPrDraft, CoderPullRequest, CoderPlugin, CoderPluginPreview, CoderStatusLineInput, TerminalEvent } from './coder'
 import type { Highlight } from './highlights'
 import type { ReadingItem } from './readingList'
+import type { ChatSiteId } from './chatSites'
 import type { ListView, SidebarToday } from './newSidebar'
 import type { LeakCheck, PasswordEntry, PasswordState, PasswordSummary, Identity, TotpCode } from './passwords'
 import type { PrintChoice, PrintDocument, PrinterChoice } from './print'
@@ -235,6 +236,15 @@ export interface ChromeCommands {
   'bookmarks:overflow-menu': (items: BarItem[], x: number, y: number) => void
   'profiles:menu': (x: number, y: number) => void
   /** Opens a sidebar site, or closes it if it's the one showing. */
+  /** Shows a chat site in the assistant's panel, with the keys in it. */
+  'assistant-site:open': (id: ChatSiteId) => void
+  /** Puts it out of sight. It stays loaded, so its chat is there when it's opened again. */
+  'assistant-site:hide': () => void
+  'assistant-site:rect': (rect: PageRect) => void
+  'assistant-site:state': () => SidebarSiteState | null
+  'assistant-site:action': (action: 'back' | 'reload' | 'open-tab') => void
+  /** The menu under the panel's name, to choose what's in it. */
+  'assistant-site:menu': (x: number, y: number) => void
   'sidebar-sites:toggle': (url: string) => void
   'sidebar-sites:rect': (rect: PageRect) => void
   'sidebar-sites:state': () => SidebarSiteState | null
@@ -298,6 +308,9 @@ export interface ChromeEvents {
   'extensions:activate': string
   'passwords:changed': PasswordState
   'sidebar-sites:changed': SidebarSiteState | null
+  'assistant-site:changed': SidebarSiteState | null
+  /** Picked from that menu, even if it was the choice already: a question may have put scTerra's own back for now. */
+  'ui:assistant-site': 'scterra' | ChatSiteId
   /** The colour the active page asks for. Only sent with the Site colours flag on. */
   'ui:site-colour': string | null
   'updates:changed': UpdateState
@@ -515,6 +528,12 @@ export const COMMAND_CHANNELS = [
   'study:menu',
   'bookmarks:overflow-menu',
   'profiles:menu',
+  'assistant-site:open',
+  'assistant-site:hide',
+  'assistant-site:rect',
+  'assistant-site:state',
+  'assistant-site:action',
+  'assistant-site:menu',
   'sidebar-sites:toggle',
   'ai:open-source',
   'sidebar-sites:rect',
@@ -541,6 +560,8 @@ export const EVENT_CHANNELS = [
   'flags:changed',
   'tabs:selection-done',
   'sidebar-sites:changed',
+  'assistant-site:changed',
+  'ui:assistant-site',
   'omnibox:pick',
   'bookmarks:changed',
   'bookmark-groups:changed',

@@ -1,9 +1,16 @@
-import { session, WebContentsView, type BaseWindow, type WebContents } from 'electron'
-import { appScheme, effectiveUrl, type PageRect, type SidebarSiteState } from '@scbrowser/shared'
+import { join } from 'node:path'
+import { session, WebContentsView, type BaseWindow, type BrowserWindowConstructorOptions, type WebContents } from 'electron'
+import { appScheme, chatSite, effectiveUrl, type ChatSiteId, type PageRect, type SidebarSiteState } from '@scbrowser/shared'
 import { isPreviewUrl } from './filePreview'
 import { watchPresses } from './presses'
 import { unloadPage } from './tabs/TabManager'
 import { takeOut } from './takeOut'
+
+/** Where a chat site starts. Tests stand in for the real ones. */
+export const chatSiteUrl = (id: ChatSiteId): string => (process.env.SCB_E2E && process.env[`SCB_CHAT_SITE_${id.toUpperCase()}`]) || chatSite(id)!.url
+
+/** Only exposes anything on sc:// pages; see preload/internal.ts. */
+const PRELOAD = join(__dirname, '../preload/internal.js')
 
 /** Sites kept loaded after switching away, so a chat stays connected. The oldest goes past this. */
 const KEEP_LOADED = 4
@@ -16,6 +23,8 @@ interface SidebarHost {
   /** Anything the overlay draws has to stay above the panel. */
   raiseOverlay: () => void
   openTab: (url: string) => void
+  /** The real window the page opened, as a tab: a sign-in window reports back to the page that opened it. */
+  adoptPopup: (url: string, options: BrowserWindowConstructorOptions) => WebContents
   /** Sites the person lets open pop-ups without a click. */
   popupsAllowed: (url: string) => boolean
   /** A link that belongs to another app, such as a mail address. */
@@ -83,7 +92,8 @@ export class SidebarSites {
   }
 
   private create(home: string): WebContentsView {
-    const view = new WebContentsView({ webPreferences: { session: session.defaultSession, sandbox: true, contextIsolation: true, nodeIntegration: false } })
+    // With a tab's preload, as Google's sign-in, which many of these sites offer, turns away a page without it.
+    const view = new WebContentsView({ webPreferences: { session: session.defaultSession, preload: PRELOAD, sandbox: true, contextIsolation: true, nodeIntegration: false } })
     const contents = view.webContents
     view.setBackgroundColor('#ffffff')
     view.setVisible(false)
@@ -114,9 +124,18 @@ export class SidebarSites {
       if (!event.isMainFrame && (event.url.startsWith('sc:') || isPreviewUrl(event.url))) event.preventDefault()
     })
     const pressed = watchPresses(contents)
-    contents.setWindowOpenHandler(({ url }) => {
+    contents.setWindowOpenHandler(({ url, disposition }) => {
       // The pop-up blocker's rule, as in a tab.
-      if (/^https?:/i.test(url) && (pressed() || this.host.popupsAllowed(contents.getURL()))) this.host.openTab(url)
+      const wanted = pressed() || this.host.popupsAllowed(contents.getURL())
+      const blank = url === '' || url === 'about:blank'
+      if (wanted && disposition === 'new-window' && (blank || /^https?:/i.test(url)))
+        return {
+          action: 'allow',
+          outlivesOpener: true,
+          overrideBrowserWindowOptions: { webPreferences: { preload: PRELOAD } },
+          createWindow: (options) => this.host.adoptPopup(url || 'about:blank', options)
+        }
+      if (wanted && /^https?:/i.test(url)) this.host.openTab(url)
       else if (appScheme(url)) this.host.onAppLink(contents, url)
       return { action: 'deny' }
     })
@@ -132,6 +151,12 @@ export class SidebarSites {
       if (!oldest) return
       this.remove(oldest)
     }
+  }
+
+  /** The keys go to the site that's showing. */
+  focus(): void {
+    const contents = this.shown ? this.loaded.get(this.shown)?.view.webContents : undefined
+    if (contents && !contents.isDestroyed()) contents.focus()
   }
 
   /** Closes the panel. The site stays loaded for a while, so opening it again is quick. */

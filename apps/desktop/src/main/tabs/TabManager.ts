@@ -1955,6 +1955,17 @@ export class TabManager {
     return tab.view!.webContents
   }
 
+  /** A window opened by a page in a side panel: a tab after the open one, which closes when the page closes it. */
+  adoptFromPanel(url: string, options: BrowserWindowConstructorOptions): WebContents {
+    const tab = this.addTab(url, null, this.activeId ?? undefined)
+    // No tab of ours opened it, though some page did.
+    tab.openerId = -1
+    const { webContents } = options as { webContents?: WebContents }
+    this.wake(tab, webContents ? { webContents } : undefined)
+    this.activate(tab.state.id)
+    return tab.view!.webContents
+  }
+
   private wake(tab: Tab, adopted?: { webContents: WebContents }): void {
     if (tab.view) return
     const partition = tab.state.container ? containerPartition(tab.state.container) : undefined

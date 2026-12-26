@@ -34,7 +34,7 @@ import {
   type UpdateState,
   type WebApp
 } from '@scbrowser/shared'
-import { type AllowedApp, APPS_DISCLAIMER, DEFAULT_BROWSER_BOOST, timesLabel, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
+import { type AllowedApp, chatSite, CHAT_SITES, APPS_DISCLAIMER, DEFAULT_BROWSER_BOOST, timesLabel, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
 import { PageHeader } from '../PageHeader'
 import { api, applyPerformance, applyTint } from '../api'
 import { COLOUR_WHEEL, FIRST_OWN_COLOUR } from '../ColorPicker'
@@ -1385,6 +1385,16 @@ function AiPage({ settings, update }: { settings: Settings; update: Update }) {
     <>
       <Section title="Assistant" keywords="ai chat">
         <LinkRow label="AI providers and models" hint="Add your own key, a model on this computer, or use scTerra AI." address="sc://ai" keywords="api key openai anthropic claude ollama skills" />
+        <Row setting="assistantSite" label="In the side panel" hint={settings.assistantSite === 'scterra' ? 'The assistant beside a page, from the toolbar. Claude or ChatGPT can take its place, as their own websites.' : `${chatSite(settings.assistantSite)!.host}, signed in with your own account. scTerra doesn’t send it your pages.`} keywords="claude chatgpt openai anthropic sidebar chatbot assistant provider">
+          <RowSelect aria-label="In the side panel" value={settings.assistantSite} onChange={(e) => update({ assistantSite: e.target.value as Settings['assistantSite'] })}>
+            <option value="scterra">scTerra’s assistant</option>
+            {CHAT_SITES.map((site) => (
+              <option key={site.id} value={site.id}>
+                {site.name}
+              </option>
+            ))}
+          </RowSelect>
+        </Row>
         <Row setting="replyStyle" label="Reply style" hint={REPLY_STYLES.find((style) => style.id === settings.replyStyle)?.description} keywords="tone concise short explanatory steps length">
           <RowSelect aria-label="Reply style" value={settings.replyStyle} onChange={(e) => update({ replyStyle: e.target.value as Settings['replyStyle'] })}>
             {REPLY_STYLES.map((style) => (

@@ -1,3 +1,4 @@
+import { CHAT_SITES } from './chatSites'
 import { TOOLBAR_ITEMS } from './containers'
 import { ACCENTS, matchCommands, type PaletteCommand } from './privacy'
 import { REPLY_STYLES, SEARCH_ENGINES, type Settings } from './settings'
@@ -45,6 +46,7 @@ const CHOICES: { key: keyof Settings; name: string; options: { value: string; la
   { key: 'tabCycleOrder', name: 'Ctrl Tab goes through tabs', options: [{ value: 'strip', label: 'in order' }, { value: 'recent', label: 'most recently used first' }] },
   { key: 'accent', name: 'Accent colour', options: ACCENTS.map((accent) => ({ value: accent.id, label: accent.name })) },
   { key: 'searchEngine', name: 'Search with', options: SEARCH_ENGINES.map((engine) => ({ value: engine.id, label: engine.name })) },
+  { key: 'assistantSite', name: 'Assistant in the side panel', options: [{ value: 'scterra', label: 'scTerra' }, ...CHAT_SITES.map((site) => ({ value: site.id, label: site.name }))] },
   { key: 'replyStyle', name: 'Assistant reply style', options: REPLY_STYLES.map((style) => ({ value: style.id, label: style.name.toLowerCase() })) }
 ]
 

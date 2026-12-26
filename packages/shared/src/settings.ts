@@ -1,4 +1,5 @@
 import { isAllowedApps, type AllowedApp } from './apps'
+import { isChatSiteId, type ChatSiteId } from './chatSites'
 import { PASSWORD_LOCK_CHOICES } from './passwords'
 import { isBypassHost, type VpnMethod, type VpnScope } from './vpn'
 import { isChatPermission, TRANSLATE_LANGUAGES, type ChatPermission, type TranslateLanguage } from './ai'
@@ -283,6 +284,8 @@ export interface Settings {
   sidebarSites: SidebarSite[]
   /** Widths in pixels of what can be dragged wider or narrower. */
   assistantWidth: number
+  /** What the side panel's assistant is: 'scterra', or a chat site shown in its place. */
+  assistantSite: 'scterra' | ChatSiteId
   extensionPanelWidth: number
   reportWidth: number
   sidebarWidth: number
@@ -504,6 +507,7 @@ export const DEFAULT_SETTINGS: Settings = {
   vpnPrivateWindows: true,
   vpnDirectContainers: [],
   assistantWidth: 360,
+  assistantSite: 'scterra',
   extensionPanelWidth: 360,
   reportWidth: 560,
   sidebarWidth: 240,
@@ -671,6 +675,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   vpnBypass: (v) => Array.isArray(v) && v.length <= 500 && v.every(isBypassHost),
   vpnDirectContainers: (v) => Array.isArray(v) && v.every((id) => CONTAINERS.some((container) => container.id === id)),
   assistantWidth: isWidth,
+  assistantSite: (v) => v === 'scterra' || isChatSiteId(v),
   extensionPanelWidth: isWidth,
   reportWidth: isWidth,
   sidebarWidth: isWidth,

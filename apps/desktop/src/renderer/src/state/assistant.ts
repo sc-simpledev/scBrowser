@@ -53,6 +53,8 @@ export const IMAGE_QUESTION = 'What does this picture show?'
 
 interface AssistantStore {
   open: boolean
+  /** scTerra's own assistant is in the panel until it closes, though a chat site was picked for it: a question was asked of it. */
+  ownForNow: boolean
   status: AiStatus
   turns: Turn[]
   /** Set once the conversation has been saved or reopened. */
@@ -122,6 +124,7 @@ const isKept = (turn: Turn) => isSaid(turn) || !!turn.outputs
 
 export const useAssistant = create<AssistantStore>((set, get) => ({
   open: false,
+  ownForNow: false,
   status: { ready: false, model: null, providerName: null, disabledHosts: [], hostedAvailable: false, skills: [], vision: null },
   turns: [],
   chatId: null,
@@ -141,8 +144,8 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
   summary: null,
   compacting: false,
 
-  toggle: () => set((s) => ({ open: !s.open, report: s.open ? null : s.report, focusRequest: s.focusRequest + 1 })),
-  close: () => set({ open: false, report: null }),
+  toggle: () => set((s) => ({ open: !s.open, ownForNow: false, report: s.open ? null : s.report, focusRequest: s.focusRequest + 1 })),
+  close: () => set({ open: false, ownForNow: false, report: null }),
   showReport: (report) => set({ report }),
   reviseReport: (change) => {
     const { report, sendPlain } = get()
@@ -310,7 +313,7 @@ export const useAssistant = create<AssistantStore>((set, get) => ({
 
   applyPrompt: (prompt) => {
     const { text, selection, includePage, image } = prompt
-    set((s) => ({ open: true, selection, includePage, focusRequest: s.focusRequest + 1, ...(image ? { image, agentMode: false } : {}) }))
+    set((s) => ({ open: true, ownForNow: true, selection, includePage, focusRequest: s.focusRequest + 1, ...(image ? { image, agentMode: false } : {}) }))
     if (!text) return
     // Always a question: left on, Act on page would make "Explain this" a goal for the agent, which never sees the selection.
     const { streamId, chatId } = get()

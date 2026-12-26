@@ -2,28 +2,28 @@ import { AtSign, Columns2, Download, FileText, Globe, Hand, History, Maximize2, 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, Chip, cx, IconButton } from '@scbrowser/ui'
 import { MEMORY_FULL, calendarDaysBetween, CODER_EFFORTS, CONTINUE_PROMPT, isCodeChat, REPLY_STYLES, contextWindowFor, type ChatSummary, isHttpUrl, noteMarkdown, reportVersions, shortCount, shownMessage, splitRemember, SUMMARISE_PROMPT, effectiveUrl, PDF_PAGE_URL, summarisePromptFor, VIDEO_SUMMARY_PROMPT, retryText } from '@scbrowser/shared'
-import { splitPartner, useAssistant, type Turn } from '../state/assistant'
-import { useActiveTab, useTabs } from '../state/tabs'
-import { CopyReply, RememberOffer, ReplyContent, ReplyError, RetryReply, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../shared/ReplyContent'
-import { ATTACHED, BOX, BOX_TEXT, CHAT_CARD, ON_BOX, SAID, UNDER_MESSAGE } from '../shared/chatLook'
-import { QuoteSelection } from '../shared/QuoteSelection'
-import { CUT_OFF } from '../shared/stopNotes'
-import { ReportPane } from '../shared/ReportPane'
-import { pasteCleanly } from '../shared/pasteCleanly'
-import { isComposing } from '../shared/composing'
-import { pictureData, pictureFile } from '../shared/pastedPicture'
-import { ResizeHandle } from '../shared/ResizeHandle'
-import { SIDE_PANEL } from '../shared/sidePanel'
-import { PlanCard } from '../shared/PlanCard'
-import { ToolSteps } from '../shared/ToolSteps'
-import { ReasoningBlock } from '../shared/ReasoningBlock'
-import { ScrollToEnd } from '../shared/ScrollToEnd'
-import { SentText } from '../shared/SentText'
-import { useEscapeStops } from '../shared/useEscapeStops'
-import { AppsNotice, APPS_SETTING_ADDRESS } from '../shared/AppsNotice'
-import { useApp } from '../state/app'
-import { AiNetworkHelp } from '../shared/AiNetworkHelp'
-import { VoiceButton } from '../shared/VoiceButton'
+import { splitPartner, useAssistant, type Turn } from '../../state/assistant'
+import { useActiveTab, useTabs } from '../../state/tabs'
+import { CopyReply, RememberOffer, ReplyContent, ReplyError, RetryReply, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
+import { ATTACHED, BOX, BOX_TEXT, CHAT_CARD, ON_BOX, SAID, UNDER_MESSAGE } from '../../shared/chatLook'
+import { QuoteSelection } from '../../shared/QuoteSelection'
+import { CUT_OFF } from '../../shared/stopNotes'
+import { ReportPane } from '../../shared/ReportPane'
+import { pasteCleanly } from '../../shared/pasteCleanly'
+import { isComposing } from '../../shared/composing'
+import { pictureData, pictureFile } from '../../shared/pastedPicture'
+import { PlanCard } from '../../shared/PlanCard'
+import { ToolSteps } from '../../shared/ToolSteps'
+import { ReasoningBlock } from '../../shared/ReasoningBlock'
+import { ScrollToEnd } from '../../shared/ScrollToEnd'
+import { SentText } from '../../shared/SentText'
+import { useChatSite } from './useChatSite'
+import { PanelName, setResizing, SizedPanel } from './SizedPanel'
+import { useEscapeStops } from '../../shared/useEscapeStops'
+import { AppsNotice, APPS_SETTING_ADDRESS } from '../../shared/AppsNotice'
+import { useApp } from '../../state/app'
+import { AiNetworkHelp } from '../../shared/AiNetworkHelp'
+import { VoiceButton } from '../../shared/VoiceButton'
 
 const openSource: OpenSource = (source, target) => void window.scb.invoke('ai:open-source', { tabId: source.tabId, url: source.url }, target)
 
@@ -110,9 +110,6 @@ function ComposerPicker({ items, selected }: { items: PickerItem[]; selected: nu
 
 const openLink = (href: string) => void window.scb.invoke('tabs:open-in-background', href)
 
-const setResizing = (resizing: boolean) => void window.scb.invoke('layout:resizing', resizing)
-const MIN_PANEL = 300
-const MAX_PANEL = 720
 
 /** The report beside the panel. It takes its room from the page, as the panel itself does. */
 export function AssistantReport() {
@@ -124,7 +121,9 @@ export function AssistantReport() {
   const saved = useApp((s) => s.settings.reportWidth)
   const [width, setWidth] = useState<number | null>(null)
   const { close, showReport, reviseReport } = useAssistant.getState()
-  if (!report) return null
+  // It's from scTerra's own chat, so it waits with that behind a chat site.
+  const site = useChatSite()
+  if (!report || site) return null
   return (
     <ReportPane
       card
@@ -287,7 +286,8 @@ const drafts = new Map<string, string>()
 
 const loadHasVpn = () => window.scb.invoke('vpn:summary').then((summary) => (summary.installed ? summary.available : ('removed' as const)))
 
-export function AssistantPanel() {
+/** scTerra's own assistant in the side panel. Hidden behind a chat site, it keeps its chat and what's typed. */
+export function OwnAssistant({ hidden }: { hidden: boolean }) {
   const { open, status, turns, streamId, includePage, selection, image, focusRequest, chats, mentions, agentMode: actOnPage, approval, webSearch, chatId, temporary } = useAssistant()
   const { close, reset, send, stop, setIncludePage, clearSelection, clearImage, toggleChats, mention, unmention, setAgentMode, answerApproval, setWebSearch, setTemporary } = useAssistant.getState()
   const replyStyle = useApp((s) => s.settings.replyStyle)
@@ -322,9 +322,6 @@ export function AssistantPanel() {
     if (!open || !empty) return
     void window.scb.invoke('chats:list').then((list) => setRecent(list.filter((chat) => !isCodeChat(chat.id) && !chat.archived).slice(0, 3)))
   }, [open, empty])
-  const savedWidth = useApp((s) => s.settings.assistantWidth)
-  const [dragWidth, setDragWidth] = useState<number | null>(null)
-  const width = dragWidth ?? savedWidth
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const logRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
@@ -379,8 +376,8 @@ export function AssistantPanel() {
   const pickerSelected = Math.min(pickerIndex, Math.max(0, pickerItems.length - 1))
 
   useEffect(() => {
-    if (open) inputRef.current?.focus()
-  }, [open, focusRequest])
+    if (open && !hidden) inputRef.current?.focus()
+  }, [open, hidden, focusRequest])
 
   /** The conversation as last drawn, and whose it was: the panel opening, or a saved chat, draws it anew. */
   const drawn = useRef<{ log: HTMLDivElement; chatId: string | null } | null>(null)
@@ -396,7 +393,7 @@ export function AssistantPanel() {
     drawn.current = { log, chatId }
   }, [turns, empty, chatId, open, chats])
 
-  if (!open) return null
+  if (!open || hidden) return null
 
   const submit = () => {
     if ((!draft.trim() && !image) || streamId) return
@@ -409,22 +406,12 @@ export function AssistantPanel() {
   const saved = turns.filter((turn) => turn.content && !turn.error).map(({ role, content, pageTitle, outputs, model }) => ({ role, content, ...(pageTitle ? { pageTitle } : {}), ...(outputs ? { outputs } : {}), ...(model ? { model } : {}) }))
 
   return (
-    <aside ref={panelRef} aria-label="Assistant" className={SIDE_PANEL} style={{ width }}>
-      <ResizeHandle
-        label="Assistant width"
-        edge="left"
-        width={width}
-        min={MIN_PANEL}
-        max={MAX_PANEL}
-        onWidth={setDragWidth}
-        onCommit={(assistantWidth) => void window.scb.invoke('settings:set', { assistantWidth })}
-        onDragging={setResizing}
-      />
+    <SizedPanel label="Assistant" panelRef={panelRef}>
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {streamId && <div aria-hidden className="sc-generating absolute inset-x-0 top-0 h-0.5" />}
         <header className="flex h-12 shrink-0 items-center gap-0.5 pr-1.5 pl-4">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <h2 className="shrink-0 text-md! leading-normal! tracking-normal!">Assistant</h2>
+            <PanelName>Assistant</PanelName>
             {temporary && (
               // Said plainly for as long as it lasts, as on the assistant page.
               <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink-2" title="Temporary chat: not saved, and memory isn’t used. It’s gone when you start a new chat or close scTerra.">
@@ -772,6 +759,6 @@ export function AssistantPanel() {
           </>
         )}
       </div>
-    </aside>
+    </SizedPanel>
   )
 }

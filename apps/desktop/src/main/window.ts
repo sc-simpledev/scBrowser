@@ -4,7 +4,7 @@ import { sharedAppControl } from './desktopApps'
 import { trackPageErrors } from './pageErrors'
 import { certificateOf } from './certificates'
 import { extractContext } from './ai/pageText'
-import { type Settings, type SidebarToday, type TabState, nextToRead, TODAY_LIMITS, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, downloadsForAll, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, sameApp, CODER_EFFORTS, SCREENSAVER_FLAG } from '@scbrowser/shared'
+import { type Settings, type SidebarToday, type TabState, nextToRead, TODAY_LIMITS, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, downloadsForAll, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, sameApp, CHAT_SITES, CODER_EFFORTS, SCREENSAVER_FLAG } from '@scbrowser/shared'
 import { pictureAt, pictureOfRegion } from './imageAsk'
 import { tabTextMatches } from './tabText'
 import { randomFillSync } from 'node:crypto'
@@ -109,7 +109,7 @@ import { darkenPage, recheckDark } from './forceDark'
 import { rejectCookieBanner, watchConsentFrames } from './cookieBanners'
 import { applySiteTweaks, pickElement } from './siteTweaks'
 import { LinkPreview } from './linkPreview'
-import { SidebarSites } from './sidebarSites'
+import { chatSiteUrl, SidebarSites } from './sidebarSites'
 import { copySecret, fillDetails, fillLogin, fillLoginInFrame, fillNewPassword, hasLoginForm, loginFrames, nextLoginField, watchForSignIn, type LoginFieldFocus } from './passwordFill'
 import { pagesUnloaded, TabManager } from './tabs/TabManager'
 import { backInSight, fitOnScreen, fitsOn, keepOnScreen, sizeAgain, withoutGrowth } from './windowBounds'
@@ -375,7 +375,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     // A sidebar being dragged or the update screen: TabManager weighs both, so neither undoes the other.
     onResizing: (hidden) => {
       preview.setHidden(hidden)
-      sidebarSites.setHidden(hidden, 'resizing')
+      for (const panel of [sidebarSites, chatSites]) panel.setHidden(hidden, 'resizing')
       extensions.setPanelHidden(hidden, window, 'pages')
     },
     onSplit: () => core.onboarding.mark('split'),
@@ -442,7 +442,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       // A video leaving full screen puts the window back as it was, which may itself have been full screen (F11).
       if (fullscreen) fullBeforeVideo = window.isFullScreen()
       if (fullscreen || !fullBeforeVideo) window.setFullScreen(fullscreen)
-      sidebarSites.setHidden(fullscreen, 'fullscreen')
+      for (const panel of [sidebarSites, chatSites]) panel.setHidden(fullscreen, 'fullscreen')
       if (fullscreen) preview.close()
       extensions.setPanelHidden(fullscreen, window, 'fullscreen')
     },
@@ -450,7 +450,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       // Also when the intro is closed or left partway, or the window would keep its colours.
       introActive = immersive
       syncTheme()
-      sidebarSites.setHidden(immersive, 'fullscreen')
+      for (const panel of [sidebarSites, chatSites]) panel.setHidden(immersive, 'fullscreen')
       extensions.setPanelHidden(immersive, window, 'fullscreen')
     },
     newTabPage: (target): string | null => extensions.newTabPage(target),
@@ -1388,7 +1388,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     const { x, y, width } = tabs.page
     overlay.setAuth(prompt && { ...prompt, x: x + Math.max(0, (width - AUTH_POPUP.width) / 2), y: y + 48 })
   }
-  const inPanel = (contents: Electron.WebContents) => sidebarSites.shows(contents) || preview.owns(contents)
+  const inPanel = (contents: Electron.WebContents) => sidebarSites.shows(contents) || chatSites.shows(contents) || preview.owns(contents)
   const httpAuth = new HttpAuthService({
     tabIdFor: (contents) => tabs.tabIdFor(contents),
     activeTabId: () => tabs.active?.id ?? null,
@@ -1535,25 +1535,43 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     errorUrl: (url, reason) => errorPageUrl(url, reason),
     watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
   })
-  const sidebarSites = new SidebarSites({
-    window,
-    prepare: preparePanel,
-    onState: (state) => {
-      send('sidebar-sites:changed', state)
-      // What the site asks for shows while it does.
-      if (window.isDestroyed()) return
-      permissionService.refresh()
-      httpAuth.refresh()
-      appLinks.activeChanged()
-    },
-    raiseOverlay: () => overlay.raise(),
-    openTab: (url) => tabs.create(url, { afterId: tabs.active?.id }),
-    popupsAllowed,
-    onAppLink: (contents, url) => appLinks.request(url, contents.getURL(), contents),
-    // No offer of plain HTTP, which only a tab's page can take up.
-    errorUrl: (url, reason) => errorPageUrl(url, reason),
-    watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
-  })
+  /** Both side panels that show websites: the ones in the rail, and a chat site in the assistant's place. */
+  const sitePanel = (changed: 'sidebar-sites:changed' | 'assistant-site:changed') =>
+    new SidebarSites({
+      window,
+      prepare: preparePanel,
+      onState: (state) => {
+        send(changed, state)
+        // What the site asks for shows while it does.
+        if (window.isDestroyed()) return
+        permissionService.refresh()
+        httpAuth.refresh()
+        appLinks.activeChanged()
+      },
+      raiseOverlay: () => overlay.raise(),
+      openTab: (url) => tabs.create(url, { afterId: tabs.active?.id }),
+      adoptPopup: (url, options) => tabs.adoptFromPanel(url, options),
+      popupsAllowed,
+      onAppLink: (contents, url) => appLinks.request(url, contents.getURL(), contents),
+      // No offer of plain HTTP, which only a tab's page can take up.
+      errorUrl: (url, reason) => errorPageUrl(url, reason),
+      watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
+    })
+  const sidebarSites = sitePanel('sidebar-sites:changed')
+  const chatSites = sitePanel('assistant-site:changed')
+  const chatSiteMenu = (x: number, y: number) => {
+    const { assistantSite } = settings.get()
+    const pick = (id: Settings['assistantSite']) => {
+      settings.set({ assistantSite: id })
+      // Only one is wanted at a time, and each is a whole website to keep.
+      chatSites.prune(id === 'scterra' ? [] : [chatSiteUrl(id)])
+      send('ui:assistant-site', id)
+    }
+    Menu.buildFromTemplate([
+      { label: 'scTerra’s assistant', type: 'radio', checked: assistantSite === 'scterra', click: () => pick('scterra') },
+      ...CHAT_SITES.map((site) => ({ label: site.name, sublabel: `${site.host}, with your own account`, type: 'radio' as const, checked: assistantSite === site.id, click: () => pick(site.id) }))
+    ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+  }
   const addSidebarSite = () => {
     const active = tabs.active
     const url = active ? effectiveUrl(active.url) : ''
@@ -2514,6 +2532,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     openPasswordMenu,
     extensions,
     sidebar: { sites: sidebarSites, addCurrent: addSidebarSite, menu: sidebarSiteMenu },
+    chatSites: { panel: chatSites, menu: chatSiteMenu },
     core
   })
   const disposeInternalIpc = registerInternalIpc({
@@ -2650,6 +2669,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     // sites only write a sign-in back to storage then. The window steps out of sight meanwhile.
     preview.close()
     sidebarSites.destroy()
+    chatSites.destroy()
     const sessions = tabs.unloadPages()
     if (sessions.length === 0) return
     event.preventDefault()
@@ -2670,6 +2690,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     stopSiteMutes()
     preview.close()
     sidebarSites.destroy()
+    chatSites.destroy()
     nativeTheme.off('updated', syncTheme)
     disposeIpc()
     disposeInternalIpc()

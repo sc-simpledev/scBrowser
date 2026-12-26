@@ -11,6 +11,7 @@ import {
   isBookmarkPlace,
   isCitationTarget,
   isChatImage,
+  isChatSiteId,
   isListView,
   isOmniboxScope,
   LIST_COMMAND_CHANNELS,
@@ -29,6 +30,7 @@ import {
   type BookmarkPlace,
   type ChromeCommands,
   type CommandChannel,
+  type ChatSiteId,
   type ListView,
   type OverlayState,
   type PageRect,
@@ -64,7 +66,7 @@ import type { HistoryRepo } from './storage/history'
 import type { TabManager } from './tabs/TabManager'
 import { openReadingItem, type ReadingList } from './readingList'
 import { useVpnForAi, type VpnService } from './vpn'
-import type { SidebarSites } from './sidebarSites'
+import { chatSiteUrl, type SidebarSites } from './sidebarSites'
 
 type Handlers = { [C in CommandChannel]: (...args: Parameters<ChromeCommands[C]>) => ReturnType<ChromeCommands[C]> | Promise<ReturnType<ChromeCommands[C]>> }
 type Validators = { [C in CommandChannel]: (args: unknown[]) => args is Parameters<ChromeCommands[C]> }
@@ -80,6 +82,9 @@ const isRect = (value: unknown): value is PageRect =>
 
 const isSlide = (value: unknown): value is SidebarSlide =>
   typeof value === 'object' && value !== null && Number.isFinite((value as SidebarSlide).edge) && typeof (value as SidebarSlide).over === 'boolean'
+
+/** Where the interface left room for a native view, in whole pixels. */
+const wholeRect = ({ x, y, width, height }: PageRect): PageRect => ({ x: Math.round(x), y: Math.round(y), width: Math.max(0, Math.round(width)), height: Math.max(0, Math.round(height)) })
 
 const noArgs = (args: unknown[]): args is [] => args.length === 0
 const idArg = (args: unknown[]): args is [number] => args.length === 1 && isId(args[0])
@@ -356,6 +361,12 @@ const validators: Validators = {
     Number.isFinite(args[2]),
   'profiles:menu': (args): args is [number, number] => args.length === 2 && Number.isFinite(args[0]) && Number.isFinite(args[1]),
   'ai:open-source': (args): args is [{ tabId: number | null; url: string }, { quote: string | null; seconds: number | null }] => args.length === 2 && isCitationSource(args[0]) && isCitationTarget(args[1]),
+  'assistant-site:open': (args): args is [ChatSiteId] => args.length === 1 && isChatSiteId(args[0]),
+  'assistant-site:hide': noArgs,
+  'assistant-site:rect': (args): args is [PageRect] => args.length === 1 && isRect(args[0]),
+  'assistant-site:state': noArgs,
+  'assistant-site:action': (args): args is ['back' | 'reload' | 'open-tab'] => args.length === 1 && ['back', 'reload', 'open-tab'].includes(args[0] as string),
+  'assistant-site:menu': (args): args is [number, number] => args.length === 2 && args.every(Number.isFinite),
   'sidebar-sites:toggle': (args): args is [string] => args.length === 1 && isShortString(args[0], 2048),
   'sidebar-sites:rect': (args): args is [PageRect] => args.length === 1 && isRect(args[0]),
   'sidebar-sites:state': noArgs,
@@ -402,6 +413,8 @@ interface IpcServices {
   chats: ChatsRepo
   privacy: PrivacyService
   core: { vpnSummary: () => VpnSummary; openSource: (source: { tabId: number | null; url: string }, target: { quote: string | null; seconds: number | null }) => void; briefs: { summary: () => BriefSummary; markSeen: (id: string | null) => void } | null; study: { summary: () => StudySummary } | null; onboarding: { mark: (id: 'assistant') => void }; services: { kv: KeyValueRepo }; cowork: CoworkFiles | null }
+  /** A chat site in the assistant's place, and the menu that picks it. */
+  chatSites: { panel: SidebarSites; menu: (x: number, y: number) => void }
   sidebar: { sites: SidebarSites; addCurrent: () => void; menu: (url: string, x: number, y: number) => void }
 }
 
@@ -410,7 +423,7 @@ interface IpcServices {
  * them, and every argument list is validated before it reaches the TabManager.
  */
 export function registerIpc(chromeUi: WebContents, services: IpcServices): () => void {
-  const { passwords, openPasswordMenu, window, tabs, history, bookmarks, settings, overlay, actions, onBookmarksChanged, editBookmark, aiStore, ai, chats, privacy, vpn, openVpnMenu, updates, editWorkspace, workspacesMenu, putAway, readingList, openSiteControls, extensions, sidebar, core } = services
+  const { passwords, openPasswordMenu, window, tabs, history, bookmarks, settings, overlay, actions, onBookmarksChanged, editBookmark, aiStore, ai, chats, privacy, vpn, openVpnMenu, updates, editWorkspace, workspacesMenu, putAway, readingList, openSiteControls, extensions, sidebar, chatSites, core } = services
   const menuHooks = { repo: bookmarks, onChange: onBookmarksChanged, actions, window, edit: (bookmark: Bookmark) => editBookmark(bookmark, true) }
 
   const handlers: Handlers = {
@@ -727,12 +740,24 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     },
     'profiles:menu': (x, y) => popupProfilesMenu(actions, window, x, y),
     'ai:open-source': (source, target) => core.openSource(source, target),
+    'assistant-site:open': (id) => {
+      chatSites.panel.open(chatSiteUrl(id))
+      chatSites.panel.focus()
+    },
+    'assistant-site:hide': () => {
+      if (!chatSites.panel.state()) return
+      chatSites.panel.close()
+      tabs.focusActive()
+    },
+    'assistant-site:rect': (rect) => chatSites.panel.setBounds(wholeRect(rect)),
+    'assistant-site:state': () => chatSites.panel.state(),
+    'assistant-site:action': (action) => chatSites.panel.act(action),
+    'assistant-site:menu': (x, y) => chatSites.menu(x, y),
     // Only sites the person put in the rail can open there.
     'sidebar-sites:toggle': (url) => {
       if (settings.get().sidebarSites.some((site) => site.url === url)) sidebar.sites.toggle(url)
     },
-    'sidebar-sites:rect': ({ x, y, width, height }) =>
-      sidebar.sites.setBounds({ x: Math.round(x), y: Math.round(y), width: Math.max(0, Math.round(width)), height: Math.max(0, Math.round(height)) }),
+    'sidebar-sites:rect': (rect) => sidebar.sites.setBounds(wholeRect(rect)),
     'sidebar-sites:state': () => sidebar.sites.state(),
     'sidebar-sites:action': (action) => sidebar.sites.act(action),
     'sidebar-sites:add-current': () => sidebar.addCurrent(),
