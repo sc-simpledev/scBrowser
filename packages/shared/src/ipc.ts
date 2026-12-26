@@ -19,6 +19,7 @@ import type { PageWatch, WatchInterval, WatchTarget } from './watch'
 import type { BriefAskOptions, BriefInput, BriefIssue, BriefPrefs, BriefReply, BriefState, BriefSummary } from './briefs'
 import type { SnoozedTab } from './snooze'
 import type { StudyPrefs, StudySound, StudyState, StudySubject, StudySummary } from './study'
+import type { BlockingState, RuleProblem } from './blocking'
 import type { PrivacyWeek } from './privacy'
 import type { RecapSpan } from './recap'
 import type { GettingStartedId, OnboardingState } from './onboarding'
@@ -720,6 +721,10 @@ export interface InternalCommands {
   'privacy:off-hosts': () => string[]
   'privacy:toggle-site': (host: string) => void
   'privacy:allow-http': (url: string) => void
+  /** What Settings shows beside the blocking choices. */
+  'privacy:blocking': () => BlockingState
+  /** Which of these rules, as typed, would do nothing. Nothing is saved. */
+  'privacy:check-rules': (rules: string) => RuleProblem[]
   /** Returns the new picture's version, or null if nothing was chosen. */
   'newtab:pick-background': () => number | null
   'newtab:background': () => { bytes: Uint8Array; type: string } | null
@@ -1279,6 +1284,8 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'privacy:off-hosts',
   'privacy:toggle-site',
   'privacy:allow-http',
+  'privacy:blocking',
+  'privacy:check-rules',
   'newtab:pick-background',
   'newtab:background',
   'newtab:top-sites',

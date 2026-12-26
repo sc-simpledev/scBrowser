@@ -417,11 +417,12 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     },
     // Only the fact goes in the log: crash entries never hold addresses.
     onUnresponsive: () => core.services.reporter.record('page', 'unresponsive'),
+    // What the person hides on a site goes before it's drawn, as adverts do.
+    onArrived: (contents) => void applySiteTweaks(contents, settings.get()).catch(() => undefined),
     onDomReady: (contents) => {
       // A page can finish loading while scTerra quits, after the database has closed.
       // Every page, as a site can be darkened from the padlock with Force dark pages off; the rest is cheap.
       void darkenPage(contents, () => siteDarkened(settings.get().siteDark, contents.getURL(), forceDark)).catch(() => undefined)
-      void applySiteTweaks(contents, settings.get()).catch(() => undefined)
       void core.highlights?.paint(contents).catch(() => undefined)
       if (rejectsBanners(contents.getURL())) rejectCookieBanner(contents)
       if (settings.get().jsonViewer) void showJsonViewer(contents)

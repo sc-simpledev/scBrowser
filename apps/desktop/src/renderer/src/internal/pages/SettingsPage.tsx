@@ -42,6 +42,7 @@ import { ConfirmButton } from '../ConfirmButton'
 import { VPN_INSTALLED_EVENT } from '../VpnInstall'
 import { announceSearching, openSettingsGroup, SETTINGS_GROUPS, useSettingsGroup, type SettingsGroupId } from '../settingsGroups'
 import { ChangedLately, ChipToggles, Group, JUMP_TO_SETTING, Row, RowSelect, Searchable, SearchProvider, SearchScope, searchWords, Section, type SettingJump } from '../settingsParts'
+import { BlockingRows } from './BlockingRows'
 import { ForgetOnClose, MiniAppsSection, PageTweaks } from './SiteSettings'
 import { useSlashSearch } from '../useSlashSearch'
 import { SudoLevels, useTerminalSudo } from '../terminal/SudoLevels'
@@ -911,13 +912,7 @@ function PrivacyPage({ settings, update }: { settings: Settings; update: Update 
         </Section>
       </div>
       <Section title="Protection">
-        <Row setting="trackingProtection" label="Tracking protection" hint="Blocks ads and trackers. Filter lists download once and refresh when needed." keywords="ad blocker adblock">
-          <RowSelect aria-label="Tracking protection" value={settings.trackingProtection} onChange={(e) => update({ trackingProtection: e.target.value as Settings['trackingProtection'] })}>
-            <option value="off">Off</option>
-            <option value="standard">Standard</option>
-            <option value="strict">Strict, also hides annoyances</option>
-          </RowSelect>
-        </Row>
+        <BlockingRows settings={settings} update={update} />
         <Row setting="httpsOnly" label="HTTPS-only mode" hint="Moves sites to secure connections, and asks before using an insecure one." keywords="secure ssl">
           <Switch label="HTTPS-only mode" checked={settings.httpsOnly} onChange={(httpsOnly) => update({ httpsOnly })} />
         </Row>

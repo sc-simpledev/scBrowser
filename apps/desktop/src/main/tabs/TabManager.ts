@@ -124,6 +124,8 @@ interface TabManagerOptions {
   onUnresponsive?: (url: string) => void
   /** As soon as the page's document is ready, before its pictures have loaded. */
   onDomReady?: (contents: WebContents) => void
+  /** A page has taken the last one's place in a tab, and hasn't been drawn yet. */
+  onArrived?: (contents: WebContents) => void
   onFound: (result: { active: number; total: number }) => void
   onFullscreen: (fullscreen: boolean) => void
   /** The intro covers the window, or no longer does. What's drawn over pages, such as a site in the side panel, steps aside. */
@@ -2158,6 +2160,7 @@ export class TabManager {
       this.applySiteMute(tab, url)
       playingSilently = false
       if (url !== 'about:blank') tab.arrived = true
+      this.options.onArrived?.(contents)
       tab.typed = tab.capturing = false
       sync({ url, faviconUrl: null, zoomPercent: Math.round(contents.getZoomFactor() * 100), media: null, mediaSpeed: undefined })
       if (!tab.unvisited) this.options.onVisit(url)

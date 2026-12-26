@@ -21,6 +21,8 @@ const doc = page.document
 const LOADING_WAIT_MS = 16
 const LATER_WAIT_MS = 60
 const LOADING_FOR_MS = 4000
+/** How long a page may be held, in all, for what's hidden in the parts it opens with. */
+const HOLD_MS = 25
 /** Looking through the page may take this share of its time, so a page that never stops changing stays quick. */
 const SHARE = 0.05
 /** Some pages make up class names for ever. Past this many there's nothing left to learn. */
@@ -66,10 +68,13 @@ function watch(extended: ExtendedRule[]): void {
     if (element.localName === 'a' && element.host && element.host !== location.host) learn('links', element.href, PAGE_PARTS_MAX.link, MOST_LINKS)
   }
 
-  const tell = async () => {
-    if (asking) return
+  const next = (): PageParts | null => {
     const message: PageParts = { classes: waiting.classes.splice(0, PAGE_PARTS_MAX.each), ids: waiting.ids.splice(0, PAGE_PARTS_MAX.each), links: waiting.links.splice(0, PAGE_PARTS_MAX.each) }
-    if (message.classes.length + message.ids.length + message.links.length === 0) return
+    return message.classes.length + message.ids.length + message.links.length ? message : null
+  }
+  const tell = async () => {
+    const message = asking ? null : next()
+    if (!message) return
     // One at a time: what's found meanwhile goes in the next, so a busy page sends fewer, not more.
     asking = true
     try {
@@ -98,9 +103,8 @@ function watch(extended: ExtendedRule[]): void {
     }
   }
 
-  const go = () => {
-    timer = null
-    const from = page.performance.now()
+  /** Looks through what's been added since last time. */
+  const lookThrough = () => {
     const batch = added
     added = new Set()
     for (const element of batch) {
@@ -109,6 +113,22 @@ function watch(extended: ExtendedRule[]): void {
       look(element)
       for (const inside of element.querySelectorAll('[class],[id],a[href]')) look(inside)
     }
+  }
+
+  /** The parts a page opens with are asked about at once, before they're drawn: later ones appear a moment before they go. */
+  let held = 0
+  const holdFor = () => {
+    const from = page.performance.now()
+    lookThrough()
+    const message = next()
+    if (message) hide(ipcRenderer.sendSync('blocking:seen-now', message) as string)
+    held += page.performance.now() - from
+  }
+
+  const go = () => {
+    timer = null
+    const from = page.performance.now()
+    lookThrough()
     void tell()
     if (extended.length && doc.documentElement) carryOut()
     spent = page.performance.now() - from
@@ -125,6 +145,7 @@ function watch(extended: ExtendedRule[]): void {
       if (type === 'attributes') look(target)
       else for (const node of addedNodes) if (node.nodeType === 1) added.add(node)
     }
+    if (doc.readyState === 'loading' && held < HOLD_MS && added.size) holdFor()
     soon()
   })
   // The document itself, as this early it has nothing in it to watch.

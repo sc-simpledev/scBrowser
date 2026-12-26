@@ -88,6 +88,18 @@ describe('the rules, once built', () => {
     expect(globalThis).not.toHaveProperty('scriptletGlobals')
   })
 
+  it('take a rule’s words as words, never as code', () => {
+    const words = ['a`+(globalThis.bad=1)+`', '100%', '$&', "a'b\\d", '${globalThis.bad=1}', 'a%20b']
+    const { main } = build(...words.map((word, index) => `s${index}.example##+js(set, said, ${word})`))
+    const said = words.map((_, index) => {
+      const page = {} as Record<string, unknown>
+      for (const script of rulesForPage(main, `https://s${index}.example/`).scripts) new Function('globalThis', script)(page)
+      expect(page, words[index]).not.toHaveProperty('bad')
+      return page['said']
+    })
+    expect(said).toEqual([...words.slice(0, 5), 'a b'])
+  })
+
   it('stay away from Google’s sign-in pages, which check for changes', () => {
     const google = build('google.com##+js(set, seen, 1)', 'google.com##.paid').main
     expect(rulesForPage(google, 'https://www.google.com/').scripts).toHaveLength(1)

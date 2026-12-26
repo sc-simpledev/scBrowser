@@ -1,5 +1,5 @@
-import { Request, type FiltersEngine } from '@ghostery/adblocker'
-import { ipcMain, type IpcMainInvokeEvent, type WebFrameMain } from 'electron'
+import { Request, type CosmeticFilter, type FiltersEngine } from '@ghostery/adblocker'
+import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebFrameMain } from 'electron'
 import { pageParts, type PageRules } from '@scbrowser/shared'
 import { isGoogleSignIn } from '../googleSignIn'
 
@@ -15,26 +15,55 @@ const HTTP = /^https?:/i
 const BURST = 120
 const PER_SECOND = 30
 
-/** The rules' own code, each in a scope of its own: what one leaves behind mustn't reach the page or the next. */
-const alone = (script: string) => `(function () { try {\n${script}\n} catch {} })(); void 0`
+/** Where the library's scriptlets take what a rule gives them, as it writes it. */
+const GIVEN = `[${Array.from({ length: 10 }, (_, index) => `\`{{${index + 1}}}\``).join(',')}].filter((a,i) => a !== '{{'+(i+1)+'}}').map((a) => decodeURIComponent(a))`
+
+const decoded = (word: string) => {
+  try {
+    return decodeURIComponent(word)
+  } catch {
+    return word
+  }
+}
+
+/**
+ * The code for a rule's scriptlet, in a scope of its own: what it leaves behind mustn't reach the page
+ * or the next one. The library would write the rule's words straight into the code, where a backtick
+ * ends the text and the rest runs as code, so any list could do what only trusted ones may. Here they're data.
+ */
+export function scriptFor(rule: CosmeticFilter, getScriptlet: (name: string) => string | undefined): string | null {
+  const parsed = rule.parseScript()
+  const code = parsed && getScriptlet(parsed.name)
+  if (!code || (code.includes('{{1}}') && !code.includes(GIVEN))) return null
+  return `(function () { try {\n${code.replace(GIVEN, () => JSON.stringify(parsed.args.map(decoded)))}\n} catch {} })(); void 0`
+}
 
 /** Everything at once, for a frame that's just starting. `ancestors` are the pages it's inside. */
 export function rulesForPage(engine: FiltersEngine, url: string, ancestors: string[] = []): PageRules {
   const { hostname, domain } = Request.fromRawDetails({ url, type: 'mainFrame' })
-  const { styles, scripts, extended } = engine.getCosmeticsFilters({
+  const { matches, allowGenericHides } = engine.matchCosmeticFilters({
     url,
     hostname,
     domain,
+    classes: undefined,
+    hrefs: undefined,
+    ids: undefined,
+    getInjectionRules: true,
+    getExtendedRules: true,
+    callerContext: undefined,
     ancestors: ancestors.map((address) => {
       const above = Request.fromRawDetails({ url: address, type: 'mainFrame' })
       return { hostname: above.hostname, domain: above.domain }
     }),
     getRulesFromDOM: false
   })
+  const rules = matches.flatMap(({ filter, exception }) => (filter && !exception ? [filter] : []))
+  const { styles, extended } = engine.injectCosmeticFilters(rules, { url, injectScriptlets: false, injectExtended: true, allowGenericHides, getBaseRules: true })
+  // Google checks its sign-in pages closely, and has no adverts there.
+  const scriptlets = isGoogleSignIn(url) ? [] : rules.filter((rule) => rule.isScriptInject())
   return {
     css: styles,
-    // Google checks its sign-in pages closely, and has no adverts there.
-    scripts: isGoogleSignIn(url) ? [] : [...new Set(scripts)].map(alone),
+    scripts: [...new Set(scriptlets.flatMap((rule) => scriptFor(rule, (name) => engine.resources.getScriptlet(name)) ?? []))],
     extended: extended.map(({ ast, attribute, directive }) => ({ ast, ...(attribute ? { attribute } : {}), ...(directive ? { directive } : {}) }))
   }
 }
@@ -119,7 +148,7 @@ export function answerPages({ rulesFor, loading }: PagesOptions): void {
     }
   })
 
-  ipcMain.handle('blocking:seen', (event: IpcMainInvokeEvent, message: unknown): string => {
+  const seen = (event: IpcMainInvokeEvent | IpcMainEvent, message: unknown): string => {
     try {
       const parts = mayAsk(event.sender) ? pageParts(message) : null
       const at = parts && place(event.senderFrame)
@@ -128,5 +157,10 @@ export function answerPages({ rulesFor, loading }: PagesOptions): void {
     } catch {
       return ''
     }
+  }
+  ipcMain.handle('blocking:seen', seen)
+  // The same, for a page that waits for it before it draws what it opens with.
+  ipcMain.on('blocking:seen-now', (event, message: unknown) => {
+    event.returnValue = seen(event, message)
   })
 }

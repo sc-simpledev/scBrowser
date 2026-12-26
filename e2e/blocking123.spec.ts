@@ -19,7 +19,7 @@ async function serve(pages: Record<string, Answer>): Promise<(address: string) =
   reached = []
   server = createServer((request, response) => {
     const path = request.url!.split('?')[0]!
-    reached.push(`${request.headers.host!.replace(/:.*/, '')}${request.url}`)
+    if (path !== '/favicon.ico') reached.push(`${request.headers.host!.replace(/:.*/, '')}${request.url}`)
     const page = pages[path]
     const { body, type = 'text/html', headers = {} } = typeof page === 'string' ? { body: page } : (page ?? { body: 'not found' })
     response.writeHead(page ? 200 : 404, { 'content-type': type, 'access-control-allow-origin': '*', ...headers })
@@ -103,6 +103,22 @@ test('gives a page stand-ins for what it’s refused, counted once each', async 
   await expect.poll(() => read(page, 'got')).toEqual({ script: 'script', picture: 1, bids: 'in', plain: 'refused' })
   expect(reached.filter((address) => address.startsWith('ads.test'))).toEqual([])
   await expect(shield(4)).toBeVisible()
+})
+
+test('blocks what a site’s service worker and a frame it writes itself ask for, but nothing scTerra fetches', async () => {
+  const at = await serve({
+    '/page': titled('Page', `<script>navigator.serviceWorker.register('/worker.js').then(() => navigator.serviceWorker.ready).then(() => (window.working = true))</script><iframe id="written"></iframe><script>const inside = document.getElementById('written').contentDocument; inside.write('<script src="http://ads.test:PORT/written.js"><' + '/script>'); inside.close()</script>`),
+    '/worker.js': { body: "addEventListener('activate', () => fetch('http://ads.test:PORT/worker.json').catch(() => fetch('/refused')))", type: 'text/javascript' },
+    '/refused': 'noted'
+  })
+  h = await withRules(['||ads.test^'])
+  const page = await open(at('127.0.0.1/page'))
+  await expect.poll(() => read(page, 'working')).toBe(true)
+  await expect.poll(() => reached).toContain('127.0.0.1/refused')
+  expect(reached.filter((address) => address.startsWith('ads.test'))).toEqual([])
+  await expect(shield(1)).toBeVisible()
+  const own = await h.app.evaluate(({ session }, address) => session.defaultSession.fetch(address, { headers: { referer: 'http://site.test/' } }).then(({ status }) => status), at('ads.test/refused'))
+  expect(own).toBe(200)
 })
 
 test('only blocks a request where a stand-in would break the site', async () => {
@@ -199,4 +215,53 @@ test('stops a page’s advert windows, straight away and once they turn out to b
   await expect(h.chrome.getByRole('tab', { name: 'You won' })).toBeVisible()
   await page.getByRole('link', { name: 'Good' }).click()
   await expect(activeTab(h)).toHaveText('Good page')
+})
+
+test('the person’s own rules are checked as they’re typed, and work as soon as they’re saved', async () => {
+  const at = await serve({ '/page': titled('Page', '<div class="promo">Buy</div><script src="http://extra.test:PORT/extra.js"></script>') })
+  h = await withRules(['||ads.test^'])
+  const page = await open(at('site.test/page'))
+  await expect(page.locator('.promo')).toBeVisible()
+
+  await h.chrome.evaluate(() => window.scb.invoke('tabs:create', 'sc://settings/#privacy'))
+  const settings = await h.page('sc://settings')
+  await settings.locator('#set-blockingRules').getByRole('button', { name: 'Add' }).click()
+  const box = settings.getByRole('textbox', { name: 'Your own blocking rules' })
+  await box.fill('! Mine\n||extra.test^\nsite.test##.promo\n||x.test^$nonsense')
+  await expect(settings.getByText('Line 4: scTerra doesn’t know the option nonsense.')).toBeVisible()
+  await settings.getByRole('button', { name: 'Save' }).click()
+  await expect(settings.locator('#set-blockingRules')).toContainText('3 rules, 1 of them can’t be used.')
+
+  reached = []
+  await go(h, at('site.test/page?again'))
+  const again = await h.page('/page?again')
+  await expect(again.locator('.promo')).toBeHidden()
+  await expect(shield(1)).toBeVisible()
+  expect(reached.some((address) => address.startsWith('extra.test'))).toBe(false)
+})
+
+test('turning protection off stops all of it, and the two choices under it go', async () => {
+  const at = await serve({ '/page': titled('Page', '<div class="ad-slot">Ad</div><script src="http://ads.test:PORT/ads.js"></script>'), '/ads.js': { body: 'window.ads = "ran"', type: 'text/javascript' } })
+  h = await withRules(['||ads.test^', '##.ad-slot'])
+  await h.chrome.evaluate(() => window.scb.invoke('tabs:create', 'sc://settings/#privacy'))
+  const settings = await h.page('sc://settings')
+  await expect(settings.getByText('Ads in other languages')).toBeVisible()
+  await settings.getByRole('button', { name: 'Choose' }).click()
+  await settings.getByRole('button', { name: 'German', exact: true }).click()
+  await expect(settings.locator('#set-blockingLanguages')).toContainText('German.')
+  await settings.getByRole('combobox', { name: 'Tracking protection' }).selectOption('off')
+  await expect(settings.getByText('Ads in other languages')).toHaveCount(0)
+  await expect(settings.getByText('Your own blocking rules')).toHaveCount(0)
+  const page = await open(at('site.test/page'))
+  await expect(page.locator('.ad-slot')).toBeVisible()
+  expect(await read(page, 'ads')).toBe('ran')
+})
+
+test('a part the person hid on a site is gone before the page is drawn', async () => {
+  const at = await serve({ '/page': titled('Page', `<div id="bar">Bar</div><script>window.seen = []; const note = () => { seen.push(getComputedStyle(document.getElementById('bar')).display); if (seen.length < 20) requestAnimationFrame(note) }; requestAnimationFrame(note)</script>`) })
+  h = await withRules(['||ads.test^'])
+  await h.chrome.evaluate(() => window.scb.invoke('settings:set', { hiddenElements: { 'site.test': ['#bar'] } }))
+  const page = await open(at('site.test/page'))
+  await expect.poll(async () => (await read<string[]>(page, 'seen')).length).toBe(20)
+  expect(new Set(await read<string[]>(page, 'seen'))).toEqual(new Set(['none']))
 })

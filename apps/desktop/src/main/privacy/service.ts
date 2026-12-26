@@ -346,8 +346,9 @@ export class PrivacyService {
   /** Whose request it is, and the page in the tab, which the person's choice for a site goes by. Null for scTerra's own. */
   private askedBy(details: OnBeforeRequestListenerDetails): { source: string; page: string } | null {
     const { webContents: contents, frame, referrer, resourceType } = details
-    // A site's worker, which has no tab. scTerra's own requests have no website behind them.
-    if (!contents || contents.isDestroyed()) return /^https?:/i.test(referrer) ? { source: referrer, page: referrer } : null
+    // A site's service worker, which has no tab but names its site. What scTerra itself fetches is always
+    // "other", even when it gives a page as the referrer, and is never blocked.
+    if (!contents || contents.isDestroyed()) return resourceType !== 'other' && /^https?:/i.test(referrer) ? { source: referrer, page: referrer } : null
     const tab = contents.getURL()
     // A frame's own page is asked for by the page around it.
     let asking: WebFrameMain | null = null
