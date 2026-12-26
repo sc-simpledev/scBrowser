@@ -286,9 +286,9 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     if (near || sidebarReached) send('ui:sidebar-reach', near)
     sidebarReached = near
   }
-  const focusOmnibox = () => {
+  const focusOmnibox = (typed?: string) => {
     chromeUi.focus()
-    send('ui:focus-omnibox')
+    send('ui:focus-omnibox', typed)
   }
   let fullBeforeVideo = false
   /** Its interface has loaded, and the tabs it opens with are there. */

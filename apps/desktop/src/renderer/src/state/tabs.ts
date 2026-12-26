@@ -50,7 +50,8 @@ export function connectTabs(): () => void {
   const { setSnapshot, requestOmniboxFocus } = useTabs.getState()
   void window.scb.invoke('tabs:snapshot').then(setSnapshot)
   const offChanged = window.scb.on('tabs:changed', setSnapshot)
-  const offFocus = window.scb.on('ui:focus-omnibox', requestOmniboxFocus)
+  // With letters to start from, the address bar takes them itself.
+  const offFocus = window.scb.on('ui:focus-omnibox', (typed) => !typed && requestOmniboxFocus())
   const offPicked = window.scb.on('tabs:selection-done', () => useTabs.getState().clearSelection())
   // Escape lets go of a pick, as a file manager does.
   const onKey = (e: KeyboardEvent) => e.key === 'Escape' && useTabs.getState().clearSelection()

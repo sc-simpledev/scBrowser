@@ -53,6 +53,7 @@ import { typedAddress } from './SettingsExtras'
 import { useStudy } from '../useStudy'
 import { clockTime, useNow } from './newTabClock'
 import { Screensaver, useScreensaver } from './Screensaver'
+import { startsTyping } from '../../shared/startsTyping'
 import { siteLabel } from '../../shared/urls'
 
 const NOTES_SAVE_DELAY_MS = 500
@@ -183,6 +184,7 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
       <div className={BOX}>
         <Search aria-hidden size={18} className="shrink-0 text-ink-2" />
         <input
+          id="newtab-search"
           role="combobox"
           aria-expanded={showing}
           aria-controls="newtab-suggestions"
@@ -1412,6 +1414,27 @@ function Backdrop({ config, image }: { config: NewTabConfig; image: string | nul
   )
 }
 
+/**
+ * Typing with nothing to type in goes to the search box, or to the address bar on a new tab without
+ * one. The box gets the keys before the letter lands, so that letter is typed into it too.
+ */
+function useTypeToSearch(on: boolean) {
+  useEffect(() => {
+    if (!on) return
+    const typed = (e: KeyboardEvent) => {
+      if (!startsTyping(e)) return
+      const box = document.querySelector<HTMLInputElement>('#newtab-search')
+      if (box) box.focus()
+      else if (e.key.length === 1) {
+        e.preventDefault()
+        void api().invoke('newtab:type', e.key)
+      }
+    }
+    window.addEventListener('keydown', typed)
+    return () => window.removeEventListener('keydown', typed)
+  }, [on])
+}
+
 export function NewTabPage() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [customising, setCustomising] = useState(() => new URLSearchParams(location.search).has('customise'))
@@ -1443,6 +1466,7 @@ export function NewTabPage() {
   const briefs = useBriefs()
   const picture = useBackgroundImage(config.imageVersion, config.background === 'image')
   const saving = useScreensaver()
+  useTypeToSearch(settings?.typeToSearch === true && !saving && !customising)
 
   const update = useCallback<Update>((patch) => {
     // Based on the latest saved value, so that the delayed notes save can't undo another change.

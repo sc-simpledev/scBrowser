@@ -265,7 +265,8 @@ export interface ChromeEvents {
   'coder:attention': boolean
   /** A notification request held quietly for the active tab, or none. */
   'permissions:quiet': { requestId: number; origin: string } | null
-  'ui:focus-omnibox': void
+  /** With letters typed on a new tab that has no search box of its own, for the address bar to carry on from. */
+  'ui:focus-omnibox': string | undefined
   /** Something from the menu for several tabs was done, so the pick is cleared. */
   'tabs:selection-done': void
   /** The user clicked a row in the omnibox dropdown (index into the current list). */
@@ -732,6 +733,8 @@ export interface InternalCommands {
   'newtab:switch-tab': (tabId: TabId) => void
   /** An Ask row picked in the new tab search box: the question goes to the side assistant. */
   'newtab:ask': (text: string) => void
+  /** Letters typed on a new tab without a search box: they go to the address bar. */
+  'newtab:type': (text: string) => void
   /** Saves a conversation as Markdown, asking where. True once saved. */
   'chats:export': (turns: SavedTurn[]) => boolean
   /**
@@ -1286,6 +1289,7 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'newtab:suggest',
   'newtab:switch-tab',
   'newtab:ask',
+  'newtab:type',
   'chats:export',
   'export:pdf',
   'ai:compact',

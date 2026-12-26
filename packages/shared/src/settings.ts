@@ -90,6 +90,8 @@ export interface Settings {
   suggestionSources: SuggestionSourceId[]
   /** Complete a typed address inline from bookmarks, history and open tabs. */
   addressAutofill: boolean
+  /** Letters typed on a new tab with nothing to type in go to its search box, or to the address bar without one. */
+  typeToSearch: boolean
   /** Answer sums like 7*8 in the address bar and the new tab search box. */
   addressCalculator: boolean
   /** Words that search one site from the address bar, like `yt cats`. */
@@ -395,6 +397,7 @@ export const DEFAULT_SETTINGS: Settings = {
   searchSuggestions: true,
   suggestionSources: SUGGESTION_SOURCES.map((source) => source.id),
   addressAutofill: true,
+  typeToSearch: true,
   addressCalculator: true,
   searchKeywords: DEFAULT_SEARCH_KEYWORDS,
   theme: 'system',
@@ -564,6 +567,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   sidebarColor: (v) => v === 'default' || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)),
   bookmarksBar: (v) => oneOf(v, ['always', 'new-tab', 'bookmarks-page']),
   addressAutofill: (v) => typeof v === 'boolean',
+  typeToSearch: (v) => typeof v === 'boolean',
   addressCalculator: (v) => typeof v === 'boolean',
   searchKeywords: isSearchKeywords,
   suggestionSources: (v) => Array.isArray(v) && v.every((id) => SUGGESTION_SOURCES.some((source) => source.id === id)),

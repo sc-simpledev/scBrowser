@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { startAiMock, type AiMock } from './aiMock'
-import { activeTab, go, launch, serveSite, titled, type Harness, type Site } from './app'
+import { DEFAULT_NEW_TAB } from '../packages/shared/src/newtab'
+import { activeTab, go, launch, omnibox, serveSite, setSetting, titled, type Harness, type Site } from './app'
 
 let h: Harness
 let site: Site
@@ -162,4 +163,59 @@ test('the search box suggests bookmarks and history, with keyboard picking', asy
   await box.press('Enter')
   await expect(activeTab(h)).toContainText('Alpha page')
   await expect(h.chrome.getByRole('tab')).toHaveCount(2)
+})
+
+test('typing on a new tab goes to its search box, unless that is turned off', async () => {
+  const page = await newTab()
+  const box = page.getByRole('combobox', { name: 'Search or enter an address' })
+  await page.getByRole('timer', { name: 'Clock' }).click()
+  await page.keyboard.type('alpha one')
+  await expect(box).toBeFocused()
+  await expect(box).toHaveValue('alpha one')
+  // On from what's there, once the box has been left.
+  await page.getByRole('timer', { name: 'Clock' }).click()
+  await expect(box).not.toBeFocused()
+  // Shortcuts, keys with no letter and Space aren't typing.
+  for (const key of ['Control+a', 'ArrowDown', 'Space', 'Shift', 'F6']) await page.keyboard.press(key)
+  await expect(box).not.toBeFocused()
+  // Another box keeps what's typed in it.
+  await page.getByRole('textbox', { name: 'Ask a quick question' }).or(page.getByRole('button', { name: 'Set up' })).first().waitFor()
+  await page.getByRole('button', { name: 'Customise' }).click()
+  await page.getByRole('textbox', { name: 'Your name' }).click()
+  await page.keyboard.type('sam')
+  await expect(page.getByRole('textbox', { name: 'Your name' })).toHaveValue('sam')
+  await page.getByRole('complementary', { name: 'Customise new tab' }).getByRole('button', { name: 'Close' }).click()
+  await expect(box).toHaveValue('alpha one')
+
+  await setSetting(h, { typeToSearch: false })
+  await page.reload()
+  await page.getByRole('timer', { name: 'Clock' }).click()
+  await page.keyboard.type('beta')
+  await expect(box).toHaveValue('')
+  await expect(box).not.toBeFocused()
+})
+
+test('typing on a new tab without a search box goes to the address bar', async () => {
+  await setSetting(h, { newTab: { ...DEFAULT_NEW_TAB, widgets: [{ id: 'clock', size: 'full' }] } })
+  const page = await newTab()
+  await page.reload()
+  await page.getByRole('timer', { name: 'Clock' }).click()
+  await page.keyboard.type('alpha', { delay: 30 })
+  await expect(omnibox(h)).toHaveValue('alpha')
+  await expect(omnibox(h)).toBeFocused()
+  // Nothing is selected, so the next letter goes after them.
+  expect(await omnibox(h).evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([5, 5])
+})
+
+test('typing with the keys in the browser’s own controls reaches the address bar on a new tab only', async () => {
+  await newTab()
+  await omnibox(h).focus()
+  await omnibox(h).blur()
+  await h.chrome.keyboard.type('gamma')
+  await expect(omnibox(h)).toHaveValue('gamma')
+  await go(h, site.url('/alpha'))
+  await expect(activeTab(h)).toContainText('Alpha page')
+  await expect(omnibox(h)).not.toBeFocused()
+  await h.chrome.keyboard.type('delta')
+  await expect(omnibox(h)).not.toBeFocused()
 })

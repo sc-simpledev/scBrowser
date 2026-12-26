@@ -632,6 +632,9 @@ function SearchPage({ settings, update }: { settings: Settings; update: Update }
         <Row setting="addressAutofill" label="Complete addresses as you type" hint="Fills in the rest of a site you've bookmarked, visited or have open. Backspace or Delete takes it away." keywords="autofill autocomplete inline complete omnibox">
           <Switch label="Complete addresses as you type" checked={settings.addressAutofill} onChange={(addressAutofill) => update({ addressAutofill })} />
         </Row>
+        <Row setting="typeToSearch" label="Type on a new tab to search" hint="What you type on a new tab goes straight to its search box, with nothing to click first." keywords="start typing jump search box new tab focus">
+          <Switch label="Type on a new tab to search" checked={settings.typeToSearch} onChange={(typeToSearch) => update({ typeToSearch })} />
+        </Row>
         <Row setting="addressCalculator" label="Calculator" hint="Type a sum like 7*8 to see the answer. Picking it copies the answer." keywords="maths math calculator sum arithmetic omnibox">
           <Switch label="Calculator" checked={settings.addressCalculator} onChange={(addressCalculator) => update({ addressCalculator })} />
         </Row>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { cx } from '@scbrowser/ui'
 import type { NewTabConfig } from '@scbrowser/shared'
 import { clockTime, useNow } from './newTabClock'
@@ -9,6 +9,8 @@ const POINTER_MS = 2500
 const POINTER_SLACK = 4
 /** Keys held as it starts, such as the Enter that chose it, don't end it. */
 const SETTLE_MS = 400
+/** One step of the clock's drift; it goes at most four of them any way. */
+const DRIFT_PX = 2
 
 /**
  * Whether the new tab is a screensaver just now (sc://flags, Screensaver). The command palette asks for
@@ -67,14 +69,17 @@ export function Screensaver({ config, clock }: { config: NewTabConfig; clock: bo
       window.removeEventListener('click', click)
     }
   }, [])
-  // A step aside each minute, so the same dots of the screen aren't lit all night.
+  // A step aside each minute, so the same dots of the screen aren't lit all night: a few pixels, too
+  // few to look off the middle, which a wide time (with its seconds) shows most.
   const minute = Math.floor(now.getTime() / 60_000)
-  const drift = `translate(${((minute * 7) % 9) - 4}vw, ${((minute * 5) % 9) - 4}vh)`
+  const drift = `translate(${(((minute * 7) % 9) - 4) * DRIFT_PX}px, ${(((minute * 5) % 9) - 4) * DRIFT_PX}px)`
+  const time = clockTime(now, config)
   return (
-    <div data-testid="screensaver" className={cx('fixed inset-0 grid place-items-center overflow-hidden', !pointer && 'cursor-none')}>
+    // Flex, not grid: anything too wide for it hangs over both sides alike, where a grid pushes it to the right.
+    <div data-testid="screensaver" className={cx('fixed inset-0 flex items-center justify-center overflow-hidden', !pointer && 'cursor-none')}>
       {clock && (
-        <div role="timer" aria-label="Clock" className="sc-newtab-text text-center transition-transform duration-(--sc-duration-slow)" style={{ transform: drift }}>
-          <div className="sc-screensaver-clock">{clockTime(now, config)}</div>
+        <div role="timer" aria-label="Clock" className="sc-newtab-text shrink-0 text-center transition-transform duration-(--sc-duration-slow)" style={{ transform: drift, '--sc-clock-chars': time.length } as CSSProperties}>
+          <div className="sc-screensaver-clock">{time}</div>
           <div className="sc-newtab-quiet mt-4 text-xl">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
         </div>
       )}

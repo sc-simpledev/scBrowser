@@ -11,6 +11,7 @@ import {
   displayUrl,
   effectiveUrl,
   engineById,
+  isNewTabUrl,
   isReaderUrl,
   type AssistantEvent,
   type HistoryEntry,
@@ -22,6 +23,7 @@ import { clack, hasFlag } from '../shared/funFlags'
 import { useApp } from '../state/app'
 import { useAutofill } from '../shared/useAutofill'
 import { isComposing } from '../shared/composing'
+import { startsTyping } from '../shared/startsTyping'
 import { useAssistant } from '../state/assistant'
 import { useOverlay } from '../state/overlay'
 import { useActiveTab, useTabs } from '../state/tabs'
@@ -30,6 +32,8 @@ const SEARCH_SUGGESTION_DELAY_MS = 120
 /** How long the pointer rests on a cut-off address before the whole of it shows. */
 const ADDRESS_TOOLTIP_DELAY_MS = 600
 const MAX_TOOLTIP_ADDRESS = 600
+/** Letters from a new tab that come within this of each other are one word being typed. */
+const LETTERS_MS = 1000
 
 const hostOf = (url: string) => {
   try {
@@ -133,6 +137,8 @@ export function Omnibox() {
   const windowBlurred = useRef(false)
   /** The keys came back to the window with the box still focused: a press in it selects it all, as focusing it does. */
   const selectOnPress = useRef(false)
+  /** When letters typed on a new tab last came here: focusing the box then mustn't select them. */
+  const lettersAt = useRef(-Infinity)
   const [focused, setFocused] = useState(false)
   const [draft, setDraft] = useState<string | null>(null)
   const [selectedIndex, setSelectedIndex] = useState(0)
@@ -351,6 +357,30 @@ export function Omnibox() {
     inputRef.current?.select()
   }, [focusRequest])
 
+  // Typing on a new tab with the keys in the browser's own controls, such as after Escape or a click on the tabs.
+  const typeToSearch = useApp((s) => s.settings.typeToSearch) && !!tab && isNewTabUrl(tab.url)
+  useEffect(() => {
+    if (!typeToSearch) return
+    const typed = (e: KeyboardEvent) => startsTyping(e) && inputRef.current?.focus()
+    window.addEventListener('keydown', typed)
+    return () => window.removeEventListener('keydown', typed)
+  }, [typeToSearch])
+
+  // Letters typed on a new tab with no search box come here one by one until the keys do.
+  useEffect(
+    () =>
+      window.scb.on('ui:focus-omnibox', (typed) => {
+        if (!typed) return
+        const carryOn = performance.now() - lettersAt.current < LETTERS_MS
+        lettersAt.current = performance.now()
+        inputRef.current?.focus()
+        setDraft((current) => (carryOn ? (current ?? '') : '') + typed)
+        setSelectedIndex(0)
+        setDismissed(false)
+      }),
+    []
+  )
+
   // Describe the dropdown to the overlay, re-anchoring if the window is resized.
   useEffect(() => {
     if ((!open && !answer) || !boxRef.current) {
@@ -526,7 +556,7 @@ export function Omnibox() {
             // what's selected) or another app, keeps the selection, as other browsers do. A click that
             // brought them back still selects it all, in the box's onMouseDown; Ctrl L always does.
             if (windowBlurred.current) selectOnPress.current = true
-            else e.currentTarget.select()
+            else if (performance.now() - lettersAt.current > LETTERS_MS) e.currentTarget.select()
             windowBlurred.current = false
           }}
           onBlur={() => {

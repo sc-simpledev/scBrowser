@@ -68,9 +68,10 @@
   line-height: 1;
 }
 
-/* The screensaver's time, to be read from across a room. */
+/* The screensaver's time, to be read from across a room, and smaller where seconds and "p.m." make it long. */
 .sc-screensaver-clock {
-  font-size: clamp(72px, 17vw, 26vh);
+  font-size: min(17vw, 26vh, calc(180vw / var(--sc-clock-chars, 8)));
+  white-space: nowrap;
   font-weight: var(--sc-weight-semibold);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;

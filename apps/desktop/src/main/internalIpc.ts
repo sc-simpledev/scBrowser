@@ -83,7 +83,7 @@ const ACTIONS: DownloadAction[] = ['pause', 'resume', 'cancel', 'open', 'show', 
 interface InternalServices {
   window: BaseWindow
   tabs: TabManager
-  actions: Pick<BrowserActions, 'toggleAssistant' | 'togglePalette' | 'askAssistant' | 'forgetSite'>
+  actions: Pick<BrowserActions, 'toggleAssistant' | 'togglePalette' | 'askAssistant' | 'forgetSite' | 'focusOmnibox'>
   settings: SettingsStore
   history: HistoryRepo
   bookmarks: BookmarksRepo
@@ -748,6 +748,11 @@ export function registerInternalIpc(services: InternalServices): () => void {
     'newtab:ask': (question) => {
       const words = text(question, 4000).trim()
       if (words) actions.askAssistant({ text: words, selection: null, includePage: false })
+    },
+    'newtab:type': (typed) => {
+      const letters = text(typed, 8)
+      // Only for the tab in front: a page left behind mustn't take the keys.
+      if (caller && tabs.tabIdFor(caller) === tabs.active?.id) actions.focusOmnibox(letters)
     },
     'chats:export': (turns) => {
       if (!isTurns(turns)) throw new Error('Invalid chat')

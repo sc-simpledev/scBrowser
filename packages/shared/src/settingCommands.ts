@@ -15,6 +15,7 @@ const SWITCHES: [keyof Settings, string][] = [
   ['spellCheck', 'spell checking'],
   ['searchSuggestions', 'search suggestions'],
   ['addressAutofill', 'completing addresses as you type'],
+  ['typeToSearch', 'typing on a new tab to search'],
   ['addressCalculator', 'the address bar calculator'],
   ['askWhereToSave', 'asking where to save downloads'],
   ['saveChats', 'keeping assistant chats'],

@@ -12,7 +12,8 @@ export interface BrowserActions {
   installApp: () => void
   /** Moves on from an installed site's window to the full browser. */
   openInBrowser: () => void
-  focusOmnibox: () => void
+  /** `typed` starts the address off, rather than selecting what's there. */
+  focusOmnibox: (typed?: string) => void
   openFind: () => void
   /** Opens the find bar on these words, for the tab that's just been brought up. */
   findText: (text: string, tabId: number) => void
