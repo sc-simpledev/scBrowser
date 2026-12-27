@@ -177,7 +177,7 @@ test('after an update, the toolbar’s What’s new opens at the notes', async (
   await chip.click()
   const settings = await h.page('sc://settings')
   await expect(settings.getByRole('heading', { name: 'What’s new' })).toBeInViewport()
-  await expect(settings.getByText(/^Version \d+\.\d+\.\d+/).first()).toBeInViewport()
+  await expect(settings.locator('#whats-new').getByText(/^Version \d+\.\d+\.\d+/).first()).toBeInViewport()
   // Seen now, so it's gone from the toolbar.
   await expect(chip).toHaveCount(0)
 })

@@ -93,7 +93,7 @@ test('is only offered on a new tab, with its flag on', async () => {
   await expect((await palette()).row).toHaveCount(0)
   const page = await h.page('sc://newtab')
   await page.getByRole('button', { name: 'Customise' }).click()
-  await expect(page.getByRole('switch', { name: 'Show seconds' })).toBeVisible()
+  await expect(page.getByRole('radiogroup', { name: 'Position' })).toBeVisible()
   await expect(page.getByRole('switch', { name: 'Time in the screensaver' })).toHaveCount(0)
 })
 

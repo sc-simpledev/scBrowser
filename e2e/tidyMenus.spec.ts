@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { WHATS_NEW } from '../packages/shared/src/updates'
 import { go, launch, serveSite, setSetting, titled, type Harness, type Site } from './app'
 
 /** What 1.2.2 took out of the way: menus and boxes that showed what couldn't be used yet. */
@@ -99,9 +100,12 @@ test('What’s new leads with the first changes, and a search still finds the re
   const more = news.getByRole('button', { name: /^\d+ more changes in \d/ })
   const items = news.getByRole('listitem')
   await expect(items).toHaveCount(5)
-  await more.click()
+  // A version with no more than those has nothing to open.
+  const rest = WHATS_NEW[0]!.items.length > 5
+  await expect(more).toHaveCount(rest ? 1 : 0)
+  if (rest) await more.click()
   await expect(more).toHaveCount(0)
-  expect(await items.count()).toBeGreaterThan(6)
+  await expect(items).toHaveCount(WHATS_NEW[0]!.items.length)
   const last = (await items.last().textContent())!.split(' ').slice(0, 6).join(' ')
   await page.reload()
   await expect(items).toHaveCount(5)
