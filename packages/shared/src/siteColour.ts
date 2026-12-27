@@ -78,3 +78,9 @@ export function shadeOfIcon(pixels: ArrayLike<number>): SiteShade | null {
 }
 
 const sum = <K extends string>(rows: Record<K, number>[], key: K) => rows.reduce((total, row) => total + row[key], 0)
+
+/** The colour a page asks for (`theme-color`), and whose page it is: it can still be the last site's when a tab or an address has just changed. */
+export interface AskedColour {
+  host: string
+  colour: string
+}

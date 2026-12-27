@@ -5,7 +5,7 @@ import type { CoworkFolder, CoworkOutputs, CoworkPick } from './cowork'
 import type { AiState, AiStatus, AssistantMessage, AssistantEvent, AssistantPrompt, AssistantRequest, ChatSummary, ModelRef, ModelRole, ProviderProtocol, SavedChat, SavedTurn, Skill } from './ai'
 import type { ExtensionInfo, ExtensionPanelState, ExtensionSummary, ImportResult, ImportSource } from './containers'
 import type { BookmarkDrop, BookmarkPlace } from './dropping'
-import type { SiteShade } from './siteColour'
+import type { AskedColour, SiteShade } from './siteColour'
 import type { BarItem, Bookmark, BookmarkGroup, DownloadAction, DownloadInfo, LinkCheck, PermissionDecision, TaskList, WebApp } from './library'
 import type { MessageHit } from './messageSearch'
 import type { ArtifactSummary, Project, ProjectSummary } from './projects'
@@ -198,7 +198,7 @@ export interface ChromeCommands {
   /** The frame's own colours, as `#rrggbb`, for the strip the system draws the window buttons on. */
   'window:frame': (background: string, foreground: string, dark: boolean) => void
   /** The colour the page in front asks for, as `ui:site-colour` says when it changes. */
-  'window:site-colour': () => string | null
+  'window:site-colour': () => AskedColour | null
   /** The colour the whole window is in, worked out from the site, for the popups over the page. */
   'window:site-shade': (shade: SiteShade | null) => void
   /** The sidebar's window buttons, while the toolbar (and the system's) are hidden. */
@@ -323,7 +323,7 @@ export interface ChromeEvents {
   /** Picked from that menu, even if it was the choice already: a question may have put scTerra's own back for now. */
   'ui:assistant-site': 'scterra' | ChatSiteId
   /** The colour the page in front asks for (`theme-color`), or null. */
-  'ui:site-colour': string | null
+  'ui:site-colour': AskedColour | null
   'updates:changed': UpdateState
   'briefs:changed': BriefSummary
   'study:changed': StudySummary

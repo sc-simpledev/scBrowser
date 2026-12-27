@@ -13,6 +13,7 @@ const RED_ICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://ww
 test.beforeEach(async () => {
   site = await serveSite({
     '/blue': titled('Blue', '<meta name="theme-color" content="#0b57d0">'),
+    '/plain': titled('Plain'),
     '/icon': `<!doctype html><head><title>Icon</title><link rel="icon" href="${RED_ICON}"></head>`,
     '/grey': `<!doctype html><head><title>Grey</title><meta name="theme-color" content="#222222"><link rel="icon" href="${RED_ICON.replaceAll('e00020', '333333')}"></head>`
   })
@@ -71,6 +72,26 @@ test('off until chosen, then the toolbar alone, then the whole window with its p
   await expect(root()).not.toHaveAttribute('data-site-colour')
   await go(h, 'sc://history')
   await expect(root()).not.toHaveAttribute('data-site-colour')
+})
+
+test('one site’s colour never becomes the next one’s', async () => {
+  h = await launch()
+  await setSetting(h, { httpsOnly: false, siteColours: 'window' })
+  await open('/blue', 'Blue')
+  await expect.poll(() => hue('body')).toEqual(near(259))
+  // Another host, with no colour and no icon of its own, in the same tab and then in one beside it.
+  const plain = site.url('/plain').replace('127.0.0.1', 'localhost')
+  await go(h, plain)
+  await expect(activeTab(h)).toContainText('Plain')
+  await expect(root()).not.toHaveAttribute('data-site-colour')
+  await h.chrome.evaluate((url) => window.scb.invoke('tabs:create', url), site.url('/blue'))
+  await expect.poll(() => hue('body')).toEqual(near(259))
+  for (let turn = 0; turn < 3; turn++) {
+    await h.chrome.getByRole('tab', { name: /Plain/ }).click()
+    await expect(root()).not.toHaveAttribute('data-site-colour')
+    await h.chrome.getByRole('tab', { name: /Blue/ }).click()
+    await expect.poll(() => hue('body')).toEqual(near(259))
+  }
 })
 
 test('words stay readable whatever the colour, light and dark', async () => {

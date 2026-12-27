@@ -1,6 +1,6 @@
 import type { MenuItemConstructorOptions, WebContents } from 'electron'
 import type { RewriteStyle } from '@scbrowser/ai'
-import type { AssistantPrompt, ClosedGroup, SnoozeChoice, TranslateLanguage } from '@scbrowser/shared'
+import type { AskedColour, AssistantPrompt, ClosedGroup, SnoozeChoice, TranslateLanguage } from '@scbrowser/shared'
 import type { TabManager } from './tabs/TabManager'
 
 /** Browser commands shared by keyboard shortcuts and menus. */
@@ -33,7 +33,7 @@ export interface BrowserActions {
   /** Shows or hides the window's own buttons, which go while the toolbar is hidden. */
   setWindowControls: (shown: boolean) => void
   /** The colour the page in front asks for, or null. */
-  siteColour: () => string | null
+  siteColour: () => AskedColour | null
   setFrameColours: (colours: { background: string; foreground: string; dark: boolean }) => void
   /** Opens or closes the downloads panel under the toolbar's button. */
   downloadsPanel: (anchor: { x: number; y: number; width: number; height: number }, started: boolean) => void

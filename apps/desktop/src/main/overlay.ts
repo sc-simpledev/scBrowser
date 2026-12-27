@@ -81,8 +81,8 @@ export class Overlay {
   private siteControls: SiteControlsState | null = null
   private downloads: DownloadsPopupState | null = null
   private downloadsClosedAt = 0
-  /** The list open under one of the new topbar's buttons. */
   private siteShade: SiteShade | null = null
+  /** The list open under one of the new topbar's buttons. */
   private lists: ListsPopupState | null = null
   private listsClosed: { view: ListView; at: number } | null = null
   /** A menu drawn in place of the system's, and what to tell when it closes. */
