@@ -2,6 +2,7 @@ import { studySession } from './focus/focusTimer'
 import { ZOOM_KEY, zoomSite } from './siteZoom'
 import { sharedAppControl } from './desktopApps'
 import { trackPageErrors } from './pageErrors'
+import { askedColour } from './pageTools/themeColour'
 import { certificateOf } from './certificates'
 import { extractContext } from './ai/pageText'
 import { type AskedColour, type Settings, type SidebarToday, type TabState, nextToRead, TODAY_LIMITS, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, downloadsForAll, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, sameApp, CHAT_SITES, CODER_EFFORTS, SCREENSAVER_FLAG } from '@scbrowser/shared'
@@ -278,7 +279,11 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     const contents = tabs.active && tabs.contentsFor(tabs.active.id)
     return (contents && pageColours.get(contents)) || null
   }
-  const publishSiteColour = () => send('ui:site-colour', siteColour())
+  let colouredTab: number | null = null
+  const publishSiteColour = () => {
+    colouredTab = tabs.active?.id ?? null
+    send('ui:site-colour', siteColour())
+  }
   /**
    * The strip that brings a hidden sidebar out is 6 pixels wide, and a window that isn't maximized
    * keeps the outer 5 for resizing it, so there the page's own first few pixels reach it too. Not with a
@@ -321,6 +326,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     onChange: (snapshot) => {
       // Tabs can still report in while the window is being torn down.
       if (window.isDestroyed()) return
+      // In split view a click brings the other side to the front, with no onActivate.
+      if (snapshot.activeId !== colouredTab) publishSiteColour()
       send('tabs:changed', snapshot)
       if (suggestFor && !tabs.shownBounds(suggestFor.contents)) closeSuggest()
       if (!isApp) core.saver.schedule()
@@ -364,6 +371,16 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         const url = contents.getURL()
         pageColours.set(contents, colour && /^#[0-9a-f]{6,8}$/i.test(colour) && URL.canParse(url) ? { host: new URL(url).host, colour } : null)
         publishSiteColour()
+      })
+      contents.on('did-stop-loading', () => {
+        const kept = pageColours.get(contents)
+        const url = contents.getURL()
+        if (!kept || !/^https?:/i.test(url) || new URL(url).host === kept.host) return
+        void askedColour(contents).then((asked) => {
+          if (!asked || pageColours.get(contents) !== kept) return
+          pageColours.set(contents, asked)
+          publishSiteColour()
+        })
       })
       overlay.raise()
     },
