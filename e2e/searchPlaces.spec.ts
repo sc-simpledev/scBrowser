@@ -102,6 +102,25 @@ test('with a place picked everything typed is a search there, and its name leave
   await expect.poll(async () => (await h.page('/find')).url()).toContain('#%40bookmarks%20cats')
 })
 
+test('Paste and search goes to the place picked, and leaves the page’s address in the bar', async () => {
+  await h.app.evaluate(({ clipboard }) => clipboard.writeText('tide tables'))
+  await omnibox(h).click()
+  await omnibox(h).fill('x')
+  await search('Library')
+  await omnibox(h).click({ button: 'right' })
+  await (await h.overlay()).getByRole('menuitem', { name: 'Paste and search' }).click()
+  await expect.poll(async () => (await h.page('/find')).url()).toContain('#tide%20tables')
+  await expect(omnibox(h)).toHaveValue(/find#tide%20tables$/)
+  await expect(h.chrome.getByText('Library', { exact: true })).toHaveCount(0)
+  // Without one, a pasted address opens as it always did.
+  await h.app.evaluate(({ clipboard }, url) => clipboard.writeText(url), site.url('/other'))
+  await omnibox(h).fill('half a thought')
+  await omnibox(h).click({ button: 'right' })
+  await (await h.overlay()).getByRole('menuitem', { name: 'Paste and go' }).click()
+  await expect(activeTab(h)).toContainText('Other page')
+  await expect(omnibox(h)).toHaveValue(/other$/)
+})
+
 test("the new tab's magnifying glass does the same", async () => {
   const page = await h.page('sc://newtab')
   const box = page.getByRole('combobox', { name: 'Search or enter an address' })

@@ -359,6 +359,7 @@ export function Omnibox() {
   )
 
   useEffect(() => window.scb.on('omnibox:pick', (index) => run(suggestionsRef.current[index])), [run])
+  useEffect(() => window.scb.on('omnibox:pasted', reset), [reset])
 
   // Picked under the magnifying glass: what's typed stays, and typing carries on after it.
   useEffect(
@@ -591,7 +592,7 @@ export function Omnibox() {
           onContextMenu={(e) => {
             e.preventDefault()
             hideAddressTip()
-            void window.scb.invoke('omnibox:context-menu')
+            void window.scb.invoke('omnibox:context-menu', ...(place ? [place.id] : []))
           }}
           onChange={(e) => {
             if (hasFlag('clicky-keys')) clack()
