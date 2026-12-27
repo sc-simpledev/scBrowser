@@ -196,7 +196,7 @@ function PageFrame() {
           <nav aria-label="Browser pages" className="sc-sidebar sc-scroll-quiet relative shrink-0 overflow-y-auto max-[720px]:w-14 max-[720px]:px-2">
             <div className="sc-sidebar__app shrink-0 max-[720px]:justify-center max-[720px]:px-0">
               <LogoMark />
-              <span className="max-[720px]:sr-only">scTerra</span>
+              <span className="truncate max-[720px]:sr-only">scTerra</span>
             </div>
             {NAV.map(({ label, pages: section }) => (
               <div key={section[0]} className="flex shrink-0 flex-col">
