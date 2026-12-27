@@ -9,6 +9,9 @@ const root = join(import.meta.dirname, '../../..')
 const shared = readFileSync(join(root, 'scstudios-ui/scstudios.css'), 'utf8')
 const tokens = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8')
 
+/** Whether a copy is still the file in scstudios-ui it was made from. */
+const same = (copy: string, original: string) => readFileSync(join(root, copy)).equals(readFileSync(join(root, 'scstudios-ui', original)))
+
 const values = (block: string) => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,8})\b/g)].map(([, name, value]) => [name!, value!]))
 const between = (css: string, start: string) => css.slice(css.indexOf(start), css.indexOf('}', css.indexOf(start)))
 const light = values(between(shared, ':root{'))
@@ -30,8 +33,30 @@ describe('scTerra on scStudios UI', () => {
     expect(dark['sc-page']).toBe('#101716')
   })
 
-  it('gives the website the same stylesheet, font and icons', () => {
-    for (const file of ['scstudios.css', 'FamiljenGrotesk.woff2', 'FamiljenGrotesk-OFL.txt', 'icons.svg']) expect(readFileSync(join(root, 'assets', file)).equals(readFileSync(join(root, 'scstudios-ui', file))), file).toBe(true)
+  it('gives the website the same stylesheet, font, icons and logo', () => {
+    for (const file of ['scstudios.css', 'FamiljenGrotesk.woff2', 'FamiljenGrotesk-OFL.txt', 'icons.svg']) expect(same(`assets/${file}`, file), file).toBe(true)
+    for (const file of ['logo.svg', 'icon.svg', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) expect(same(`assets/${file}`, `logos/scterra/${file}`), file).toBe(true)
+    // One page asks for them beside itself, as it's in the root, and the other from the root.
+    for (const [page, assets] of [['index.html', 'assets'], ['docs/index.html', '/assets']] as const) {
+      const text = readFileSync(join(root, page), 'utf8')
+      for (const file of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'logo.svg']) expect(text, page).toContain(`"${assets}/${file}"`)
+    }
+  })
+
+  // electron-builder and the setup take these by name, so an old one left here would only be seen once someone installed it.
+  it('packages the app with the logo’s own icons', () => {
+    const build = 'apps/desktop/build'
+    for (const [file, drawn] of [['icon.png', 'scterra-1024.png'], ['icon.ico', 'scterra.ico'], ['icon.icns', 'scterra.icns']] as const) expect(same(`${build}/${file}`, `logos/scterra/desktop/${drawn}`), file).toBe(true)
+    // The Linux folder has no 24 px file. The Windows one holds a drawing at that size, which is what's used.
+    const ico = readFileSync(join(root, 'scstudios-ui/logos/scterra/desktop/scterra.ico'))
+    const entry = Array.from({ length: ico.readUInt16LE(4) }, (_, at) => 6 + at * 16).find((at) => ico[at] === 24)!
+    const size24 = ico.subarray(ico.readUInt32LE(entry + 12), ico.readUInt32LE(entry + 12) + ico.readUInt32LE(entry + 8))
+    for (const name of readdirSync(join(root, build, 'icons'))) {
+      const size = Number(name.split('x')[0])
+      expect(size === 24 ? readFileSync(join(root, build, 'icons', name)).equals(size24) : same(`${build}/icons/${name}`, `logos/scterra/desktop/linux/scterra-${size}.png`), name).toBe(true)
+    }
+    const config = readFileSync(join(root, 'apps/desktop/electron-builder.yml'), 'utf8')
+    for (const icon of ['icon: build/icons', 'icon: build/icon.ico', 'icon: build/icon.icns']) expect(config).toMatch(new RegExp(`^  ${icon}$`, 'm'))
   })
 
   it('gives native surfaces the frame’s own colours', () => {
@@ -68,6 +93,12 @@ describe('scTerra on scStudios UI', () => {
       const set = values(between(tokens, block))
       expect([set['sc-logo'], set['sc-logo-tile'], ...fills.slice(2).map(() => set['sc-logo-name'])], file).toEqual(fills)
     }
+    // The small one names its colours in a style of its own, which LogoMark puts the same two tokens in place of.
+    const small = readFileSync(join(root, 'scstudios-ui/logos/scterra/favicon.svg'), 'utf8')
+    const [onLight, onDark] = [values(between(tokens, "[data-logo-on='light'] {")), values(between(tokens, "[data-logo-on='dark'] {"))]
+    expect(small).toContain(`.m{fill:${onLight['sc-logo']}}.t{fill:${onLight['sc-logo-tile']}}@media(prefers-color-scheme:dark){.m{fill:${onDark['sc-logo']}}}`)
+    expect(onDark['sc-logo-tile']).toBe(onLight['sc-logo-tile'])
+    expect(small.match(/class="[mt]"/g)).toEqual(['class="m"', 'class="t"'])
   })
 
   it('has every icon the sidebar uses', () => {

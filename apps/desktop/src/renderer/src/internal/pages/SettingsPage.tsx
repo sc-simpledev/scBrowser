@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, Chip, cx, Icon, Input, Select, Switch } from '@scbrowser/ui'
+import { Button, Chip, cx, Icon, Input, Logo, Select, Switch } from '@scbrowser/ui'
 import {
   ACCENTS,
   ARCHIVE_CHOICES,
@@ -1599,6 +1599,19 @@ function AboutPage({ settings, update }: { settings: Settings; update: Update })
   }, [])
   return (
     <>
+      <Searchable text="scTerra logo version Chromium Electron">
+        <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <Logo />
+          {version && (
+            <p>
+              Version {version.app}
+              <span className="block text-sm text-ink-2">
+                Chromium {version.chromium}, Electron {version.electron}
+              </span>
+            </p>
+          )}
+        </div>
+      </Searchable>
       <UpdatesSection settings={settings} update={update} />
       <AdminRightsSection />
       <TerminalSection />
@@ -1610,7 +1623,6 @@ function AboutPage({ settings, update }: { settings: Settings; update: Update })
             <Button onClick={() => void api().invoke('browser:set-default').then(() => api().invoke('browser:is-default')).then(setIsDefault)}>Make default</Button>
           )}
         </Row>
-        {version && <Row label={`scTerra ${version.app}`} hint={`Chromium ${version.chromium}, Electron ${version.electron}`} keywords="version" />}
         <LinkRow label="Flags" hint="Experimental switches, and some just for fun." address="sc://flags" keywords="experiments labs" />
         <Row label="Welcome intro" hint="Browse the World.">
           <Button variant="ghost" onClick={() => void api().invoke('welcome:replay')}>

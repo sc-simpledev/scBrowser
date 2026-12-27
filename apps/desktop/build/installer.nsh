@@ -7,7 +7,7 @@
 ;
 ; - Words are drawn by Windows in Geist, loaded for this process only from build/setup/Geist-*.ttf
 ;   (a folder with letters Geist lacks falls back to Segoe UI).
-; - Buttons, the link and the check are pictures, normal and under the pointer, rendered from
+; - The logo, buttons, the link and the check are pictures, normal and under the pointer, rendered from
 ;   build/art/installer-art.html by scripts/installer-art.cjs for every scale (build/setup/<theme>-<scale>,
 ;   unpacked by build/setup/art.nsh) and opened with GDI+, as NSIS only reads BMPs.
 ; - A 40 ms timer swaps a button's picture and the pointer while it's over one, and moves the window
@@ -15,7 +15,7 @@
 ;   screen readers.
 ; - Windows 11 rounds the corners and draws the edge; earlier Windows get a 1 px edge drawn here.
 ;
-; Layout is in logical pixels on a 640 by 440 page (scPx scales them): the name at 40,26, the title at
+; Layout is in logical pixels on a 640 by 440 page (scPx scales them): the logo at 40,20, the title at
 ; 40,86, its words at 40,132, rows from y 200 every 44, buttons with their right edge at 600 and top at 372.
 
 ManifestDPIAware true
@@ -33,7 +33,6 @@ Var scGdip
 Var scPoint
 Var scHand
 Var scArrow
-Var scFontWord
 Var scFontTitle
 Var scFontBody
 Var scFontRow
@@ -205,7 +204,20 @@ Var scHov4
   !insertmacro scButton "${UN}" 2 ${SECOND} $R0 372 ${SECONDCLICK}
 !macroend
 
-; Starts a page: its colour, the name at the top left, the close button at the top right, and the
+; The logo at the top left. Made here rather than with NSD_CreateBitmap, as the installing page is
+; NSIS's own and nsDialogs can't add to it. Uses $R1 to $R5.
+!macro scLogo UN
+  Push "$PLUGINSDIR\sc-logo.png"
+  Call ${UN}scLoadPng
+  Pop $R4
+  !insertmacro scPx $R1 40
+  !insertmacro scPx $R2 20
+  ; WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | SS_BITMAP, which takes the picture's own size.
+  System::Call 'user32::CreateWindowExW(i 0, w "STATIC", w "", i 0x5400000E, i R1, i R2, i 0, i 0, p $scPage, p 0, p 0, p 0)p.R5'
+  SendMessage $R5 ${STM_SETIMAGE} ${IMAGE_BITMAP} $R4
+!macroend
+
+; Starts a page: its colour, the logo at the top left, the close button at the top right, and the
 ; version at the bottom left. Aborts (skips the page) if nsDialogs can't make one.
 !macro scPageStart UN ONCLOSE
   nsDialogs::Create 1018
@@ -222,7 +234,7 @@ Var scHov4
   StrCpy $scHot 0
   !insertmacro scColor $scPage text
   !insertmacro scBackground
-  !insertmacro scText $scPage 40 26 200 22 "scTerra" $scFontWord text
+  !insertmacro scLogo "${UN}"
   !insertmacro scText $scPage 40 383 200 18 "Version ${VERSION}" $scFontSmall faint
   !insertmacro scPx $R0 626
   !insertmacro scButton "${UN}" 3 x $R0 14 ${ONCLOSE}
@@ -258,7 +270,7 @@ Var scHov4
 
 ; The installing page is NSIS's own (it runs the install): its parts are hidden or restyled, and the
 ; same words and rows as the first page are drawn on it. The bar sits where the buttons were.
-!macro scProgressPage TITLE SUBTITLE
+!macro scProgressPage UN TITLE SUBTITLE
   SetAutoClose true
   FindWindow $scPage "#32770" "" $HWNDPARENT
   IntOp $0 $scInset * 2
@@ -273,7 +285,7 @@ Var scHov4
     ShowWindow $1 ${SW_HIDE}
   ${Next}
   !insertmacro scBackground
-  !insertmacro scText $scPage 40 26 200 22 "scTerra" $scFontWord text
+  !insertmacro scLogo "${UN}"
   !insertmacro scTitle "${TITLE}" "${SUBTITLE}"
   ; No theme, no border, smooth: 4 px of teal on a grey track. The theme names are a space, as the
   ; System plugin passes an empty string as NULL, which would keep the theme (and its own colours).
@@ -381,7 +393,6 @@ Var scHov4
     ; FR_PRIVATE: only this process sees them, and nothing is installed.
     System::Call 'gdi32::AddFontResourceExW(w "$PLUGINSDIR\sc-geist-regular.ttf", i 0x10, p 0)'
     System::Call 'gdi32::AddFontResourceExW(w "$PLUGINSDIR\sc-geist-semibold.ttf", i 0x10, p 0)'
-    !insertmacro scFont $scFontWord 15 600 "Geist SemiBold"
     !insertmacro scFont $scFontTitle 28 600 "Geist SemiBold"
     !insertmacro scFont $scFontBody 14 400 "Geist"
     !insertmacro scFont $scFontRow 13 400 "Geist"
@@ -673,10 +684,10 @@ Var scHov4
       StrCpy $INSTDIR $scFolder
     ${EndIf}
     ${If} $scUpdate == 1
-      !insertmacro scProgressPage "Updating scTerra" "This takes about a minute. Your bookmarks, passwords and tabs stay as they are."
+      !insertmacro scProgressPage "" "Updating scTerra" "This takes about a minute. Your bookmarks, passwords and tabs stay as they are."
       !insertmacro scInstallRows "" "Installed in" 440
     ${Else}
-      !insertmacro scProgressPage "Installing scTerra" "This takes about a minute."
+      !insertmacro scProgressPage "" "Installing scTerra" "This takes about a minute."
       !insertmacro scInstallRows "" "Installs to" 440
     ${EndIf}
     !insertmacro scProgressEnd
@@ -731,7 +742,7 @@ Var scHov4
   FunctionEnd
 
   Function un.scProgress
-    !insertmacro scProgressPage "Removing scTerra" "This takes a few seconds."
+    !insertmacro scProgressPage "un." "Removing scTerra" "This takes a few seconds."
     !insertmacro scRemoveRows "un."
     !insertmacro scProgressEnd
   FunctionEnd

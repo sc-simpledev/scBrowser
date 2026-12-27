@@ -9,6 +9,9 @@
     <link rel="canonical" href="https://terra.scspace.app/downloads">
     <meta property="og:url" content="https://terra.scspace.app/downloads">
 
+    <link rel="icon" href="/assets/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
     <link rel="preload" href="/assets/FamiljenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/assets/scstudios.css">
     <style>
@@ -21,7 +24,7 @@
         .sc-app .sc-btn { text-decoration: none; }
 
         .bar { display: flex; justify-content: space-between; align-items: center; height: 76px; padding: 0 var(--gutter); }
-        .bar > a:first-child { font-size: 21px; line-height: 26px; font-weight: 600; letter-spacing: -.02em; text-decoration: none; }
+        .bar img { display: block; width: auto; height: 30px; }
 
         main {
             flex: 1;
@@ -132,15 +135,9 @@
         .win-bar b { margin-left: .6em; font-weight: 500; }
 
         .app-icon {
-            display: grid;
-            place-items: center;
+            display: block;
             width: 4em;
             height: 4em;
-            border-radius: 0 1em 1em 1em;
-            background: var(--sc-accent);
-            color: var(--sc-on-accent);
-            font-weight: 700;
-            font-size: 1em;
             transition: transform .85s cubic-bezier(.65, 0, .35, 1), opacity .3s .7s;
         }
 
@@ -224,7 +221,7 @@
 </head>
 
 <body class="sc-app">
-<header class="bar"><a href="/">scTerra</a><a class="sc-btn" href="https://github.com/sc-simpledev/scTerra/releases" target="_blank" rel="noopener">All releases</a></header>
+<header class="bar"><a href="/"><img src="/assets/logo.svg" width="122" height="30" alt="scTerra"></a><a class="sc-btn" href="https://github.com/sc-simpledev/scTerra/releases" target="_blank" rel="noopener">All releases</a></header>
 
 <main>
 
@@ -351,7 +348,7 @@
         "https://github.com/sc-simpledev/scTerra/releases";
 
     /* Pictures for the walkthroughs. They're drawings, so wording on a real Mac can differ a little. */
-    const ICON = '<div class="app-icon">sc</div>';
+    const ICON = '<img class="app-icon" src="/assets/icon.svg" alt="" draggable="false">';
     const win = (title, body) =>
         `<div class="win"><div class="win-bar"><i></i><i></i><i></i><b>${title}</b></div>${body}</div>`;
     const browser = (address, body) =>

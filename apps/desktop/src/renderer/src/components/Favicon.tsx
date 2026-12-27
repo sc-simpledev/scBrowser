@@ -1,11 +1,12 @@
-import { AppWindow, BookOpen, CodeXml, FileText, Globe, Sparkles, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { BookOpen, CodeXml, FileText, Globe, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { cx, Icon, type IconName } from '@scbrowser/ui'
+import { cx, Icon, LogoMark, type IconName } from '@scbrowser/ui'
 
-/** scTerra's own pages wear the icon their sidebar gives them, or a line icon where the set has none. */
+/**
+ * scTerra's own pages wear the icon their sidebar gives them, or a line icon where the set has none.
+ * The ones that stand for scTerra itself (a new tab, the welcome) aren't here, and wear its logo.
+ */
 const OWN_ICONS: Record<string, IconName | LucideIcon> = {
-  // Not a plus, which would look like the New tab button beside it.
-  newtab: 'home',
   briefs: 'briefs',
   pdf: FileText,
   settings: 'settings',
@@ -28,7 +29,6 @@ const OWN_ICONS: Record<string, IconName | LucideIcon> = {
   stats: 'stats',
   reader: BookOpen,
   error: TriangleAlert,
-  welcome: Sparkles,
   code: 'terminal',
   terminal: 'terminal'
 }
@@ -68,8 +68,9 @@ export function Favicon({ url, pageUrl, isLoading, small = false }: FaviconProps
   // Own keys only: sc://constructor would otherwise draw Object as a component and take the whole bar down.
   const icon = page && Object.hasOwn(OWN_ICONS, page) ? OWN_ICONS[page] : undefined
   if (typeof icon === 'string') return <Icon name={icon} size={small ? 14 : 16} className="shrink-0" />
-  // Anything of scTerra's own always has something to show, and source views have no icon of their own.
-  const Line = icon ?? (page ? AppWindow : pageUrl.startsWith('view-source:') ? CodeXml : undefined)
+  if (page && !icon) return <LogoMark size={small ? 14 : 16} />
+  // Source views have no icon of their own.
+  const Line = icon ?? (pageUrl.startsWith('view-source:') ? CodeXml : undefined)
   if (Line) return <Line aria-hidden size={small ? 14 : 16} className="shrink-0" />
   if (!url || failedUrl === url) {
     return <Globe aria-hidden size={small ? 14 : 16} className="shrink-0 text-ink-2" />
