@@ -101,6 +101,24 @@
 }
 
 /*
+ * The logo's two sets of colours, as scstudios-ui/logos/scterra draws them: on light and on dark. The
+ * theme picks one, unless the logo says what it's over. No accent changes them.
+ */
+:root,
+[data-logo-on='light'] {
+  --sc-logo: #1b7479;
+  --sc-logo-tile: #6cc5c8;
+  --sc-logo-name: #14201f;
+}
+
+:root[data-theme='dark'],
+[data-logo-on='dark'] {
+  --sc-logo: #eef5f4;
+  --sc-logo-tile: #6cc5c8;
+  --sc-logo-name: #eef5f4;
+}
+
+/*
  * The accents people can pick, and the two flags that move the accent by themselves. Each shade keeps
  * the lightness scStudios gives teal's, so contrast holds, and takes the accent's hue instead.
  */

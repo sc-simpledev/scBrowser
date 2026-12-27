@@ -62,6 +62,14 @@ describe('scTerra on scStudios UI', () => {
     expect(css).toMatch(/@media \(prefers-color-scheme: dark\)\{:root:not\(\[data-theme\]\)\{[^}]*--sc-page: #101716[^}]*--sc-frame: var\(--sc-panel\)/)
   })
 
+  it('draws the logo in its own two sets of colours, and no accent’s', () => {
+    for (const [file, block] of [['logo.svg', "[data-logo-on='light'] {"], ['logo-on-dark.svg', "[data-logo-on='dark'] {"]] as const) {
+      const fills = [...readFileSync(join(root, 'scstudios-ui/logos/scterra', file), 'utf8').matchAll(/fill="(#[0-9a-f]{6})"/g)].map(([, fill]) => fill)
+      const set = values(between(tokens, block))
+      expect([set['sc-logo'], set['sc-logo-tile'], ...fills.slice(2).map(() => set['sc-logo-name'])], file).toEqual(fills)
+    }
+  })
+
   it('has every icon the sidebar uses', () => {
     for (const name of ['settings', 'history', 'bookmarks', 'downloads', 'reading', 'highlights', 'watching', 'archive', 'assistant', 'briefs', 'ai', 'timer', 'stats', 'blocker', 'passwords', 'vpn', 'terminal', 'processes', 'flags'])
       expect(iconNames()).toContain(name)
