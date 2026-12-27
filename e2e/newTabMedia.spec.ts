@@ -73,6 +73,26 @@ test('a new tab shows what is playing, and pauses, plays and goes to it', async 
   await expect(again.getByRole('region', { name: 'Now playing' })).toHaveCount(0)
 })
 
+test('beside what is playing, in split view, a new tab stays where it is', async () => {
+  await play('/one', 'First song')
+  await shortcut(h, 'T')
+  const page = await h.page('sc://newtab')
+  const go = page.getByRole('region', { name: 'Now playing' }).getByRole('button', { name: 'Go to First song' })
+  await expect(go).toBeVisible()
+  const split = () => h.app.evaluate(() => (globalThis as unknown as { scbTabs: { snapshot(): { splitIds: number[]; activeId: number } } }).scbTabs.snapshot())
+  await h.app.evaluate(() => {
+    const { scbTabs } = globalThis as unknown as { scbTabs: { startSplit(id: number): void; snapshot(): { tabs: { id: number }[] } } }
+    scbTabs.startSplit(scbTabs.snapshot().tabs[0]!.id)
+  })
+  await expect.poll(async () => (await split()).splitIds.length).toBe(2)
+  const { activeId } = await split()
+  await go.click()
+  // The keys go over to it, and both stay on screen.
+  await expect.poll(async () => (await split()).activeId).not.toBe(activeId)
+  expect((await split()).splitIds).toHaveLength(2)
+  await expect(h.chrome.getByRole('tab')).toHaveCount(2)
+})
+
 test('three or more fold to one, from however many is chosen', async () => {
   for (const [path, title] of [['/one', 'First song'], ['/two', 'Second song'], ['/three', 'Third song']] as const) {
     await play(path, title)
