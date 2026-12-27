@@ -147,7 +147,7 @@
   --sc-chroma: 0.13;
 }
 
-:root:is([data-accent='ember'], [data-accent='ocean'], [data-accent='forest'], [data-accent='iris'], [data-accent='rose'], [data-flag-day-cycle], [data-flag-disco-accent]) {
+:root:is([data-accent='ember'], [data-accent='ocean'], [data-accent='forest'], [data-accent='iris'], [data-accent='rose'], [data-flag-day-cycle], [data-flag-disco-accent], [data-site-colour='window']) {
   --sc-sidebar: oklch(0.978 0.003 var(--sc-hue));
   --sc-panel: oklch(0.969 0.009 var(--sc-hue));
   --sc-soft: oklch(0.93 0.016 var(--sc-hue));
@@ -164,7 +164,7 @@
   --sc-outline: oklch(0.58 0.02 var(--sc-hue));
 }
 
-:root[data-theme='dark']:is([data-accent='ember'], [data-accent='ocean'], [data-accent='forest'], [data-accent='iris'], [data-accent='rose'], [data-flag-day-cycle], [data-flag-disco-accent]) {
+:root[data-theme='dark']:is([data-accent='ember'], [data-accent='ocean'], [data-accent='forest'], [data-accent='iris'], [data-accent='rose'], [data-flag-day-cycle], [data-flag-disco-accent], [data-site-colour='window']) {
   --sc-page: oklch(0.197 0.008 var(--sc-hue));
   --sc-sidebar: oklch(0.226 0.01 var(--sc-hue));
   --sc-panel: oklch(0.257 0.013 var(--sc-hue));
@@ -188,6 +188,38 @@
 :root[data-tint] {
   --sc-frame: var(--sc-accent-soft);
   --sc-tile: var(--sc-soft);
+}
+
+/*
+ * Site colours (Settings › Appearance): the toolbar, or the whole window, in the hue of the site in front.
+ * As with the accents, only hue and strength are the site's: how light each shade is stays scTerra's own,
+ * so words read as well on any of them. state/siteColour.ts says which hue.
+ */
+:root[data-site-colour] {
+  --sc-site-frame: oklch(0.9 calc(var(--sc-site-chroma) * 0.5) var(--sc-site-hue));
+}
+
+:root[data-theme='dark'][data-site-colour] {
+  --sc-site-frame: oklch(0.32 calc(var(--sc-site-chroma) * 0.45) var(--sc-site-hue));
+}
+
+/* The strip the system draws the window's buttons on is the toolbar's where that's the top row. */
+:root[data-site-colour='toolbar'][data-top='toolbar'] {
+  --sc-top: var(--sc-site-frame);
+}
+
+:root[data-site-colour='window'] {
+  /* Over the hue flags too, which set theirs on the element itself. */
+  --sc-hue: var(--sc-site-hue) !important;
+  --sc-chroma: var(--sc-site-chroma) !important;
+  --sc-frame: var(--sc-site-frame);
+  --sc-tile: oklch(0.945 calc(var(--sc-site-chroma) * 0.3) var(--sc-site-hue));
+  --sc-page: oklch(0.984 calc(var(--sc-site-chroma) * 0.1) var(--sc-site-hue));
+}
+
+:root[data-theme='dark'][data-site-colour='window'] {
+  --sc-tile: oklch(0.38 calc(var(--sc-site-chroma) * 0.45) var(--sc-site-hue));
+  --sc-page: oklch(0.21 calc(var(--sc-site-chroma) * 0.18) var(--sc-site-hue));
 }
 
 /*

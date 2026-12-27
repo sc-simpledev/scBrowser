@@ -18,11 +18,30 @@ export function readFlags(): string[] {
 
 export function setFlag(id: string, enabled: boolean): void {
   if (!BROWSER_FLAGS.some((flag) => flag.id === id)) throw new Error('Unknown flag')
-  const flags = switchFlag(readFlags(), id, enabled)
+  writeFlags(switchFlag(readFlags(), id, enabled))
+}
+
+function writeFlags(flags: string[]): void {
   // Beside it first, so scTerra ending part way (many flags are followed by a restart) can't leave half a file, which reads as no flags.
   const partial = `${path()}.partial`
   writeFileSync(partial, JSON.stringify(flags))
   renameSync(partial, path())
+}
+
+/**
+ * Site colours was a flag until 1.2.4 and is a setting now (Settings › Appearance). Whoever had it on
+ * keeps what it did: the toolbar in the site's colour.
+ */
+export function moveSiteColours(settings: { get: () => Settings; set: (patch: Partial<Settings>) => void }): void {
+  let saved: unknown
+  try {
+    saved = JSON.parse(readFileSync(path(), 'utf8'))
+  } catch {
+    return
+  }
+  if (!Array.isArray(saved) || !saved.includes('site-colours')) return
+  if (settings.get().siteColours === 'off') settings.set({ siteColours: 'toolbar' })
+  writeFlags(saved.filter((id) => id !== 'site-colours'))
 }
 
 /** What a new profile starts with: the aurora behind new tabs, so a first window isn't bare. */

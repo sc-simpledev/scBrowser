@@ -60,7 +60,6 @@ export const BROWSER_FLAGS: BrowserFlag[] = [
   { id: 'new-sidebar', name: 'New sidebar', description: 'A new sidebar for tabs down the side: groups on cards, Today, bookmarks, reading and history without leaving the page, and drops that pin, save or move a tab.' },
   { id: 'new-topbar', name: 'New topbar', description: 'The new sidebar’s ideas for tabs across the top: groups on cards, pinned tabs as tiles, and buttons that open Today, bookmarks, reading, history and chats over the page. One of the two can be on at a time.' },
   { id: 'screensaver', name: 'Screensaver', description: 'On a new tab, press Ctrl K and choose Screensaver. The window fills the screen with only the new tab’s background, and the time if you want it (Customise, on a new tab). Any key or click ends it.' },
-  { id: 'site-colours', fun: true, name: 'Site colours', description: 'The toolbar takes on a tint of the colour each website asks for.' },
   { id: 'day-cycle', fun: true, name: 'Accent follows the sun', description: 'The accent colour drifts through the day, from indigo nights to a warm dusk.' },
   { id: 'aurora', fun: true, name: 'Aurora new tab', description: 'Slow northern lights behind a new tab, when it has no colour or picture of its own.' },
   { id: 'retro-screen', fun: true, name: 'Retro screen', description: 'Faint scanlines and darker corners on scTerra’s own screens, like an old monitor.' },

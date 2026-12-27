@@ -12,7 +12,7 @@ import { primeLoginPath } from './ai/coderTools'
 import { app, dialog, Menu, net } from 'electron'
 import { HOSTED_AI_URL } from '@scbrowser/shared'
 import { AiStore } from './ai/store'
-import { applyFlags, readFlags, seedNewProfileFlags } from './flags'
+import { applyFlags, moveSiteColours, readFlags, seedNewProfileFlags } from './flags'
 import { useThemedMenus } from './themedMenus'
 import { applyPrivate, isPrivate, seedPrivate, sweepPrivate } from './private'
 import { applyProfile } from './profiles'
@@ -256,7 +256,10 @@ if (adminAgain) {
     const settings = new SettingsStore(kv)
     const bookmarks = new BookmarksRepo(db)
     if (isPrivate) seedPrivate(settings, bookmarks)
-    else sweepPrivate()
+    else {
+      sweepPrivate()
+      moveSiteColours(settings)
+    }
     reporter = new Reporter(
       kv,
       settings,

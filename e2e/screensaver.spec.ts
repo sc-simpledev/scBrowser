@@ -65,7 +65,7 @@ test('shows the time only if it’s wanted, which Customise says', async () => {
   const page = await h.page('sc://newtab')
   await page.getByRole('button', { name: 'Customise' }).click()
   const time = page.getByRole('switch', { name: 'Time in the screensaver' })
-  // The new tab has a clock, so it's on until chosen otherwise.
+  // It's on until chosen otherwise, whether or not the new tab has a clock.
   await expect(time).toHaveAttribute('aria-checked', 'true')
   await time.click()
   await expect(time).toHaveAttribute('aria-checked', 'false')

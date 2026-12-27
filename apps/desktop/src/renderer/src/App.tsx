@@ -22,6 +22,7 @@ import { useFlag } from './state/flags'
 import { connectFrame } from './state/frame'
 import { connectLinkDrag } from './state/linkDrag'
 import { connectOverlay, overlayTooltipHost } from './state/overlay'
+import { connectSiteColour } from './state/siteColour'
 import { connectTabs } from './state/tabs'
 import { playChime } from './shared/chime'
 
@@ -33,6 +34,7 @@ export function App() {
   useEffect(connectApp, [])
   useEffect(connectOverlay, [])
   useEffect(connectFrame, [])
+  useEffect(connectSiteColour, [])
   useEffect(connectLinkDrag, [])
   useEffect(connectAssistant, [])
   useEffect(() => window.scb.on('study:sound', ({ sound, volume }) => playChime(sound, volume)), [])

@@ -268,19 +268,18 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     listsHost?.sendToLists(channel, ...payload)
   }
   const publishBookmarks = () => core.publishBookmarks()
-  const siteColours = readFlags().includes('site-colours')
   const forceDark = readFlags().includes('force-dark-pages')
   const pageColours = new WeakMap<Electron.WebContents, string | null>()
   /** Cookie banners are left alone where the person turned tracking protection off. */
   const rejectsBanners = (url: string) => settings.get().rejectCookieBanners && /^https?:/i.test(url) && !privacy.isOff(new URL(url).host)
   const translatedInto = new WeakMap<Electron.WebContents, string>()
   let qrShown: { contents: Electron.WebContents; finding: QrFinding } | null = null
-  const publishSiteColour = () => {
-    if (!siteColours) return
+  const siteColour = () => {
     const contents = tabs.active && tabs.contentsFor(tabs.active.id)
-    const color = contents ? pageColours.get(contents) : null
-    send('ui:site-colour', color && /^#[0-9a-f]{6,8}$/i.test(color) ? color : null)
+    const colour = contents ? pageColours.get(contents) : null
+    return colour && /^#[0-9a-f]{6,8}$/i.test(colour) ? colour : null
   }
+  const publishSiteColour = () => send('ui:site-colour', siteColour())
   /**
    * The strip that brings a hidden sidebar out is 6 pixels wide, and a window that isn't maximized
    * keeps the outer 5 for resizing it, so there the page's own first few pixels reach it too. Not with a
@@ -362,12 +361,10 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         if (details.isMainFrame && qrShown?.contents === contents) closeQrResult()
       })
       watchConsentFrames(contents, () => rejectsBanners(contents.getURL()))
-      if (siteColours) {
-        contents.on('did-change-theme-color', (_event, color) => {
-          pageColours.set(contents, color)
-          publishSiteColour()
-        })
-      }
+      contents.on('did-change-theme-color', (_event, colour) => {
+        pageColours.set(contents, colour)
+        publishSiteColour()
+      })
       overlay.raise()
     },
     onTabClosed: () => {
@@ -605,6 +602,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       controlsShown = shown
       syncTheme()
     },
+    siteColour,
     setFrameColours: (colours) => {
       frameColours = colours
       syncTheme()
@@ -1005,7 +1003,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       })
     },
     mediaMenu: (id, x, y) => {
-      const state = tabs.snapshot().tabs.find((tab) => tab.id === id)
+      const state = tabs.playing().find((tab) => tab.id === id)
       if (!state) return
       const speed = state.mediaSpeed ?? 1
       Menu.buildFromTemplate([

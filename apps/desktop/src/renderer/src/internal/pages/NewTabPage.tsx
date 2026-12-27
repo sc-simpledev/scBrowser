@@ -1,10 +1,14 @@
-import { AppWindow, ArrowDown, ArrowUp, Bot, Calculator, ChevronDown, Columns2, Command, File, Globe, History, LayoutGrid, Pin, Search, Settings2, Sparkles, Square, Star, TextSearch, Volume2, X, type LucideIcon } from 'lucide-react'
+import { AppWindow, ArrowDown, ArrowUp, Bot, Calculator, ChevronDown, Columns2, Command, EllipsisVertical, File, Globe, History, LayoutGrid, Pause, PictureInPicture2, Pin, Play, Search, Settings2, Sparkles, Square, Star, TextSearch, Volume2, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Button, cx, Icon, IconButton, Input, Menu, MenuItem, MenuPanel, MenuSeparator, Notice, Segmented, Select, Switch, Textarea } from '@scbrowser/ui'
+import { Button, cx, Icon, IconButton, Input, Logo, Menu, MenuItem, MenuLabel, MenuPanel, MenuSeparator, Notice, Segmented, Select, Switch, Textarea } from '@scbrowser/ui'
 import { isComposing } from '../../shared/composing'
 import {
   DEFAULT_NEW_TAB,
+  frontMedia,
   isDarkColor,
+  logoOn,
+  MEDIA_FOLDS,
+  type MediaRow,
   MAX_HIDDEN_SITES,
   MAX_NEW_TAB_LINKS,
   MAX_NOTES_LENGTH,
@@ -34,6 +38,10 @@ import {
   type NewTabLink,
   type NewTabWidgetId,
   type Settings,
+  searchAddress,
+  type SearchKeyword,
+  type SearchPlace,
+  searchPlaces,
   type Suggestion,
   type SuggestionKind,
   takeBack,
@@ -44,6 +52,7 @@ import { ReplyContent } from '../../shared/ReplyContent'
 import { useSpeak } from '../../shared/speak'
 import { useAutofill } from '../../shared/useAutofill'
 import { api, applyPerformance, applyTint } from '../api'
+import { Favicon } from '../../components/Favicon'
 import { Card } from '../Card'
 import { PrivateVpnNote } from '../PrivateVpnNote'
 import { ColorPicker } from '../ColorPicker'
@@ -119,10 +128,169 @@ const SUGGESTION_ICONS: Partial<Record<SuggestionKind, LucideIcon>> = { bookmark
 /** Words on the right of a row, only where it does something other than open, as in the address bar. */
 const SUGGESTION_HINTS: Partial<Record<SuggestionKind, string>> = { tab: 'Switch to tab', calc: 'Copy', keyword: 'Tab' }
 
+/** The magnifying glass of the search box: send this search to another engine or site. */
+function SearchPlacePicker({ place, usualEngine, keywords, onPick }: { place: SearchPlace | null; usualEngine: string; keywords: readonly SearchKeyword[]; onPick: (place: SearchPlace | null) => void }) {
+  const { engines, sites } = searchPlaces(keywords)
+  const usual = `engine:${usualEngine}`
+  return (
+    <Menu
+      label="Search this time with"
+      width="w-60"
+      className="-mr-2 -ml-2 shrink-0"
+      trigger={(props) => (
+        <button
+          type="button"
+          {...props}
+          aria-label="Search with something else"
+          title={place ? `Searching ${place.name}` : 'Search with something else'}
+          className="flex h-9 items-center gap-0.5 rounded-sm px-2 text-ink-2 transition-colors hover:bg-hover"
+        >
+          <Search aria-hidden size={18} />
+          <ChevronDown aria-hidden size={14} />
+        </button>
+      )}
+    >
+      {(close) => {
+        const row = (one: SearchPlace) => (
+          <MenuItem
+            key={one.id}
+            label={one.name}
+            checked={one.id === (place?.id ?? usual)}
+            onClick={() => {
+              close()
+              onPick(one.id === usual ? null : one)
+            }}
+          />
+        )
+        return (
+          <>
+            <MenuLabel>Search this time with</MenuLabel>
+            {engines.map(row)}
+            {sites.length > 0 && <MenuSeparator />}
+            {sites.map(row)}
+            <MenuSeparator />
+            <MenuItem label="Search settings" onClick={() => openHere('sc://settings/#search')} />
+          </>
+        )
+      }}
+    </Menu>
+  )
+}
+
+/** Over someone's picture, or a colour too middling to read on, the logo stands on a panel of its own. */
+function LogoWidget({ over }: { over: 'light' | 'dark' | 'panel' | undefined }) {
+  return (
+    <h1 className="flex justify-center pt-2 pb-6">
+      <span className={cx(over === 'panel' && 'rounded-lg bg-page px-6 py-5')}>
+        <Logo size={56} on={over === 'panel' ? undefined : over} className="h-auto max-w-full" />
+      </span>
+    </h1>
+  )
+}
+
+const MEDIA_LOOK_MS = 1000
+
+/** What's playing in this window's tabs. */
+function useMedia(): [MediaRow[], () => void] {
+  const [rows, setRows] = useState<MediaRow[]>([])
+  const look = useCallback(() => {
+    if (document.visibilityState !== 'visible') return
+    void api()
+      .invoke('newtab:media')
+      .then((next) => setRows((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next)))
+      .catch(() => undefined)
+  }, [])
+  useEffect(() => {
+    look()
+    const timer = setInterval(look, MEDIA_LOOK_MS)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [look])
+  return [rows, look]
+}
+
+/** What's playing in other tabs, under the boxes at the top: nothing at all while nothing is. */
+function MediaWidget({ fold }: { fold: number }) {
+  const [rows, look] = useMedia()
+  const [open, setOpen] = useState(false)
+  /** The one that stays while the rest are folded: pausing it here mustn't swap it for another. */
+  const front = useRef<number | null>(null)
+  const first = rows.find((row) => row.id === front.current && rows.length > 1) ?? frontMedia(rows)
+  front.current = first?.id ?? null
+  if (!first) return null
+  const folds = fold > 0 && rows.length >= fold
+  const act = (row: MediaRow, action: 'toggle' | 'pip' | 'focus') =>
+    void api()
+      .invoke('newtab:media-action', row.id, action)
+      // The page says it paused a moment after it was told to.
+      .then(() => setTimeout(look, 150))
+  const menu = (row: MediaRow, x: number, y: number) => void api().invoke('newtab:media-menu', row.id, x, y)
+  return (
+    <section aria-label="Now playing" className="flex flex-col rounded-md border border-outline bg-raised text-ink">
+      <ul className="flex flex-col">
+        {(folds && !open ? [first] : rows).map((row) => {
+          const title = row.title || siteLabel(row.url)
+          const PlayPause = row.playing ? Pause : Play
+          return (
+            <li
+              key={row.id}
+              className="flex min-h-13 items-center gap-0.5 pr-2"
+              onContextMenu={(e) => {
+                e.preventDefault()
+                menu(row, e.clientX, e.clientY)
+              }}
+            >
+              <button type="button" aria-label={`Go to ${title}`} title={`Go to ${title}`} onClick={() => act(row, 'focus')} className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-md py-1.5 pr-2 pl-4 text-left">
+                <span className="grid size-4.5 shrink-0 place-items-center">
+                  <Favicon url={row.icon} pageUrl={row.url} isLoading={false} />
+                </span>
+                <span className={ROW_TEXT}>
+                  <span className="truncate font-medium">{title}</span>
+                  <span className={ROW_META}>
+                    {row.playing ? 'Playing' : 'Paused'} · {siteLabel(row.url)}
+                    {row.speed !== 1 && ` · ${row.speed}×`}
+                    {row.muted && ' · Muted'}
+                  </span>
+                </span>
+              </button>
+              <IconButton label={`${row.playing ? 'Pause' : 'Play'} ${title}`} onClick={() => act(row, 'toggle')}>
+                <PlayPause size={18} className={cx(!row.playing && 'translate-x-px')} />
+              </IconButton>
+              <IconButton label="Picture in picture" onClick={() => act(row, 'pip')}>
+                <PictureInPicture2 size={18} />
+              </IconButton>
+              <IconButton
+                label="More: speed, mute"
+                onClick={(e) => {
+                  const { left, bottom } = e.currentTarget.getBoundingClientRect()
+                  menu(row, left, bottom + 4)
+                }}
+              >
+                <EllipsisVertical size={18} />
+              </IconButton>
+            </li>
+          )
+        })}
+      </ul>
+      {folds && (
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-10 items-center gap-3 rounded-md px-4 text-left text-sm text-ink-2 transition-colors hover:bg-hover">
+          <ChevronDown aria-hidden size={18} className={cx('shrink-0 transition-transform', open && 'rotate-180')} />
+          {open ? 'Show less' : `${rows.length - 1} more`}
+        </button>
+      )}
+    </section>
+  )
+}
+
 /** The row the arrows move to. With none picked yet (-1), Up goes to the last row, as Down goes to the first. */
 export const stepSuggestion = (current: number, count: number, down: boolean) => (count === 0 ? -1 : down ? (current + 1) % count : current <= 0 ? count - 1 : current - 1)
 
-function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
+function SearchWidget({ autofillOn, usualEngine, keywords }: { autofillOn: boolean; usualEngine: string; keywords: readonly SearchKeyword[] }) {
+  /** Where this search goes, picked from the magnifying glass. Null is the usual engine. */
+  const [place, setPlace] = useState<SearchPlace | null>(null)
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [selected, setSelected] = useState(-1)
@@ -133,7 +301,7 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
     () => suggestions.flatMap((row) => ((row.kind === 'bookmark' || row.kind === 'history') && row.action.type === 'navigate' ? [row.action.url] : [])),
     [suggestions]
   )
-  const { autofill, value, noteInput, accept, dismiss } = useAutofill(query, urls, inputRef, autofillOn, setQuery)
+  const { autofill, value, noteInput, accept, dismiss } = useAutofill(query, urls, inputRef, autofillOn && !place, setQuery)
 
   useEffect(() => {
     const input = query.trim()
@@ -141,7 +309,7 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
     let stale = false
     const timer = setTimeout(() => {
       void api()
-        .invoke('newtab:suggest', input)
+        .invoke('newtab:suggest', input, ...(place ? [place.id] : []))
         .then((rows) => {
           if (stale) return
           setSuggestions(rows)
@@ -152,7 +320,7 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
       stale = true
       clearTimeout(timer)
     }
-  }, [query])
+  }, [query, place])
 
   const pick = (row: Suggestion) => {
     const { action } = row
@@ -178,12 +346,22 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
         e.preventDefault()
         const row = suggestions[selected]
         if (showing && row) pick(row)
+        else if (place) query.trim() && openHere(searchAddress(place.template, query.trim()))
         else if (autofill) openHere(autofill.url)
         else if (query.trim()) openHere(query.trim())
       }}
     >
       <div className={BOX}>
-        <Search aria-hidden size={18} className="shrink-0 text-ink-2" />
+        <SearchPlacePicker
+          place={place}
+          usualEngine={usualEngine}
+          keywords={keywords}
+          onPick={(next) => {
+            setPlace(next)
+            inputRef.current?.focus()
+          }}
+        />
+        {place && <span className="max-w-40 shrink-0 truncate rounded-sm bg-accent-soft px-2 text-sm leading-7 font-semibold text-on-accent-soft">{place.name}</span>}
         <input
           id="newtab-search"
           role="combobox"
@@ -191,7 +369,7 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
           aria-controls="newtab-suggestions"
           aria-autocomplete="list"
           aria-label="Search or enter an address"
-          placeholder="Search or enter an address"
+          placeholder={place ? `Search ${place.name}` : 'Search or enter an address'}
           spellCheck={false}
           autoComplete="off"
           className={BOX_INPUT}
@@ -208,9 +386,11 @@ function SearchWidget({ autofillOn }: { autofillOn: boolean }) {
             // Keys pressed while an input method is composing belong to it.
             if (isComposing(e)) return
             if (e.key === 'Escape') {
+              if (place && !showing) setPlace(null)
               setOpen(false)
               dismiss()
             }
+            if (e.key === 'Backspace' && place && !query) setPlace(null)
             if ((e.key === 'ArrowRight' || e.key === 'End') && !e.shiftKey) {
               const kept = accept()
               if (kept !== null) setQuery(kept)
@@ -1005,16 +1185,20 @@ function CalendarWidget() {
   )
 }
 
-function WidgetById({ id, config, update, keepChats, autofill }: { id: NewTabWidgetId; config: NewTabConfig; update: Update; keepChats: boolean; autofill: boolean }) {
+function WidgetById({ id, config, update, settings, logoOver }: { id: NewTabWidgetId; config: NewTabConfig; update: Update; settings: Settings; logoOver: 'light' | 'dark' | 'panel' | undefined }) {
   switch (id) {
+    case 'logo':
+      return <LogoWidget over={logoOver} />
+    case 'media':
+      return <MediaWidget fold={config.mediaFold} />
     case 'greeting':
       return <GreetingWidget name={config.name} />
     case 'clock':
       return <ClockWidget config={config} />
     case 'search':
-      return <SearchWidget autofillOn={autofill} />
+      return <SearchWidget autofillOn={settings.addressAutofill} usualEngine={settings.searchEngine} keywords={settings.searchKeywords} />
     case 'ai':
-      return <QuickAiWidget keepChats={keepChats} />
+      return <QuickAiWidget keepChats={settings.saveChats} />
     case 'shortcuts':
       return <ShortcutsWidget config={config} update={update} />
     case 'bookmarks':
@@ -1269,6 +1453,7 @@ function ShortcutOptions({ config, update }: { config: NewTabConfig; update: Upd
 
 function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; update: Update; onClose: () => void }) {
   const [canScreensave, setCanScreensave] = useState(false)
+  const has = (id: NewTabWidgetId) => config.widgets.some((widget) => widget.id === id)
   useEffect(() => void api().invoke('flags:get').then((flags) => setCanScreensave(flags.includes(SCREENSAVER_FLAG))), [])
   return (
     <aside aria-label="Customise new tab" className="fixed inset-y-0 right-0 z-10 flex w-90 max-w-full flex-col bg-sidebar text-ink">
@@ -1281,22 +1466,42 @@ function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; upd
       <div className="sc-scroll-quiet flex flex-1 flex-col gap-8 overflow-y-auto px-6 pt-2 pb-6">
         <WidgetList config={config} update={update} />
         <BackgroundOptions config={config} update={update} />
-        <Group title="Clock and greeting">
-          <Row label="24-hour clock">
-            <Switch label="24-hour clock" checked={config.clock24} onChange={(clock24) => update({ clock24 })} />
-          </Row>
-          <Row label="Show seconds">
-            <Switch label="Show seconds" checked={config.clockSeconds} onChange={(clockSeconds) => update({ clockSeconds })} />
-          </Row>
+        {/* Only what does something: a clock and a greeting are widgets, which many new tabs don't have. */}
+        {(has('clock') || has('greeting') || canScreensave) && <Group title={has('greeting') ? 'Clock and greeting' : 'Clock'}>
+          {(has('clock') || canScreensave) && (
+            <>
+              <Row label="24-hour clock">
+                <Switch label="24-hour clock" checked={config.clock24} onChange={(clock24) => update({ clock24 })} />
+              </Row>
+              <Row label="Show seconds">
+                <Switch label="Show seconds" checked={config.clockSeconds} onChange={(clockSeconds) => update({ clockSeconds })} />
+              </Row>
+            </>
+          )}
           {canScreensave && (
             <Row label="Time in the screensaver">
               <Switch label="Time in the screensaver" checked={screensaverHasClock(config)} onChange={(screensaverClock) => update({ screensaverClock })} />
             </Row>
           )}
-          <Row label="Your name">
-            <Input aria-label="Your name" maxLength={40} className="w-40" value={config.name} onChange={(e) => update({ name: e.target.value })} />
-          </Row>
-        </Group>
+          {has('greeting') && (
+            <Row label="Your name">
+              <Input aria-label="Your name" maxLength={40} className="w-40" value={config.name} onChange={(e) => update({ name: e.target.value })} />
+            </Row>
+          )}
+        </Group>}
+        {has('media') && (
+          <Group title="Now playing">
+            <Row label="Fold when there are">
+              <Select aria-label="Fold when there are" value={config.mediaFold} onChange={(e) => update({ mediaFold: Number(e.target.value) })}>
+                {MEDIA_FOLDS.map((count) => (
+                  <option key={count} value={count}>
+                    {count === 0 ? 'Never fold' : `${count} or more`}
+                  </option>
+                ))}
+              </Select>
+            </Row>
+          </Group>
+        )}
         <Group title="Layout">
           <Row label="Position">
             <Segmented
@@ -1486,6 +1691,7 @@ export function NewTabPage() {
   const onPicture = shown.background === 'image' && picture.url !== null
   const dark = onPicture ? !picture.colour || isDarkPicture(picture.colour, shown.dim) : shown.background === 'color' ? isDarkColor(shown.color) : undefined
   const tone = dark === undefined ? undefined : dark ? 'light' : 'dark'
+  const logoOver = onPicture ? 'panel' : shown.background === 'color' ? (logoOn(shown.color) ?? 'panel') : undefined
   const layout: CSSProperties = { maxWidth: config.width === 'wide' ? 'var(--sc-newtab-wide)' : 'var(--sc-newtab-narrow)' }
 
   if (saving)
@@ -1515,7 +1721,7 @@ export function NewTabPage() {
             <Fragment key={id}>
               {/* A widget with nothing to show leaves no gap. */}
               <div className={cx('min-w-0 empty:hidden', size === 'full' ? 'col-span-2' : '@max-[540px]:col-span-2')}>
-                <WidgetById id={id} config={config} update={update} keepChats={settings.saveChats} autofill={settings.addressAutofill} />
+                <WidgetById id={id} config={config} update={update} settings={settings} logoOver={logoOver} />
               </div>
               {/* Someone new sees it under the search box, or after the first widget without one. */}
               {index === Math.max(0, shown.findIndex((widget) => widget.id === 'search')) && getStarted}

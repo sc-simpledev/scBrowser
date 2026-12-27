@@ -74,7 +74,7 @@ test('only Google sign-in pages see Electron named, in headers and to scripts', 
 
 test('fun flags switch on after a restart, and take no clicks', async () => {
   const profile = newProfile()
-  writeFileSync(join(profile, 'flags.json'), JSON.stringify(['retro-screen', 'wobbly-tabs', 'aurora', 'day-cycle', 'site-colours', 'clicky-keys', 'download-sparkles']))
+  writeFileSync(join(profile, 'flags.json'), JSON.stringify(['retro-screen', 'wobbly-tabs', 'aurora', 'day-cycle', 'clicky-keys', 'download-sparkles']))
   h = await launch(profile)
   await expect(h.chrome.locator('html')).toHaveAttribute('data-flag-retro-screen', '')
   await expect.poll(() => h.chrome.evaluate(() => document.documentElement.style.getPropertyValue('--sc-chroma'))).toBe('0.15')

@@ -57,6 +57,9 @@ test('widgets can be added, removed, moved and resized, and stay after a restart
   // The greeting isn't on the page until it's added (since 1.0.1).
   await panel.getByRole('button', { name: 'Add Greeting' }).click()
   await panel.getByRole('button', { name: 'Move Search up' }).click()
+  // So are the clock and its options (since 1.2.4).
+  await expect(panel.getByRole('switch', { name: '24-hour clock' })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Add Clock' }).click()
   await panel.getByRole('textbox', { name: 'Your name' }).fill('Sam')
   await panel.getByRole('switch', { name: '24-hour clock' }).click()
   await expect(page.getByRole('heading', { name: /, Sam$/ })).toBeVisible()
@@ -75,7 +78,7 @@ test('widgets can be added, removed, moved and resized, and stay after a restart
   await expect(again.getByRole('heading', { name: /, Sam$/ })).toBeVisible()
   await expect(again.getByRole('region', { name: 'Quick AI' })).toHaveCount(0)
   const order = await again.locator('main > div > div').evaluateAll((items) => items.map((item) => item.querySelector('[role=search]') !== null))
-  // Search was second, under the clock, and moved up to the top.
+  // Search was second, under the logo, and moved up to the top.
   expect(order.indexOf(true)).toBe(0)
 })
 
@@ -168,12 +171,12 @@ test('the search box suggests bookmarks and history, with keyboard picking', asy
 test('typing on a new tab goes to its search box, unless that is turned off', async () => {
   const page = await newTab()
   const box = page.getByRole('combobox', { name: 'Search or enter an address' })
-  await page.getByRole('timer', { name: 'Clock' }).click()
+  await page.getByRole('img', { name: 'scTerra' }).click()
   await page.keyboard.type('alpha one')
   await expect(box).toBeFocused()
   await expect(box).toHaveValue('alpha one')
   // On from what's there, once the box has been left.
-  await page.getByRole('timer', { name: 'Clock' }).click()
+  await page.getByRole('img', { name: 'scTerra' }).click()
   await expect(box).not.toBeFocused()
   // Shortcuts, keys with no letter and Space aren't typing.
   for (const key of ['Control+a', 'ArrowDown', 'Space', 'Shift', 'F6']) await page.keyboard.press(key)
@@ -181,6 +184,8 @@ test('typing on a new tab goes to its search box, unless that is turned off', as
   // Another box keeps what's typed in it.
   await page.getByRole('textbox', { name: 'Ask a quick question' }).or(page.getByRole('button', { name: 'Set up' })).first().waitFor()
   await page.getByRole('button', { name: 'Customise' }).click()
+  await page.getByRole('button', { name: 'Add a widget' }).click()
+  await page.getByRole('button', { name: 'Add Greeting' }).click()
   await page.getByRole('textbox', { name: 'Your name' }).click()
   await page.keyboard.type('sam')
   await expect(page.getByRole('textbox', { name: 'Your name' })).toHaveValue('sam')
@@ -189,7 +194,7 @@ test('typing on a new tab goes to its search box, unless that is turned off', as
 
   await setSetting(h, { typeToSearch: false })
   await page.reload()
-  await page.getByRole('timer', { name: 'Clock' }).click()
+  await page.getByRole('img', { name: 'scTerra' }).click()
   await page.keyboard.type('beta')
   await expect(box).toHaveValue('')
   await expect(box).not.toBeFocused()

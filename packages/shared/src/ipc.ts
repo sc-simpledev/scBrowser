@@ -5,6 +5,7 @@ import type { CoworkFolder, CoworkOutputs, CoworkPick } from './cowork'
 import type { AiState, AiStatus, AssistantMessage, AssistantEvent, AssistantPrompt, AssistantRequest, ChatSummary, ModelRef, ModelRole, ProviderProtocol, SavedChat, SavedTurn, Skill } from './ai'
 import type { ExtensionInfo, ExtensionPanelState, ExtensionSummary, ImportResult, ImportSource } from './containers'
 import type { BookmarkDrop, BookmarkPlace } from './dropping'
+import type { SiteShade } from './siteColour'
 import type { BarItem, Bookmark, BookmarkGroup, DownloadAction, DownloadInfo, LinkCheck, PermissionDecision, TaskList, WebApp } from './library'
 import type { MessageHit } from './messageSearch'
 import type { ArtifactSummary, Project, ProjectSummary } from './projects'
@@ -35,7 +36,7 @@ import type { Report, ReportFormat, ReportThemeId } from './report'
 import type { ReportPreset } from './reportPresets'
 import type { CardProgress, QuizProgress } from './quiz'
 import type { PrivateVpn, VpnAddResult, VpnMethod, VpnPingProgress, VpnScope, VpnState, VpnSummary } from './vpn'
-import type { PageRect, SidebarSlide, TabId, TabsSnapshot, TabTextMatch } from './tabs'
+import type { MediaRow, PageRect, SidebarSlide, TabId, TabsSnapshot, TabTextMatch } from './tabs'
 import type { UpdateState } from './updates'
 import type { DrmStatus, SiteNotification } from './siteContent'
 import type { ClearKind, ClearRange } from './clearData'
@@ -61,7 +62,10 @@ export interface ChromeCommands {
   /** The sidebar that hides, at each step in or out and while it lies over the page. Null once the page has its own place again. */
   'layout:sidebar-slide': (slide: SidebarSlide | null) => void
   'history:search': (query: string) => HistoryEntry[]
-  'search:suggestions': (query: string) => Promise<string[]>
+  /** From the usual engine, or from the place picked for this search. */
+  'search:suggestions': (query: string, place?: string) => Promise<string[]>
+  /** The menu under the magnifying glass: where this search goes. `omnibox:place` says what was picked. */
+  'omnibox:places-menu': (picked: string | null, x: number, y: number) => void
   /** The address bar's calculator answer. Plain text only, never read back. */
   'omnibox:copy': (text: string) => void
   /** Cut, copy, paste and Paste and go for the address bar. */
@@ -193,6 +197,10 @@ export interface ChromeCommands {
   'window:controls': (shown: boolean) => void
   /** The frame's own colours, as `#rrggbb`, for the strip the system draws the window buttons on. */
   'window:frame': (background: string, foreground: string, dark: boolean) => void
+  /** The colour the page in front asks for, as `ui:site-colour` says when it changes. */
+  'window:site-colour': () => string | null
+  /** The colour the whole window is in, worked out from the site, for the popups over the page. */
+  'window:site-shade': (shade: SiteShade | null) => void
   /** The sidebar's window buttons, while the toolbar (and the system's) are hidden. */
   'window:control': (action: 'minimize' | 'maximize' | 'close') => void
   /** Where the pointer is, from the window's top left corner, which can be outside the window. */
@@ -288,6 +296,8 @@ export interface ChromeEvents {
   'tabs:selection-done': void
   /** The user clicked a row in the omnibox dropdown (index into the current list). */
   'omnibox:pick': number
+  /** A place to search, picked from the magnifying glass. Null is the usual engine. */
+  'omnibox:place': string | null
   'bookmarks:changed': Bookmark[]
   'bookmark-groups:changed': BookmarkGroup[]
   'settings:changed': Settings
@@ -312,7 +322,7 @@ export interface ChromeEvents {
   'assistant-site:changed': SidebarSiteState | null
   /** Picked from that menu, even if it was the choice already: a question may have put scTerra's own back for now. */
   'ui:assistant-site': 'scterra' | ChatSiteId
-  /** The colour the active page asks for. Only sent with the Site colours flag on. */
+  /** The colour the page in front asks for (`theme-color`), or null. */
   'ui:site-colour': string | null
   'updates:changed': UpdateState
   'briefs:changed': BriefSummary
@@ -412,6 +422,7 @@ export const COMMAND_CHANNELS = [
   'layout:sidebar-slide',
   'history:search',
   'search:suggestions',
+  'omnibox:places-menu',
   'omnibox:copy',
   'omnibox:context-menu',
   'omnibox:refocus',
@@ -501,6 +512,8 @@ export const COMMAND_CHANNELS = [
   'layout:resizing',
   'window:controls',
   'window:frame',
+  'window:site-colour',
+  'window:site-shade',
   'window:control',
   'window:pointer',
   'extensions:summary',
@@ -566,6 +579,7 @@ export const EVENT_CHANNELS = [
   'assistant-site:changed',
   'ui:assistant-site',
   'omnibox:pick',
+  'omnibox:place',
   'bookmarks:changed',
   'bookmark-groups:changed',
   'settings:changed',
@@ -781,8 +795,13 @@ export interface InternalCommands {
   /** Opens an address or search in the new tab itself. */
   'newtab:go': (input: string) => void
   /** Rows for the new tab search box: the address bar's, with open tabs and Ask rows. */
-  'newtab:suggest': (query: string) => Suggestion[]
+  'newtab:suggest': (query: string, place?: string) => Suggestion[]
   /** A Switch to tab row picked in the new tab search box. */
+  /** What's playing in this window's tabs, or was a moment ago. Empty with Now playing turned off. */
+  'newtab:media': () => MediaRow[]
+  'newtab:media-action': (tabId: TabId, action: 'toggle' | 'pip' | 'focus') => void
+  /** Speed, mute and the rest, as a menu at this point of the page. */
+  'newtab:media-menu': (tabId: TabId, x: number, y: number) => void
   'newtab:switch-tab': (tabId: TabId) => void
   /** An Ask row picked in the new tab search box: the question goes to the side assistant. */
   'newtab:ask': (text: string) => void
@@ -1346,6 +1365,9 @@ export const INTERNAL_COMMAND_CHANNELS = [
   'newtab:top-sites',
   'newtab:go',
   'newtab:suggest',
+  'newtab:media',
+  'newtab:media-action',
+  'newtab:media-menu',
   'newtab:switch-tab',
   'newtab:ask',
   'newtab:type',
