@@ -52,7 +52,7 @@ Icons: settings, history, bookmarks, downloads, reading, assistant, briefs, time
 
 ## Logos
 
-scSpace, scFlow and scLearn each have their first letter, finished by one light tile. scTerra has no logo yet, so write its name in plain text.
+scSpace, scFlow and scLearn each have their first letter, finished by one light tile. scTerra is a desktop browser, not a web app, so it has no letter: its mark is the square-corner shape as a planet, with land in the tile colour.
 
 In the sidebar, the colours follow light and dark mode by themselves:
 
@@ -64,8 +64,8 @@ Each product has its own folder, such as `logos/scflow/`:
 
 | File | Use |
 |---|---|
-| `logo.svg`, `logo-on-dark.svg` | Letter and name together |
-| `mark.svg`, `mark-on-dark.svg` | The letter alone, at 24px or larger |
+| `logo.svg`, `logo-on-dark.svg` | Mark and name together |
+| `mark.svg`, `mark-on-dark.svg` | The mark alone, at 24px or larger |
 | `mark-one-colour.svg` | Print or stamps with one colour |
 | `icon.svg` | App tile with the square corner |
 | `favicon.svg`, `favicon.ico` | Browser tab, and anything under 24px |
@@ -81,7 +81,16 @@ Copy the last two rows to the site root, then add this to the page head:
 
 If the site has a web manifest, list `icon-192.png` and `icon-512.png` in it. They work as both `any` and `maskable`.
 
-Keep clear space around a logo at least as wide as its light tile. Never recolour, rotate or outline it, or put it on a photo or a mid-tone colour.
+scTerra's website (terra.scspace.app) uses `logos/scterra/` like the others. The desktop app uses `logos/scterra/desktop/`:
+
+| File | Use |
+|---|---|
+| `scterra.icns` | macOS app icon, 32 to 1024px, drawn on Apple's grid with space around the tile |
+| `scterra.ico` | Windows app icon, 16 to 256px |
+| `linux/scterra-16.png` to `linux/scterra-512.png` | Linux icon theme, one file per size |
+| `scterra-1024.png` | Source for any build tool that makes its own icon files |
+
+Keep clear space around a logo at least a quarter of its width. Never recolour, rotate or outline it, or put it on a photo or a mid-tone colour.
 
 ## Words
 
@@ -97,6 +106,6 @@ Sentence case. Buttons say what happens. Empty pages are one sentence and one bu
 
 ## Not designed yet
 
-Menus, dialogs, notifications, tables, charts, loading, the scTerra toolbar and tabs, the scTerminal text area, and a logo for scTerra. Ask before inventing one.
+Menus, dialogs, notifications, tables, charts, loading, the scTerra toolbar and tabs, and the scTerminal text area. Ask before inventing one.
 
 Dark mode is a draft: set `data-theme="dark"` on the root element.

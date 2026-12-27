@@ -24,7 +24,8 @@ If an earlier version of this style is already in the repo (a `scsuite-ui` folde
 
 ## Phase 1: shared style and sidebar
 
-- Add `scstudios.css`, the Familjen Grotesk font and the icons, then restyle the sidebar on all `sc://` pages.
+- Add `scstudios.css`, the Familjen Grotesk font and the icons, then restyle the sidebar on all `sc://` pages. The sidebar shows the scTerra mark beside the name, as in `example-focus-timer.html`.
+- Replace the app icon with the files in `logos/scterra/desktop/` for macOS, Windows and Linux, and the favicon of `sc://` pages with `logos/scterra/favicon.svg`. Show me the icon in the dock or taskbar on each system we build for.
 - Keep scTerminal, Task Manager and Flags at the bottom of the sidebar. Do not add links to scSuite apps.
 - Remove the corner glows and the small labels above page titles.
 - Suggest a clearer name for the "AI" item inside the "AI" section.
