@@ -196,12 +196,15 @@ export function registerInternalIpc(services: InternalServices): () => void {
 
   // Set for each call, so replies go back to the page that asked.
   let caller: WebContents | null = null
-  /** From a new tab to another, which closes the new tab: it has done its job. Not from another workspace, where it may be the only one. */
+  /**
+   * From a new tab to another, which closes the new tab: it has done its job. Not from another workspace,
+   * where it may be the only one, nor to the tab beside it in split view, as closing it would end the split.
+   */
   const leaveFor = (tabId: number) => {
     const from = caller ? tabs.tabIdFor(caller) : null
     const before = tabs.snapshot()
     tabs.activate(tabId)
-    if (from !== null && from !== tabId && before.activeWorkspace === tabs.snapshot().activeWorkspace && isNewTabUrl(before.tabs.find((tab) => tab.id === from)?.url ?? '')) tabs.close(from)
+    if (from !== null && from !== tabId && !before.splitIds.includes(tabId) && before.activeWorkspace === tabs.snapshot().activeWorkspace && isNewTabUrl(before.tabs.find((tab) => tab.id === from)?.url ?? '')) tabs.close(from)
   }
   /** It works on the person's files and runs commands, so no other page may drive it. */
   const coderOnly = (): WebContents => {

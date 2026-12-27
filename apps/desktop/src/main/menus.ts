@@ -3,7 +3,7 @@ import { literal, viewOrigin } from './themedMenus'
 import { isLocalPage, pageErrorsOf, pageErrorsTask, snippetTask } from './pageErrors'
 import { clipboard, Menu, MenuItem, nativeImage, type NativeImage, type BaseWindow, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import type { RewriteStyle } from '@scbrowser/ai'
-import { type SearchPlace, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, appScheme, CONTAINERS, isVideoPage, MAX_MENTIONED_TABS, presetById, presetPrompt, videoReportPrompt, TRANSLATE_LANGUAGES, effectiveUrl, folderTree, isJavascriptUrl, summarisePromptFor, resolveOmniboxInput, DEFAULT_SEARCH_ENGINE, cleanUrl, highlightLink, markdownLink, isReaderUrl, type BarItem, type Bookmark, type BookmarkGroup, type TabId, type UpdateState } from '@scbrowser/shared'
+import { searchAddress, type SearchPlace, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, appScheme, CONTAINERS, isVideoPage, MAX_MENTIONED_TABS, presetById, presetPrompt, videoReportPrompt, TRANSLATE_LANGUAGES, effectiveUrl, folderTree, isJavascriptUrl, summarisePromptFor, resolveOmniboxInput, DEFAULT_SEARCH_ENGINE, cleanUrl, highlightLink, markdownLink, isReaderUrl, type BarItem, type Bookmark, type BookmarkGroup, type TabId, type UpdateState } from '@scbrowser/shared'
 import type { BrowserActions } from './actions'
 import { clickedPicture } from './pageTools/qrReader'
 import { listProfiles, openProfile } from './profiles'
@@ -471,10 +471,15 @@ function closedTabRows(tabs: BrowserActions['tabs']): MenuItemConstructorOptions
 }
 
 /** The address bar's right-click menu. Paste and go never runs a pasted script. */
-export async function popupOmniboxMenu(actions: BrowserActions, window: BaseWindow): Promise<void> {
+export async function popupOmniboxMenu(actions: BrowserActions, window: BaseWindow, place: SearchPlace | null, onPasted: () => void): Promise<void> {
   const pasted = (await Promise.resolve(clipboard.readText())).trim().replace(/^javascript:/i, '').slice(0, 4096)
-  const isSearch = !!pasted && resolveOmniboxInput(pasted) === DEFAULT_SEARCH_ENGINE.template.replace('%s', encodeURIComponent(pasted))
+  const isSearch = !!pasted && (!!place || resolveOmniboxInput(pasted) === DEFAULT_SEARCH_ENGINE.template.replace('%s', encodeURIComponent(pasted)))
   const active = actions.tabs.active
+  const go = () => {
+    if (!active) return
+    actions.openAddress(active.id, place ? searchAddress(place.template, pasted) : pasted)
+    onPasted()
+  }
   Menu.buildFromTemplate([
     { role: 'undo', label: 'Undo' },
     { role: 'redo', label: 'Redo' },
@@ -482,7 +487,7 @@ export async function popupOmniboxMenu(actions: BrowserActions, window: BaseWind
     { role: 'cut', label: 'Cut' },
     { role: 'copy', label: 'Copy' },
     { role: 'paste', label: 'Paste', enabled: !!pasted },
-    { label: isSearch ? 'Paste and search' : 'Paste and go', enabled: !!pasted && !!active, click: () => active && actions.openAddress(active.id, pasted) },
+    { label: isSearch ? 'Paste and search' : 'Paste and go', enabled: !!pasted && !!active, click: go },
     { type: 'separator' },
     { role: 'selectAll', label: 'Select all' }
   ]).popup({ window })

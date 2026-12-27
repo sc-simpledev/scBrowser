@@ -176,6 +176,11 @@ export function Omnibox() {
   const [place, setPlace] = useState<SearchPlace | null>(null)
   /** Its menu has the keys, so what's typed is still being edited. */
   const [placing, setPlacing] = useState(false)
+  /** One of scTerra's own menus has the keys for a moment, such as the one with Paste in it. */
+  const menuOpen = useRef(false)
+  useEffect(() => window.scb.on('ui:menu-open', (open) => void (menuOpen.current = open)), [])
+  /** An empty scope or pick is about to go, as the keys went elsewhere. */
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined)
   /** History rows removed with Shift+Delete, kept out until the next search brings fresh rows. */
   const [forgotten, setForgotten] = useState<ReadonlySet<string>>(new Set())
   const setTooltip = useOverlay((s) => s.setTooltip)
@@ -354,6 +359,7 @@ export function Omnibox() {
   )
 
   useEffect(() => window.scb.on('omnibox:pick', (index) => run(suggestionsRef.current[index])), [run])
+  useEffect(() => window.scb.on('omnibox:pasted', reset), [reset])
 
   // Picked under the magnifying glass: what's typed stays, and typing carries on after it.
   useEffect(
@@ -385,6 +391,7 @@ export function Omnibox() {
       else kept.delete(left)
     }
     shownTab.current = tab?.id ?? null
+    clearTimeout(leaving.current)
     reset()
     const back = tab ? kept.get(tab.id) : undefined
     if (back) {
@@ -560,7 +567,7 @@ export function Omnibox() {
     >
       <SecurityIcon url={url} editing={draft !== null && (focused || placing || !!place)} place={place} onPlaces={() => setPlacing(true)} />
       {(scope || place) && (
-        <span className="shrink-0 rounded-sm bg-accent-soft px-2 text-xs leading-6 font-semibold text-on-accent-soft">
+        <span className="max-w-2/5 min-w-0 truncate rounded-sm bg-accent-soft px-2 text-xs leading-6 font-semibold text-on-accent-soft">
           {place ? place.name : OMNIBOX_SCOPES.find((option) => option.id === scope)!.name}
         </span>
       )}
@@ -585,13 +592,13 @@ export function Omnibox() {
           onContextMenu={(e) => {
             e.preventDefault()
             hideAddressTip()
-            void window.scb.invoke('omnibox:context-menu')
+            void window.scb.invoke('omnibox:context-menu', ...(place ? [place.id] : []))
           }}
           onChange={(e) => {
             if (hasFlag('clicky-keys')) clack()
             noteInput(e)
             // `@bookmarks ` and the like switch to that scope, keeping whatever follows.
-            const scoped = scope ? null : scopeFromInput(e.target.value)
+            const scoped = scope || place ? null : scopeFromInput(e.target.value)
             if (scoped && (scoped.scope !== 'ai' || assistantReady)) {
               enterScope(scoped.scope)
               setDraft(scoped.rest)
@@ -604,6 +611,7 @@ export function Omnibox() {
           }}
           onFocus={(e) => {
             hideAddressTip()
+            clearTimeout(leaving.current)
             setFocused(true)
             setPlacing(false)
             // Only the window getting the keys back, from a menu (whose Copy or Paste is about to act on
@@ -617,10 +625,9 @@ export function Omnibox() {
             windowBlurred.current = !document.hasFocus()
             selectOnPress.current = false
             setFocused(false)
-            // An empty scope left behind goes away, once a click on one of its rows has had time to arrive. So does an
-            // empty pick from the magnifying glass, though not while its menu has the keys.
-            if (place && !draft && document.hasFocus()) setTimeout(() => document.activeElement !== inputRef.current && reset(), 400)
-            if (scope && !draft) setTimeout(() => document.activeElement !== inputRef.current && reset(), 400)
+            // An empty scope left behind goes away, once a click on one of its rows has had time to arrive, or the page's
+            // address would stay out of sight. So does an empty pick from the magnifying glass.
+            if ((scope || place) && !draft) leaving.current = setTimeout(() => !menuOpen.current && reset(), 400)
           }}
           onKeyDown={onKeyDown}
           className={cx(

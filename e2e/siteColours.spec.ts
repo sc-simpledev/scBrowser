@@ -13,6 +13,8 @@ const RED_ICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://ww
 test.beforeEach(async () => {
   site = await serveSite({
     '/blue': titled('Blue', '<meta name="theme-color" content="#0b57d0">'),
+    '/other-blue': titled('Other blue', '<meta name="theme-color" content="#0b57d0">'),
+    '/red': titled('Red', '<meta name="theme-color" content="#d00000">'),
     '/plain': titled('Plain'),
     '/icon': `<!doctype html><head><title>Icon</title><link rel="icon" href="${RED_ICON}"></head>`,
     '/grey': `<!doctype html><head><title>Grey</title><meta name="theme-color" content="#222222"><link rel="icon" href="${RED_ICON.replaceAll('e00020', '333333')}"></head>`
@@ -91,6 +93,33 @@ test('one site’s colour never becomes the next one’s', async () => {
     await expect(root()).not.toHaveAttribute('data-site-colour')
     await h.chrome.getByRole('tab', { name: /Blue/ }).click()
     await expect.poll(() => hue('body')).toEqual(near(259))
+  }
+})
+
+test('two sites that ask for the same colour both have it, as does each side of split view', async () => {
+  h = await launch()
+  await setSetting(h, { httpsOnly: false, siteColours: 'window' })
+  await open('/blue', 'Blue')
+  await expect.poll(() => hue('body')).toEqual(near(259))
+  // In the same tab Chromium says nothing, as the colour hasn't changed.
+  await go(h, site.url('/other-blue').replace('127.0.0.1', 'localhost'))
+  await expect(activeTab(h)).toContainText('Other blue')
+  await h.chrome.waitForTimeout(500)
+  await expect(root()).toHaveAttribute('data-site-colour', 'window')
+  await expect.poll(() => hue('body')).toEqual(near(259))
+
+  await h.chrome.evaluate((url) => window.scb.invoke('tabs:create', url), site.url('/red'))
+  await expect.poll(() => hue('body')).toEqual(near(27))
+  const [blue, red] = await h.app.evaluate(() => {
+    const { scbTabs } = globalThis as unknown as { scbTabs: { startSplit(id: number): void; snapshot(): { tabs: { id: number }[] } } }
+    const ids = scbTabs.snapshot().tabs.map(({ id }) => id)
+    scbTabs.startSplit(ids[0]!)
+    return ids
+  })
+  // The side being used gives the colour.
+  for (const [id, wanted] of [[blue, 259], [red, 27], [blue, 259]] as const) {
+    await h.app.evaluate((_, id) => (globalThis as unknown as { scbTabs: { contentsFor(id: number): Electron.WebContents } }).scbTabs.contentsFor(id!).focus(), id)
+    await expect.poll(() => hue('body')).toEqual(near(wanted))
   }
 })
 

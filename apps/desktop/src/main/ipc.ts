@@ -17,6 +17,7 @@ import {
   isSearchPlaceId,
   isSiteShade,
   placeEngine,
+  searchPlaceById,
   searchPlaces,
   LIST_COMMAND_CHANNELS,
   LIST_LEAVES,
@@ -254,7 +255,7 @@ const validators: Validators = {
   'tabs:home': noArgs,
   'reader:menu': (args): args is [number, number] => args.length === 2 && Number.isFinite(args[0]) && Number.isFinite(args[1]),
   'tabs:capture': noArgs,
-  'omnibox:context-menu': noArgs,
+  'omnibox:context-menu': (args): args is [string?] => args.length === 0 || (args.length === 1 && isSearchPlaceId(args[0])),
   'omnibox:refocus': noArgs,
   'history:forget': (args): args is [string] => args.length === 1 && isShortString(args[0], MAX_ADDRESS_CHARS),
   'tabs:split-link': noArgs,
@@ -518,7 +519,8 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
       ]).popup({ window, x: Math.round(x), y: Math.round(y) })
     },
     'tabs:capture': () => tabs.capture(),
-    'omnibox:context-menu': () => popupOmniboxMenu(actions, window),
+    'omnibox:context-menu': (picked) =>
+      popupOmniboxMenu(actions, window, searchPlaceById(picked, settings.get().searchKeywords), () => !chromeUi.isDestroyed() && chromeUi.send('omnibox:pasted')),
     'omnibox:refocus': () => {
       if (!chromeUi.isDestroyed()) chromeUi.focus()
     },

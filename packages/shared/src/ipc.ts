@@ -68,8 +68,8 @@ export interface ChromeCommands {
   'omnibox:places-menu': (picked: string | null, x: number, y: number) => void
   /** The address bar's calculator answer. Plain text only, never read back. */
   'omnibox:copy': (text: string) => void
-  /** Cut, copy, paste and Paste and go for the address bar. */
-  'omnibox:context-menu': () => void
+  /** Cut, copy, paste and Paste and go for the address bar. With a place picked for the search, that's where pasted words go. */
+  'omnibox:context-menu': (picked?: string) => void
   /** Gives the keyboard back to the address bar after a row was clicked in the overlay. */
   'omnibox:refocus': () => void
   /** Pages visited, newest first, for the new sidebar's History; words narrow it down. */
@@ -298,6 +298,8 @@ export interface ChromeEvents {
   'omnibox:pick': number
   /** A place to search, picked from the magnifying glass. Null is the usual engine. */
   'omnibox:place': string | null
+  /** Paste and go went, so what was being typed is done with. */
+  'omnibox:pasted': void
   'bookmarks:changed': Bookmark[]
   'bookmark-groups:changed': BookmarkGroup[]
   'settings:changed': Settings
@@ -580,6 +582,7 @@ export const EVENT_CHANNELS = [
   'ui:assistant-site',
   'omnibox:pick',
   'omnibox:place',
+  'omnibox:pasted',
   'bookmarks:changed',
   'bookmark-groups:changed',
   'settings:changed',
@@ -796,12 +799,12 @@ export interface InternalCommands {
   'newtab:go': (input: string) => void
   /** Rows for the new tab search box: the address bar's, with open tabs and Ask rows. */
   'newtab:suggest': (query: string, place?: string) => Suggestion[]
-  /** A Switch to tab row picked in the new tab search box. */
   /** What's playing in this window's tabs, or was a moment ago. Empty with Now playing turned off. */
   'newtab:media': () => MediaRow[]
   'newtab:media-action': (tabId: TabId, action: 'toggle' | 'pip' | 'focus') => void
   /** Speed, mute and the rest, as a menu at this point of the page. */
   'newtab:media-menu': (tabId: TabId, x: number, y: number) => void
+  /** A Switch to tab row picked in the new tab search box. */
   'newtab:switch-tab': (tabId: TabId) => void
   /** An Ask row picked in the new tab search box: the question goes to the side assistant. */
   'newtab:ask': (text: string) => void
