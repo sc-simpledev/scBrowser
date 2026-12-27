@@ -1,7 +1,7 @@
 /*
  * Renders the installers' pictures from build/art/installer-art.html:
  *
- * - The Windows setup window's buttons, link and check, light and dark, at every screen scale Windows
+ * - The Windows setup window's logo, buttons, link and check, light and dark, at every screen scale Windows
  *   offers, as PNGs in build/setup/<theme>-<scale>/ (the setup opens them with Windows' own GDI+, as
  *   NSIS only reads BMPs, which would be 6 MB here). It also writes
  *   build/setup/art.nsh, which unpacks the set a computer needs (build/installer.nsh uses it).

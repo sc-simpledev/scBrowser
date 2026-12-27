@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, cx, Icon, Notice, Spinner, Tick } from '@scbrowser/ui'
+import { Button, cx, Icon, LogoMark, Notice, Spinner, Tick } from '@scbrowser/ui'
 import type { InstallerBridge, InstallerInfo, InstallerProgress, InstallerStep } from '@scbrowser/shared'
 
 declare global {
@@ -92,10 +92,12 @@ export function InstallerApp() {
       )}
 
       <div className="flex items-center gap-3">
-        {finished && (
+        {finished ? (
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-sm bg-accent text-on-accent">
             <Icon name="tick" />
           </span>
+        ) : (
+          <LogoMark size={36} />
         )}
         <h1>{finished ? 'scTerra is installed' : working ? 'Installing scTerra' : 'Install scTerra'}</h1>
       </div>

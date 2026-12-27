@@ -2,7 +2,7 @@
 <!--
   The installers' pictures. scripts/installer-art.cjs renders this page and saves what it draws:
 
-  ?piece=setup&theme=light|dark  The Windows setup window's buttons, link and check, each normal and
+  ?piece=setup&theme=light|dark  The Windows setup window's logo, buttons, link and check, each normal and
                                  under the pointer, laid out in a column. The script crops each one at
                                  every screen scale and saves build/setup/<theme>-<scale>/<name>.png.
                                  Words that change (titles, rows, the folder) are drawn by the setup
@@ -128,6 +128,14 @@
         background: var(--accent);
         color: var(--surface);
       }
+      .logo {
+        justify-content: flex-start;
+        width: 116px;
+        height: 28px;
+      }
+      .logo img {
+        height: 100%;
+      }
       .paper {
         position: relative;
         overflow: hidden;
@@ -172,7 +180,8 @@
         { name: 'finish', kind: 'primary', text: 'Close' },
         { name: 'x', kind: 'close' },
         { name: 'change', kind: 'link', text: 'Change' },
-        { name: 'check', kind: 'check', still: true }
+        { name: 'check', kind: 'check', still: true },
+        { name: 'logo', kind: 'logo', still: true }
       ]
 
       const cross =
@@ -191,6 +200,7 @@
             element.dataset.name = hover ? `${item.name}-hover` : item.name
             if (item.kind === 'close') element.innerHTML = cross
             else if (item.kind === 'check') element.innerHTML = tick
+            else if (item.kind === 'logo') element.innerHTML = `<img alt="" src="../../../../scstudios-ui/logos/scterra/${document.documentElement.dataset.theme === 'dark' ? 'logo-on-dark' : 'logo'}.svg">`
             else element.textContent = item.text
             sheet.append(element)
           }
@@ -214,7 +224,7 @@
         </div>`
       }
 
-      document.fonts.ready.then(() => {
+      Promise.all([document.fonts.ready, ...[...document.images].map((image) => image.decode())]).then(() => {
         // A button is as wide as its words plus 20 px a side, rounded up to the 4 px grid. Both states
         // of one button share the width, so swapping them under the pointer doesn't shift anything.
         const widths = {}
