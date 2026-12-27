@@ -1,4 +1,4 @@
-import { shadeOf, shadeOfIcon, type SiteShade } from '@scbrowser/shared'
+import { shadeOf, shadeOfIcon, type AskedColour, type SiteShade } from '@scbrowser/shared'
 import { applySiteShade } from '../shared/siteShade'
 import { useApp } from './app'
 import { useTabs } from './tabs'
@@ -29,7 +29,7 @@ const siteOf = (url: string) => (/^https?:/i.test(url) && URL.canParse(url) ? ne
 
 /** Follows the tab in front and colours the toolbar, or the whole window, like its site (Settings › Appearance). */
 export function connectSiteColour(): () => void {
-  let asked: string | null = null
+  let asked: AskedColour | null = null
   let sent = ''
   let frame = 0
   let turn = 0
@@ -46,7 +46,7 @@ export function connectSiteColour(): () => void {
     const tab = tabs.find(({ id }) => id === activeId)
     const site = tab && siteOf(tab.url)
     if (!site) return null
-    let shade = shadeOf(asked)
+    let shade = shadeOf(asked?.host === site ? asked.colour : null)
     if (!shade && tab.faviconUrl) {
       if (!icons.has(tab.faviconUrl)) remember(icons, tab.faviconUrl, iconShade(tab.faviconUrl))
       shade = await icons.get(tab.faviconUrl)!

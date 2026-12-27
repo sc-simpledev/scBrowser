@@ -4,7 +4,7 @@ import { sharedAppControl } from './desktopApps'
 import { trackPageErrors } from './pageErrors'
 import { certificateOf } from './certificates'
 import { extractContext } from './ai/pageText'
-import { type Settings, type SidebarToday, type TabState, nextToRead, TODAY_LIMITS, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, downloadsForAll, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, sameApp, CHAT_SITES, CODER_EFFORTS, SCREENSAVER_FLAG } from '@scbrowser/shared'
+import { type AskedColour, type Settings, type SidebarToday, type TabState, nextToRead, TODAY_LIMITS, siteDarkened, withSiteDark, pairSplitRatio, withPairSplitRatio, isPictureFile, type DownloadInfo, MAX_PROJECT_FILE_CHARS, paletteFavourites, paletteUsage, recordPaletteUse, type PutAwayTab, DOWNLOADS_POPUP, downloadsForAll, githubTarget, githubTask, remoteIsRepo, readingMinutes, SKILL_COMMAND, snoozeHost, MAX_MENTIONED_TABS, AI_COMMAND, isSiteFont, localDay, siteFontOf, snoozeUntil, withSiteFont, VPN_PALETTE_IDS, ASK_COMMAND, MEDIA_SPEEDS, REPLY_STYLES, appsUnsupported, sameApp, CHAT_SITES, CODER_EFFORTS, SCREENSAVER_FLAG } from '@scbrowser/shared'
 import { pictureAt, pictureOfRegion } from './pageTools/imageAsk'
 import { tabTextMatches } from './pageTools/tabText'
 import { randomFillSync } from 'node:crypto'
@@ -269,15 +269,14 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   }
   const publishBookmarks = () => core.publishBookmarks()
   const forceDark = readFlags().includes('force-dark-pages')
-  const pageColours = new WeakMap<Electron.WebContents, string | null>()
+  const pageColours = new WeakMap<Electron.WebContents, AskedColour | null>()
   /** Cookie banners are left alone where the person turned tracking protection off. */
   const rejectsBanners = (url: string) => settings.get().rejectCookieBanners && /^https?:/i.test(url) && !privacy.isOff(new URL(url).host)
   const translatedInto = new WeakMap<Electron.WebContents, string>()
   let qrShown: { contents: Electron.WebContents; finding: QrFinding } | null = null
   const siteColour = () => {
     const contents = tabs.active && tabs.contentsFor(tabs.active.id)
-    const colour = contents ? pageColours.get(contents) : null
-    return colour && /^#[0-9a-f]{6,8}$/i.test(colour) ? colour : null
+    return (contents && pageColours.get(contents)) || null
   }
   const publishSiteColour = () => send('ui:site-colour', siteColour())
   /**
@@ -362,7 +361,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       })
       watchConsentFrames(contents, () => rejectsBanners(contents.getURL()))
       contents.on('did-change-theme-color', (_event, colour) => {
-        pageColours.set(contents, colour)
+        const url = contents.getURL()
+        pageColours.set(contents, colour && /^#[0-9a-f]{6,8}$/i.test(colour) && URL.canParse(url) ? { host: new URL(url).host, colour } : null)
         publishSiteColour()
       })
       overlay.raise()
