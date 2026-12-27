@@ -27,6 +27,13 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 - [ ] Passwords save and autofill on one real site
 - [ ] A site that reloaded forever on Windows no longer does
 
+## New in 1.2.4
+
+- [ ] The new icon in the taskbar, Dock and Start menu, in the Windows setup and the Mac's disk image. Windows may keep the old one until its icon cache renews
+- [ ] Settings › Appearance › Site colours, on the toolbar and over the whole window, with sites you use, light and dark. On Windows the strip behind the window's buttons matches
+- [ ] Play music in one tab and a video in another, then open a new tab: both are there, and pause, float, speed and Go to work with real players (YouTube, Spotify)
+- [ ] The magnifying glass, in the address bar and on a new tab: one search with another engine, then the next is back on yours
+
 ## New in 1.2.3
 
 - [ ] New topbar at sc://flags: tabs, pinned tiles, groups, dragging a tab onto a button, and each list opening under its button

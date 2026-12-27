@@ -63,6 +63,7 @@ Ask about these when the work touches them.
 - **DRM:** Netflix, Spotify or any real licence server.
 - **Printing:** a real printer, "flip on short edge" on paper, Windows and the Mac.
 - **Blocking and QR codes (1.2.3):** the real lists were fetched, built and tried on made-up pages here (ready 2.6 s after a first start; no measurable delay to a page of 3,000 rows). Real websites weren't, as this container can't reach them: whether video sites' adverts go, whether any site breaks, and QR codes in real pictures and on scaled screens.
+- **Site colours, Now playing and the engine picker (1.2.4):** tried with made-up pages, icons and a tone playing in a page. Not with real sites' colours, real players, or what the other engines answer.
 - **Real sites:** Discord across sleep and restart, the pop-up blocker, cookie banners, autoplay, password fill and save on multi-step sign-ins, the Chrome Web Store, a real extension's side panel.
 - **Claude and ChatGPT in the side panel (1.2.3):** tested with local pages standing in for both, never claude.ai or chatgpt.com, which this container can't reach: signing in, Google's sign-in window, uploads, the microphone, and whether either site objects to the browser.
 - **GitHub and servers:** a real device sign-in, creating and pushing a repository, an Actions cloud run, a pull request, a run over SSH, MCP sign-in.

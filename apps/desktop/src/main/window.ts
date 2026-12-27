@@ -1003,7 +1003,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       })
     },
     mediaMenu: (id, x, y) => {
-      const state = tabs.playing().find((tab) => tab.id === id)
+      // One in another workspace isn't among the tabs shown.
+      const state = [...tabs.playing(), ...tabs.snapshot().tabs].find((tab) => tab.id === id)
       if (!state) return
       const speed = state.mediaSpeed ?? 1
       Menu.buildFromTemplate([
