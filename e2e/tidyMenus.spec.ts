@@ -99,16 +99,17 @@ test('What’s new leads with the first changes, and a search still finds the re
   const news = page.locator('#whats-new')
   const more = news.getByRole('button', { name: /^\d+ more changes in \d/ })
   const items = news.getByRole('listitem')
-  await expect(items).toHaveCount(5)
-  // A version with no more than those has nothing to open.
-  const rest = WHATS_NEW[0]!.items.length > 5
-  await expect(more).toHaveCount(rest ? 1 : 0)
-  if (rest) await more.click()
+  const { length } = WHATS_NEW[0]!.items
+  // A sixth shows with the first five, as hiding one saves nothing.
+  const first = length > 6 ? 5 : length
+  await expect(items).toHaveCount(first)
+  await expect(more).toHaveCount(first < length ? 1 : 0)
+  if (first < length) await more.click()
   await expect(more).toHaveCount(0)
-  await expect(items).toHaveCount(WHATS_NEW[0]!.items.length)
+  await expect(items).toHaveCount(length)
   const last = (await items.last().textContent())!.split(' ').slice(0, 6).join(' ')
   await page.reload()
-  await expect(items).toHaveCount(5)
+  await expect(items).toHaveCount(first)
   await page.getByLabel('Search settings').fill(last)
   await expect(page.locator('#whats-new').getByText(last)).toBeVisible()
 })
