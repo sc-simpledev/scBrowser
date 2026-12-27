@@ -15,5 +15,6 @@ describe('1.2.4', () => {
     expect(engines).toContain('Press the magnifying glass')
     expect(logo).toContain('new logo')
     expect(newTab).toContain('where the clock and date were')
+    expect(WHATS_NEW[0]!.items[5]).toContain('Fixed: the address bar')
   })
 })

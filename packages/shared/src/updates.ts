@@ -49,7 +49,8 @@ export const WHATS_NEW: ReleaseNotes[] = [
       'A new tab shows what’s playing in your other tabs, under the search box: play or pause it, float a video, change its speed or go to it. With three or more it shows one, and the rest open under it. Settings › Appearance changes how many.',
       'Press the magnifying glass in the address bar, or in a new tab’s search box, to send that search to another engine, or to a site such as YouTube or Wikipedia. Your usual engine stays as it is. Backspace in the empty box takes your pick back.',
       'scTerra has a new logo, on its icon, in its setup and around its own pages.',
-      'The logo is on a new tab, where the clock and date were. A new tab you had changed stays as you left it: Customise adds the logo, or brings the clock back.'
+      'The logo is on a new tab, where the clock and date were. A new tab you had changed stays as you left it: Customise adds the logo, or brings the clock back.',
+      'Fixed: the address bar shows the page’s address again after Paste and go, and after an empty @bookmarks or @history is left behind.'
     ]
   },
   {

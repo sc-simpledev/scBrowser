@@ -67,14 +67,14 @@ What a session needs before changing how scTerra looks or how its own frame, men
 
 ## Site colours (1.2.4)
 
-- Setting `siteColours`: `off` (default), `toolbar` or `window`, in Settings › Appearance and Ctrl K. It was a flag until 1.2.4; `moveSiteColours` (`main/flags.ts`) gives whoever had it on the toolbar. `state/siteColour.ts` takes the page's `theme-color`, or else its icon's main colour (`shadeOfIcon`), and remembers it per host. Black, white and grey sites give none, and scTerra keeps its own.
+- Setting `siteColours`: `off` (default), `toolbar` or `window`, in Settings › Appearance and Ctrl K. It was a flag until 1.2.4; `moveSiteColours` (`main/flags.ts`) gives whoever had it on the toolbar. `state/siteColour.ts` takes the page's `theme-color`, or else its icon's main colour (`shadeOfIcon`), and remembers it per host. The theme colour travels with its host (`AskedColour`), as it can still be the last page's; and Chromium only reports a change, so a second site asking for the same one is read from the page (`main/pageTools/themeColour.ts`). Black, white and grey sites give none, and scTerra keeps its own.
 - Only a **hue and a small chroma** are taken (`packages/shared/src/siteColour.ts`), never the site's lightness: `tokens.css` puts them into scStudios' own lightnesses under `:root[data-site-colour]`, so contrast holds for every hue (`e2e/siteColours.spec.ts` measures it). The browser UI's root carries `data-site-colour` and `--sc-site-*`; the overlay gets the same through its state (`siteShade`, `applySiteShade`). scTerra's own pages, in the page area, keep the person's accent.
 - On the toolbar alone the colour is `.sc-site-tint::before`, which runs on under the window's own buttons; `--sc-top` is what main is told for the strip behind them.
 
 ## Picking where a search goes (1.2.4)
 
 - The magnifying glass in the address bar (a menu from main, `omnibox:places-menu`, as a website's view would cover one drawn there) and in a new tab's box (`SearchPlacePicker`). `searchPlaces` in `packages/shared/src/searchPlaces.ts` lists the engines, then the sites with a keyword from Settings › Search. On a website the icon is the padlock until something is typed.
-- It's for one search only. While a place is picked (a chip, `place`), everything typed is a search there, addresses and `@bookmarks` too, and suggestions come from that engine; a site has none, and nothing typed goes to the usual engine. Backspace in the empty box, Escape or sending it takes it off. It's kept with a tab's unsent words when tabs are switched.
+- It's for one search only. While a place is picked (a chip, `place`), everything typed is a search there, addresses and `@bookmarks` too, and suggestions come from that engine; a site has none, and nothing typed goes to the usual engine. Paste and search goes there as well (`omnibox:context-menu` says which). Backspace in the empty box, Escape, sending it, or leaving it empty for 400 ms (unless one of scTerra's menus has the keys, `ui:menu-open`) takes it off. Playwright pretends every page has focus, so what happens on leaving the box only shows with a real pointer. It's kept with a tab's unsent words when tabs are switched.
 
 ## The logo (1.2.4)
 
