@@ -1,5 +1,5 @@
 import { nativeTheme } from 'electron'
-import { DEFAULT_SETTINGS, MAX_ALLOWED_APPS, sameApp, sanitizeSettings, type AllowedApp, type Settings } from '@scbrowser/shared'
+import { DEFAULT_NEW_TAB, DEFAULT_SETTINGS, MAX_ALLOWED_APPS, moveNewTab, sameApp, sanitizeSettings, type AllowedApp, type Settings } from '@scbrowser/shared'
 import type { KeyValueRepo } from './storage/kv'
 
 const KEY = 'settings'
@@ -9,6 +9,8 @@ const TEAL_DEFAULT_APPLIED = 'settings:teal-default-applied'
 const APPS_DEFAULT_SAVED = 'settings:apps-default-saved'
 /** Moving to another VPN server became on by default in 1.1.6. */
 const FAILOVER_DEFAULT_SAVED = 'settings:vpn-failover-default-saved'
+/** The logo and Now playing came to the new tab in 1.2.4. */
+const NEW_TAB_MOVED = 'settings:new-tab-logo-media'
 /** When each setting last changed (`changedAt`). */
 const CHANGED_AT_KEY = 'settings:changed-at'
 
@@ -40,6 +42,10 @@ export class SettingsStore {
     if (!kv.get(FAILOVER_DEFAULT_SAVED)) {
       kv.set(FAILOVER_DEFAULT_SAVED, true)
       if (!('vpnFailover' in this.changedAt())) this.settings.vpnFailover = true
+    }
+    if (!kv.get(NEW_TAB_MOVED)) {
+      kv.set(NEW_TAB_MOVED, true)
+      this.settings.newTab = moveNewTab({ ...DEFAULT_NEW_TAB, ...this.settings.newTab })
     }
     // Full auto lasts until scTerra closes: each start is back on Auto, so it's only ever on after
     // its warning was read that session (1.1.7).

@@ -12,7 +12,7 @@ export function connectFrame(): () => void {
     return `#${[...canvas.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((part) => part.toString(16).padStart(2, '0')).join('')}`
   }
   const probe = document.createElement('i')
-  probe.style.cssText = 'position:absolute;visibility:hidden;background:var(--sc-frame);color:var(--sc-ink)'
+  probe.style.cssText = 'position:absolute;visibility:hidden;background:var(--sc-top,var(--sc-frame));color:var(--sc-ink)'
   document.body.append(probe)
   let sent = ''
   let frame = 0

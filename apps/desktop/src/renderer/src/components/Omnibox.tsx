@@ -1,4 +1,4 @@
-import { AppWindow, BellOff, BookOpen, Lock, Search, ShieldCheck, ShieldOff, SquareTerminal, Star, TriangleAlert } from 'lucide-react'
+import { AppWindow, BellOff, BookOpen, ChevronDown, Lock, Search, ShieldCheck, ShieldOff, SquareTerminal, Star, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cx, IconButton } from '@scbrowser/ui'
 import {
@@ -16,6 +16,9 @@ import {
   type AssistantEvent,
   type HistoryEntry,
   type OmniboxAnswer,
+  type SearchPlace,
+  searchAddress,
+  searchPlaceById,
   type Suggestion,
   takeBack
 } from '@scbrowser/shared'
@@ -55,9 +58,33 @@ function formatUrl(url: string): { prefix: string; host: string; rest: string } 
   }
 }
 
-function SecurityIcon({ url, editing }: { url: string; editing: boolean }) {
+function SecurityIcon({ url, editing, place, onPlaces }: { url: string; editing: boolean; place: SearchPlace | null; onPlaces: () => void }) {
   const props = { size: 16, 'aria-hidden': true } as const
-  if (editing || !url || !/^https?:/.test(url)) return <Search {...props} className="shrink-0 text-ink-2" />
+  // The magnifying glass is where a search goes: another engine or site, for this one.
+  if (editing || !url || !/^https?:/.test(url)) {
+    return (
+      <button
+        type="button"
+        aria-label="Search with something else"
+        aria-haspopup="menu"
+        title={place ? `Searching ${place.name}` : 'Search with something else'}
+        onMouseDown={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+        }}
+        onClick={(e) => {
+          e.stopPropagation()
+          onPlaces()
+          const rect = e.currentTarget.getBoundingClientRect()
+          void window.scb.invoke('omnibox:places-menu', place?.id ?? null, Math.round(rect.left), Math.round(rect.bottom + 8))
+        }}
+        className="sc-no-drag -mx-1 flex h-7 shrink-0 items-center gap-0.5 rounded-sm px-1 text-ink-2 transition-colors hover:bg-hover"
+      >
+        <Search {...props} />
+        <ChevronDown aria-hidden size={12} />
+      </button>
+    )
+  }
   const secure = url.startsWith('https:')
   // On a website, the padlock opens the site's controls: permissions, protection, AI, zoom.
   return (
@@ -82,7 +109,7 @@ function SecurityIcon({ url, editing }: { url: string; editing: boolean }) {
 const MAX_MATCHED_CHARS = 2048
 
 /** History and search-engine matches for the current draft; stale responses are dropped. */
-function useMatches(draft: string | null, scope: OmniboxScope | null) {
+function useMatches(draft: string | null, scope: OmniboxScope | null, place: SearchPlace | null) {
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [phrases, setPhrases] = useState<string[]>([])
 
@@ -95,19 +122,19 @@ function useMatches(draft: string | null, scope: OmniboxScope | null) {
     }
     let current = true
     // A scope only needs its own rows: nothing goes to the search engine from @bookmarks.
-    if (!scope || scope === 'history') void window.scb.invoke('history:search', query).then((entries) => current && setHistory(entries))
+    if (!place && (!scope || scope === 'history')) void window.scb.invoke('history:search', query).then((entries) => current && setHistory(entries))
     else setHistory([])
     if (scope) setPhrases([])
     const timer = scope
       ? undefined
       : setTimeout(() => {
-          void window.scb.invoke('search:suggestions', query).then((list) => current && setPhrases(list))
+          void window.scb.invoke('search:suggestions', query, ...(place ? [place.id] : [])).then((list) => current && setPhrases(list))
         }, SEARCH_SUGGESTION_DELAY_MS)
     return () => {
       current = false
       clearTimeout(timer)
     }
-  }, [draft, scope])
+  }, [draft, scope, place])
 
   return { history, phrases }
 }
@@ -145,6 +172,10 @@ export function Omnibox() {
   const [dismissed, setDismissed] = useState(false)
   const [answer, setAnswer] = useState<OmniboxAnswer | null>(null)
   const [scope, setScope] = useState<OmniboxScope | null>(null)
+  /** Where this search goes, picked from the magnifying glass. Null is the usual engine. */
+  const [place, setPlace] = useState<SearchPlace | null>(null)
+  /** Its menu has the keys, so what's typed is still being edited. */
+  const [placing, setPlacing] = useState(false)
   /** History rows removed with Shift+Delete, kept out until the next search brings fresh rows. */
   const [forgotten, setForgotten] = useState<ReadonlySet<string>>(new Set())
   const setTooltip = useOverlay((s) => s.setTooltip)
@@ -159,7 +190,7 @@ export function Omnibox() {
   // The whole address, https:// and all, when the person asked for it in Settings.
   const formatted = !focused && draft === null && !fullAddresses ? formatUrl(url) : null
 
-  const { history: found, phrases } = useMatches(draft, scope)
+  const { history: found, phrases } = useMatches(draft, scope, place)
   const history = useMemo(() => (forgotten.size ? found.filter((entry) => !forgotten.has(entry.url)) : found), [found, forgotten])
   // Bookmarks first, then history by how often it's visited, then open tabs.
   const autofillUrls = useMemo(
@@ -170,7 +201,7 @@ export function Omnibox() {
     ],
     [sources, bookmarks, history, tabs]
   )
-  const { autofill, value: typed, noteInput, accept, dismiss } = useAutofill(draft, autofillUrls, inputRef, autofillOn && !scope, setDraft)
+  const { autofill, value: typed, noteInput, accept, dismiss } = useAutofill(draft, autofillUrls, inputRef, autofillOn && !scope && !place, setDraft)
   const value = typed ?? url
   const suggestions = useMemo(
     () =>
@@ -188,9 +219,10 @@ export function Omnibox() {
             autofill,
             calculator,
             scope,
-            keywords
+            keywords,
+            place
           }),
-    [draft, history, bookmarks, phrases, tabs, tab?.id, searchEngine, assistantReady, sources, autofill, calculator, scope, keywords]
+    [draft, history, bookmarks, phrases, tabs, tab?.id, searchEngine, assistantReady, sources, autofill, calculator, scope, keywords, place]
   )
   // Saved icons only: bookmarked sites, so drawing the list contacts nobody.
   const iconByHost = useMemo(() => new Map(bookmarks.flatMap((b) => (b.icon && hostOf(b.url) ? [[hostOf(b.url)!, b.icon] as const] : []))), [bookmarks])
@@ -203,7 +235,7 @@ export function Omnibox() {
       }),
     [suggestions, iconByHost]
   )
-  const open = !answer && focused && !dismissed && suggestions.length > 0
+  const open = !answer && focused && !placing && !dismissed && suggestions.length > 0
   const selected = Math.min(selectedIndex, Math.max(0, suggestions.length - 1))
 
   // Rows picked in the overlay arrive after this input has blurred, so keep the list in a ref.
@@ -215,11 +247,14 @@ export function Omnibox() {
     setSelectedIndex(0)
     setDismissed(false)
     setScope(null)
+    setPlace(null)
+    setPlacing(false)
     setForgotten(new Set())
   }, [])
 
   const enterScope = useCallback((next: OmniboxScope) => {
     setScope(next)
+    setPlace(null)
     setDraft('')
     setSelectedIndex(0)
     setDismissed(false)
@@ -320,18 +355,33 @@ export function Omnibox() {
 
   useEffect(() => window.scb.on('omnibox:pick', (index) => run(suggestionsRef.current[index])), [run])
 
+  // Picked under the magnifying glass: what's typed stays, and typing carries on after it.
+  useEffect(
+    () =>
+      window.scb.on('omnibox:place', (id) => {
+        setPlace(searchPlaceById(id, useApp.getState().settings.searchKeywords))
+        setPlacing(false)
+        setScope(null)
+        setDraft((current) => current ?? '')
+        setSelectedIndex(0)
+        setDismissed(false)
+        inputRef.current?.focus()
+      }),
+    []
+  )
+
   // Switching tabs keeps an unsubmitted edit with the tab it was typed in, and brings back the
   // one the next tab had, as other browsers do.
-  const keptDrafts = useRef(new Map<number, { draft: string; scope: OmniboxScope | null }>())
-  const draftNow = useRef({ draft, scope })
-  draftNow.current = { draft, scope }
+  const keptDrafts = useRef(new Map<number, { draft: string; scope: OmniboxScope | null; place: SearchPlace | null }>())
+  const draftNow = useRef({ draft, scope, place })
+  draftNow.current = { draft, scope, place }
   const shownTab = useRef<number | null>(null)
   useEffect(() => {
     const kept = keptDrafts.current
     const left = shownTab.current
     if (left !== null && left !== tab?.id) {
-      const { draft: typed, scope: typedScope } = draftNow.current
-      if (typed !== null && (typed.trim() || typedScope)) kept.set(left, { draft: typed, scope: typedScope })
+      const { draft: typed, scope: typedScope, place: typedPlace } = draftNow.current
+      if (typed !== null && (typed.trim() || typedScope || typedPlace)) kept.set(left, { draft: typed, scope: typedScope, place: typedPlace })
       else kept.delete(left)
     }
     shownTab.current = tab?.id ?? null
@@ -340,6 +390,7 @@ export function Omnibox() {
     if (back) {
       kept.delete(tab!.id)
       setScope(back.scope)
+      setPlace(back.place)
       setDraft(back.draft)
     }
     // Only a change of tab moves drafts; `tab` itself changes with every title and load.
@@ -425,7 +476,7 @@ export function Omnibox() {
     // Enter that picks a word in an input method mustn't go anywhere with half of it.
     if (isComposing(e)) return
     const row = open ? suggestions[selected] : undefined
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !scope && !e.altKey) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !scope && !place && !e.altKey) {
       // Ctrl+Enter: example → https://www.example.com/
       const target = completeDomain(draft ?? '')
       if (target && tab) {
@@ -451,10 +502,11 @@ export function Omnibox() {
       setSelectedIndex(0)
       return
     }
-    if (e.key === 'Backspace' && scope && !draft && e.currentTarget.selectionStart === 0 && e.currentTarget.selectionEnd === 0) {
+    if (e.key === 'Backspace' && (scope || place) && !draft && e.currentTarget.selectionStart === 0 && e.currentTarget.selectionEnd === 0) {
       // Backspace on an empty box leaves the scope, as in Firefox.
       e.preventDefault()
       setScope(null)
+      setPlace(null)
       setSelectedIndex(0)
       return
     }
@@ -466,9 +518,9 @@ export function Omnibox() {
     } else if (e.key === 'Enter') {
       e.preventDefault()
       if (open) run(suggestions[selected])
-      else if (scope) return
+      else if (scope || (place && !value.trim())) return
       else if (tab && value.trim()) {
-        void window.scb.invoke('tabs:navigate', tab.id, autofill?.url ?? value)
+        void window.scb.invoke('tabs:navigate', tab.id, place ? searchAddress(place.template, value.trim()) : (autofill?.url ?? value))
         reset()
         e.currentTarget.blur()
       }
@@ -482,7 +534,7 @@ export function Omnibox() {
       else if (open || autofill) {
         setDismissed(true)
         dismiss()
-      } else if (scope) reset()
+      } else if (scope || place) reset()
       else if (draft !== null) reset()
       else e.currentTarget.blur()
     }
@@ -506,10 +558,10 @@ export function Omnibox() {
         }
       }}
     >
-      <SecurityIcon url={url} editing={focused && draft !== null} />
-      {scope && (
+      <SecurityIcon url={url} editing={draft !== null && (focused || placing || !!place)} place={place} onPlaces={() => setPlacing(true)} />
+      {(scope || place) && (
         <span className="shrink-0 rounded-sm bg-accent-soft px-2 text-xs leading-6 font-semibold text-on-accent-soft">
-          {OMNIBOX_SCOPES.find((option) => option.id === scope)!.name}
+          {place ? place.name : OMNIBOX_SCOPES.find((option) => option.id === scope)!.name}
         </span>
       )}
       <div className="sc-address relative min-w-0 flex-1" onPointerEnter={showAddressTip} onPointerLeave={hideAddressTip} onPointerDown={hideAddressTip}>
@@ -529,7 +581,7 @@ export function Omnibox() {
           aria-expanded={open}
           aria-autocomplete="list"
           aria-label="Search or enter address"
-          placeholder={scope ? OMNIBOX_SCOPES.find((option) => option.id === scope)!.hint : 'Search or enter address'}
+          placeholder={place ? `Search ${place.name}` : scope ? OMNIBOX_SCOPES.find((option) => option.id === scope)!.hint : 'Search or enter address'}
           onContextMenu={(e) => {
             e.preventDefault()
             hideAddressTip()
@@ -546,12 +598,14 @@ export function Omnibox() {
               return
             }
             setDraft(e.target.value)
+            setPlacing(false)
             setSelectedIndex(0)
             setDismissed(false)
           }}
           onFocus={(e) => {
             hideAddressTip()
             setFocused(true)
+            setPlacing(false)
             // Only the window getting the keys back, from a menu (whose Copy or Paste is about to act on
             // what's selected) or another app, keeps the selection, as other browsers do. A click that
             // brought them back still selects it all, in the box's onMouseDown; Ctrl L always does.
@@ -563,7 +617,9 @@ export function Omnibox() {
             windowBlurred.current = !document.hasFocus()
             selectOnPress.current = false
             setFocused(false)
-            // An empty scope left behind goes away, once a click on one of its rows has had time to arrive.
+            // An empty scope left behind goes away, once a click on one of its rows has had time to arrive. So does an
+            // empty pick from the magnifying glass, though not while its menu has the keys.
+            if (place && !draft && document.hasFocus()) setTimeout(() => document.activeElement !== inputRef.current && reset(), 400)
             if (scope && !draft) setTimeout(() => document.activeElement !== inputRef.current && reset(), 400)
           }}
           onKeyDown={onKeyDown}

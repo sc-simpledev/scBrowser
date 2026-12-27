@@ -338,10 +338,28 @@ export const MEDIA_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const
  * recently, if that was in the last half hour, else none. Tabs on screen are already in reach.
  */
 export function nowPlayingTab<T extends Pick<TabState, 'id' | 'media' | 'mediaAt'>>(tabs: readonly T[], onScreen: readonly TabId[], now = Date.now()): T | null {
-  const away = tabs.filter((tab) => !onScreen.includes(tab.id) && tab.media)
-  const recent = (tab: T) => now - (tab.mediaAt ?? now) < PAUSED_SHOWN_MS
-  return away.find((tab) => tab.media === 'playing') ?? away.filter((tab) => tab.media === 'paused' && recent(tab)).toSorted((a, b) => (a.mediaAt ?? 0) - (b.mediaAt ?? 0)).at(-1) ?? null
+  const away = mediaTabs(tabs, now).filter((tab) => !onScreen.includes(tab.id))
+  return away.find((tab) => tab.media === 'playing') ?? away.toSorted((a, b) => (a.mediaAt ?? 0) - (b.mediaAt ?? 0)).at(-1) ?? null
 }
+
+/** Every tab that's playing, or was paused in the last half hour, in the order given. */
+export const mediaTabs = <T extends Pick<TabState, 'media' | 'mediaAt'>>(tabs: readonly T[], now = Date.now()): T[] =>
+  tabs.filter((tab) => tab.media === 'playing' || (tab.media === 'paused' && now - (tab.mediaAt ?? now) < PAUSED_SHOWN_MS))
+
+/** A tab with sound or video, for Now playing on the new tab. */
+export interface MediaRow {
+  id: TabId
+  title: string
+  url: string
+  icon: string | null
+  playing: boolean
+  muted: boolean
+  speed: number
+  at: number
+}
+
+/** The one to show while the others are folded away: playing before paused, then the one that changed last. */
+export const frontMedia = (rows: readonly MediaRow[]): MediaRow | null => rows.toSorted((a, b) => Number(b.playing) - Number(a.playing) || b.at - a.at)[0] ?? null
 
 /** A paused player stays in Now playing this long, then leaves it until it plays again. */
 export const PAUSED_SHOWN_MS = 30 * 60_000

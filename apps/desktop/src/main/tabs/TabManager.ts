@@ -27,7 +27,7 @@ import {
   type TabSearchRow,
   type TabState,
   type TabsSnapshot,
-  type Workspace, PDF_PAGE_URL, MAX_BLOCKED_POPUPS } from '@scbrowser/shared'
+  type Workspace, PDF_PAGE_URL, MAX_BLOCKED_POPUPS, mediaTabs } from '@scbrowser/shared'
 import { guardPreviewFrames, isPreviewUrl } from '../pageTools/filePreview'
 import { tabIcon } from '../siteIcons'
 import { runMedia, setMediaSpeed } from '../media'
@@ -845,6 +845,11 @@ export class TabManager {
     if (!contents) return 0
     if (action === 'pip') return runMedia(contents, 'pip')
     return runMedia(contents, this.tabs.get(id)!.state.media === 'playing' ? 'pause' : 'play')
+  }
+
+  /** Every tab with something playing or just paused, in any workspace. */
+  playing(): TabState[] {
+    return mediaTabs(this.order.map((id) => this.tabs.get(id)!.state))
   }
 
   /** Takes a tab out of Now playing until its sound starts again. */

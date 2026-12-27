@@ -129,7 +129,7 @@ export function Menu({
       {trigger({ 'aria-haspopup': 'menu', 'aria-expanded': open, onClick: () => set(!open) })}
       {open && (
         <div ref={panel} className={cx('absolute z-30', side === 'below' ? 'top-full mt-1' : 'bottom-full mb-1.5', align === 'start' ? 'left-0' : 'right-0')}>
-          <MenuPanel label={label} className={cx(width, 'max-h-[min(28rem,70vh)] overflow-y-auto')} style={room === null ? undefined : { maxHeight: room }}>
+          <MenuPanel label={label} className={cx(width, 'max-h-[min(32rem,70vh)] overflow-y-auto')} style={room === null ? undefined : { maxHeight: room }}>
             {children(close)}
           </MenuPanel>
         </div>

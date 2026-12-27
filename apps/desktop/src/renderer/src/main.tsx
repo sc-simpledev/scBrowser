@@ -10,6 +10,5 @@ void window.scb.invoke('flags:get').then((on) => {
   useFlags.setState({ on })
 })
 window.scb.on('flags:changed', (on) => useFlags.setState({ on }))
-window.scb.on('ui:site-colour', (color) => document.documentElement.style.setProperty('--sc-site-colour', color ?? 'transparent'))
 
 mount(<App />)

@@ -8,6 +8,7 @@ import { isTerminalSudo, type TerminalSudo } from './terminal'
 import { CONTAINERS, isToolbarOrder, TOOLBAR_ITEMS, TOOLBAR_SLOTS, type ToolbarItemId, type ToolbarSlot } from './containers'
 import { DEFAULT_BLOCKER, isBlockerConfig, type BlockerConfig } from './blocker'
 import { DEFAULT_NEW_TAB, isNewTabConfig, type NewTabConfig } from './newtab'
+import { SITE_COLOURS, type SiteColours } from './siteColour'
 import { BLOCKING_LANGUAGES, isBlockingLanguage, MAX_OWN_RULES, type BlockingLanguage } from './blocking'
 import { ACCENTS, type AccentId } from './privacy'
 import { DEFAULT_SEARCH_KEYWORDS, isSearchKeywords, type SearchEngine, type SearchKeyword } from './url'
@@ -206,6 +207,8 @@ export interface Settings {
   accent: AccentId
   /** A faint wash of the accent behind the toolbar and browser pages. */
   accentTint: boolean
+  /** What takes on the colour of the website in front. */
+  siteColours: SiteColours
   hiddenToolbarItems: ToolbarItemId[]
   toolbarOrder: ToolbarSlot[]
   translateTo: TranslateLanguage
@@ -472,6 +475,7 @@ export const DEFAULT_SETTINGS: Settings = {
   siteCss: {},
   accent: 'teal',
   accentTint: false,
+  siteColours: 'off',
   hiddenToolbarItems: [],
   toolbarOrder: [...TOOLBAR_SLOTS],
   translateTo: 'English',
@@ -641,6 +645,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   siteCss: isSiteCss,
   accent: (v) => ACCENTS.some((accent) => accent.id === v),
   accentTint: (v) => typeof v === 'boolean',
+  siteColours: (v) => SITE_COLOURS.some(({ id }) => id === v),
   translateTo: (v) => TRANSLATE_LANGUAGES.includes(v as TranslateLanguage),
   translateEngine: (v) => v === 'google' || v === 'ai',
   extensionDisplay: (v) => v === 'panel' || v === 'window',

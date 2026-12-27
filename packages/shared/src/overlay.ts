@@ -7,6 +7,7 @@ import type { QrFinding } from './qrRead'
 import type { CleanupRow, PageRect, PutAwayTab, TabSearchRow } from './tabs'
 import type { SiteContentBlock } from './siteContent'
 import type { ListView } from './newSidebar'
+import type { SiteShade } from './siteColour'
 
 /**
  * The overlay is a transparent view stacked above web pages so popups drawn by the chrome
@@ -418,6 +419,8 @@ export interface OverlayView extends OverlayState {
   /** The border and shadow of an extension's panel, whose page is a native view above this. */
   extensionFrame: PageRect | null
   accent: AccentId
+  /** The site's colour, while the whole window is in it. */
+  siteShade?: SiteShade | null
   performance: boolean
   /** Brief confirmation near the top right of the page. */
   /** A short note in the corner, with one button when there's something to undo. */

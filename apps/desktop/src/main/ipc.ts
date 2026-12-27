@@ -14,6 +14,10 @@ import {
   isChatSiteId,
   isListView,
   isOmniboxScope,
+  isSearchPlaceId,
+  isSiteShade,
+  placeEngine,
+  searchPlaces,
   LIST_COMMAND_CHANNELS,
   LIST_LEAVES,
   MAX_ADDRESS_CHARS,
@@ -38,6 +42,7 @@ import {
   type Settings,
   type SidebarSlide,
   type SidebarToday,
+  type SiteShade,
   type Suggestion,
   type VpnSummary
 } from '@scbrowser/shared'
@@ -51,7 +56,7 @@ import type { PasswordVault } from './passwords/passwords'
 import { isPrivate } from './private'
 import { isReportSave, saveReport } from './reports/reportExport'
 import type { ExtensionManager } from './extensions/extensions'
-import { popupAppMenu, popupOmniboxMenu, popupBookmarkGroup, popupBookmarkMenu, popupBookmarkOverflow, popupProfilesMenu, popupSelectionMenu, popupTabMenu } from './menus'
+import { popupAppMenu, popupOmniboxMenu, popupBookmarkGroup, popupBookmarkMenu, popupBookmarkOverflow, popupProfilesMenu, popupSelectionMenu, popupTabMenu, popupSearchPlaces } from './menus'
 import { fetchSearchSuggestions } from './omnibox/searchSuggestions'
 import type { Overlay } from './overlay'
 import type { PrivacyService } from './privacy/service'
@@ -228,7 +233,8 @@ const validators: Validators = {
   'reading:set-read': (args): args is [string, boolean] => args.length === 2 && isShortString(args[0], 64) && typeof args[1] === 'boolean',
   'reading:remove': chatIdArg,
   'reading:add-tab': idArg,
-  'search:suggestions': queryArg,
+  'search:suggestions': (args): args is [string, string?] => queryArg(args.slice(0, 1)) && (args.length === 1 || (args.length === 2 && isSearchPlaceId(args[1]))),
+  'omnibox:places-menu': (args): args is [string | null, number, number] => args.length === 3 && (args[0] === null || isSearchPlaceId(args[0])) && Number.isFinite(args[1]) && Number.isFinite(args[2]),
   'omnibox:copy': (args): args is [string] => args.length === 1 && isShortString(args[0], 200),
   'overlay:set': (args): args is [OverlayState] => args.length === 1 && isOverlayState(args[0]),
   'tabs:move': (args): args is [number, number] => args.length === 2 && isId(args[0]) && isId(args[1]),
@@ -278,6 +284,8 @@ const validators: Validators = {
   'passwords:menu': (args): args is [number, number] => args.length === 2 && typeof args[0] === 'number' && typeof args[1] === 'number',
   'layout:resizing': (args): args is [boolean] => args.length === 1 && typeof args[0] === 'boolean',
   'window:controls': (args): args is [boolean] => args.length === 1 && typeof args[0] === 'boolean',
+  'window:site-colour': noArgs,
+  'window:site-shade': (args): args is [SiteShade | null] => args.length === 1 && (args[0] === null || isSiteShade(args[0])),
   'window:frame': (args): args is [string, string, boolean] => args.length === 3 && [args[0], args[1]].every((colour) => typeof colour === 'string' && /^#[0-9a-f]{6}$/.test(colour)) && typeof args[2] === 'boolean',
   'window:pointer': noArgs,
   'window:control': (args): args is ['minimize' | 'maximize' | 'close'] => args.length === 1 && (args[0] === 'minimize' || args[0] === 'maximize' || args[0] === 'close'),
@@ -458,9 +466,19 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'reading:set-read': (id, read) => readingList?.patch(id, { readAt: read ? Date.now() : null }),
     'reading:remove': (id) => readingList?.remove(id),
     'reading:add-tab': (id) => actions.readTabLater(id),
-    'search:suggestions': async (query) => {
+    'search:suggestions': async (query, place) => {
       const { searchSuggestions, searchEngine } = settings.get()
-      return searchSuggestions ? fetchSearchSuggestions(query, engineById(searchEngine)) : []
+      const engine = place ? placeEngine(place) : engineById(searchEngine)
+      return searchSuggestions && engine ? fetchSearchSuggestions(query, engine) : []
+    },
+    'omnibox:places-menu': (picked, x, y) => {
+      const { searchEngine, searchKeywords } = settings.get()
+      const pick = (id: string | null) => {
+        if (chromeUi.isDestroyed()) return
+        chromeUi.focus()
+        chromeUi.send('omnibox:place', id)
+      }
+      popupSearchPlaces(actions, window, { ...searchPlaces(searchKeywords), usual: `engine:${searchEngine}`, picked }, pick, x, y)
     },
     'omnibox:copy': (text) => clipboard.writeText(text),
     'overlay:set': (state) => overlay.set(state),
@@ -603,6 +621,8 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'flags:get': () => readFlags(),
     'passwords:menu': (x, y) => openPasswordMenu(x, y),
     'window:controls': (shown) => actions.setWindowControls(shown),
+    'window:site-colour': () => actions.siteColour(),
+    'window:site-shade': (shade) => overlay.setSiteShade(shade),
     'window:frame': (background, foreground, dark) => actions.setFrameColours({ background, foreground, dark }),
     'window:pointer': () => {
       const cursor = screen.getCursorScreenPoint()

@@ -21,6 +21,7 @@ import {
   type ListsPopupState,
   type ListView,
   placeLists,
+  type SiteShade,
   type DownloadAction,
   isDownloadAction,
   type PageRect,
@@ -81,6 +82,7 @@ export class Overlay {
   private downloads: DownloadsPopupState | null = null
   private downloadsClosedAt = 0
   /** The list open under one of the new topbar's buttons. */
+  private siteShade: SiteShade | null = null
   private lists: ListsPopupState | null = null
   private listsClosed: { view: ListView; at: number } | null = null
   /** A menu drawn in place of the system's, and what to tell when it closes. */
@@ -493,6 +495,12 @@ export class Overlay {
     this.render()
   }
 
+  /** Popups follow the window's colour, whether or not one is open just now. */
+  setSiteShade(shade: SiteShade | null): void {
+    this.siteShade = shade
+    this.render()
+  }
+
   /** Its own button closes it again: the list has just gone, as the press took its focus. Another button swaps it. */
   toggleLists(view: ListView, anchor: PageRect): void {
     if (this.lists?.view === view) return this.closeLists()
@@ -680,7 +688,7 @@ export class Overlay {
   }
 
   private current(): OverlayView {
-    return { ...this.state, passwordPrompt: this.passwordPrompt, passwordSuggest: this.passwordSuggest, permission: this.permission, palette: this.palette, tabSearch: this.tabSearch, appLink: this.appLink, extensionsPopup: this.extensionsPopup, extensionFrame: this.extensionFrame, accent: this.hooks.accent(), performance: this.hooks.performance(), toast: this.toast, bookmarkEditor: this.bookmarkEditor, auth: this.auth, cleanup: this.cleanup, workspaceEditor: this.workspaceEditor, linkPreview: this.linkPreview, siteControls: this.siteControls, downloads: this.downloads, lists: this.lists, qrResult: this.qrResult, menu: this.menu }
+    return { ...this.state, passwordPrompt: this.passwordPrompt, passwordSuggest: this.passwordSuggest, permission: this.permission, palette: this.palette, tabSearch: this.tabSearch, appLink: this.appLink, extensionsPopup: this.extensionsPopup, extensionFrame: this.extensionFrame, accent: this.hooks.accent(), siteShade: this.siteShade, performance: this.hooks.performance(), toast: this.toast, bookmarkEditor: this.bookmarkEditor, auth: this.auth, cleanup: this.cleanup, workspaceEditor: this.workspaceEditor, linkPreview: this.linkPreview, siteControls: this.siteControls, downloads: this.downloads, lists: this.lists, qrResult: this.qrResult, menu: this.menu }
   }
 
   private render(): void {

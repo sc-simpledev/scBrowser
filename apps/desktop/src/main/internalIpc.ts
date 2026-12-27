@@ -15,7 +15,7 @@ import { disableWindowsAdmin, enableWindowsAdmin, windowsAdminRights } from './s
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { documentText } from './ai/documentText'
-import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, isPrintDocument, isBookmarkDrop, isBookmarkPlace, takeBack, MAX_LINKS_CHECKED, MAX_LOGIN_NOTE, parsePasswordCsv, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
+import { highlightNoteLines, highlightsBriefTopic, readingMinutes, briefPlainText, MAX_NOTES_LENGTH, isStudySubjectInput, isWatchTarget, MAX_BRIEF_QUESTION, isBriefInput, isGettingStartedId, MAX_MEMORY_CHARS, DOWNLOAD_NAME_PROMPT, safeSuggestedName, highlightsMarkdown, readingDigestPrompt, settingsFile, settingsFromFile, buildSuggestions, isNewTabUrl, DEFAULT_SETTINGS, highlightsReportPrompt, isCitationSource, isCitationTarget, isWatchInterval, MAX_HIGHLIGHTS, MAX_NOTE_CHARS, READING_SUMMARY_PROMPT, engineById, isSearchPlaceId, placeEngine, searchPlaceById, IDENTITY_FIELDS, isHttpUrl, isPrintChoice, isPrintDocument, isBookmarkDrop, isBookmarkPlace, takeBack, MAX_LINKS_CHECKED, MAX_LOGIN_NOTE, parsePasswordCsv, type Identity, type DownloadAction, type InternalCommands, type PermissionDecision, type Skill } from '@scbrowser/shared'
 import type { AiService } from './ai/service'
 import type { BrowserCore } from './browserCore'
 import type { BrowserActions } from './actions'
@@ -83,7 +83,7 @@ const ACTIONS: DownloadAction[] = ['pause', 'resume', 'cancel', 'open', 'show', 
 interface InternalServices {
   window: BaseWindow
   tabs: TabManager
-  actions: Pick<BrowserActions, 'toggleAssistant' | 'togglePalette' | 'askAssistant' | 'forgetSite' | 'focusOmnibox'>
+  actions: Pick<BrowserActions, 'toggleAssistant' | 'togglePalette' | 'askAssistant' | 'forgetSite' | 'focusOmnibox' | 'mediaAction' | 'mediaMenu'>
   settings: SettingsStore
   history: HistoryRepo
   bookmarks: BookmarksRepo
@@ -196,6 +196,13 @@ export function registerInternalIpc(services: InternalServices): () => void {
 
   // Set for each call, so replies go back to the page that asked.
   let caller: WebContents | null = null
+  /** From a new tab to another, which closes the new tab: it has done its job. Not from another workspace, where it may be the only one. */
+  const leaveFor = (tabId: number) => {
+    const from = caller ? tabs.tabIdFor(caller) : null
+    const before = tabs.snapshot()
+    tabs.activate(tabId)
+    if (from !== null && from !== tabId && before.activeWorkspace === tabs.snapshot().activeWorkspace && isNewTabUrl(before.tabs.find((tab) => tab.id === from)?.url ?? '')) tabs.close(from)
+  }
   /** It works on the person's files and runs commands, so no other page may drive it. */
   const coderOnly = (): WebContents => {
     if (!caller || !/^sc:\/\/assistant(\/|$|\?|#)/.test(caller.getURL())) throw new Error('Only sc://assistant can use Terra Code.')
@@ -723,13 +730,14 @@ export function registerInternalIpc(services: InternalServices): () => void {
     },
     'newtab:background': () => readBackground(),
     'newtab:top-sites': (limit) => history.top(Math.min(Math.max(int(limit), 0), 24)).filter((entry) => isHttpUrl(entry.url)),
-    'newtab:suggest': async (query) => {
+    'newtab:suggest': async (query, placeId) => {
       const input = text(query, 1024)
       // Read before waiting on the search engine: another page's call in the meantime changes `caller`.
       const activeTabId = caller ? tabs.tabIdFor(caller) : null
       const { searchEngine, searchSuggestions, suggestionSources, addressCalculator, searchKeywords } = settings.get()
-      const engine = engineById(searchEngine)
-      const phrases = searchSuggestions ? await fetchSearchSuggestions(input, engine).catch(() => []) : []
+      const place = isSearchPlaceId(placeId) ? searchPlaceById(placeId, searchKeywords) : null
+      const engine = place ? placeEngine(place.id) : engineById(searchEngine)
+      const phrases = searchSuggestions && engine ? await fetchSearchSuggestions(input, engine).catch(() => []) : []
       // Same rows as the address bar, apart from asking about the page: a new tab has none.
       return buildSuggestions(input, {
         history: history.search(input),
@@ -737,20 +745,32 @@ export function registerInternalIpc(services: InternalServices): () => void {
         tabs: tabs.snapshot().tabs,
         activeTabId,
         searchSuggestions: phrases,
-        engine,
+        engine: engineById(searchEngine),
+        place,
         assistantReady: !!aiStore.roles().chat,
         calculator: addressCalculator,
         sources: suggestionSources,
         keywords: searchKeywords
       }).filter((row) => row.kind !== 'ask-page')
     },
+    'newtab:media': () =>
+      settings.get().mediaControls
+        ? tabs.playing().map(({ id, title, url, faviconUrl, media, muted, mediaSpeed, mediaAt }) => ({ id, title, url, icon: faviconUrl, playing: media === 'playing', muted, speed: mediaSpeed ?? 1, at: mediaAt ?? 0 }))
+        : [],
+    'newtab:media-action': (id, action) => {
+      const tabId = int(id)
+      if (!tabs.playing().some((tab) => tab.id === tabId)) return
+      if (action === 'focus') leaveFor(tabId)
+      else if (action === 'toggle' || action === 'pip') actions.mediaAction(tabId, action)
+    },
+    'newtab:media-menu': (id, x, y) => {
+      const page = caller && tabs.shownBounds(caller)
+      const zoom = caller?.getZoomFactor() ?? 1
+      if (page && typeof x === 'number' && typeof y === 'number' && Number.isFinite(x + y)) actions.mediaMenu(int(id), page.x + x * zoom, page.y + y * zoom)
+    },
     'newtab:switch-tab': (id) => {
       const tabId = int(id)
-      if (!tabs.snapshot().tabs.some((tab) => tab.id === tabId)) return
-      // The new tab it was picked from has done its job.
-      const from = caller ? tabs.tabIdFor(caller) : null
-      tabs.activate(tabId)
-      if (from !== null && from !== tabId && isNewTabUrl(tabs.snapshot().tabs.find((tab) => tab.id === from)?.url ?? '')) tabs.close(from)
+      if (tabs.snapshot().tabs.some((tab) => tab.id === tabId)) leaveFor(tabId)
     },
     'newtab:ask': (question) => {
       const words = text(question, 4000).trim()

@@ -42,6 +42,17 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.2.4',
+    date: '2026-12-27',
+    items: [
+      'Site colours have moved into Settings › Appearance, with more reach. The toolbar can take the colour of the site you’re on, or the whole window can: tabs, sidebar, assistant and menus. Words stay easy to read whatever the colour. If you had the old flag on, you still have it on the toolbar.',
+      'A new tab shows what’s playing in your other tabs, under the search box: play or pause it, float a video, change its speed or go to it. With three or more it shows one, and the rest open under it. Settings › Appearance changes how many.',
+      'Press the magnifying glass in the address bar, or in a new tab’s search box, to send that search to another engine, or to a site such as YouTube or Wikipedia. Your usual engine stays as it is. Backspace in the empty box takes your pick back.',
+      'scTerra has a new logo, on its icon, in its setup and around its own pages.',
+      'The logo is on a new tab, where the clock and date were. A new tab you had changed stays as you left it: Customise adds the logo, or brings the clock back.'
+    ]
+  },
+  {
     version: '1.2.3',
     date: '2026-12-26',
     items: [

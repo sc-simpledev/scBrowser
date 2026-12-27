@@ -33,6 +33,29 @@
   --sc-focus-offset: 0px;
 }
 
+/*
+ * Site colours, on the toolbar alone. Over the whole window the frame itself is in them. The bar ends
+ * where the window's own buttons begin and the system's strip under those is a little shorter, so the
+ * colour is drawn behind and goes on to the window's edge.
+ */
+.sc-site-tint {
+  position: relative;
+}
+
+.sc-site-tint::before {
+  content: '';
+  position: absolute;
+  inset: 0 -50vw 0 0;
+  z-index: -1;
+  background-color: transparent;
+  pointer-events: none;
+  transition: background-color var(--sc-duration-slow) var(--sc-ease-out);
+}
+
+:root[data-site-colour='toolbar'] .sc-site-tint::before {
+  background-color: var(--sc-site-frame);
+}
+
 @utility sc-drag {
   -webkit-app-region: drag;
 }

@@ -63,10 +63,29 @@ What a session needs before changing how scTerra looks or how its own frame, men
 
 `BROWSER_FLAGS` in `packages/shared/src/containers.ts` lists them, kept in `flags.json`. `new-sidebar` is read by the browser UI through `useFlag` (see above). The ones marked `fun` become `data-flag-<id>` on each page's root (`renderer/src/shared/funFlags.ts` and `.css`), so most are only CSS. They take effect after a restart and must never take clicks. A private window takes the flags along (1.2.2). New profiles start with `aurora` (`seedNewProfileFlags`); tests start plain unless `SCB_E2E_NEW_PROFILE_FLAGS`.
 
-**The screensaver (`screensaver`, 1.2.2):** with the flag on, a new tab in front and that tab's own page showing, Ctrl K offers Screensaver (`canScreensave` in `window.ts` hides it otherwise). The new tab page asks for full screen itself, which needs a user gesture, so main runs it with one (`scb-screensaver`). `internal/pages/Screensaver.tsx` draws only the background, and the time while the new tab has a clock or Customise says so (`screensaverHasClock`, setting `newTab.screensaverClock`). Escape, any key, a click or another tab ends it; the pointer hides after a moment, and moving it only shows how to leave. The time is centred by its own width and moves at most 8 px a minute against burn-in (`DRIFT_PX`); it used to move by a share of the screen, which looked off-centre.
+**The screensaver (`screensaver`, 1.2.2):** with the flag on, a new tab in front and that tab's own page showing, Ctrl K offers Screensaver (`canScreensave` in `window.ts` hides it otherwise). The new tab page asks for full screen itself, which needs a user gesture, so main runs it with one (`scb-screensaver`). `internal/pages/Screensaver.tsx` draws only the background, and the time unless Customise says not (`screensaverHasClock`, setting `newTab.screensaverClock`). Escape, any key, a click or another tab ends it; the pointer hides after a moment, and moving it only shows how to leave. The time is centred by its own width and moves at most 8 px a minute against burn-in (`DRIFT_PX`); it used to move by a share of the screen, which looked off-centre.
+
+## Site colours (1.2.4)
+
+- Setting `siteColours`: `off` (default), `toolbar` or `window`, in Settings › Appearance and Ctrl K. It was a flag until 1.2.4; `moveSiteColours` (`main/flags.ts`) gives whoever had it on the toolbar. `state/siteColour.ts` takes the page's `theme-color`, or else its icon's main colour (`shadeOfIcon`), and remembers it per host. Black, white and grey sites give none, and scTerra keeps its own.
+- Only a **hue and a small chroma** are taken (`packages/shared/src/siteColour.ts`), never the site's lightness: `tokens.css` puts them into scStudios' own lightnesses under `:root[data-site-colour]`, so contrast holds for every hue (`e2e/siteColours.spec.ts` measures it). The browser UI's root carries `data-site-colour` and `--sc-site-*`; the overlay gets the same through its state (`siteShade`, `applySiteShade`). scTerra's own pages, in the page area, keep the person's accent.
+- On the toolbar alone the colour is `.sc-site-tint::before`, which runs on under the window's own buttons; `--sc-top` is what main is told for the strip behind them.
+
+## Picking where a search goes (1.2.4)
+
+- The magnifying glass in the address bar (a menu from main, `omnibox:places-menu`, as a website's view would cover one drawn there) and in a new tab's box (`SearchPlacePicker`). `searchPlaces` in `packages/shared/src/searchPlaces.ts` lists the engines, then the sites with a keyword from Settings › Search. On a website the icon is the padlock until something is typed.
+- It's for one search only. While a place is picked (a chip, `place`), everything typed is a search there, addresses and `@bookmarks` too, and suggestions come from that engine; a site has none, and nothing typed goes to the usual engine. Backspace in the empty box, Escape or sending it takes it off. It's kept with a tab's unsent words when tabs are switched.
+
+## The logo (1.2.4)
+
+- `Logo` (mark and name) and `LogoMark` in `packages/ui/src/components/Logo.tsx` are drawn from the owner's files in `scstudios-ui/logos/scterra/`, in the colours of `logo.svg` or `logo-on-dark.svg` by theme. `on="light"` or `"dark"` says what it's over when that isn't the theme's. `tokens.test.ts` holds the colours to the files. Its rules (SCSTUDIOS-UI.md): the mark is never under 24 px, where `favicon.svg` is used, and it never goes on a photo or a mid-tone colour.
+- New files from scStudios come as a folder to upload: on 2026-12-26 it landed inside itself (`scstudios-ui/scstudios-ui/`), which broke every build until it was moved back. Check for that after an upload.
 
 ## New tab
 
+- **What it comes with (1.2.4):** logo, search, Quick AI, Now playing, shortcuts. `moveNewTab` ran once on older profiles: one left as it came got these, any other kept its widgets and gained Now playing under its boxes. The logo is on a panel over a picture or a middling colour (`logoOn`).
+- **Now playing** (`MediaWidget`) asks `newtab:media` once a second while the page shows: every tab in the window that plays or was paused in the last half hour (`TabManager.playing`), in any workspace. It takes no room when there's none. From `newTab.mediaFold` tabs on (3; 0 is never) it shows one, which stays the same one while it's there. Turning off Now playing in Settings turns it off here as well.
+- Customise shows the clock's and the greeting's options only with those widgets there (or the screensaver's flag on, for the clock's).
 - **Typing goes to the search box** (`typeToSearch`, on by default, Settings › Search): `startsTyping` in `shared/startsTyping.ts` decides what counts as typing, and `useTypeToSearch` in `NewTabPage.tsx` takes it to the page's own box. With no box on the page, or the toolbar in front, it goes to the address bar (`newtab:type`), which adds letters that arrive while it's getting the keyboard.
 
 ## Dragging links, tabs and bookmarks

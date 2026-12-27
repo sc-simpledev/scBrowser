@@ -20,12 +20,12 @@ test('the new tab Customise panel shows each widget by its whole name', async ()
   await go(h, 'sc://newtab/?customise')
   const page = await h.page('sc://newtab')
   const panel = page.getByRole('complementary', { name: 'Customise new tab' })
-  const clock = panel.getByText('Clock', { exact: true })
-  await expect(clock).toBeVisible()
+  const widget = panel.getByText('Now playing', { exact: true }).first()
+  await expect(widget).toBeVisible()
   // It was squeezed to a single letter beside two menus and three buttons.
-  expect((await clock.boundingBox())!.width).toBeGreaterThan(30)
-  await clock.click()
-  await expect(panel.getByRole('radiogroup', { name: 'Clock width' }).getByRole('radio', { name: 'Full width' })).toBeChecked()
+  expect((await widget.boundingBox())!.width).toBeGreaterThan(30)
+  await widget.click()
+  await expect(panel.getByRole('radiogroup', { name: 'Now playing width' }).getByRole('radio', { name: 'Full width' })).toBeChecked()
 })
 
 test('the error page says what went wrong in words, with the code underneath', async () => {

@@ -27,6 +27,7 @@ import { CommandPalette } from './CommandPalette'
 import { DownloadsPanel } from './DownloadsPanel'
 import { ExtensionsPopup } from './ExtensionsPopup'
 import { SuggestionList } from './SuggestionList'
+import { applySiteShade } from '../shared/siteShade'
 import { TabSearch } from './TabSearch'
 import { WorkspaceEditor } from './WorkspaceEditor'
 import { SiteControls } from './SiteControls'
@@ -53,11 +54,12 @@ export function OverlayApp() {
     return () => window.removeEventListener('pointermove', clear)
   }, [])
 
-  const { omnibox, tooltip, permission, palette, tabSearch, appLink, extensionsPopup, extensionFrame, accent, performance, toast, bookmarkEditor, auth, passwordPrompt, passwordSuggest, cleanup, workspaceEditor, linkPreview, siteControls, downloads, lists, qrResult, menu } = state
+  const { omnibox, tooltip, permission, palette, tabSearch, appLink, extensionsPopup, extensionFrame, accent, performance, toast, bookmarkEditor, auth, passwordPrompt, passwordSuggest, cleanup, workspaceEditor, linkPreview, siteControls, downloads, lists, qrResult, menu, siteShade = null } = state
 
   useEffect(() => {
     document.documentElement.dataset.accent = accent
   }, [accent])
+  useEffect(() => applySiteShade(siteShade, 'window'), [siteShade])
   useEffect(() => {
     document.documentElement.toggleAttribute('data-performance', performance)
   }, [performance])

@@ -11,7 +11,7 @@ export function AppWindowBar() {
   return (
     // On the frame, like the main window's bar, which its colour alone parts from the page.
     <div className="shrink-0">
-    <div className="sc-drag sc-wco-inset flex h-(--sc-tabstrip-height) items-center gap-0.5 px-1.5">
+    <div className="sc-site-tint sc-drag sc-wco-inset flex h-(--sc-tabstrip-height) items-center gap-0.5 px-1.5">
       <span className="sc-no-drag flex items-center gap-0.5">
         <IconButton label="Back" shortcut="Alt ←" disabled={!tab?.canGoBack} onClick={() => invoke('tabs:back')}>
           <ArrowLeft size={18} />

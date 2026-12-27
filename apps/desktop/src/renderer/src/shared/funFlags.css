@@ -33,11 +33,6 @@ html[data-flag-wobbly-tabs] [role='tab']:hover {
   }
 }
 
-html[data-flag-site-colours] .sc-site-tint {
-  background: color-mix(in oklab, var(--sc-site-colour, transparent) 24%, transparent);
-  transition: background var(--sc-duration-slow) var(--sc-ease-out);
-}
-
 html[data-flag-aurora] .sc-aurora {
   display: block;
   position: fixed;

@@ -19,10 +19,10 @@ Also [SUGGESTIONS.md](SUGGESTIONS.md) (open ideas only: built ones are deleted),
 
 **Keep it short:** after a round, change "Where things stand", put what a later session must know into the right note as how it works now rather than as a story of the round, add what nobody could check to `notes/gaps.md`, and add one line to `notes/releases.md`. Lists of what was fixed belong in commit messages. (This file was 172 KB until 1.2.3; the old one is `git show 30a7efa:CONTEXT.md`.)
 
-## Where things stand (2026-12-26)
+## Where things stand (2026-12-27)
 
 - **Latest published:** 1.2.3 (tag `v1.2.3` at `f78b223`, 2026-12-26): Claude or ChatGPT in the assistant's side panel; ad and tracker blocking rebuilt to work on the page too; the New topbar flag; typing on a new tab going to its search box; private windows through the VPN; QR codes read from pictures; Always for an app; a project's own model and style; the screensaver's clock in the middle. How each works is in the notes above.
-- **Nothing is waiting to be released.** The next version is 1.2.4 or whatever the owner calls it; `apps/desktop/package.json` still says 1.2.3.
+- **1.2.4 is on `main`, ready for the owner's tag** (2026-12-27): Site colours in Settings, over the whole window if wanted; Now playing and the logo on a new tab; the magnifying glass picks another search engine; the new logo everywhere.
 - **The hosted Worker** was last changed in 1.2.2. The owner deploys it, and whether they have since isn't known here.
 - **1.2.3 moved files:** `main/` is in folders by subject (see "Layout"), the side panel is `components/assistant/`, and `releaseNNN.test.ts` files are in `releases/`. Older commits and notes give the old paths.
 - **Built:** a full browser (tabs down the side or across the top, groups, split view, workspaces, containers, private windows, installed sites, extensions with side panels, DRM), an AI assistant (side panel and sc://assistant with reports, projects, artifacts, briefs, agent mode), Terra Code (a coding agent like Claude Code, with git, GitHub, cloud and SSH runs), a VPN with a bundled Xray core, a password vault, folder sync, a focus timer and site blocker, and custom installers.

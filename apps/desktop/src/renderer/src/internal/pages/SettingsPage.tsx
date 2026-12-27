@@ -9,6 +9,8 @@ import {
   PERFORMANCE_SLEEP_MINUTES,
   PERMISSION_LABELS,
   REPLY_STYLES,
+  DEFAULT_NEW_TAB,
+  MEDIA_FOLDS,
   SEARCH_ENGINES,
   SECURE_DNS,
   SUGGESTION_SOURCES,
@@ -34,7 +36,7 @@ import {
   type UpdateState,
   type WebApp
 } from '@scbrowser/shared'
-import { type AllowedApp, chatSite, CHAT_SITES, APPS_DISCLAIMER, DEFAULT_BROWSER_BOOST, timesLabel, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
+import { type AllowedApp, chatSite, CHAT_SITES, SITE_COLOURS, APPS_DISCLAIMER, DEFAULT_BROWSER_BOOST, timesLabel, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
 import { PageHeader } from '../PageHeader'
 import { api, applyPerformance, applyTint } from '../api'
 import { COLOUR_WHEEL, FIRST_OWN_COLOUR } from '../ColorPicker'
@@ -396,6 +398,11 @@ export function SettingsPage() {
 }
 
 function AppearancePage({ settings, update }: { settings: Settings; update: Update }) {
+  // Saved whole, so it goes on what's saved now: a new tab may have changed its notes since this page read them.
+  const foldMedia = (mediaFold: number) =>
+    void api()
+      .invoke('settings:get')
+      .then(({ newTab }) => update({ newTab: { ...DEFAULT_NEW_TAB, ...newTab, mediaFold } }))
   return (
     <>
       <Section title="Colours">
@@ -432,6 +439,26 @@ function AppearancePage({ settings, update }: { settings: Settings; update: Upda
               update({ accentTint })
             }}
           />
+        </Row>
+        <Row
+          setting="siteColours"
+          label="Site colours"
+          hint={
+            settings.siteColours === 'window'
+              ? 'Tabs, sidebar, assistant and menus take on the colour of the website in front. Sites in black, white or grey keep your own colours.'
+              : settings.siteColours === 'toolbar'
+                ? 'The toolbar takes on the colour of the website in front. Sites in black, white or grey keep your own colours.'
+                : 'scTerra can take on the colour of the website in front.'
+          }
+          keywords="color website tint theme toolbar sidebar assistant window"
+        >
+          <RowSelect aria-label="Site colours" value={settings.siteColours} onChange={(e) => update({ siteColours: e.target.value as Settings['siteColours'] })}>
+            {SITE_COLOURS.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </RowSelect>
         </Row>
       </Section>
       <Section title="Page zoom and text" keywords="font size bigger smaller larger read">
@@ -473,8 +500,17 @@ function AppearancePage({ settings, update }: { settings: Settings; update: Upda
         </Row>
       </Section>
       <Section title="New tab page">
-        <Row label="Widgets, background and layout" keywords="wallpaper picture clock shortcuts">
+        <Row label="Widgets, background and layout" keywords="wallpaper picture clock shortcuts logo media now playing fold collapse">
           <Button onClick={() => open('sc://newtab/?customise=1')}>Customise</Button>
+        </Row>
+        <Row label="Fold Now playing" hint="A new tab shows what's playing in your other tabs. With this many or more it shows one, and the rest open under it." keywords="media music video collapse 3 or more">
+          <RowSelect aria-label="Fold Now playing" value={settings.newTab.mediaFold ?? DEFAULT_NEW_TAB.mediaFold} onChange={(e) => foldMedia(Number(e.target.value))}>
+            {MEDIA_FOLDS.map((count) => (
+              <option key={count} value={count}>
+                {count === 0 ? 'Never' : `${count} or more`}
+              </option>
+            ))}
+          </RowSelect>
         </Row>
       </Section>
       <Section title="Page tweaks" description="Parts of sites you've hidden, and your own CSS for them." keywords="hide element css style">
@@ -549,7 +585,7 @@ function TabsPage({ settings, update }: { settings: Settings; update: Update }) 
         <Row setting="littleWindow" label="Little window for links from other apps" hint="A link from chat or mail opens in a small window of its own, so a quick look doesn’t add a tab. “Open in scTerra” moves it into the browser." keywords="little arc quick look external default browser">
           <Switch label="Little window for links from other apps" checked={settings.littleWindow} onChange={(littleWindow) => update({ littleWindow })} />
         </Row>
-        <Row setting="mediaControls" label="Now playing" hint={`When a tab you aren't looking at plays sound or video, a small control ${settings.tabLayout === 'vertical' ? 'under the tabs' : 'in the toolbar'} plays or pauses it, floats it or changes its speed.`} keywords="media music video player controls pause speed mini player">
+        <Row setting="mediaControls" label="Now playing" hint={`When a tab you aren't looking at plays sound or video, a small control ${settings.tabLayout === 'vertical' ? 'under the tabs' : 'in the toolbar'} plays or pauses it, floats it or changes its speed. A new tab shows what's playing as well.`} keywords="media music video player controls pause speed mini player">
           <Switch label="Now playing" checked={settings.mediaControls} onChange={(mediaControls) => update({ mediaControls })} />
         </Row>
         <Row setting="autoPictureInPicture" label="Float videos when you switch tabs" hint="A playing video moves into picture in picture when you leave its tab, and back into the page when you return." keywords="picture in picture pip video float automatic">

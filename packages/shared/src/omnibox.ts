@@ -1,5 +1,6 @@
 import { calculate, formatCalculation } from './calc'
 import type { Bookmark } from './library'
+import type { SearchPlace } from './searchPlaces'
 import type { SuggestionSourceId } from './settings'
 import type { TabId, TabState } from './tabs'
 import { convertUnits } from './units'
@@ -94,6 +95,8 @@ interface BuildOptions {
   scope?: OmniboxScope | null
   /** Words that search one site, like `yt cats`. */
   keywords?: readonly SearchKeyword[]
+  /** Where this search goes, picked from the magnifying glass. */
+  place?: SearchPlace | null
 }
 
 export interface Autofill {
@@ -146,6 +149,7 @@ export function buildSuggestions(rawInput: string, options: BuildOptions): Sugge
   const input = rawInput.trim()
   if (options.scope) return scopedSuggestions(input, options.scope, options)
   if (!input) return []
+  if (options.place) return placeSuggestions(input, options.place, options.searchSuggestions ?? [])
   // Typing `@` lists the shortcuts, so they can be found without knowing them.
   if (/^@\w*$/.test(input)) {
     const word = input.slice(1).toLowerCase()
@@ -252,6 +256,17 @@ export function buildSuggestions(rawInput: string, options: BuildOptions): Sugge
     })
   }
   return results
+}
+
+/** With a place to search picked, everything typed is a search there: nothing opens, and nothing else is offered. */
+function placeSuggestions(input: string, { name, template }: SearchPlace, phrases: string[]): Suggestion[] {
+  return [
+    { id: 'default', kind: 'search', title: input, detail: `Search ${name}`, action: { type: 'navigate', url: searchAddress(template, input) } },
+    ...phrases
+      .filter((phrase) => phrase.toLowerCase() !== input.toLowerCase())
+      .slice(0, MAX_SUGGESTIONS - 1)
+      .map((phrase): Suggestion => ({ id: `suggest:${phrase}`, kind: 'search-suggestion', title: phrase, action: { type: 'navigate', url: searchAddress(template, phrase) } }))
+  ]
 }
 
 /** The rows for one scope. Empty input lists what there is, where there's a list to show. */

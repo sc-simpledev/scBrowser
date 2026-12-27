@@ -32,6 +32,8 @@ export interface BrowserActions {
   showQuietPermission: (requestId: number) => void
   /** Shows or hides the window's own buttons, which go while the toolbar is hidden. */
   setWindowControls: (shown: boolean) => void
+  /** The colour the page in front asks for, or null. */
+  siteColour: () => string | null
   setFrameColours: (colours: { background: string; foreground: string; dark: boolean }) => void
   /** Opens or closes the downloads panel under the toolbar's button. */
   downloadsPanel: (anchor: { x: number; y: number; width: number; height: number }, started: boolean) => void
