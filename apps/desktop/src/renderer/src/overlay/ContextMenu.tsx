@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { cx, Icon } from '@scbrowser/ui'
+import { cx, Icon, SearchMark } from '@scbrowser/ui'
 import { MENU_POPUP, type MenuPopupState, type MenuRow, type PageRect } from '@scbrowser/shared'
 
 const ROWS = '[role^="menuitem"]:not([aria-disabled="true"])'
@@ -87,7 +87,7 @@ function Panel({
   const [child, setChild] = useState<{ rows: MenuRow[]; at: { x: number; y: number }; flipFrom: number } | null>(null)
   const [focusChild, setFocusChild] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const marks = rows.some((row) => row.kind === 'checkbox' || row.kind === 'radio' || row.icon)
+  const marks = rows.some((row) => row.kind === 'checkbox' || row.kind === 'radio' || row.icon || row.place)
   const openId = open[depth]
 
   useLayoutEffect(() => {
@@ -225,7 +225,7 @@ function Panel({
             >
               {marks && (
                 <span aria-hidden className="flex size-4.5 shrink-0 items-center justify-center">
-                  {row.icon ? <img src={row.icon} alt="" className="size-4" /> : row.checked ? <Icon name="tick" size={16} className="text-accent" /> : null}
+                  {row.place ? <SearchMark {...row.place} size={16} /> : row.icon ? <img src={row.icon} alt="" className="size-4" /> : row.checked ? <Icon name="tick" size={16} className="text-accent" /> : null}
                 </span>
               )}
               <span className="flex min-w-0 flex-1 flex-col">
@@ -233,6 +233,8 @@ function Panel({
                 {row.hint && <span className="truncate text-xs leading-tight text-ink-2">{row.hint}</span>}
               </span>
               {row.accelerator && <span className="ml-8 shrink-0 text-xs text-ink-2 tabular-nums">{row.accelerator}</span>}
+              {/* Its picture has the place a tick would, so the tick is at the end. */}
+              {row.place && row.checked && <Icon name="tick" size={16} className="-mr-1 ml-6 shrink-0 text-accent" />}
               {row.kind === 'submenu' && <ChevronRight aria-hidden size={16} className="-mr-1 ml-6 shrink-0 text-ink-2" />}
             </div>
           )

@@ -5,4 +5,5 @@
 <symbol id="archive" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 4h18v5H3zM4 10.500h16V20H4zM9 13v2h6v-2z"/></symbol>
 <symbol id="vpn" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.500l8 3V12c0 4.500-3.300 8-8 9.500C7.300 20 4 16.500 4 12V5.500zM11 8v3H8v2h3v3h2v-3h3v-2h-3V8z"/></symbol>
 <symbol id="ai" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M11 2h2v3h6v14H5V5h6zM8.500 9.500v3h2v-3zM13.500 9.500v3h2v-3zM9 15v1.500h6V15z"/></symbol>
+<symbol id="design" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18h1.200a2 2 0 0 0 1.600-3.200l-.300-.400a1.500 1.500 0 0 1 1.200-2.400H18a3 3 0 0 0 3-3C21 6.500 17 3 12 3zM7.500 10a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3zM10 6a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3zM15 6.500a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z"/></symbol>
 </svg>

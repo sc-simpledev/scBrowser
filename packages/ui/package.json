@@ -9,6 +9,8 @@
     ".": "./src/index.ts",
     "./tokens.css": "./src/tokens.css",
     "./theme.css": "./src/theme.css",
+    "./design.css": "./src/design.css",
+    "./fonts.css": "./src/fonts.css",
     "./content.css": "./src/content.css",
     "./native-theme": "./src/native-theme.ts",
     "./standalone": "./src/standalone.ts"
@@ -17,10 +19,14 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "6.0.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/newsreader": "6.0.1",
+    "@fontsource-variable/nunito": "6.0.1",
     "@radix-ui/react-tooltip": "^1.4.1",
-    "clsx": "^2.1.1"
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.64.0"
   },
   "peerDependencies": {
     "react": "^19.0.0"

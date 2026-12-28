@@ -6,11 +6,12 @@ import { isChatPermission, TRANSLATE_LANGUAGES, type ChatPermission, type Transl
 import { isCoderEffort, type CoderEffort } from './coder'
 import { isTerminalSudo, type TerminalSudo } from './terminal'
 import { CONTAINERS, isToolbarOrder, TOOLBAR_ITEMS, TOOLBAR_SLOTS, type ToolbarItemId, type ToolbarSlot } from './containers'
+import { DEFAULT_LOOK, isLookChoice, isOwnAccent, isSavedLooks, LOOK_CHOICES, type Look, type LookChoiceKey, type SavedLook } from './design'
 import { DEFAULT_BLOCKER, isBlockerConfig, type BlockerConfig } from './blocker'
 import { DEFAULT_NEW_TAB, isNewTabConfig, type NewTabConfig } from './newtab'
 import { SITE_COLOURS, type SiteColours } from './siteColour'
 import { BLOCKING_LANGUAGES, isBlockingLanguage, MAX_OWN_RULES, type BlockingLanguage } from './blocking'
-import { ACCENTS, type AccentId } from './privacy'
+import { ACCENTS } from './privacy'
 import { DEFAULT_SEARCH_KEYWORDS, isSearchKeywords, type SearchEngine, type SearchKeyword } from './url'
 import { isHiddenElements, isSiteCss, isSiteHost } from './siteTweaks'
 import { isSidebarSites, type SidebarSite } from './sidebarSites'
@@ -86,7 +87,8 @@ export const SECURE_DNS = {
 } as const
 export type SecureDns = keyof typeof SECURE_DNS
 
-export interface Settings {
+/** How everything looks (sc://design) is `Look`, in design.ts. */
+export interface Settings extends Look {
   searchEngine: string
   /** Send typed text to the search engine for completions. */
   searchSuggestions: boolean
@@ -204,9 +206,8 @@ export interface Settings {
   hiddenElements: Record<string, string[]>
   /** The person's own CSS, by site. */
   siteCss: Record<string, string>
-  accent: AccentId
-  /** A faint wash of the accent behind the toolbar and browser pages. */
-  accentTint: boolean
+  /** Looks the person made and named, at sc://design. */
+  savedLooks: SavedLook[]
   /** What takes on the colour of the website in front. */
   siteColours: SiteColours
   hiddenToolbarItems: ToolbarItemId[]
@@ -473,8 +474,8 @@ export const DEFAULT_SETTINGS: Settings = {
   quietNotificationRequests: 'auto',
   hiddenElements: {},
   siteCss: {},
-  accent: 'teal',
-  accentTint: false,
+  ...DEFAULT_LOOK,
+  savedLooks: [],
   siteColours: 'off',
   hiddenToolbarItems: [],
   toolbarOrder: [...TOOLBAR_SLOTS],
@@ -580,6 +581,9 @@ export function sleepMinutes({ performanceMode, sleepAfterMinutes }: Pick<Settin
 
 const oneOf = <T extends string>(value: unknown, options: readonly T[]): value is T => options.includes(value as T)
 
+/** Each choice that makes up a look is one of its list. */
+const lookValidators = Object.fromEntries((Object.keys(LOOK_CHOICES) as LookChoiceKey[]).map((key) => [key, (v: unknown) => isLookChoice(key, v)])) as Record<LookChoiceKey, (value: unknown) => boolean>
+
 const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   searchEngine: (v) => SEARCH_ENGINES.some((engine) => engine.id === v),
   searchSuggestions: (v) => typeof v === 'boolean',
@@ -644,7 +648,10 @@ const validators: { [K in keyof Settings]: (value: unknown) => boolean } = {
   hiddenElements: isHiddenElements,
   siteCss: isSiteCss,
   accent: (v) => ACCENTS.some((accent) => accent.id === v),
+  ownAccent: isOwnAccent,
   accentTint: (v) => typeof v === 'boolean',
+  ...lookValidators,
+  savedLooks: isSavedLooks,
   siteColours: (v) => SITE_COLOURS.some(({ id }) => id === v),
   translateTo: (v) => TRANSLATE_LANGUAGES.includes(v as TranslateLanguage),
   translateEngine: (v) => v === 'google' || v === 'ai',

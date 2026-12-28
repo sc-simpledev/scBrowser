@@ -38,21 +38,20 @@ import {
 } from '@scbrowser/shared'
 import { type AllowedApp, chatSite, CHAT_SITES, SITE_COLOURS, APPS_DISCLAIMER, DEFAULT_BROWSER_BOOST, timesLabel, APPS_STOP_KEY_LABEL, drmStatusText, SIDEBAR_COLORS, SITE_CONTENT_BLOCKS, siteBlockWord, sidebarBackground, WHATS_NEW, type DrmStatus } from '@scbrowser/shared'
 import { PageHeader } from '../PageHeader'
-import { api, applyPerformance, applyTint } from '../api'
+import { api } from '../api'
 import { COLOUR_WHEEL, FIRST_OWN_COLOUR } from '../ColorPicker'
 import { ConfirmButton } from '../ConfirmButton'
 import { VPN_INSTALLED_EVENT } from '../VpnInstall'
-import { announceSearching, openSettingsGroup, SETTINGS_GROUPS, useSettingsGroup, type SettingsGroupId } from '../settingsGroups'
-import { ChangedLately, ChipToggles, Group, JUMP_TO_SETTING, Row, RowSelect, Searchable, SearchProvider, SearchScope, searchWords, Section, type SettingJump } from '../settingsParts'
+import { settingsGroups, type SettingsGroupId } from '../settingsGroups'
+import { ChipToggles, LinkRow, Row, RowSelect, Searchable, SearchScope, Section } from '../settingsParts'
+import { SettingsShell, type Update } from '../SettingsShell'
+import { DESIGN_PREFIX, designGroups } from '../designGroups'
+import { DESIGN_PAGES } from './DesignSections'
 import { BlockingRows } from './BlockingRows'
 import { ForgetOnClose, MiniAppsSection, PageTweaks } from './SiteSettings'
 import { useSlashSearch } from '../useSlashSearch'
 import { SudoLevels, useTerminalSudo } from '../terminal/SudoLevels'
 import { ClearDataPanel, GestureList, HomePageRow, KeyboardPage, platform, SiteList, StartupPages } from './SettingsExtras'
-
-export { SETTINGS_GROUPS } from '../settingsGroups'
-
-type Update = (patch: Partial<Settings>) => void
 
 function languageName(code: string): string {
   try {
@@ -64,14 +63,6 @@ function languageName(code: string): string {
 
 const open = (address: string) => void api().invoke('browser:open', address)
 
-/** A row that only leads to another scTerra page. */
-function LinkRow({ label, hint, address, keywords }: { label: string; hint: string; address: string; keywords?: string }) {
-  return (
-    <Row label={label} hint={hint} keywords={keywords}>
-      <Button onClick={() => open(address)}>Open</Button>
-    </Row>
-  )
-}
 
 const UPDATE_WORDS: Record<UpdateState['phase'], string> = {
   idle: 'Updates arrive in the background.',
@@ -214,353 +205,9 @@ function TerminalSection() {
   )
 }
 
-function SearchBox({ query, setQuery }: { query: string; setQuery: (query: string) => void }) {
-  const input = useRef<HTMLInputElement>(null)
-  useSlashSearch(input)
-  return (
-    <div role="search" className="relative">
-      <Input
-        ref={input}
-        type="search"
-        aria-label="Search settings"
-        placeholder="Search settings"
-        className="pr-11 [&::-webkit-search-cancel-button]:hidden"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && query) {
-            e.preventDefault()
-            setQuery('')
-          }
-        }}
-      />
-      {query && (
-        <button
-          type="button"
-          aria-label="Clear search"
-          onClick={() => {
-            setQuery('')
-            input.current?.focus()
-          }}
-          className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-sm text-ink-2 hover:bg-hover hover:text-ink"
-        >
-          <X aria-hidden size={16} />
-        </button>
-      )}
-    </div>
-  )
-}
-
-export function SettingsPage() {
-  const [settings, setSettings] = useState<Settings | null>(null)
-  const [query, setQuery] = useState('')
-  const [changedOnly, setChangedOnly] = useState(false)
-  const [nothingFound, setNothingFound] = useState(false)
-  const group = useSettingsGroup()
-  const results = useRef<HTMLDivElement>(null)
-  const words = searchWords(query)
-  // Searching, or listing what's changed, shows matches from every page at once.
-  const filtering = words.length > 0 || changedOnly
-
-  useEffect(() => {
-    const load = () => void api().invoke('settings:get').then(setSettings)
-    load()
-    // Settings change elsewhere too (the command palette, another settings tab). Read them again on
-    // coming back, or a list such as the toolbar's buttons is saved from this page's old copy.
-    const again = () => document.visibilityState === 'visible' && load()
-    document.addEventListener('visibilitychange', again)
-    addEventListener('focus', again)
-    return () => {
-      document.removeEventListener('visibilitychange', again)
-      removeEventListener('focus', again)
-    }
-  }, [])
-  // #privacy/clear-data and the like: the page opens at that part, which flashes so the eye lands on it.
-  const loaded = settings !== null
-  useEffect(() => {
-    if (!loaded) return
-    const show = () => {
-      const part = decodeURIComponent(location.hash.slice(1)).split('/')[1]
-      if (!part) return
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          const target = document.getElementById(part)
-          if (!target) return
-          target.scrollIntoView({ block: 'start' })
-          target.classList.remove('sc-flash')
-          void target.offsetWidth
-          target.classList.add('sc-flash')
-        })
-      )
-    }
-    show()
-    addEventListener('hashchange', show)
-    return () => removeEventListener('hashchange', show)
-  }, [loaded])
-  // Picking a page in the sidebar leaves the search, and one opened by its address starts at the top.
-  useEffect(() => {
-    setQuery('')
-    setChangedOnly(false)
-    if (!location.hash.includes('/')) document.querySelector('main')?.scrollTo(0, 0)
-  }, [group])
-  useEffect(() => announceSearching(filtering), [filtering])
-  // A search result's name was clicked: leave the search, open its page, and show where it is.
-  useEffect(() => {
-    const jump = (event: Event) => {
-      const { group: target, label } = (event as CustomEvent<SettingJump>).detail
-      setQuery('')
-      setChangedOnly(false)
-      if (target !== group) openSettingsGroup(target as SettingsGroupId)
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          const row = [...document.querySelectorAll<HTMLElement>('[data-setting-label]')].find((element) => element.dataset.settingLabel === label)
-          if (!row) return
-          row.scrollIntoView({ block: 'center' })
-          row.classList.remove('sc-flash')
-          void row.offsetWidth
-          row.classList.add('sc-flash')
-          // The setting's own control, not the Reset button beside a changed one.
-          const control = row.querySelector<HTMLElement>('[role="switch"], select, input, textarea') ?? row.querySelector<HTMLElement>('button:not([aria-label^="Reset"])')
-          control?.focus({ preventScroll: true })
-        })
-      )
-    }
-    addEventListener(JUMP_TO_SETTING, jump)
-    return () => removeEventListener(JUMP_TO_SETTING, jump)
-  }, [group])
-  useLayoutEffect(() => setNothingFound(filtering && !results.current?.querySelector('[data-setting]')))
-
-  if (!settings) return null
-
-  const update: Update = (patch) => {
-    // From the latest state, so two quick changes in a row both stick.
-    setSettings((current) => (current ? { ...current, ...patch } : current))
-    void api().invoke('settings:set', patch)
-  }
-  const reset = (key: keyof Settings) => {
-    // Apps come back on only through the main process's warning, as from their own switch.
-    if (key === 'appControl') return void api().invoke('apps:enable').then((on) => on && setSettings((current) => current && { ...current, appControl: true }))
-    const value = DEFAULT_SETTINGS[key]
-    // Some settings also change how this page looks, straight away.
-    if (key === 'accent') document.documentElement.dataset.accent = value as Settings['accent']
-    if (key === 'accentTint') applyTint(value as boolean)
-    if (key === 'performanceMode') applyPerformance(value as boolean)
-    update({ [key]: value })
-  }
-  const shows = (id: SettingsGroupId) => filtering || group === id
-  const props = { settings, update }
-
-  const shown = SETTINGS_GROUPS.find(({ id }) => id === group)!
-  return (
-    <div className="flex flex-col gap-8">
-      <PageHeader
-        title={filtering ? (changedOnly && words.length === 0 ? 'Changed settings' : 'Search results') : shown.title}
-        actions={
-          <div className="flex min-w-0 flex-wrap items-center gap-2 max-[720px]:w-full">
-            <div className="w-52 max-[720px]:w-full">
-              <SearchBox query={query} setQuery={setQuery} />
-            </div>
-            <Button aria-pressed={changedOnly} className="aria-pressed:bg-accent-soft" onClick={() => setChangedOnly(!changedOnly)}>
-              {changedOnly && <Icon name="tick" size={14} />}
-              Changed only
-            </Button>
-            {/* The sidebar shows only icons in a narrow window, without the pages of Settings. */}
-            <Select aria-label="Settings page" className="min-[721px]:hidden" value={group} onChange={(e) => openSettingsGroup(e.target.value as SettingsGroupId)}>
-              {SETTINGS_GROUPS.map(({ id, title }) => (
-                <option key={id} value={id}>
-                  {title}
-                </option>
-              ))}
-            </Select>
-          </div>
-        }
-      />
-      <SearchProvider words={words} values={{ values: settings, changedOnly, reset }}>
-        <div ref={results} data-settings-searching={filtering ? '' : undefined} className="flex flex-col gap-10">
-          {changedOnly && words.length === 0 && settings && <ChangedLately values={settings} reset={reset} />}
-          {SETTINGS_GROUPS.filter(({ id }) => shows(id)).map(({ id, title }) => {
-            const Page = GROUP_PAGES[id]
-            return (
-              <Group key={id} id={id} title={title} titled={filtering}>
-                <Page {...props} />
-              </Group>
-            )
-          })}
-        </div>
-      </SearchProvider>
-      {nothingFound && (
-        <p role="status" className="text-ink-2">
-          {words.length > 0 ? `No ${changedOnly ? 'changed ' : ''}settings match “${query.trim()}”.` : 'Everything is as scTerra comes. Settings you change show up here, each with a button to put it back.'}
-        </p>
-      )}
-    </div>
-  )
-}
-
-function AppearancePage({ settings, update }: { settings: Settings; update: Update }) {
-  // Saved whole, so it goes on what's saved now: a new tab may have changed its notes since this page read them.
-  const foldMedia = (mediaFold: number) =>
-    void api()
-      .invoke('settings:get')
-      .then(({ newTab }) => update({ newTab: { ...DEFAULT_NEW_TAB, ...newTab, mediaFold } }))
-  return (
-    <>
-      <Section title="Colours">
-        <Row setting="theme" label="Theme" keywords="colour scheme dark light mode night">
-          <RowSelect aria-label="Theme" value={settings.theme} onChange={(e) => update({ theme: e.target.value as Settings['theme'] })}>
-            <option value="system">Match system</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </RowSelect>
-        </Row>
-        <Row setting="accent" label="Accent colour" keywords="color highlight">
-          <RowSelect
-            aria-label="Accent colour"
-            value={settings.accent}
-            onChange={(e) => {
-              const accent = e.target.value as Settings['accent']
-              document.documentElement.dataset.accent = accent
-              update({ accent })
-            }}
-          >
-            {ACCENTS.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </RowSelect>
-        </Row>
-        <Row setting="accentTint" label="Accent tint" hint="A faint wash of colour behind the toolbar and scTerra's pages." keywords="color">
-          <Switch
-            label="Accent tint"
-            checked={settings.accentTint}
-            onChange={(accentTint) => {
-              applyTint(accentTint)
-              update({ accentTint })
-            }}
-          />
-        </Row>
-        <Row
-          setting="siteColours"
-          label="Site colours"
-          hint={
-            settings.siteColours === 'window'
-              ? 'Tabs, sidebar, assistant and menus take on the colour of the website in front. Sites in black, white or grey keep your own colours.'
-              : settings.siteColours === 'toolbar'
-                ? 'The toolbar takes on the colour of the website in front. Sites in black, white or grey keep your own colours.'
-                : 'scTerra can take on the colour of the website in front.'
-          }
-          keywords="color website tint theme toolbar sidebar assistant window"
-        >
-          <RowSelect aria-label="Site colours" value={settings.siteColours} onChange={(e) => update({ siteColours: e.target.value as Settings['siteColours'] })}>
-            {SITE_COLOURS.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </RowSelect>
-        </Row>
-      </Section>
-      <Section title="Page zoom and text" keywords="font size bigger smaller larger read">
-        <Row setting="defaultZoom" label="Page zoom" hint="For every site you haven’t zoomed yourself. Ctrl 0 comes back to this." keywords="scale magnify">
-          <RowSelect aria-label="Page zoom" value={settings.defaultZoom} onChange={(e) => update({ defaultZoom: Number(e.target.value) })}>
-            {ZOOM_CHOICES.map((zoom) => (
-              <option key={zoom} value={zoom}>
-                {zoom}%
-              </option>
-            ))}
-          </RowSelect>
-        </Row>
-        <ZoomedSites />
-        <Row setting="fontSize" label="Text size" hint="For text a site doesn’t size itself. Tabs take it as they open or wake." keywords="font">
-          <RowSelect aria-label="Text size" value={settings.fontSize} onChange={(e) => update({ fontSize: Number(e.target.value) })}>
-            {[
-              [12, 'Small'],
-              [14, 'A little small'],
-              [16, 'Medium'],
-              [18, 'A little large'],
-              [20, 'Large'],
-              [24, 'Very large']
-            ].map(([size, name]) => (
-              <option key={size} value={size}>
-                {name}
-              </option>
-            ))}
-          </RowSelect>
-        </Row>
-        <Row setting="minimumFontSize" label="Smallest text" hint="No text on a page is drawn smaller than this. Tabs take it as they open or wake." keywords="font minimum tiny">
-          <RowSelect aria-label="Smallest text" value={settings.minimumFontSize} onChange={(e) => update({ minimumFontSize: Number(e.target.value) })}>
-            <option value={0}>As the site sets it</option>
-            {[9, 10, 12, 14, 16, 18].map((size) => (
-              <option key={size} value={size}>
-                {size} pixels
-              </option>
-            ))}
-          </RowSelect>
-        </Row>
-      </Section>
-      <Section title="New tab page">
-        <Row label="Widgets, background and layout" keywords="wallpaper picture clock shortcuts logo media now playing fold collapse">
-          <Button onClick={() => open('sc://newtab/?customise=1')}>Customise</Button>
-        </Row>
-        <Row label="Fold Now playing" hint="A new tab shows what's playing in your other tabs. With this many or more it shows one, and the rest open under it." keywords="media music video collapse 3 or more">
-          <RowSelect aria-label="Fold Now playing" value={settings.newTab.mediaFold ?? DEFAULT_NEW_TAB.mediaFold} onChange={(e) => foldMedia(Number(e.target.value))}>
-            {MEDIA_FOLDS.map((count) => (
-              <option key={count} value={count}>
-                {count === 0 ? 'Never' : `${count} or more`}
-              </option>
-            ))}
-          </RowSelect>
-        </Row>
-      </Section>
-      <Section title="Page tweaks" description="Parts of sites you've hidden, and your own CSS for them." keywords="hide element css style">
-        <Searchable settings={['hiddenElements', 'siteCss']} text={`hidden parts own css ${Object.keys(settings.hiddenElements).join(' ')} ${Object.keys(settings.siteCss).join(' ')}`}>
-          <PageTweaks settings={settings} update={update} />
-        </Searchable>
-      </Section>
-    </>
-  )
-}
-
 function TabsPage({ settings, update }: { settings: Settings; update: Update }) {
   return (
     <>
-      <Section title="Layout" keywords="tabs sidebar">
-        <Row setting="tabLayout" label="Tab layout" keywords="vertical horizontal side">
-          <RowSelect aria-label="Tab layout" value={settings.tabLayout} onChange={(e) => update({ tabLayout: e.target.value as Settings['tabLayout'] })}>
-            <option value="horizontal">Across the top</option>
-            <option value="vertical">Down the side</option>
-          </RowSelect>
-        </Row>
-        {settings.tabLayout === 'vertical' && (
-          <Row setting="sidebarAutoHide" label="Hide the sidebar until the pointer reaches it" hint="The tabs slide out when the pointer touches the window's left edge, and tuck away again when it leaves, like Dia." keywords="auto hide sidebar reveal hover edge dia">
-            <Switch label="Hide the sidebar until the pointer reaches it" checked={settings.sidebarAutoHide} onChange={(sidebarAutoHide) => update({ sidebarAutoHide })} />
-          </Row>
-        )}
-        {settings.tabLayout === 'vertical' && settings.sidebarAutoHide && canCoverPage(platform()) && (
-          <Row setting="sidebarOverPage" label="Show it over the page" hint="The page stays where it is and the sidebar covers its left side, rather than moving the page along." keywords="sidebar cover overlap float push over page">
-            <Switch label="Show it over the page" checked={settings.sidebarOverPage} onChange={(sidebarOverPage) => update({ sidebarOverPage })} />
-          </Row>
-        )}
-        {settings.tabLayout === 'vertical' && (
-          <Row setting="toolbarAutoHide" label="Hide the toolbar until needed" hint="The page gets the window's whole height. The toolbar comes down when the pointer reaches the top edge, or with Ctrl L, and the window's buttons move to the top of the sidebar." keywords="compact mode zen arc address bar full height hide toolbar">
-            <Switch label="Hide the toolbar until needed" checked={settings.toolbarAutoHide} onChange={(toolbarAutoHide) => update({ toolbarAutoHide })} />
-          </Row>
-        )}
-        {settings.tabLayout === 'vertical' && (
-          <Row setting="sidebarColor" label="Sidebar colour" hint="A wash of colour behind the tabs, which suits light and dark." keywords="sidebar color colour tint background">
-            <SidebarColors value={settings.sidebarColor} onChange={(sidebarColor) => update({ sidebarColor })} />
-          </Row>
-        )}
-        <Row
-          setting="sidebarTimer"
-          label={settings.tabLayout === 'vertical' ? 'Focus timer in the sidebar' : 'Focus timer in the toolbar'}
-          hint={settings.tabLayout === 'vertical' ? 'The focus timer sits under the tabs, to start and stop it from any page.' : 'The focus timer stays in the toolbar with its own play button, to start and stop it from any page.'}
-          keywords="timer pomodoro study focus sidebar toolbar"
-        >
-          <Switch label={settings.tabLayout === 'vertical' ? 'Focus timer in the sidebar' : 'Focus timer in the toolbar'} checked={settings.sidebarTimer} onChange={(sidebarTimer) => update({ sidebarTimer })} />
-        </Row>
-      </Section>
       <Section title="Tabs" description="Switching, closing and sleeping." keywords="tab">
         <Row setting="tabCycleOrder" label="Ctrl Tab goes through tabs" hint={settings.tabCycleOrder === 'recent' ? 'The tab you used last comes first, so Ctrl Tab flips between two. Keep Ctrl held and press Tab again to go further back.' : 'In the order they sit.'} keywords="switch cycle mru recent order">
           <RowSelect aria-label="Ctrl Tab goes through tabs" value={settings.tabCycleOrder} onChange={(e) => update({ tabCycleOrder: e.target.value as Settings['tabCycleOrder'] })}>
@@ -593,44 +240,10 @@ function TabsPage({ settings, update }: { settings: Settings; update: Update }) 
         </Row>
       </Section>
       <Section title="Bookmarks">
-        <Row setting="bookmarksBar" label="Show bookmarks" keywords="bar favourites favorites">
-          <RowSelect aria-label="Show bookmarks bar" value={settings.bookmarksBar} onChange={(e) => update({ bookmarksBar: e.target.value as Settings['bookmarksBar'] })}>
-            <option value="always">Always</option>
-            <option value="new-tab">On new tabs</option>
-            <option value="bookmarks-page">Only on the bookmarks page</option>
-          </RowSelect>
-        </Row>
-        <Row setting="bookmarksLayout" label="Layout" hint={settings.bookmarksLayout === 'vertical' ? 'Icons and folders down the side, like Arc and Dia.' : 'A row under the toolbar.'} keywords="bar vertical horizontal side">
-          <RowSelect aria-label="Bookmarks layout" value={settings.bookmarksLayout} onChange={(e) => update({ bookmarksLayout: e.target.value as Settings['bookmarksLayout'] })}>
-            <option value="horizontal">Along the top</option>
-            <option value="vertical">Down the side</option>
-          </RowSelect>
-        </Row>
-        <LinkRow label="Your bookmarks" hint="Folders, search, importing and tidying up." address="sc://bookmarks" keywords="manage organise folders import export" />
+        <LinkRow label="Your bookmarks" hint="Folders, search, importing and tidying up." address="sc://bookmarks" keywords="manage organise folders import export favourites favorites" />
       </Section>
-      <Section title="Toolbar">
-        <Row setting="hiddenToolbarItems" label="Buttons" hint="Choose which to show." keywords={TOOLBAR_ITEMS.map((item) => item.name).join(' ')}>
-          <ChipToggles
-            label="Toolbar buttons"
-            options={TOOLBAR_ITEMS}
-            isOn={(id) => !settings.hiddenToolbarItems.includes(id)}
-            onToggle={(id, show) => {
-              const others = settings.hiddenToolbarItems.filter((item) => item !== id)
-              update({ hiddenToolbarItems: show ? others : [...others, id] })
-            }}
-          />
-        </Row>
-        <Row label="Arrange the toolbar" hint="Drag any button in the toolbar to a new place." keywords="order move">
-          <Button variant="ghost" disabled={fullToolbarOrder(settings.toolbarOrder).join() === TOOLBAR_SLOTS.join()} onClick={() => update({ toolbarOrder: [...TOOLBAR_SLOTS] })}>
-            Reset
-          </Button>
-        </Row>
-        <Row setting="profilesButton" label="Profiles button" hint="Adds a button beside the assistant for switching profiles.">
-          <Switch label="Show profiles in the toolbar" checked={settings.profilesButton} onChange={(profilesButton) => update({ profilesButton })} />
-        </Row>
-        <Row setting="homeButton" label="Home button" hint="Beside Reload, to go to your home page." keywords="house start">
-          <Switch label="Home button" checked={settings.homeButton} onChange={(homeButton) => update({ homeButton })} />
-        </Row>
+      <Section title="Layout">
+        <LinkRow label="Tabs, sidebar, bookmarks bar and toolbar" hint="Down the side or across the top, what hides, and which buttons show. These are part of Design." address="sc://design/#layout" />
       </Section>
     </>
   )
@@ -897,10 +510,7 @@ function PerformancePage({ settings, update }: { settings: Settings; update: Upd
           <Switch
             label="Performance Mode"
             checked={settings.performanceMode}
-            onChange={(performanceMode) => {
-              applyPerformance(performanceMode)
-              update({ performanceMode })
-            }}
+            onChange={(performanceMode) => update({ performanceMode })}
           />
         </Row>
       </Section>
@@ -1673,8 +1283,12 @@ function AboutPage({ settings, update }: { settings: Settings; update: Update })
   )
 }
 
+/** Found by a search here as well, though they're at sc://design since 1.3.0. */
+const DESIGN = { prefix: DESIGN_PREFIX, address: 'sc://design/', groups: designGroups.list, pages: DESIGN_PAGES }
+
+export const SettingsPage = () => <SettingsShell groups={settingsGroups} pages={GROUP_PAGES} search="Search settings" picker="Settings page" also={DESIGN} />
+
 const GROUP_PAGES: Record<SettingsGroupId, (props: { settings: Settings; update: Update }) => ReactNode> = {
-  appearance: AppearancePage,
   tabs: TabsPage,
   search: SearchPage,
   browsing: BrowsingPage,
@@ -1688,63 +1302,4 @@ const GROUP_PAGES: Record<SettingsGroupId, (props: { settings: Settings; update:
   about: AboutPage
 }
 
-// The outline marks the chosen one, so it says where the keyboard is too.
-const SWATCH = 'grid size-8 place-items-center rounded-sm outline-2 outline-offset-2 transition-[outline-color] focus-visible:outline-3 focus-visible:outline-focus-ring has-focus-visible:outline-3 has-focus-visible:outline-focus-ring'
 
-/** The sidebar's colour: a row of swatches, then one of the person's own. */
-function SidebarColors({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const custom = value !== 'default' && !SIDEBAR_COLORS.some((color) => color.id === value)
-  return (
-    <div role="radiogroup" aria-label="Sidebar colour" className="flex flex-wrap items-center gap-1.5">
-      {SIDEBAR_COLORS.map((color) => (
-        <button
-          key={color.id}
-          type="button"
-          role="radio"
-          aria-checked={value === color.id}
-          aria-label={color.name}
-          title={color.name}
-          onClick={() => onChange(color.id)}
-          className={cx(SWATCH, value === color.id ? 'outline-accent' : 'outline-transparent')}
-          style={{ background: sidebarBackground(color.id) ?? 'var(--sc-frame)' }}
-        >
-          {value === color.id && <Icon name="tick" size={14} />}
-        </button>
-      ))}
-      <label title="Your own" className={cx(SWATCH, 'relative cursor-pointer overflow-hidden', custom ? 'outline-accent' : 'outline-transparent')} style={{ background: COLOUR_WHEEL }}>
-        <span className="sr-only">Your own colour</span>
-        <input type="color" aria-label="Your own colour" value={custom ? value : FIRST_OWN_COLOUR} onChange={(event) => onChange(event.target.value.toLowerCase())} className="absolute inset-0 cursor-pointer opacity-0" />
-      </label>
-    </div>
-  )
-}
-
-/** Every site you zoomed, with its level; pressing one puts it back to the zoom above (1.1.7). */
-function ZoomedSites() {
-  const [sites, setSites] = useState<{ site: string; percent: number }[]>([])
-  useEffect(() => void api().invoke('zoom:sites').then(setSites), [])
-  if (sites.length === 0) return null
-  return (
-    <Row label="Sites you zoomed" hint="Each keeps its own zoom. Press one to put it back to the zoom above." keywords="zoom site reset">
-      <ul aria-label="Sites you zoomed" className="flex max-w-96 flex-wrap justify-end gap-1.5">
-        {sites.map(({ site, percent }) => (
-          <li key={site}>
-            <Chip
-              on={false}
-              size="sm"
-              title={`Reset ${site} to the default zoom`}
-              onClick={() => {
-                setSites((now) => now.filter((one) => one.site !== site))
-                void api().invoke('zoom:forget', site)
-              }}
-            >
-              <span className="max-w-40 truncate">{site}</span>
-              <span className="text-ink-2 tabular-nums">{percent}%</span>
-              <X aria-hidden size={14} className="text-ink-2" />
-            </Chip>
-          </li>
-        ))}
-      </ul>
-    </Row>
-  )
-}

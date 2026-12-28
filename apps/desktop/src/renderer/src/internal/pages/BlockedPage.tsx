@@ -35,11 +35,6 @@ export function BlockedPage() {
   useEffect(() => {
     document.title = 'Site blocked'
     void api().invoke('blocker:message').then(setMessage)
-    void api()
-      .invoke('settings:get')
-      .then(({ accent }) => {
-        document.documentElement.dataset.accent = accent
-      })
   }, [])
 
   return (

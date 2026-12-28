@@ -1,6 +1,6 @@
 import { AppWindow, ArrowDown, ArrowUp, Bot, Calculator, ChevronDown, Columns2, Command, EllipsisVertical, File, Globe, History, LayoutGrid, Pause, PictureInPicture2, Pin, Play, Search, Settings2, Sparkles, Square, Star, TextSearch, Volume2, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Button, cx, Icon, IconButton, Input, Logo, Menu, MenuItem, MenuLabel, MenuPanel, MenuSeparator, Notice, Segmented, Select, Switch, Textarea } from '@scbrowser/ui'
+import { Button, cx, Icon, IconButton, Input, Logo, Menu, MenuItem, MenuLabel, MenuPanel, MenuSeparator, Notice, SearchMark, Segmented, Select, Switch, Textarea, useMark } from '@scbrowser/ui'
 import { isComposing } from '../../shared/composing'
 import {
   DEFAULT_NEW_TAB,
@@ -12,7 +12,9 @@ import {
   MAX_HIDDEN_SITES,
   MAX_NEW_TAB_LINKS,
   MAX_NOTES_LENGTH,
+  NEW_TAB_LAYOUTS,
   NEW_TAB_WIDGETS,
+  type NewTabLayoutId,
   type AiStatus,
   type AssistantEvent,
   type Bookmark,
@@ -39,6 +41,8 @@ import {
   type NewTabWidgetId,
   type Settings,
   searchAddress,
+  searchMark,
+  searchPlaceIcon,
   type SearchKeyword,
   type SearchPlace,
   searchPlaces,
@@ -51,7 +55,7 @@ import {
 import { ReplyContent } from '../../shared/ReplyContent'
 import { useSpeak } from '../../shared/speak'
 import { useAutofill } from '../../shared/useAutofill'
-import { api, applyPerformance, applyTint } from '../api'
+import { api } from '../api'
 import { Favicon } from '../../components/Favicon'
 import { Card } from '../Card'
 import { PrivateVpnNote } from '../PrivateVpnNote'
@@ -129,9 +133,21 @@ const SUGGESTION_ICONS: Partial<Record<SuggestionKind, LucideIcon>> = { bookmark
 const SUGGESTION_HINTS: Partial<Record<SuggestionKind, string>> = { tab: 'Switch to tab', calc: 'Copy', keyword: 'Tab' }
 
 /** The magnifying glass of the search box: send this search to another engine or site. */
+/** The person's bookmarks, only for the icon of a site scTerra has no picture of. */
+function useSiteIcons(keywords: readonly SearchKeyword[]): Bookmark[] {
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([])
+  const wanted = keywords.some(({ template }) => !searchMark(template))
+  useEffect(() => {
+    if (wanted) void api().invoke('bookmarks:list').then(setBookmarks)
+  }, [wanted])
+  return bookmarks
+}
+
 function SearchPlacePicker({ place, usualEngine, keywords, onPick }: { place: SearchPlace | null; usualEngine: string; keywords: readonly SearchKeyword[]; onPick: (place: SearchPlace | null) => void }) {
   const { engines, sites } = searchPlaces(keywords)
   const usual = `engine:${usualEngine}`
+  const bookmarks = useSiteIcons(keywords)
+  const mark = ({ name, template }: SearchPlace, size?: number) => <SearchMark mark={searchMark(template)} icon={searchPlaceIcon(template, bookmarks)} name={name} size={size} />
   return (
     <Menu
       label="Search this time with"
@@ -141,11 +157,11 @@ function SearchPlacePicker({ place, usualEngine, keywords, onPick }: { place: Se
         <button
           type="button"
           {...props}
-          aria-label="Search with something else"
+          aria-label={place ? `Searching ${place.name}. Search with something else` : 'Search with something else'}
           title={place ? `Searching ${place.name}` : 'Search with something else'}
           className="flex h-9 items-center gap-0.5 rounded-sm px-2 text-ink-2 transition-colors hover:bg-hover"
         >
-          <Search aria-hidden size={18} />
+          {place ? mark(place, 20) : <Search aria-hidden size={18} />}
           <ChevronDown aria-hidden size={14} />
         </button>
       )}
@@ -154,6 +170,7 @@ function SearchPlacePicker({ place, usualEngine, keywords, onPick }: { place: Se
         const row = (one: SearchPlace) => (
           <MenuItem
             key={one.id}
+            icon={mark(one)}
             label={one.name}
             checked={one.id === (place?.id ?? usual)}
             onClick={() => {
@@ -361,7 +378,6 @@ function SearchWidget({ autofillOn, usualEngine, keywords }: { autofillOn: boole
             inputRef.current?.focus()
           }}
         />
-        {place && <span className="max-w-40 shrink-0 truncate rounded-sm bg-accent-soft px-2 text-sm leading-7 font-semibold text-on-accent-soft">{place.name}</span>}
         <input
           id="newtab-search"
           role="combobox"
@@ -1241,18 +1257,19 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** One widget on the page: its place in the order, and, once opened, when it shows and how wide it is. */
-function WidgetRow({ widget, index, last, onMove, onChange, onRemove }: { widget: NewTabWidget; index: number; last: boolean; onMove: (offset: number) => void; onChange: (patch: Partial<NewTabWidget>) => void; onRemove: () => void }) {
+function WidgetRow({ widget, index, last, widths, onMove, onChange, onRemove }: { widget: NewTabWidget; index: number; last: boolean; /** Whether the layout takes the width set here. */ widths: boolean; onMove: (offset: number) => void; onChange: (patch: Partial<NewTabWidget>) => void; onRemove: () => void }) {
   const [open, setOpen] = useState(false)
   const { id, size, when = 'always' } = widget
   const name = NEW_TAB_WIDGETS.find((one) => one.id === id)!.name
   return (
     <li className="flex flex-col">
       <div className="-mx-2 flex min-h-14 items-center rounded-md px-2 hover:bg-hover">
-        <button type="button" aria-expanded={open} title="When it shows, and its width" className="flex min-w-0 flex-1 items-center gap-2 self-stretch text-left" onClick={() => setOpen(!open)}>
+        <button type="button" aria-expanded={open} title={widths ? 'When it shows, and its width' : 'When it shows'} className="flex min-w-0 flex-1 items-center gap-2 self-stretch text-left" onClick={() => setOpen(!open)}>
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-medium">{name}</span>
             <span className="truncate text-sm text-ink-2">
-              {WIDGET_TIME_LABELS[when]}, {size === 'full' ? 'full width' : 'half width'}
+              {WIDGET_TIME_LABELS[when]}
+              {widths && (size === 'full' ? ', full width' : ', half width')}
             </span>
           </span>
           <ChevronDown aria-hidden size={16} className={cx('shrink-0 text-ink-2 transition-transform', open && 'rotate-180')} />
@@ -1276,7 +1293,7 @@ function WidgetRow({ widget, index, last, onMove, onChange, onRemove }: { widget
               </option>
             ))}
           </Select>
-          <Segmented
+          {widths && <Segmented
             label={`${name} width`}
             size="sm"
             value={size}
@@ -1285,14 +1302,14 @@ function WidgetRow({ widget, index, last, onMove, onChange, onRemove }: { widget
               ['half', 'Half width']
             ]}
             onChange={(next) => onChange({ size: next })}
-          />
+          />}
         </div>
       )}
     </li>
   )
 }
 
-function WidgetList({ config, update }: { config: NewTabConfig; update: Update }) {
+function WidgetList({ config, update, widths }: { config: NewTabConfig; update: Update; widths: boolean }) {
   const { widgets } = config
   const off = NEW_TAB_WIDGETS.filter(({ id }) => !widgets.some((widget) => widget.id === id))
   // Put away until asked for: ten widgets you haven't added would push the background and the clock off the panel.
@@ -1310,6 +1327,7 @@ function WidgetList({ config, update }: { config: NewTabConfig; update: Update }
             <WidgetRow
               key={widget.id}
               widget={widget}
+              widths={widths}
               index={index}
               last={index === widgets.length - 1}
               onMove={(offset) => move(index, offset)}
@@ -1451,7 +1469,7 @@ function ShortcutOptions({ config, update }: { config: NewTabConfig; update: Upd
   )
 }
 
-function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; update: Update; onClose: () => void }) {
+function CustomisePanel({ config, update, layout, onLayout, onClose }: { config: NewTabConfig; update: Update; layout: NewTabLayoutId; onLayout: (layout: NewTabLayoutId) => void; onClose: () => void }) {
   const [canScreensave, setCanScreensave] = useState(false)
   const has = (id: NewTabWidgetId) => config.widgets.some((widget) => widget.id === id)
   useEffect(() => void api().invoke('flags:get').then((flags) => setCanScreensave(flags.includes(SCREENSAVER_FLAG))), [])
@@ -1464,7 +1482,7 @@ function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; upd
         </IconButton>
       </header>
       <div className="sc-scroll-quiet flex flex-1 flex-col gap-8 overflow-y-auto px-6 pt-2 pb-6">
-        <WidgetList config={config} update={update} />
+        <WidgetList config={config} update={update} widths={layout === 'stack' || layout === 'quiet'} />
         <BackgroundOptions config={config} update={update} />
         {/* Only what does something: a clock and a greeting are widgets, which many new tabs don't have. */}
         {(has('clock') || has('greeting') || canScreensave) && <Group title={has('greeting') ? 'Clock and greeting' : 'Clock'}>
@@ -1503,6 +1521,15 @@ function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; upd
           </Group>
         )}
         <Group title="Layout">
+          <Row label="Arrangement">
+            <Select aria-label="Arrangement" value={layout} onChange={(e) => onLayout(e.target.value as NewTabLayoutId)}>
+              {NEW_TAB_LAYOUTS.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          </Row>
           <Row label="Position">
             <Segmented
               label="Position"
@@ -1516,7 +1543,7 @@ function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; upd
               onChange={(align) => update({ align })}
             />
           </Row>
-          <Row label="Width">
+          {(layout === 'stack' || layout === 'quiet') && <Row label="Width">
             <Segmented
               label="Width"
               size="sm"
@@ -1528,7 +1555,10 @@ function CustomisePanel({ config, update, onClose }: { config: NewTabConfig; upd
               ]}
               onChange={(width) => update({ width })}
             />
-          </Row>
+          </Row>}
+          <button type="button" className="sc-link my-1 self-start text-left text-sm" onClick={() => openHere('sc://design/#newtab')}>
+            Change the look of everything
+          </button>
         </Group>
         <ShortcutOptions config={config} update={update} />
         <Button variant="ghost" className="-ml-3 self-start" onClick={() => update({ ...DEFAULT_NEW_TAB, notes: config.notes, links: config.links })}>
@@ -1641,6 +1671,73 @@ function useTypeToSearch(on: boolean) {
   }, [on])
 }
 
+/** What a new tab is for, over whatever else is on it: these lead in every layout. */
+const LEADING: readonly NewTabWidgetId[] = ['logo', 'greeting', 'clock', 'search', 'ai', 'media']
+/** All there is in the quiet one until the rest is asked for. */
+const QUIET: readonly NewTabWidgetId[] = ['logo', 'greeting', 'clock', 'search']
+
+/**
+ * The widgets, in the arrangement picked at sc://design. In `stack` each is as wide as Customise says and in
+ * the order it's in there. The others keep that order within their parts, and set the widths themselves.
+ */
+function Widgets({ layout, widgets, getStarted, draw }: { layout: NewTabLayoutId; widgets: NewTabWidget[]; getStarted: ReactNode; draw: (id: NewTabWidgetId) => ReactNode }) {
+  const [more, setMore] = useState(false)
+  // Someone new sees Get started under the search box, or after the first widget without one.
+  const list = (some: NewTabWidget[], width: (widget: NewTabWidget) => string, started = true) => (
+    <>
+      {some.map((widget, index) => (
+        <Fragment key={widget.id}>
+          {/* A widget with nothing to show leaves no gap. */}
+          <div className={cx('min-w-0 empty:hidden', width(widget))}>{draw(widget.id)}</div>
+          {started && index === Math.max(0, some.findIndex(({ id }) => id === 'search')) && getStarted}
+        </Fragment>
+      ))}
+      {started && some.length === 0 && getStarted}
+    </>
+  )
+  const asSet = ({ size }: NewTabWidget) => (size === 'full' ? 'col-span-2' : '@max-[540px]:col-span-2')
+  const leading = widgets.filter(({ id }) => LEADING.includes(id))
+  const rest = widgets.filter(({ id }) => !LEADING.includes(id))
+
+  if (layout === 'dashboard')
+    return (
+      <>
+        <div className="col-span-2 mx-auto grid w-full max-w-(--sc-newtab-narrow) grid-cols-2 gap-4 empty:hidden">{list(leading, () => 'col-span-2')}</div>
+        {rest.length > 0 && <div className="col-span-2 grid grid-cols-3 items-start gap-4 pt-2 @max-[900px]:grid-cols-2 @max-[540px]:grid-cols-1">{list(rest, ({ id }) => (id === 'shortcuts' ? 'col-span-full' : ''), false)}</div>}
+      </>
+    )
+  if (layout === 'split') {
+    // Nothing for the right yet, so the left stays as narrow as it is in the others.
+    if (!rest.some(({ id }) => id !== 'shortcuts')) return <div className="col-span-2 mx-auto grid w-full max-w-(--sc-newtab-narrow) grid-cols-2 gap-4">{list(widgets, () => 'col-span-2')}</div>
+    const left = widgets.filter(({ id }) => LEADING.includes(id) || id === 'shortcuts')
+    return (
+      <div className="col-span-2 grid grid-cols-2 items-center gap-12 @max-[860px]:grid-cols-1 @max-[860px]:gap-4">
+        <div className="grid min-w-0 grid-cols-2 gap-4">{list(left, () => 'col-span-2')}</div>
+        <div className="flex min-w-0 flex-col gap-4">{list(rest.filter(({ id }) => id !== 'shortcuts'), () => '', false)}</div>
+      </div>
+    )
+  }
+  if (layout === 'quiet') {
+    const quiet = widgets.filter(({ id }) => QUIET.includes(id))
+    const away = widgets.filter(({ id }) => !QUIET.includes(id))
+    return (
+      <>
+        {list(quiet, () => 'col-span-2')}
+        {away.length > 0 && (
+          <div className="col-span-2 flex justify-center pt-2">
+            <Button size="sm" aria-expanded={more} onClick={() => setMore(!more)}>
+              {more ? 'Put the rest away' : 'Show the rest'}
+              <ChevronDown aria-hidden size={16} className={cx('transition-transform', more && 'rotate-180')} />
+            </Button>
+          </div>
+        )}
+        {more && list(away, asSet, false)}
+      </>
+    )
+  }
+  return list(widgets, asSet)
+}
+
 export function NewTabPage() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [customising, setCustomising] = useState(() => new URLSearchParams(location.search).has('customise'))
@@ -1655,9 +1752,6 @@ export function NewTabPage() {
         .invoke('settings:get')
         .then((loaded) => {
           latest.current = { ...DEFAULT_NEW_TAB, ...loaded.newTab }
-          document.documentElement.dataset.accent = loaded.accent
-          applyTint(loaded.accentTint)
-          applyPerformance(loaded.performanceMode)
           setSettings(loaded)
         })
     load()
@@ -1669,6 +1763,7 @@ export function NewTabPage() {
   }, [])
 
   const config = useMemo(() => ({ ...DEFAULT_NEW_TAB, ...settings?.newTab }), [settings])
+  const arrangement = (useMark('data-newtab-layout') ?? 'stack') as NewTabLayoutId
   const briefs = useBriefs()
   const picture = useBackgroundImage(config.imageVersion, config.background === 'image')
   const saving = useScreensaver()
@@ -1692,7 +1787,8 @@ export function NewTabPage() {
   const dark = onPicture ? !picture.colour || isDarkPicture(picture.colour, shown.dim) : shown.background === 'color' ? isDarkColor(shown.color) : undefined
   const tone = dark === undefined ? undefined : dark ? 'light' : 'dark'
   const logoOver = onPicture ? 'panel' : shown.background === 'color' ? (logoOn(shown.color) ?? 'panel') : undefined
-  const layout: CSSProperties = { maxWidth: config.width === 'wide' ? 'var(--sc-newtab-wide)' : 'var(--sc-newtab-narrow)' }
+  // Side by side takes the room it needs, whatever the width set for one under another.
+  const layout: CSSProperties = { maxWidth: arrangement === 'dashboard' || arrangement === 'split' ? 'var(--sc-newtab-dashboard)' : config.width === 'wide' ? 'var(--sc-newtab-wide)' : 'var(--sc-newtab-narrow)' }
 
   if (saving)
     return (
@@ -1717,21 +1813,20 @@ export function NewTabPage() {
             </>
           )}
           {!isPrivate && <BriefBanner issues={briefs} />}
-          {config.widgets.filter((widget) => widgetShownAt(widget.when, new Date())).map(({ id, size }, index, shown) => (
-            <Fragment key={id}>
-              {/* A widget with nothing to show leaves no gap. */}
-              <div className={cx('min-w-0 empty:hidden', size === 'full' ? 'col-span-2' : '@max-[540px]:col-span-2')}>
-                <WidgetById id={id} config={config} update={update} settings={settings} logoOver={logoOver} />
-              </div>
-              {/* Someone new sees it under the search box, or after the first widget without one. */}
-              {index === Math.max(0, shown.findIndex((widget) => widget.id === 'search')) && getStarted}
-            </Fragment>
-          ))}
-          {config.widgets.length === 0 && getStarted}
+          <Widgets layout={arrangement} widgets={config.widgets.filter((widget) => widgetShownAt(widget.when, new Date()))} getStarted={getStarted} draw={(id) => <WidgetById id={id} config={config} update={update} settings={settings} logoOver={logoOver} />} />
         </div>
       </main>
       {customising ? (
-        <CustomisePanel config={config} update={update} onClose={() => setCustomising(false)} />
+        <CustomisePanel
+          config={config}
+          update={update}
+          layout={arrangement}
+          onLayout={(newTabLayout) => {
+            setSettings((current) => current && { ...current, newTabLayout })
+            void api().invoke('settings:set', { newTabLayout })
+          }}
+          onClose={() => setCustomising(false)}
+        />
       ) : (
         <div className="fixed right-4 bottom-4 flex items-center gap-2">
           {!isPrivate && <BriefsMenu issues={briefs} />}

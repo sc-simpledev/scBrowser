@@ -73,6 +73,8 @@ export function menuRows(menu: Menu): { rows: MenuRow[]; items: Map<number, Menu
         ...(item.type === 'checkbox' || item.type === 'radio' ? { checked: item.checked } : {}),
         ...(accelerator && !submenu ? { accelerator: acceleratorLabel(String(accelerator)) } : {}),
         ...(icon ? { icon } : {}),
+        // Not one of Electron's: it keeps what it doesn't know of a row as it was given.
+        ...((item as MenuItem & Pick<MenuRow, 'place'>).place ? { place: (item as MenuItem & Pick<MenuRow, 'place'>).place } : {}),
         ...(item.sublabel ? { hint: item.sublabel } : {}),
         ...(submenu ? { rows: write(submenu.items) } : {})
       })

@@ -35,9 +35,6 @@ export const useApp = create<AppStore>(() => ({
 /** Subscribes the store to main-process events. Call once at startup. */
 export function connectApp(): () => void {
   const setSettings = (settings: Settings) => {
-    document.documentElement.dataset.accent = settings.accent
-    document.documentElement.toggleAttribute('data-tint', settings.accentTint)
-    document.documentElement.toggleAttribute('data-performance', settings.performanceMode)
     useApp.setState({ settings, ready: true })
   }
   const setBookmarks = (bookmarks: Bookmark[]) => useApp.setState({ bookmarks })

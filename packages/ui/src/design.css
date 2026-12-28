@@ -1,0 +1,459 @@
+/*
+ * The looks people can pick at sc://design, over tokens.css. Each is a mark on the page's root, written
+ * by `lookMarks` (packages/shared/src/design.ts). What scTerra comes with leaves no mark, so nothing here
+ * touches the scSpace look: every rule starts from one of those marks, and tokens.test.ts holds it to that.
+ *
+ * A colour here is always worked out from a token, and keeps that token's lightness, so words read as
+ * well as they do without it. scstudios.css sets the words on its buttons with `!important` from a layer,
+ * which nothing outside can win over: change the token it reads (`--sc-on-accent`) on the button instead.
+ */
+
+/* ——— Font ——— */
+:root[data-font='geist'] {
+  --sc-font-sans: 'sc Geist', system-ui, 'Segoe UI', sans-serif;
+}
+
+:root[data-font='onest'] {
+  --sc-font-sans: 'sc Onest', 'sc Geist', system-ui, 'Segoe UI', sans-serif;
+}
+
+:root[data-font='nunito'] {
+  --sc-font-sans: 'sc Nunito', 'sc Geist', system-ui, 'Segoe UI', sans-serif;
+}
+
+:root[data-font='atkinson'] {
+  --sc-font-sans: 'sc Atkinson', 'sc Geist', system-ui, 'Segoe UI', sans-serif;
+}
+
+:root[data-font='newsreader'] {
+  --sc-font-sans: 'sc Newsreader', Georgia, 'Times New Roman', serif;
+}
+
+:root[data-font='mono'] {
+  --sc-font-sans: 'sc Geist Mono', ui-monospace, monospace;
+}
+
+:root[data-font='system'] {
+  --sc-font-sans: system-ui, 'Segoe UI', sans-serif;
+}
+
+/* Headings are set close together for Familjen Grotesk. These are drawn wider apart, and run into each other. */
+:root:is([data-font='mono'], [data-font='newsreader'], [data-font='atkinson']) :is(h1, h2, h3) {
+  letter-spacing: -0.012em;
+}
+
+/* ——— Corners ——— */
+:root[data-corners='round'] {
+  --sc-radius-control: var(--sc-round-control);
+  --sc-radius-panel: var(--sc-round-panel);
+  --sc-radius-small: var(--sc-round-small);
+  --sc-radius-tiny: var(--sc-round-tiny);
+  --sc-radius-popup: var(--sc-round-popup);
+  --sc-radius-bar: var(--sc-round-popup) var(--sc-round-popup) 0 0;
+}
+
+:root[data-corners='square'] {
+  --sc-round-control: 0px;
+  --sc-round-small: 0px;
+  --sc-round-panel: 0px;
+  --sc-round-tiny: 0px;
+  --sc-round-popup: 0px;
+}
+
+:root[data-corners='square'] :is(.sc-switch::after, .sc-steps > span, .sc-thinking i) {
+  border-radius: 0;
+}
+
+/* ——— Buttons ——— */
+
+/* Half the tallest button, so all of them end in a half circle and a picker that wraps onto two lines doesn't become an egg. */
+:root[data-buttons='pill'] {
+  --sc-radius-button: 26px;
+  --sc-radius-button-small: 26px;
+}
+
+:root[data-buttons='pill'] :is(.sc-switch, .sc-switch::after) {
+  border-radius: 14px;
+}
+
+/* A button that's switched on keeps the fill that says so. */
+:root[data-buttons='outlined'] :is(.sc-btn:not(.sc-btn--text, .sc-btn--danger, .sc-btn--danger-fill), .sc-icon-btn, .sc-tool--filled):not([aria-pressed='true']) {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--sc-outline);
+}
+
+:root[data-buttons='outlined'] :is(.sc-btn:not(.sc-btn--text, .sc-btn--danger, .sc-btn--danger-fill), .sc-icon-btn, .sc-tool--filled):not([aria-pressed='true']):hover {
+  background: var(--sc-hover);
+}
+
+:root[data-buttons='outlined'] :is(.sc-btn--primary, .sc-icon-btn--primary, .sc-tool--primary) {
+  --sc-on-accent: var(--sc-accent-ink);
+  background: transparent;
+  color: var(--sc-accent-ink);
+  box-shadow: inset 0 0 0 2px var(--sc-accent);
+}
+
+:root[data-buttons='outlined'] .sc-tool--primary:hover {
+  background: var(--sc-hover);
+}
+
+:root[data-buttons='outlined'] .sc-seg {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--sc-outline);
+}
+
+/* The two ends are the tint a little way round the wheel each way, as light as the tint itself. */
+:root[data-buttons='gradient'] {
+  --sc-gradient: linear-gradient(115deg, oklch(from var(--sc-accent) l c calc(h - 22)), oklch(from var(--sc-accent) l c calc(h + 38)));
+  --sc-gradient-hover: linear-gradient(115deg, oklch(from var(--sc-accent-hover) l c calc(h - 22)), oklch(from var(--sc-accent-hover) l c calc(h + 38)));
+}
+
+:root[data-buttons='gradient'] :is(.sc-btn--primary, .sc-icon-btn--primary, .sc-tool--primary, .sc-seg > button:is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'])) {
+  background-image: var(--sc-gradient);
+}
+
+:root[data-buttons='gradient'] :is(.sc-btn--primary, .sc-icon-btn--primary, .sc-tool--primary):hover {
+  background-image: var(--sc-gradient-hover);
+}
+
+:root[data-buttons='gradient'] :is(.sc-btn:not(.sc-btn--primary, .sc-btn--text, .sc-btn--danger, .sc-btn--danger-fill), .sc-icon-btn:not(.sc-icon-btn--primary), .sc-tool--filled):not([aria-pressed='true']) {
+  background-image: linear-gradient(115deg, color-mix(in oklab, var(--sc-accent-soft) 70%, transparent), transparent 75%);
+}
+
+:root[data-buttons='raised'] {
+  --sc-lift: inset 0 1px 0 color-mix(in srgb, var(--sc-page) 38%, transparent), 0 1px 2px rgb(20 32 31 / 0.2), 0 5px 12px rgb(20 32 31 / 0.2);
+  --sc-lift-high: inset 0 1px 0 color-mix(in srgb, var(--sc-page) 38%, transparent), 0 2px 4px rgb(20 32 31 / 0.2), 0 9px 20px rgb(20 32 31 / 0.24);
+}
+
+:root[data-theme='dark'][data-buttons='raised'] {
+  --sc-lift: inset 0 1px 0 color-mix(in srgb, var(--sc-ink) 14%, transparent), 0 1px 2px rgb(0 0 0 / 0.5), 0 5px 12px rgb(0 0 0 / 0.45);
+  --sc-lift-high: inset 0 1px 0 color-mix(in srgb, var(--sc-ink) 18%, transparent), 0 2px 4px rgb(0 0 0 / 0.5), 0 9px 20px rgb(0 0 0 / 0.5);
+}
+
+:root[data-buttons='raised'] :is(.sc-btn:not(.sc-btn--text, .sc-btn--danger), .sc-icon-btn, .sc-tool--filled, .sc-tool--primary) {
+  box-shadow: var(--sc-lift);
+  transition:
+    background-color var(--sc-duration-fast),
+    box-shadow var(--sc-duration-fast);
+}
+
+:root[data-buttons='raised'] :is(.sc-btn:not(.sc-btn--text, .sc-btn--danger), .sc-icon-btn, .sc-tool--filled, .sc-tool--primary):hover:not(:disabled) {
+  box-shadow: var(--sc-lift-high);
+}
+
+:root[data-buttons='raised'] :is(.sc-btn:not(.sc-btn--text, .sc-btn--danger), .sc-icon-btn, .sc-tool--filled, .sc-tool--primary):active:not(:disabled) {
+  box-shadow: 0 1px 2px rgb(20 32 31 / 0.25);
+}
+
+/* ——— Icons ——— */
+
+/* The scStudios icons are swapped for outlines by `Icon`. These are Lucide's own that close, so there's an inside to fill. */
+:root[data-icons='two-tone'] :is(.sc-icon-line, .lucide-app-window, .lucide-bell, .lucide-book-open, .lucide-bookmark, .lucide-calendar, .lucide-circle-help, .lucide-clock, .lucide-copy, .lucide-eye, .lucide-file, .lucide-file-down, .lucide-file-text, .lucide-folder, .lucide-folder-closed, .lucide-folder-open, .lucide-globe, .lucide-heart, .lucide-image, .lucide-info, .lucide-key-round, .lucide-layout-grid, .lucide-lock, .lucide-message-circle, .lucide-moon, .lucide-panel-left, .lucide-panel-right, .lucide-puzzle, .lucide-search, .lucide-shield, .lucide-shield-check, .lucide-square-terminal, .lucide-star, .lucide-sticky-note, .lucide-sun, .lucide-trash-2, .lucide-triangle-alert, .lucide-user, .lucide-volume-2) {
+  fill: color-mix(in srgb, currentColor 24%, transparent);
+}
+
+/* ——— Panels and popups ——— */
+:root[data-panels] {
+  --sc-line: color-mix(in srgb, var(--sc-ink) 17%, transparent);
+}
+
+/* A panel as white as the page needs something darker for what was white on it. */
+:root:is([data-panels='outlined'], [data-panels='raised']) :is(.sc-panel, .sc-card) {
+  --sc-raised: var(--sc-soft);
+  background-color: var(--sc-page);
+}
+
+:root:is([data-panels='outlined'], [data-panels='raised']) :is(.sc-panel, .sc-card) :is(.sc-input, .sc-check > span, .sc-tick > input:not(:checked)) {
+  background-color: var(--sc-page);
+}
+
+:root[data-panels='outlined'] :is(.sc-panel, .sc-card) {
+  box-shadow: inset 0 0 0 1px var(--sc-line);
+}
+
+:root[data-panels='outlined'] {
+  --sc-shadow-popup: 0 0 0 1.5px var(--sc-outline);
+}
+
+:root[data-panels='raised'] {
+  --sc-shadow-panel: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 5%, transparent), 0 3px 8px rgb(20 32 31 / 0.08), 0 16px 40px rgb(20 32 31 / 0.16);
+  /* No further out than overlay.ts leaves room for round a popup, or its edge would show. */
+  --sc-shadow-popup: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 7%, transparent), 0 2px 5px rgb(20 32 31 / 0.22), 0 5px 14px rgb(20 32 31 / 0.32);
+}
+
+:root[data-theme='dark'][data-panels='raised'] {
+  --sc-shadow-panel: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 8%, transparent), 0 3px 8px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.55);
+  --sc-shadow-popup: 0 0 0 1px color-mix(in srgb, var(--sc-ink) 12%, transparent), 0 2px 5px rgb(0 0 0 / 0.5), 0 5px 14px rgb(0 0 0 / 0.6);
+}
+
+:root[data-panels='raised'] :is(.sc-panel, .sc-card) {
+  box-shadow: var(--sc-shadow-panel);
+}
+
+:root[data-panels='gradient'] :is(.sc-panel, .sc-card) {
+  background-image: linear-gradient(140deg, color-mix(in oklab, var(--sc-accent) 13%, var(--sc-panel)), var(--sc-panel) 70%);
+}
+
+:root[data-panels='gradient'] .sc-popup {
+  background-image: linear-gradient(170deg, color-mix(in oklab, var(--sc-accent) 9%, var(--sc-page)), var(--sc-page) 55%);
+}
+
+:root[data-panels='gradient'] .sc-sidebar {
+  background-image: linear-gradient(180deg, color-mix(in oklab, var(--sc-accent) 11%, var(--sc-sidebar)), var(--sc-sidebar) 60%);
+}
+
+/*
+ * Glass shows what's behind it on scTerra's own pages. A website is drawn by another view, which nothing
+ * here can blur, so a popup over one is solid with a light edge.
+ */
+:root[data-panels='glass'] {
+  --sc-glass: 58%;
+  --sc-glass-edge: inset 0 0 0 1px color-mix(in srgb, var(--sc-raised) 75%, transparent), 0 0 0 1px color-mix(in srgb, var(--sc-ink) 7%, transparent), 0 8px 26px rgb(20 32 31 / 0.1);
+}
+
+:root[data-theme='dark'][data-panels='glass'] {
+  --sc-glass-edge: inset 0 0 0 1px color-mix(in srgb, var(--sc-ink) 13%, transparent), 0 8px 26px rgb(0 0 0 / 0.35);
+}
+
+:root[data-panels='glass'] :is(.sc-panel, .sc-card) {
+  background-color: color-mix(in srgb, var(--sc-panel) var(--sc-glass), transparent);
+  box-shadow: var(--sc-glass-edge);
+  backdrop-filter: blur(22px) saturate(1.5);
+}
+
+/* Over a picture of the person's, which can be any colour, less of it comes through, so words on the panel still read. */
+:root[data-panels='glass'] [data-picture] {
+  --sc-glass: 86%;
+}
+
+:root[data-panels='glass'] .sc-popup {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--sc-raised) 80%, transparent),
+    var(--sc-shadow-popup);
+}
+
+/* See-through without a blur is only hard to read, and big shadows cost as much to draw. */
+:root[data-panels='glass'][data-performance] :is(.sc-panel, .sc-card) {
+  background-color: var(--sc-panel);
+  box-shadow: none;
+}
+
+:root[data-panels='raised'][data-performance] {
+  --sc-shadow-panel: inset 0 0 0 1px var(--sc-line);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-panels='glass'] {
+    --sc-glass: 100%;
+  }
+}
+
+/* ——— The assistant: its page, the side panel, a brief's chat and Terra Code (chatLook.ts) ——— */
+:root:is([data-assistant='bubbles'], [data-assistant='cards']) .sc-reply {
+  /* What stands on a reply's fill (a table's rows, code, a quote) was drawn for the page, and would vanish into it. */
+  position: relative;
+  background: var(--sc-panel);
+}
+
+:root:is([data-assistant='bubbles'], [data-assistant='cards']) .sc-reply > * {
+  --sc-panel: var(--sc-raised);
+}
+
+:root[data-assistant='bubbles'] .sc-reply {
+  align-self: flex-start;
+  max-width: 92%;
+  padding: 12px 18px;
+  border-radius: var(--sc-radius-panel);
+}
+
+:root[data-assistant='bubbles'] .sc-said {
+  background: var(--sc-accent);
+  color: var(--sc-on-accent);
+  border-radius: var(--sc-radius-panel);
+}
+
+/* The message's own fill is the colour everything else is picked out in. */
+:root[data-assistant='bubbles'] .sc-said :is(.sc-link, svg) {
+  color: inherit !important;
+}
+
+:root[data-assistant='bubbles'] .sc-said ::selection {
+  background: var(--sc-on-accent);
+  color: var(--sc-accent);
+}
+
+:root[data-assistant='bubbles'] .sc-chat-box {
+  border-radius: var(--sc-radius-panel);
+}
+
+:root[data-assistant='cards'] .sc-reply {
+  padding: 20px 24px;
+  border-radius: var(--sc-radius-panel);
+}
+
+/* The question is the card's heading, over it, rather than off to one side. */
+:root[data-assistant='cards'] .sc-asked {
+  align-items: flex-start;
+  align-self: stretch;
+  margin-left: 0;
+}
+
+:root[data-assistant='cards'] .sc-asked .sc-said {
+  padding: 0 !important;
+  background: none;
+  font-size: var(--sc-text-md);
+  font-weight: var(--sc-weight-semibold);
+}
+
+:root[data-assistant='compact'] .sc-log {
+  gap: 22px;
+  font-size: var(--sc-text-sm);
+}
+
+:root[data-assistant='compact'] :is(.sc-reply, .sc-log) .sc-prose {
+  gap: calc(var(--sc-space) * 2);
+  line-height: 1.42;
+}
+
+:root[data-assistant='compact'] .sc-prose :is(h1, h2, h3) {
+  font-size: var(--sc-text-base);
+}
+
+:root[data-assistant='compact'] .sc-said {
+  padding: 5px 11px !important;
+  border-radius: var(--sc-radius-small);
+}
+
+/* ——— Briefs, on their own screen and in the list ——— */
+:root[data-brief='newspaper'] .sc-brief-reader {
+  max-width: 940px;
+}
+
+:root[data-brief='newspaper'] .sc-brief-reader > header {
+  align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 4px double var(--sc-ink);
+  text-align: center;
+}
+
+:root[data-brief='newspaper'] :is(.sc-brief-reader h1, .sc-brief-reader .sc-prose, .sc-brief-item .font-semibold) {
+  font-family: 'sc Newsreader', Georgia, 'Times New Roman', serif;
+}
+
+:root[data-brief='newspaper'] .sc-brief-reader h1 {
+  font-size: clamp(34px, 5.4vw, 52px);
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+
+:root[data-brief='newspaper'] .sc-brief-part .sc-prose {
+  display: block;
+  columns: 2 290px;
+  column-gap: 36px;
+  column-rule: 1px solid var(--sc-soft-hover);
+}
+
+:root[data-brief='newspaper'] .sc-brief-part .sc-prose > * {
+  margin: 0 0 14px;
+}
+
+/* A heading runs over both of its columns. */
+:root[data-brief='newspaper'] .sc-brief-part .sc-prose > :is(h1, h2) {
+  column-span: all;
+  margin: 0 0 10px;
+}
+
+:root[data-brief='newspaper'] .sc-brief-part .sc-prose :is(li, blockquote, pre, .sc-table) {
+  break-inside: avoid;
+}
+
+:root[data-brief='newspaper'] .sc-brief-part + .sc-brief-part {
+  margin-top: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--sc-outline);
+}
+
+:root[data-brief='cards'] .sc-brief-part + .sc-brief-part {
+  margin-top: 16px;
+}
+
+:root[data-brief='cards'] .sc-brief-part {
+  /* What a panel's fill would hide, as on a reply's. */
+  --sc-soft: var(--sc-raised);
+}
+
+:root[data-brief='notebook'] .sc-brief-reader {
+  --sc-ruled: 32px;
+  padding-left: 76px;
+  background-image: linear-gradient(to right, transparent 52px, color-mix(in srgb, var(--sc-danger) 45%, transparent) 52px 54px, transparent 54px);
+}
+
+/* Every line, and every gap, is one line of the paper high, so the words stay on it. */
+:root[data-brief='notebook'] .sc-brief-reader .sc-prose {
+  gap: var(--sc-ruled);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--sc-ruled) - 1px), var(--sc-soft-hover) calc(var(--sc-ruled) - 1px) var(--sc-ruled));
+  line-height: var(--sc-ruled);
+}
+
+:root[data-brief='notebook'] .sc-brief-reader .sc-prose :is(h1, h2, h3) {
+  margin-top: 0;
+  line-height: var(--sc-ruled);
+}
+
+:root[data-brief='notebook'] .sc-brief-reader .sc-prose :is(ul, ol) {
+  gap: 0;
+}
+
+:root[data-brief='notebook'] .sc-brief-reader .sc-prose :is(pre, .sc-table, blockquote) {
+  background-color: var(--sc-page);
+}
+
+:root:is([data-brief='cards'], [data-brief='newspaper']) .sc-brief-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+}
+
+:root:is([data-brief='cards'], [data-brief='newspaper']) .sc-brief-item {
+  align-items: flex-start;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 14px;
+}
+
+:root[data-brief='cards'] .sc-brief-item {
+  background: var(--sc-panel);
+}
+
+:root[data-brief='cards'] :is(.sc-panel .sc-brief-item, .sc-brief-item:hover) {
+  background: var(--sc-soft);
+}
+
+:root[data-brief='newspaper'] .sc-brief-item {
+  border-radius: 0;
+  border-top: 2px solid var(--sc-ink);
+}
+
+:root[data-brief='newspaper'] .sc-brief-item .font-semibold {
+  overflow: visible;
+  font-size: var(--sc-text-lg);
+  line-height: 1.2;
+  white-space: normal;
+}
+
+@media (max-width: 720px) {
+  :root[data-brief='notebook'] .sc-brief-reader {
+    padding-left: 40px;
+    background-image: linear-gradient(to right, transparent 24px, color-mix(in srgb, var(--sc-danger) 45%, transparent) 24px 26px, transparent 26px);
+  }
+}
+
+/* Paper takes ink, not shadows or washes. */
+@media print {
+  :root[data-panels] :is(.sc-panel, .sc-card, .sc-popup, .sc-sidebar) {
+    background-image: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+}

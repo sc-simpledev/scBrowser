@@ -43,7 +43,7 @@ type Payload = OverlayEvents['overlay:state']
 const PROMPT_ARM_DELAY_MS = 500
 
 export function OverlayApp() {
-  const [{ state, origin }, setPayload] = useState<Payload>({ state: { ...EMPTY_OVERLAY, permission: null, palette: null, tabSearch: null, appLink: null, extensionsPopup: null, extensionFrame: null, accent: 'teal', performance: false, toast: null, bookmarkEditor: null, auth: null, passwordPrompt: null, passwordSuggest: null, cleanup: null, workspaceEditor: null, linkPreview: null, siteControls: null, downloads: null }, origin: { x: 0, y: 0 } })
+  const [{ state, origin }, setPayload] = useState<Payload>({ state: { ...EMPTY_OVERLAY, permission: null, palette: null, tabSearch: null, appLink: null, extensionsPopup: null, extensionFrame: null, toast: null, bookmarkEditor: null, auth: null, passwordPrompt: null, passwordSuggest: null, cleanup: null, workspaceEditor: null, linkPreview: null, siteControls: null, downloads: null }, origin: { x: 0, y: 0 } })
 
   useEffect(() => window.scbOverlay.on('overlay:state', setPayload), [])
 
@@ -54,15 +54,9 @@ export function OverlayApp() {
     return () => window.removeEventListener('pointermove', clear)
   }, [])
 
-  const { omnibox, tooltip, permission, palette, tabSearch, appLink, extensionsPopup, extensionFrame, accent, performance, toast, bookmarkEditor, auth, passwordPrompt, passwordSuggest, cleanup, workspaceEditor, linkPreview, siteControls, downloads, lists, qrResult, menu, siteShade = null } = state
+  const { omnibox, tooltip, permission, palette, tabSearch, appLink, extensionsPopup, extensionFrame, toast, bookmarkEditor, auth, passwordPrompt, passwordSuggest, cleanup, workspaceEditor, linkPreview, siteControls, downloads, lists, qrResult, menu, siteShade = null } = state
 
-  useEffect(() => {
-    document.documentElement.dataset.accent = accent
-  }, [accent])
   useEffect(() => applySiteShade(siteShade, 'window'), [siteShade])
-  useEffect(() => {
-    document.documentElement.toggleAttribute('data-performance', performance)
-  }, [performance])
   return (
     <>
       {omnibox && (omnibox.answer || omnibox.suggestions.length > 0) && (

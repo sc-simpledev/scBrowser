@@ -27,7 +27,7 @@ async function iconShade(icon: string): Promise<SiteShade | null> {
 
 const siteOf = (url: string) => (/^https?:/i.test(url) && URL.canParse(url) ? new URL(url).host : null)
 
-/** Follows the tab in front and colours the toolbar, or the whole window, like its site (Settings › Appearance). */
+/** Follows the tab in front and colours the toolbar, or the whole window, like its site (sc://design, under Colour). */
 export function connectSiteColour(): () => void {
   let asked: AskedColour | null = null
   let sent = ''

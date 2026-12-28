@@ -682,7 +682,7 @@ export interface InternalCommands {
   'bookmarks:add-group': (name: string, parentId: number | null) => number
   'bookmarks:move-group': (id: number, parentId: number | null) => void
   'bookmarks:rename-group': (id: number, name: string) => void
-  /** Sites with their own zoom, for Settings › Appearance (1.1.7). */
+  /** Sites with their own zoom, for sc://design, under Websites (1.1.7). */
   'zoom:sites': () => { site: string; percent: number }[]
   /** Puts a site back to the default zoom. */
   'zoom:forget': (site: string) => void

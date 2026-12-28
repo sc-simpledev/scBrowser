@@ -10,6 +10,8 @@ const OWN_ICONS: Record<string, IconName | LucideIcon> = {
   briefs: 'briefs',
   pdf: FileText,
   settings: 'settings',
+  design: 'design',
+  appearance: 'design',
   ai: 'ai',
   assistant: 'assistant',
   flags: 'flags',

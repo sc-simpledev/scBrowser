@@ -33,6 +33,8 @@ export interface PaletteCommand {
   id: string
   label: string
   shortcut?: string
+  /** Other words that find it, which its label doesn't have. */
+  words?: string
   /** Changes a setting, rather than doing something. */
   setting?: boolean
   /** Hands what was typed to the AI to carry out on the open tabs. */
@@ -85,6 +87,7 @@ export const PALETTE_COMMANDS: PaletteCommand[] = [
   { id: 'bookmarks', label: 'Bookmarks', shortcut: 'Ctrl Shift O' },
   { id: 'downloads', label: 'Downloads', shortcut: 'Ctrl J' },
   { id: 'settings', label: 'Settings', shortcut: 'Ctrl ,' },
+  { id: 'design', label: 'Design: change how scTerra looks', words: 'appearance theme colour color font customise customize look' },
   { id: 'ai-settings', label: 'AI setup' },
   { id: 'screenshot', label: 'Take a screenshot of this page', shortcut: 'Ctrl Shift S' },
   { id: 'screenshot-markup', label: 'Screenshot and mark up: boxes, arrows, blur' },
@@ -133,7 +136,7 @@ export const PALETTE_COMMANDS: PaletteCommand[] = [
 /** Matches every typed word against a label, in any order. */
 export function matchCommands(query: string, commands: PaletteCommand[] = PALETTE_COMMANDS): PaletteCommand[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return commands.filter((command) => words.every((word) => command.label.toLowerCase().includes(word)))
+  return commands.filter((command) => words.every((word) => `${command.label} ${command.words ?? ''}`.toLowerCase().includes(word)))
 }
 
 /** Shortcuts are written for Windows and Linux; a Mac shows its own keys. */

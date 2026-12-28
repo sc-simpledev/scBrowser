@@ -382,6 +382,21 @@ ${LENGTH_GUIDE[length]}
 ${CITATION_INSTRUCTIONS}`
 }
 
+/** A brief in the parts its headings make, for a look that sets each apart. Whatever comes before the first heading is a part too. */
+export function briefParts(text: string): string[] {
+  const parts: string[][] = [[]]
+  // A line of code can start with a #, and isn't a heading.
+  let fence: string | null = null
+  for (const line of text.split('\n')) {
+    const mark = /^\s{0,3}(```+|~~~+)/.exec(line)?.[1]
+    if (mark && (!fence || line.trim().startsWith(fence))) fence = fence ? null : mark
+    if (!fence && /^#{1,2}\s/.test(line)) parts.push([])
+    parts.at(-1)!.push(line)
+  }
+  const written = parts.map((lines) => lines.join('\n').trim()).filter(Boolean)
+  return written.length > 0 ? written : [text]
+}
+
 /** A brief's opening words as plain text, for a line under its title. */
 export function briefPreview(text: string, max = 240): string {
   return text

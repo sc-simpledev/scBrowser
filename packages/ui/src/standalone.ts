@@ -1,4 +1,6 @@
 import shared from '../../../scstudios-ui/scstudios.css?raw'
+import design from './design.css?raw'
+import fonts from './fonts.css?raw'
 import tokens from './tokens.css?raw'
 
 /*
@@ -31,3 +33,13 @@ export function standaloneTokens(sharedCss: string = shared, tokensCss: string =
     `@media (prefers-color-scheme: dark){:root:not([data-theme]){${dark}}}`
   ].join('\n')
 }
+
+/** The looks from sc://design, for a page built in the main process: the marks on its root pick one, as anywhere else. The fonts are the ones built into the app, served beside the page (internal/protocol.ts). */
+export const standaloneLooks = (fontsCss: string = fonts, designCss: string = design): string => `${fontsCss.replace(/url\('[^']*\/([^'/]+\.woff2)'\)/g, "url('/assets/$1')")}\n${designCss}`
+
+/**
+ * Everything a look is drawn from, for a shadow root: an element there with the class `look` carries a
+ * look's marks as a page's root does. Nothing of the page's own look reaches in, so several can be shown
+ * side by side. (`:host()` would do without that element, but Chromium doesn't rank what's inside it as it should.)
+ */
+export const lookSheet = (sharedCss: string = shared, tokensCss: string = tokens, designCss: string = design): string => `${sharedCss.replace(/@font-face\{[^}]*\}/g, '')}\n${tokensCss.replace(/^@import .*$/gm, '')}\n${designCss}`.replaceAll(':root', '.look')

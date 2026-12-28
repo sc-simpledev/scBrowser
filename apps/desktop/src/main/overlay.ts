@@ -5,7 +5,6 @@ import {
   EMPTY_OVERLAY,
   type LinkPreviewState,
   overlayBounds,
-  type AccentId,
   type AppLinkPromptState,
   type AuthPopupState,
   type PasswordPromptState,
@@ -115,8 +114,6 @@ export class Overlay {
       onTabSearchText: (query: string) => Promise<TabTextMatch[]>
       onTabSearchRemove: (id: TabId) => void
       onTabSearchReopen: (key: string) => void
-      accent: () => AccentId
-      performance: () => boolean
       onBookmarkSave: (edit: BookmarkEdit) => string | null
       onBookmarkRemove: (id: number) => void
       onBookmarkClose: () => void
@@ -688,7 +685,7 @@ export class Overlay {
   }
 
   private current(): OverlayView {
-    return { ...this.state, passwordPrompt: this.passwordPrompt, passwordSuggest: this.passwordSuggest, permission: this.permission, palette: this.palette, tabSearch: this.tabSearch, appLink: this.appLink, extensionsPopup: this.extensionsPopup, extensionFrame: this.extensionFrame, accent: this.hooks.accent(), siteShade: this.siteShade, performance: this.hooks.performance(), toast: this.toast, bookmarkEditor: this.bookmarkEditor, auth: this.auth, cleanup: this.cleanup, workspaceEditor: this.workspaceEditor, linkPreview: this.linkPreview, siteControls: this.siteControls, downloads: this.downloads, lists: this.lists, qrResult: this.qrResult, menu: this.menu }
+    return { ...this.state, passwordPrompt: this.passwordPrompt, passwordSuggest: this.passwordSuggest, permission: this.permission, palette: this.palette, tabSearch: this.tabSearch, appLink: this.appLink, extensionsPopup: this.extensionsPopup, extensionFrame: this.extensionFrame, siteShade: this.siteShade, toast: this.toast, bookmarkEditor: this.bookmarkEditor, auth: this.auth, cleanup: this.cleanup, workspaceEditor: this.workspaceEditor, linkPreview: this.linkPreview, siteControls: this.siteControls, downloads: this.downloads, lists: this.lists, qrResult: this.qrResult, menu: this.menu }
   }
 
   private render(): void {

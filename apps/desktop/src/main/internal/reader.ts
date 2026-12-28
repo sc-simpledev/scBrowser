@@ -28,7 +28,7 @@ export function storeArticle(article: ReaderArticle): string {
 }
 
 export const READER_CSP =
-  "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src data: 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 const css = `
 body { display: block; line-height: 1.7; }

@@ -1502,8 +1502,6 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       },
       onTabSearchRemove: (id) => ownerOf(id).tabs.close(id),
       onTabSearchReopen: (key) => bringBack(key),
-      accent: () => settings.get().accent,
-      performance: () => settings.get().performanceMode,
       onBookmarkSave: ({ id, title, url, groupId }) => {
         if (!URL.canParse(url) || !/^(https?|file|javascript):/i.test(url)) return 'Enter a full web address.'
         try {
@@ -2042,6 +2040,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     downloads: () => actions.openPage('downloads'),
     settings: () => actions.openPage('settings'),
     'ai-settings': () => actions.openPage('ai'),
+    design: () => actions.openPage('design'),
     'focus-15': () => actions.focusFor(15),
     'focus-25': () => actions.focusFor(25),
     'focus-50': () => actions.focusFor(50),

@@ -70,15 +70,16 @@ test('Tidy up finds a bookmark saved twice and removes the copy only when asked'
   await expect(page.getByRole('link', { name: 'Alpha', exact: true })).toHaveCount(1)
 })
 
-test('Settings search jumps to a setting on its page, and a page resets to its defaults', async () => {
-  await setSetting(h, { accentTint: true, fontSize: 18 })
+test('Settings search jumps to a setting on its page, Design’s too, and a page resets to its defaults', async () => {
+  await setSetting(h, { accentTint: true, siteColours: 'toolbar' })
   await go(h, 'sc://settings/#privacy')
-  const page = await h.page('sc://settings')
+  let page = await h.page('sc://settings')
   await page.getByRole('textbox', { name: /Search settings/ }).or(page.getByRole('searchbox')).first().fill('accent tint')
-  await page.getByRole('button', { name: 'Accent tint', exact: true }).click()
-  await expect(page).toHaveURL(/#appearance$/)
-  await expect(page.locator('[data-setting-label="Accent tint"]')).toHaveClass(/sc-flash/)
-  await expect(page.getByRole('switch', { name: 'Accent tint' })).toBeFocused()
+  await page.getByRole('button', { name: 'Tint the toolbar and tabs', exact: true }).click()
+  page = await h.page('sc://design')
+  await expect(page.getByRole('heading', { name: 'Colour', level: 1 })).toBeVisible()
+  await expect(page.locator('[data-setting-label="Tint the toolbar and tabs"]')).toHaveClass(/sc-flash/)
+  await expect(page.getByRole('switch', { name: 'Tint the toolbar and tabs' })).toBeFocused()
   await page.getByRole('button', { name: 'Reset this page to defaults' }).click()
   await page.getByRole('button', { name: 'Reset all 2?' }).click()
   await expect.poll(async () => ((await invoke('settings:get')) as { accentTint: boolean }).accentTint).toBe(false)

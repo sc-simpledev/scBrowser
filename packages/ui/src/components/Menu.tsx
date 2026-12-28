@@ -36,6 +36,22 @@ export function menuKeys(event: KeyboardEvent<HTMLElement>) {
   rows[next]!.focus()
 }
 
+/**
+ * The arrow keys, Home and End in a set of choices (`role="radiogroup"`): each moves to a choice and picks
+ * it, as in any set of radio buttons. Only the picked one, or the first, is a Tab stop (`tabIndex`).
+ */
+export function radioKeys(event: KeyboardEvent<HTMLElement>) {
+  const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight'
+  if (!forward && !['ArrowUp', 'ArrowLeft', 'Home', 'End'].includes(event.key) || event.ctrlKey || event.altKey || event.metaKey) return
+  const choices = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]:not([disabled])')]
+  const at = choices.indexOf(document.activeElement as HTMLElement)
+  if (at < 0) return
+  event.preventDefault()
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1 : (at + (forward ? 1 : -1) + choices.length) % choices.length
+  choices[next]!.focus()
+  choices[next]!.click()
+}
+
 /** The floating box every menu and picker sits in. */
 export function MenuPanel({ label, role = 'menu', className, style, children }: { label: string; role?: 'menu' | 'dialog' | 'listbox'; className?: string; style?: CSSProperties; children: ReactNode }) {
   return (
@@ -148,6 +164,8 @@ export function MenuItem({
   checked,
   trailing,
   title,
+  href,
+  current,
   onClick
 }: {
   icon?: ReactNode
@@ -159,29 +177,39 @@ export function MenuItem({
   checked?: boolean
   trailing?: ReactNode
   title?: string
-  onClick: () => void
+  /** Goes to a page, so it's a link: it can be opened in a tab of its own as any other can. */
+  href?: string
+  /** That page is the one open. */
+  current?: boolean
+  onClick?: () => void
 }) {
-  return (
-    <button
-      type="button"
-      role={checked === undefined ? 'menuitem' : 'menuitemradio'}
-      aria-checked={checked}
-      disabled={disabled}
-      title={title}
-      onClick={onClick}
-      className={cx(
-        'flex min-h-9 w-full shrink-0 items-center gap-3 rounded-sm px-2.5 py-1.5 text-left text-sm outline-none transition-colors',
-        'enabled:hover:bg-soft focus-visible:bg-soft disabled:opacity-45',
-        danger ? 'text-danger' : 'text-ink'
-      )}
-    >
+  const className = cx(
+    'flex min-h-9 w-full shrink-0 items-center gap-3 rounded-sm px-2.5 py-1.5 text-left text-sm outline-none transition-colors',
+    'focus-visible:bg-soft',
+    href ? 'hover:bg-soft' : 'enabled:hover:bg-soft disabled:opacity-45',
+    danger ? 'text-danger' : 'text-ink',
+    current && 'font-semibold'
+  )
+  const inside = (
+    <>
       {icon && <span className={cx('flex size-4.5 shrink-0 items-center justify-center', danger ? 'text-danger' : 'text-ink-nav')}>{icon}</span>}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{label}</span>
         {hint && <span className="text-xs leading-tight text-ink-2">{hint}</span>}
       </span>
       {trailing}
-      {checked && <Icon name="tick" size={16} className="text-accent" />}
+      {(checked || current) && <Icon name="tick" size={16} className="shrink-0 text-accent" />}
+    </>
+  )
+  if (href)
+    return (
+      <a href={href} role="menuitem" aria-current={current ? 'page' : undefined} title={title} onClick={onClick} className={className}>
+        {inside}
+      </a>
+    )
+  return (
+    <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} disabled={disabled} title={title} onClick={onClick} className={className}>
+      {inside}
     </button>
   )
 }

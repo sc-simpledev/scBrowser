@@ -30,7 +30,7 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 ## New in 1.2.4
 
 - [ ] The new icon in the taskbar, Dock and Start menu, in the Windows setup and the Mac's disk image. Windows may keep the old one until its icon cache renews
-- [ ] Settings › Appearance › Site colours, on the toolbar and over the whole window, with sites you use, light and dark. On Windows the strip behind the window's buttons matches
+- [ ] sc:design › Colour › Site colours, on the toolbar and over the whole window, with sites you use, light and dark. On Windows the strip behind the window's buttons matches
 - [ ] Play music in one tab and a video in another, then open a new tab: both are there, and pause, float, speed and Go to work with real players (YouTube, Spotify)
 - [ ] The magnifying glass, in the address bar and on a new tab: one search with another engine, then the next is back on yours
 
@@ -63,7 +63,10 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 **The new look and the fixes with it (1.2.0)**
 - [ ] Update a copy of 1.1.7: it restarts into 1.2.0 and the What's New chip shows these notes once
 - [ ] Windows and the Mac at 100%, 125%, 150% and 175%: the strip behind the window buttons matches the toolbar in light, dark and with another accent, nothing in the toolbar is cut, and the Snap Layouts menu still opens
-- [ ] Settings › Appearance: each accent, light and dark, with tint on and off. Words stay readable, and "on" and the main button take the accent
+- [ ] sc:design: put on each ready-made look, light and dark, on your own screen. Words stay readable, nothing is cut off, and the strip behind the window's buttons matches on Windows
+- [ ] sc:design › Font › Your system's: scTerra takes the font your other apps use, and menus and popups still fit
+- [ ] sc:design › Colour: drag your own colour about. Every window follows without lagging
+- [ ] The Glass and Aurora looks scroll smoothly on an older or battery-powered computer; Performance Mode makes them plain
 - [ ] A long working session: Settings, History, the assistant and Terra Code in a narrow window and in split view, with nothing cut off or squeezed
 - [ ] Linux AppImage: Install on its first window, and Restart on sc://flags, both bring scTerra back by themselves
 - [ ] VPN: deleting a subscription's group says it takes its connections; deleting one made by hand says only the group goes
@@ -83,7 +86,7 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 - [ ] Chat title menu › Save chat as PDF, and an artifact card's Save as PDF: the files open in a PDF reader with headings, lists, tables and code readable
 - [ ] Send a message, switch to another app: a notification says the reply is ready; clicking it brings scTerra and the chat's tab to the front (KDE and Windows)
 - [ ] Two downloads going: Pause all pauses both, Resume all resumes both
-- [ ] Zoom a site, then Settings › Appearance › Sites you zoomed: it's listed; pressing it puts the open tab back to the default zoom
+- [ ] Zoom a site, then sc:design › Websites › Sites you zoomed: it's listed; pressing it puts the open tab back to the default zoom
 - [ ] In scTerminal, `echo https://example.com`: Ctrl+click opens it in a new tab; a long address that wraps onto the next line opens whole; cd elsewhere, restart scTerra, and the tab reopens in that folder
 - [ ] On GitHub's file editor, Ctrl+/ comments out a line (it no longer opens scTerra's shortcuts there); on the toolbar or an sc:// page it still does
 
@@ -179,7 +182,7 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 - [ ] "Opens in" a workspace under the padlock: a link to that site from another app or a typed address lands in that workspace
 - [ ] Ctrl and Shift click on side tabs, then right-click: group, move to a workspace, ask AI about them
 - [ ] Tidy tab titles (tab menu, With AI) on ten real tabs
-- [ ] The hidden sidebar (Settings › Tabs and bookmarks) on the real desktop, X11 and Wayland, at 100% and scaled: it slides smoothly both ways, comes out from the edge in a window and maximised, and with Show it over the page a playing video keeps playing beside it
+- [ ] The hidden sidebar (sc:design › Layout) on the real desktop, X11 and Wayland, at 100% and scaled: it slides smoothly both ways, comes out from the edge in a window and maximised, and with Show it over the page a playing video keeps playing beside it
 - [ ] The new sidebar (sc://flags, New sidebar, then Restart): drag a tab onto New tab's row, the Reading list and Bookmarks buttons and another workspace's mark; swipe sideways with two fingers on a touchpad; each list at the foot, light and dark
 - [ ] Ask AI about part of the page (page menu, Ask AI) on a chart, with a model that takes pictures
 - [ ] A saved tab set with a timetable opens at its time, in its workspace

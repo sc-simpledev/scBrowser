@@ -102,6 +102,8 @@ export default defineConfig(({ command }) => ({
     build: {
       minify: true,
       rollupOptions: {
+        // Fonts keep their names, as pages built in the main process ask for them (standaloneLooks in packages/ui).
+        output: { assetFileNames: ({ names }) => (names[0]?.endsWith('.woff2') ? 'assets/[name][extname]' : 'assets/[name]-[hash][extname]') },
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
           overlay: resolve(__dirname, 'src/renderer/overlay.html'),

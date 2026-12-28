@@ -91,7 +91,7 @@ test('every screen', async () => {
   await h.chrome.evaluate(([a, b]) => Promise.all([window.scb.invoke('tabs:set-group', a!, 'Research'), window.scb.invoke('tabs:set-group', b!, 'Research')]), [ids[2], ids[3]])
   await h.app.evaluate((_, id) => (globalThis as unknown as { scbTabs: { setPinned(id: number, pinned: boolean): void } }).scbTabs.setPinned(id, true), ids[1]!)
 
-  const pages = ['newtab', 'assistant', 'settings', 'settings/#appearance', 'settings/#tabs', 'settings/#privacy', 'settings/#sites', 'settings/#ai', 'settings/#extensions', 'settings/#about', 'watching', 'flags', 'bookmarks', 'history', 'downloads', 'ai', 'reading', 'passwords', 'vpn', 'briefs', 'blocker', 'tasks', 'highlights', 'archive', 'focus']
+  const pages = ['newtab', 'assistant', 'settings', 'design', 'design/#layout', 'settings/#tabs', 'settings/#privacy', 'settings/#sites', 'settings/#ai', 'settings/#extensions', 'settings/#about', 'watching', 'flags', 'bookmarks', 'history', 'downloads', 'ai', 'reading', 'passwords', 'vpn', 'briefs', 'blocker', 'tasks', 'highlights', 'archive', 'focus']
   for (const theme of ['light', 'dark'] as const) {
     await setSetting(h, { theme })
     for (const vertical of [true, false]) {

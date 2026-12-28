@@ -11,7 +11,7 @@ const saved = (kv: KeyValueRepo): Record<string, number> => {
   return value && typeof value === 'object' ? (value as Record<string, number>) : {}
 }
 
-/** Every site with its own zoom, as a percentage, by name, for Settings › Appearance (1.1.7). */
+/** Every site with its own zoom, as a percentage, by name, for sc://design, under Websites (1.1.7). */
 export function zoomedSites(kv: KeyValueRepo): { site: string; percent: number }[] {
   return Object.entries(saved(kv))
     .filter(([, factor]) => typeof factor === 'number' && Number.isFinite(factor))

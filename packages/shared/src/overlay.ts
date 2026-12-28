@@ -2,7 +2,6 @@ import type { WorkspaceSchedule } from './tabs'
 import type { SiteFont } from './siteFont'
 import type { BookmarkGroup, DownloadAction, DownloadInfo, PermissionPrompt } from './library'
 import type { Suggestion } from './omnibox'
-import type { AccentId } from './privacy'
 import type { QrFinding } from './qrRead'
 import type { CleanupRow, PageRect, PutAwayTab, TabSearchRow } from './tabs'
 import type { SiteContentBlock } from './siteContent'
@@ -392,6 +391,8 @@ export interface MenuRow {
   icon?: string
   /** A quieter second line. */
   hint?: string
+  /** Somewhere to search, shown by its mark (`SearchMark`): one scTerra knows, its icon from bookmarks, or its first letter. */
+  place?: { mark: string | null; icon: string | null; name: string }
   rows?: MenuRow[]
 }
 
@@ -418,11 +419,8 @@ export interface OverlayView extends OverlayState {
   extensionsPopup: ExtensionsPopupState | null
   /** The border and shadow of an extension's panel, whose page is a native view above this. */
   extensionFrame: PageRect | null
-  accent: AccentId
   /** The site's colour, while the whole window is in it. */
   siteShade?: SiteShade | null
-  performance: boolean
-  /** Brief confirmation near the top right of the page. */
   /** A short note in the corner, with one button when there's something to undo. */
   toast: { text: string; x: number; y: number; action?: string } | null
   bookmarkEditor: BookmarkEditorState | null

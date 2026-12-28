@@ -15,6 +15,9 @@ test.afterEach(async () => {
   site.server.close()
 })
 
+/** The mark of the place picked, where the magnifying glass was. */
+const picked = (name: string) => h.chrome.getByRole('button', { name: `Searching ${name}. Search with something else` })
+
 /** Picks a place under the address bar's magnifying glass. */
 async function search(name: string) {
   await h.chrome.getByRole('button', { name: 'Search with something else' }).click()
@@ -25,14 +28,14 @@ test("the address bar's magnifying glass sends one search somewhere else", async
   await omnibox(h).click()
   await omnibox(h).fill('tide tables')
   await search('Library')
-  await expect(h.chrome.getByText('Library', { exact: true })).toBeVisible()
+  await expect(picked('Library')).toBeVisible()
   // What was typed stays, with the keys back in the box.
   await expect(omnibox(h)).toHaveValue('tide tables')
   await expect(omnibox(h)).toBeFocused()
   await omnibox(h).press('Enter')
   await expect(activeTab(h)).toContainText('Found it')
   expect((await h.page('/find')).url()).toContain('#tide%20tables')
-  await expect(h.chrome.getByText('Library', { exact: true })).toHaveCount(0)
+  await expect(picked('Library')).toHaveCount(0)
 
   // Only that search went there. Even an address is a search while a place is picked, and Backspace takes it back.
   await omnibox(h).click()
@@ -46,7 +49,7 @@ test("the address bar's magnifying glass sends one search somewhere else", async
   await search('Library')
   await omnibox(h).fill('')
   await omnibox(h).press('Backspace')
-  await expect(h.chrome.getByText('Library', { exact: true })).toHaveCount(0)
+  await expect(picked('Library')).toHaveCount(0)
   await go(h, site.url('/other'))
   await expect(activeTab(h)).toContainText('Other page')
 })
@@ -60,7 +63,7 @@ test('a pick with nothing typed goes once the page has the keys, and never takes
   await omnibox(h).fill('')
   // What a click on the page does to the box: the keys go, though it's still the one that would have them.
   await omnibox(h).dispatchEvent('focusout')
-  await expect(h.chrome.getByText('Library', { exact: true })).toHaveCount(0)
+  await expect(picked('Library')).toHaveCount(0)
   await expect(omnibox(h)).toHaveValue(address)
   await omnibox(h).blur()
 
@@ -72,7 +75,7 @@ test('a pick with nothing typed goes once the page has the keys, and never takes
   await (await h.overlay()).getByRole('menuitem', { name: 'Select all' }).waitFor()
   await omnibox(h).dispatchEvent('focusout')
   await h.chrome.waitForTimeout(600)
-  await expect(h.chrome.getByText('Library', { exact: true })).toBeVisible()
+  await expect(picked('Library')).toBeVisible()
   await (await h.overlay()).keyboard.press('Escape')
   await omnibox(h).blur()
 
@@ -85,7 +88,7 @@ test('a pick with nothing typed goes once the page has the keys, and never takes
   await h.chrome.getByRole('tab', { name: /Other page/ }).click()
   await h.chrome.waitForTimeout(600)
   await expect(omnibox(h)).toHaveValue('half a thought')
-  await expect(h.chrome.getByText('Library', { exact: true })).toBeVisible()
+  await expect(picked('Library')).toBeVisible()
 })
 
 test('with a place picked everything typed is a search there, and its name leaves room to type', async () => {
@@ -111,7 +114,7 @@ test('Paste and search goes to the place picked, and leaves the page’s address
   await (await h.overlay()).getByRole('menuitem', { name: 'Paste and search' }).click()
   await expect.poll(async () => (await h.page('/find')).url()).toContain('#tide%20tables')
   await expect(omnibox(h)).toHaveValue(/find#tide%20tables$/)
-  await expect(h.chrome.getByText('Library', { exact: true })).toHaveCount(0)
+  await expect(picked('Library')).toHaveCount(0)
   // Without one, a pasted address opens as it always did.
   await h.app.evaluate(({ clipboard }, url) => clipboard.writeText(url), site.url('/other'))
   await omnibox(h).fill('half a thought')

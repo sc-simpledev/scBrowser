@@ -18,8 +18,9 @@ export const monoFont = () => getComputedStyle(document.documentElement).getProp
 
 /** Recolours the terminal when the page switches between light and dark. Returns how to stop. */
 export function followTheme(terminal: Terminal): () => void {
+  // Light or dark, and the colours of the look from sc://design.
   const recolour = new MutationObserver(() => (terminal.options.theme = themeColours()))
-  recolour.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] })
+  recolour.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent', 'class', 'style'] })
   return () => recolour.disconnect()
 }
 

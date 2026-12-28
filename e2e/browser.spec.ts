@@ -152,10 +152,8 @@ test('settings page changes the search engine', async () => {
   await go(h, 'sc://settings/#search')
   const page = await h.page('sc://settings')
   await page.getByRole('combobox', { name: 'Search engine' }).selectOption('bing')
-  await page.evaluate(() => {
-    location.hash = 'tabs'
-  })
-  await page.getByRole('combobox', { name: 'Tab layout' }).selectOption('vertical')
+  await go(h, 'sc://design/#layout')
+  await (await h.page('sc://design')).getByRole('combobox', { name: 'Tab layout' }).selectOption('vertical')
   await expect(h.chrome.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical')
 
   await omnibox(h).click()

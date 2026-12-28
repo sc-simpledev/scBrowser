@@ -3,7 +3,7 @@ import { literal, viewOrigin } from './themedMenus'
 import { isLocalPage, pageErrorsOf, pageErrorsTask, snippetTask } from './pageErrors'
 import { clipboard, Menu, MenuItem, nativeImage, type NativeImage, type BaseWindow, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import type { RewriteStyle } from '@scbrowser/ai'
-import { searchAddress, type SearchPlace, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, appScheme, CONTAINERS, isVideoPage, MAX_MENTIONED_TABS, presetById, presetPrompt, videoReportPrompt, TRANSLATE_LANGUAGES, effectiveUrl, folderTree, isJavascriptUrl, summarisePromptFor, resolveOmniboxInput, DEFAULT_SEARCH_ENGINE, cleanUrl, highlightLink, markdownLink, isReaderUrl, type BarItem, type Bookmark, type BookmarkGroup, type TabId, type UpdateState } from '@scbrowser/shared'
+import { searchAddress, searchMark, searchPlaceIcon, type SearchPlace, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, appScheme, CONTAINERS, isVideoPage, MAX_MENTIONED_TABS, presetById, presetPrompt, videoReportPrompt, TRANSLATE_LANGUAGES, effectiveUrl, folderTree, isJavascriptUrl, summarisePromptFor, resolveOmniboxInput, DEFAULT_SEARCH_ENGINE, cleanUrl, highlightLink, markdownLink, isReaderUrl, type BarItem, type Bookmark, type BookmarkGroup, type TabId, type UpdateState } from '@scbrowser/shared'
 import type { BrowserActions } from './actions'
 import { clickedPicture } from './pageTools/qrReader'
 import { listProfiles, openProfile } from './profiles'
@@ -603,8 +603,8 @@ export function popupBookmarkOverflow(items: BarItem[], hooks: BookmarkMenuHooks
 }
 
 /** Where one search goes, under the magnifying glass. Picking the usual engine takes another pick back. */
-export function popupSearchPlaces(actions: BrowserActions, window: BaseWindow, { engines, sites, usual, picked }: { engines: SearchPlace[]; sites: SearchPlace[]; usual: string; picked: string | null }, onPick: (id: string | null) => void, x: number, y: number): void {
-  const row = ({ id, name }: SearchPlace) => ({ label: literal(name), type: 'radio' as const, checked: id === (picked ?? usual), click: () => onPick(id === usual ? null : id) })
+export function popupSearchPlaces(actions: BrowserActions, window: BaseWindow, { engines, sites, usual, picked }: { engines: SearchPlace[]; sites: SearchPlace[]; usual: string; picked: string | null }, bookmarks: readonly Bookmark[], onPick: (id: string | null) => void, x: number, y: number): void {
+  const row = ({ id, name, template }: SearchPlace) => ({ place: { mark: searchMark(template), icon: searchPlaceIcon(template, bookmarks), name }, label: literal(name), type: 'radio' as const, checked: id === (picked ?? usual), click: () => onPick(id === usual ? null : id) })
   Menu.buildFromTemplate([
     { label: 'Search this time with', enabled: false },
     ...engines.map(row),
@@ -731,6 +731,7 @@ export function popupAppMenu(actions: BrowserActions, bookmarksBarAlways: boolea
       ]
     },
     { type: 'separator' },
+    { label: 'Design', click: () => actions.openPage('design') },
     { label: 'Settings', accelerator: keyFor('settings'), click: () => actions.openPage('settings') },
     { label: 'Quit', accelerator: keyFor('quit'), click: actions.quit }
   ])).popup({ window, x: Math.round(x), y: Math.round(y) })

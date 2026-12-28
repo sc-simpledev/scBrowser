@@ -19,10 +19,10 @@ Also [SUGGESTIONS.md](SUGGESTIONS.md) (open ideas only: built ones are deleted),
 
 **Keep it short:** after a round, change "Where things stand", put what a later session must know into the right note as how it works now rather than as a story of the round, add what nobody could check to `notes/gaps.md`, and add one line to `notes/releases.md`. Lists of what was fixed belong in commit messages. (This file was 172 KB until 1.2.3; the old one is `git show 30a7efa:CONTEXT.md`.)
 
-## Where things stand (2026-12-27)
+## Where things stand (2026-12-28)
 
-- **Latest published:** 1.2.3 (tag `v1.2.3` at `f78b223`, 2026-12-26): Claude or ChatGPT in the assistant's side panel; ad and tracker blocking rebuilt to work on the page too; the New topbar flag; typing on a new tab going to its search box; private windows through the VPN; QR codes read from pictures; Always for an app; a project's own model and style; the screensaver's clock in the middle. How each works is in the notes above.
-- **1.2.4 is on `main`, ready for the owner's tag** (2026-12-27): Site colours in Settings, over the whole window if wanted; Now playing and the logo on a new tab; the magnifying glass picks another search engine; the new logo everywhere.
+- **Latest published:** 1.2.4 (tag `v1.2.4` at `d56f1e1`, 2026-12-27): Site colours over the whole window; Now playing and the logo on a new tab; the magnifying glass picks another search engine; the new logo everywhere.
+- **1.3.0, the Design Update, is on `main`, ready for the owner's tag** (2026-12-28): every part of the look can be changed at sc://design, with eight ready-made looks; Appearance and Layout moved there from Settings; a picked search engine shows as its icon; menus work by keyboard and the crowded ones are shorter. See "Design" in notes/interface.md.
 - **The hosted Worker** was last changed in 1.2.2. The owner deploys it, and whether they have since isn't known here.
 - **1.2.3 moved files:** `main/` is in folders by subject (see "Layout"), the side panel is `components/assistant/`, and `releaseNNN.test.ts` files are in `releases/`. Older commits and notes give the old paths.
 - **Built:** a full browser (tabs down the side or across the top, groups, split view, workspaces, containers, private windows, installed sites, extensions with side panels, DRM), an AI assistant (side panel and sc://assistant with reports, projects, artifacts, briefs, agent mode), Terra Code (a coding agent like Claude Code, with git, GitHub, cloud and SSH runs), a VPN with a bundled Xray core, a password vault, folder sync, a focus timer and site blocker, and custom installers.
@@ -36,7 +36,7 @@ Also [SUGGESTIONS.md](SUGGESTIONS.md) (open ideas only: built ones are deleted),
 - Work directly on `main`, and pull first: a coworker commits there too. Commit with `git -c user.name=... -c user.email=...` using the last commit's author, as no git identity is set.
 - Avoid needless pushes: every push runs CI, and Actions was once disabled for the account (1.0.3). `macos.yml` stays manual.
 - Don't spend their AI credit without asking. Live requests to the hosted server use real keys.
-- **Look:** modern but not "vibe coded". `scstudios-ui/` is the reference (it replaced `theme.html`): read `SCSTUDIOS-UI.md` before drawing anything. Familjen Grotesk, one square corner (top left) on every shape, teal only for "on" and "do this", panels rather than bordered cards, nothing under 14px. No gradients, glass, pills or big shadows. Use tokens, not raw colours or sizes. Check new UI as screenshots, light and dark, before saying it's done.
+- **Look:** what follows is for **the look scTerra comes with** (scSpace), which stays exactly as it is unless the owner asks. The other looks at sc://design may have pills, gradients, glass and big shadows (their choice, 1.3.0), but words must read at 4.5:1 in all of them, and new UI has to work in every one. Modern but not "vibe coded". `scstudios-ui/` is the reference (it replaced `theme.html`): read `SCSTUDIOS-UI.md` before drawing anything. Familjen Grotesk, one square corner (top left) on every shape, teal only for "on" and "do this", panels rather than bordered cards, nothing under 14px. No gradients, glass, pills or big shadows. Use tokens, not raw colours or sizes. Check new UI as screenshots, light and dark, before saying it's done, and in the other looks with `e2e/looks-capture.spec.ts`.
 - Report honestly what was and wasn't tested, and say when something only ran against mocks.
 - Rebuild the Linux beta after a round of changes and say where it is.
 - Their desktop is Kubuntu (KDE Plasma) with a Windows-style theme, so screenshots can look like Windows. They use the packaged Linux build (the .deb is installed in `/opt/scTerra`), and have run Windows builds on a fresh profile. Nobody has run a Mac build.
@@ -89,7 +89,7 @@ CI (`.github/workflows/ci.yml`) runs on pushes to `main` and pull requests: Linu
 | `apps/desktop/scripts` | `fetch-xray.mjs`, `after-pack.cjs` (Linux launcher), `vmp-sign.cjs`, `installer-art.cjs`, `build-cloud-runner.mjs` |
 | `packages/shared` | IPC contracts, settings, omnibox logic, reports, shortcuts, `updates.ts` (`WHATS_NEW`), `releases/` (the `releaseNNN.test.ts` files) |
 | `packages/ai` | Providers, prompts and parsers for AI tasks, including Terra Code's protocol. No Electron |
-| `packages/ui` | Tokens (`tokens.css`), Tailwind theme, components (`Button`, `Menu`, `Checkbox`, `Notice`, `Segmented` …), `content.css` (replies and report designs) |
+| `packages/ui` | Tokens (`tokens.css`), the looks from sc://design (`design.css`, `fonts.css`), Tailwind theme, components (`Button`, `Menu`, `Checkbox`, `Notice`, `Segmented` …), `content.css` (replies and report designs) |
 | `server` | The hosted AI service, a Cloudflare Worker (`worker.ts`, shared code in `src/`). `main.ts` was the deleted Deno app's entrypoint |
 | `e2e` | Playwright tests. `app.ts` is the harness, `aiMock.ts` fakes OpenAI and Anthropic servers, `releaseNNN.spec.ts` per round |
 | `index.html`, `docs/index.html`, `assets/` | The website (terra.scspace.app): landing page and downloads page |
@@ -130,7 +130,7 @@ CI (`.github/workflows/ci.yml`) runs on pushes to `main` and pull requests: Linu
 - App links (`mailto:`, `claude://`) go through `appLinks.ts` after asking; "Always allow" is per site and scheme (`app:<scheme>` in the permissions table).
 - Page translation goes to Google's unofficial dictionary-extension address (`ai/googleTranslate.ts`), only for pages asked for. It can start refusing at any time; it never falls back to spending AI credit.
 - Extensions open in `extensionPopover.ts` by default; `extensionDisplay: 'window'` brings back the library's windows. `chrome.sidePanel` is our own (`preload/extensions.ts`, `extensionPanel.ts`); that preload must be registered before the library's, which freezes `chrome`.
-- scTerra's own pages follow the theme through `data-theme` on the root (`followTheme` in each preload, from `ui:dark`), not the media query: in Electron 45.2.1 on Linux no page sees `prefers-color-scheme: dark`. Websites still get the system's query; `forceDark` is for them.
+- scTerra's own pages follow the theme and the look from sc://design through marks on the root (`followTheme` in each preload, from `ui:look`, which only scTerra's own pages are sent), not the media query: in Electron 45.2.1 on Linux no page sees `prefers-color-scheme: dark`. Websites still get the system's query; `forceDark` is for them.
 - Claude calls use the official SDK; other providers use the OpenAI-compatible adapter.
 
 ## Releasing and updates

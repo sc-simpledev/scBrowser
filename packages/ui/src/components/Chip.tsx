@@ -9,7 +9,7 @@ export const Chip = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButto
       type="button"
       aria-pressed={on}
       className={cx(
-        'flex shrink-0 items-center gap-1.5 rounded-sm text-xs transition-colors disabled:pointer-events-none disabled:opacity-50',
+        'flex shrink-0 items-center gap-1.5 rounded-button-sm text-xs transition-colors disabled:pointer-events-none disabled:opacity-50',
         size === 'md' ? 'h-8 px-2.5' : 'h-7 px-2',
         on ? 'bg-accent-soft font-semibold text-on-accent-soft hover:bg-soft-hover' : 'text-ink-nav hover:bg-hover',
         className

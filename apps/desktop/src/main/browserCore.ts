@@ -12,7 +12,7 @@ import {
   type VpnSummary, autoplayBlocked, holdNotification, isGestureAction, isReaderUrl, siteBlocks, type DownloadInfo, type PagePrefs } from '@scbrowser/shared'
 import { SiteNotifications } from './siteNotifications'
 import { setReaderStyle } from './internal/reader'
-import { WATCH_SUMMARY_PROMPT, watchSummaryMessage, IP_TRACE_URL, parseTraceIp, SECURE_DNS, type Settings as AppSettings, readTunToggle, TUN_TOGGLE_URL, belongsToSite, bypassRules, containerPartition, DEFAULT_WORKSPACE, isWorkspaceSchedule, routineDue, routineLabel, routineRan, workspaceScheduledNow, workspaceScheduleLabel, textFragmentUrl, videoTimeUrl, type CitationTarget, type Workspace } from '@scbrowser/shared'
+import { lookMarks, WATCH_SUMMARY_PROMPT, watchSummaryMessage, IP_TRACE_URL, parseTraceIp, SECURE_DNS, type Settings as AppSettings, readTunToggle, TUN_TOGGLE_URL, belongsToSite, bypassRules, containerPartition, DEFAULT_WORKSPACE, isWorkspaceSchedule, routineDue, routineLabel, routineRan, workspaceScheduledNow, workspaceScheduleLabel, textFragmentUrl, videoTimeUrl, type CitationTarget, type Workspace } from '@scbrowser/shared'
 import type { BrowserActions } from './actions'
 import { AI_PARTITION, AiService } from './ai/service'
 import type { AiStore } from './ai/store'
@@ -80,6 +80,9 @@ const PRIVATE_VPN_LOST = 'The VPN stopped with your main window, so pages won’
 const SYNC_FIRST_MS = 20_000
 const SYNC_EVERY_MS = 10 * 60_000
 const WORKSPACES_KEY = 'workspaces'
+/** The browser's own interface and popups, as built or from the dev server, and its sc:// pages. By the end of the address, as the folder scTerra is in can be written two ways (an apostrophe, a space). */
+const isOwnPage = (url: string) => url.startsWith('sc:') || /^file:.*\/renderer\/(index|overlay)\.html/.test(url) || (!!process.env.ELECTRON_RENDERER_URL && url.startsWith(process.env.ELECTRON_RENDERER_URL))
+
 /** Names the folder of blocking lists to a private window this copy starts. */
 const LISTS_FOLDER = 'SCTERRA_LISTS'
 
@@ -891,15 +894,23 @@ export class BrowserCore {
    */
   private pageExtras(): void {
     const { settings } = this.services
-    // Light or dark for scTerra's own pages, which they set as data-theme (preload/theme.ts):
-    // pages don't see prefers-color-scheme follow the theme setting in Electron 45 on Linux.
-    ipcMain.on('ui:dark', (event) => {
-      event.returnValue = nativeTheme.shouldUseDarkColors
+    // Light or dark and the look from sc://design, for scTerra's own pages, which they set as marks on
+    // their root (preload/theme.ts): pages don't see prefers-color-scheme follow the theme setting in
+    // Electron 45 on Linux. Websites have no use for it, and aren't told how the person's browser looks.
+    const look = () => ({ dark: nativeTheme.shouldUseDarkColors, ...lookMarks(settings.get()) })
+    let sent = ''
+    const sendLook = () => {
+      const now = look()
+      const written = JSON.stringify(now)
+      if (written === sent) return
+      sent = written
+      for (const contents of allContents.getAllWebContents()) if (!contents.isDestroyed() && isOwnPage(contents.getURL())) contents.send('ui:look', now)
+    }
+    ipcMain.on('ui:look', (event) => {
+      event.returnValue = isOwnPage(event.senderFrame?.url ?? '') ? look() : null
     })
-    nativeTheme.on('updated', () => {
-      const dark = nativeTheme.shouldUseDarkColors
-      for (const contents of allContents.getAllWebContents()) if (!contents.isDestroyed()) contents.send('ui:dark', dark)
-    })
+    nativeTheme.on('updated', sendLook)
+    settings.subscribe(sendLook)
     ipcMain.on('page:prefs', (event, address: unknown) => {
       // As a page starts, the tab can still report the page it's leaving, so the page's own address is
       // used for per-site choices (from its main frame, the one the preload runs in).

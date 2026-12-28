@@ -41,8 +41,8 @@ html[data-flag-aurora] .sc-aurora {
   filter: blur(60px);
   background:
     radial-gradient(40% 35% at 25% 30%, color-mix(in oklab, var(--sc-accent) 45%, transparent), transparent),
-    radial-gradient(35% 40% at 75% 25%, oklch(0.7 0.14 calc(var(--sc-hue) + 70) / 0.4), transparent),
-    radial-gradient(45% 35% at 55% 80%, oklch(0.7 0.14 calc(var(--sc-hue) - 70) / 0.35), transparent);
+    radial-gradient(35% 40% at 75% 25%, oklch(0.7 calc(0.14 * var(--sc-wash)) calc(var(--sc-hue) + 70) / 0.4), transparent),
+    radial-gradient(45% 35% at 55% 80%, oklch(0.7 calc(0.14 * var(--sc-wash)) calc(var(--sc-hue) - 70) / 0.35), transparent);
   animation: sc-aurora 26s var(--sc-ease-in-out) infinite alternate;
 }
 

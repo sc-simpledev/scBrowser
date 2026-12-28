@@ -313,11 +313,6 @@ export function PdfPage() {
 
   useEffect(() => {
     document.title = fileName(url)
-    void api()
-      .invoke('settings:get')
-      .then(({ accent }) => {
-        document.documentElement.dataset.accent = accent
-      })
     let task: ReturnType<typeof pdfjs.getDocument> | null = null
     void api()
       .invoke('pdf:load')

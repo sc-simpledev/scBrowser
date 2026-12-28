@@ -99,7 +99,7 @@ function makeWindow() {
   return { window, stack, state, chromeUi }
 }
 
-const hooks = new Proxy({}, { get: (_target, key) => (key === 'accent' ? () => 'teal' : key === 'performance' ? () => false : () => null) })
+const hooks = new Proxy({}, { get: () => () => null })
 
 function makeOverlay() {
   const made = makeWindow()

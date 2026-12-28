@@ -1,9 +1,9 @@
-import { standaloneTokens } from '@scbrowser/ui/standalone'
+import { standaloneLooks, standaloneTokens } from '@scbrowser/ui/standalone'
 import font from '../../../../../scstudios-ui/FamiljenGrotesk.woff2?inline'
 
 // Lightweight pages can't resolve package @imports, so tokens are inlined and the font
 // is embedded as a data URL.
-const tokens = standaloneTokens()
+const tokens = `${standaloneTokens()}\n${standaloneLooks()}`
 
 /** A page with no app behind it: a heading, a sentence and what to press. */
 export function pageShell(title: string, css: string, body: string): string {
@@ -43,7 +43,7 @@ p { margin: 0; }
   box-sizing: border-box;
   padding: 0 20px;
   border: 0;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--sc-radius-button);
   background: var(--sc-soft);
   color: var(--sc-on-accent-soft);
   font: inherit;

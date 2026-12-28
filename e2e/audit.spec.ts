@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { LOOK_PRESETS } from '../packages/shared/src/design'
 import { startAiMock, type AiMock } from './aiMock'
 import { go, launch, setSetting, type Harness } from './app'
 
@@ -10,9 +11,11 @@ import { go, launch, setSetting, type Harness } from './app'
  * errors, pages wider than the window, text cut off without an ellipsis, controls with no name, tiny
  * or overlapping click targets, duplicate ids, and how many font sizes and button heights a screen
  * uses. Only run by hand (SCB_AUDIT=1); it writes what it finds to SCB_AUDIT_OUT, or prints it.
+ * SCB_AUDIT_LOOK=<a ready-made look's id> goes through them all in that look.
  */
 test.skip(!process.env.SCB_AUDIT, 'Run by hand with SCB_AUDIT=1')
 
+const LOOK = LOOK_PRESETS.find(({ id }) => id === process.env.SCB_AUDIT_LOOK)?.look
 let h: Harness
 let mock: AiMock | null = null
 const findings: Record<string, unknown> = {}
@@ -114,12 +117,13 @@ function watchErrors(page: Page): string[] {
   return errors
 }
 
-const PAGES = ['settings', 'ai', 'history', 'bookmarks', 'downloads', 'reading', 'highlights', 'watching', 'archive', 'briefs', 'focus', 'stats', 'blocker', 'passwords', 'vpn', 'tasks', 'flags', 'newtab', 'assistant', 'extensions']
+const PAGES = ['settings', 'design', 'ai', 'history', 'bookmarks', 'downloads', 'reading', 'highlights', 'watching', 'archive', 'briefs', 'focus', 'stats', 'blocker', 'passwords', 'vpn', 'tasks', 'flags', 'newtab', 'assistant', 'extensions']
 
 for (const half of [0, 1, 2]) {
   test(`sc:// pages, part ${half + 1}`, async () => {
     test.setTimeout(240_000)
     h = await launch()
+    if (LOOK) await setSetting(h, LOOK)
     for (const name of PAGES.filter((_, i) => i % 3 === half)) {
       await go(h, `sc://${name}`)
       const page = await h.page(`sc://${name}`)
@@ -153,6 +157,7 @@ for (const half of [0, 1, 2]) {
 test('Terra Code states', async () => {
   test.setTimeout(240_000)
   h = await launch()
+  if (LOOK) await setSetting(h, LOOK)
   mock = await startAiMock()
   await go(h, 'sc://ai')
   const ai = await h.page('sc://ai')

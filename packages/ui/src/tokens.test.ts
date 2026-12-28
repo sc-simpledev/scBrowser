@@ -2,8 +2,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { iconNames } from './components/Icon'
+import { searchMarks } from './components/SearchMark'
 import { NATIVE_THEME } from './native-theme'
-import { standaloneTokens } from './standalone'
+import { lookSheet, standaloneLooks, standaloneTokens } from './standalone'
 
 const root = join(import.meta.dirname, '../../..')
 const shared = readFileSync(join(root, 'scstudios-ui/scstudios.css'), 'utf8')
@@ -101,8 +102,35 @@ describe('scTerra on scStudios UI', () => {
     expect(small.match(/class="[mt]"/g)).toEqual(['class="m"', 'class="t"'])
   })
 
+  // The look scTerra comes with is tokens.css alone: nothing from sc://design may touch it.
+  it('starts every rule of a look from that look’s mark', () => {
+    const design = readFileSync(join(import.meta.dirname, 'design.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    // What's before a brace is a selector, unless it's inside another rule, where @media's are.
+    const selectors = [...design.matchAll(/(?:^|[}{;])\s*([^{};]+)\{/g)].map(([, selector]) => selector!.trim()).filter((selector) => !selector.startsWith('@'))
+    expect(selectors.length).toBeGreaterThan(60)
+    const mark = /^:root(?:\[data-theme='dark'\])?(?::is\()?\[data-(?:font|corners|buttons|icons|panels|assistant|brief)/
+    expect(selectors.filter((selector) => !mark.test(selector))).toEqual([])
+  })
+
+  it('draws a look’s pictures from the same rules, kept to themselves', () => {
+    const sheet = lookSheet(shared, tokens, readFileSync(join(import.meta.dirname, 'design.css'), 'utf8'))
+    expect(sheet).not.toMatch(/:root|@import|@font-face/)
+    expect(sheet).toContain(".look[data-corners='round']")
+    expect(sheet).toContain('.sc-btn--primary')
+  })
+
+  it('gives a page built in the main process the fonts by the names they’re built with', () => {
+    const urls = [...standaloneLooks(readFileSync(join(import.meta.dirname, 'fonts.css'), 'utf8'), '').matchAll(/url\('([^']+)'\)/g)].map(([, url]) => url!)
+    expect(urls.length).toBeGreaterThan(15)
+    for (const url of urls) expect(url).toMatch(/^\/assets\/[\w-]+\.woff2$/)
+  })
+
+  it('has a mark for each search engine', () => {
+    expect(searchMarks()).toEqual(expect.arrayContaining(['google', 'duckduckgo', 'bing', 'brave', 'startpage', 'ecosia', 'youtube', 'wikipedia', 'github', 'googlemaps']))
+  })
+
   it('has every icon the sidebar uses', () => {
-    for (const name of ['settings', 'history', 'bookmarks', 'downloads', 'reading', 'highlights', 'watching', 'archive', 'assistant', 'briefs', 'ai', 'timer', 'stats', 'blocker', 'passwords', 'vpn', 'terminal', 'processes', 'flags'])
+    for (const name of ['settings', 'history', 'bookmarks', 'downloads', 'reading', 'highlights', 'watching', 'archive', 'assistant', 'briefs', 'ai', 'timer', 'stats', 'blocker', 'passwords', 'vpn', 'terminal', 'processes', 'flags', 'design'])
       expect(iconNames()).toContain(name)
   })
 

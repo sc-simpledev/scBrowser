@@ -29,7 +29,7 @@ function writeFlags(flags: string[]): void {
 }
 
 /**
- * Site colours was a flag until 1.2.4 and is a setting now (Settings › Appearance). Whoever had it on
+ * Site colours was a flag until 1.2.4 and is a setting now (sc://design). Whoever had it on
  * keeps what it did: the toolbar in the site's colour.
  */
 export function moveSiteColours(settings: { get: () => Settings; set: (patch: Partial<Settings>) => void }): void {

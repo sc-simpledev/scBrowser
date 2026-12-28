@@ -479,7 +479,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
         chromeUi.focus()
         chromeUi.send('omnibox:place', id)
       }
-      popupSearchPlaces(actions, window, { ...searchPlaces(searchKeywords), usual: `engine:${searchEngine}`, picked }, pick, x, y)
+      popupSearchPlaces(actions, window, { ...searchPlaces(searchKeywords), usual: `engine:${searchEngine}`, picked }, bookmarks.list(), pick, x, y)
     },
     'omnibox:copy': (text) => clipboard.writeText(text),
     'overlay:set': (state) => overlay.set(state),

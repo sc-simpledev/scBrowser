@@ -31,7 +31,9 @@ const staticPages: Record<string, () => string> = {
 /** Internal pages can never be framed by a website. */
 const FRAME_POLICY = "frame-ancestors 'none'"
 
-const isAppPage = (host: string): boolean => host === 'newtab' || host === 'blocked' || host === 'pdf' || host === 'welcome' || host === 'code' || host === 'markup' || (INTERNAL_PAGES as readonly string[]).includes(host)
+const isAppPage = (host: string): boolean => host === 'newtab' || host === 'blocked' || host === 'pdf' || host === 'welcome' || host === 'code' || host === 'appearance' || host === 'markup' || (INTERNAL_PAGES as readonly string[]).includes(host)
+
+const FONT_FILE = /^\/assets\/[\w-]+\.woff2$/
 
 /** The React pages share one bundle, served from the build output (or dev server). */
 async function serveAppPage(url: URL): Promise<Response> {
@@ -64,7 +66,7 @@ const staticResponse = (html: string, status = 200) =>
     status,
     headers: {
       'content-type': 'text/html; charset=utf-8',
-      'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'; ${FRAME_POLICY}`
+      'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; font-src data: 'self'; script-src 'unsafe-inline'; ${FRAME_POLICY}`
     }
   })
 
@@ -74,6 +76,8 @@ export function handleInternalPages(target = session.defaultSession): void {
   target.protocol.handle(INTERNAL_SCHEME, (request) => {
     const url = new URL(request.url)
     if (isAppPage(url.host)) return serveAppPage(url)
+    // The fonts from sc://design, for the pages built here: they're the ones built into the app, asked for beside the page.
+    if (FONT_FILE.test(url.pathname)) return serveAppPage(url)
     if (url.host === 'reader') {
       const page = readerPage(url.searchParams.get('id'))
       if (!page) return staticResponse(missingPage('article'), 404)

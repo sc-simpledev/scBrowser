@@ -1,13 +1,14 @@
 import { ArrowLeft, ArrowUp, BellPlus, ChevronLeft, ChevronRight, Download, FileDown, FileText, Globe, PanelRight, Square, StickyNote, Trash2, Volume2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import contentCss from '@scbrowser/ui/content.css?raw'
-import { Button, Chip, cx, IconButton, Input, Menu, MenuItem, Notice, Spinner } from '@scbrowser/ui'
+import { Button, Chip, cx, IconButton, Input, Menu, MenuItem, Notice, Spinner, useMark } from '@scbrowser/ui'
 import { standaloneTokens } from '@scbrowser/ui/standalone'
-import { briefPreview, cleanFollow, LENGTH_LABELS, MAX_BRIEF_FOLLOW, MAX_BRIEF_QUESTION, speechText, type BriefIssue, type BriefState, type CitationSource } from '@scbrowser/shared'
+import { briefParts, briefPreview, cleanFollow, LENGTH_LABELS, MAX_BRIEF_FOLLOW, MAX_BRIEF_QUESTION, speechText, type BriefIssue, type BriefState, type CitationSource } from '@scbrowser/shared'
 import font from '../../../../../../../scstudios-ui/FamiljenGrotesk.woff2?inline'
 import { api } from '../api'
 import { LIST, ROW, ROW_META, ROW_TEXT, ROW_TITLE } from '../lists'
 import { SiteTile } from '../SiteTile'
+import { REPLY } from '../../shared/chatLook'
 import { CopyReply, ReplyMarkdown } from '../../shared/ReplyContent'
 import { useSpeak } from '../../shared/speak'
 import { siteLabel } from '../../shared/urls'
@@ -24,6 +25,7 @@ body{max-width:68ch;margin:0 auto;background:var(--sc-page);color:var(--sc-ink);
 h1{margin:0;font-size:var(--sc-text-display);line-height:1.1;font-weight:var(--sc-weight-semibold);letter-spacing:-.03em}
 .meta{margin:var(--sc-space-2) 0 var(--sc-space-6);font-size:var(--sc-text-sm);color:var(--sc-ink-2)}
 .sc-prose{gap:var(--sc-space-3);line-height:1.6}
+.sc-brief-part+.sc-brief-part{margin-top:var(--sc-space-4)}
 .sc-prose p,.sc-prose ul,.sc-prose ol,.sc-prose blockquote{margin:0}
 .sc-prose :is(h1,h2){margin:var(--sc-space-4) 0 0;font-size:var(--sc-text-lg);line-height:1.3;letter-spacing:-.01em}
 .sc-prose h3{margin:var(--sc-space-2) 0 0;font-size:var(--sc-text-md)}
@@ -191,13 +193,13 @@ function BriefThread({ issue, keep, onState }: { issue: BriefIssue; keep: boolea
       .catch((error: unknown) => settle(id, { problem: cleanError(error) }))
   }
   const question = (text: string, searched: boolean) => (
-    <p className="max-w-[88%] self-end rounded-md bg-accent-soft px-3.5 py-2 break-words whitespace-pre-wrap text-on-accent-soft">
+    <p className="sc-said max-w-[88%] self-end rounded-md bg-accent-soft px-3.5 py-2 break-words whitespace-pre-wrap text-on-accent-soft">
       {searched && <Globe aria-label="With a web search" size={16} className="mr-1.5 inline align-text-bottom" />}
       {text}
     </p>
   )
   const answer = (text: string, sources: CitationSource[] = [], arriving = false) => (
-    <div className="select-text">
+    <div className={cx(REPLY, 'select-text')}>
       <ReplyMarkdown text={text} onOpenLink={openLink} sources={[...issue.sources, ...sources]} onOpenSource={openSource} arriving={arriving} />
     </div>
   )
@@ -349,6 +351,9 @@ export function BriefReader({
     scrollRef.current?.scrollTo({ top: 0 })
     setFollowing(null)
   }, [issue.id])
+  // Set in columns, or on cards, a part at a time: down one column and up to the next is only pleasant for a few lines.
+  const look = useMark('data-brief')
+  const parts = look === 'cards' || look === 'newspaper' ? briefParts(issue.text) : [issue.text]
   const at = list.findIndex((one) => one.id === issue.id)
   const newer = at > 0 ? list[at - 1] : undefined
   const older = at >= 0 ? list[at + 1] : undefined
@@ -446,7 +451,15 @@ export function BriefReader({
               </p>
             )}
             <div ref={proseRef} className="select-text">
-              <ReplyMarkdown text={issue.text} onOpenLink={openLink} sources={issue.sources} onOpenSource={openSource} />
+              {parts.length === 1 ? (
+                <ReplyMarkdown text={issue.text} onOpenLink={openLink} sources={issue.sources} onOpenSource={openSource} />
+              ) : (
+                parts.map((part, index) => (
+                  <section key={index} className={cx('sc-brief-part', look === 'cards' && 'sc-panel')}>
+                    <ReplyMarkdown text={part} onOpenLink={openLink} sources={issue.sources} onOpenSource={openSource} />
+                  </section>
+                ))
+              )}
             </div>
             {sources.length > 0 && (
               <section aria-label="Sources" className="flex flex-col gap-2 pt-4">

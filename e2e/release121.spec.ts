@@ -161,10 +161,10 @@ test('turning round half way, and motion turned off', async () => {
   await expect.poll(placed).toEqual({ x: width, width: whole.width + EDGE - width, from: width, to: whole.to })
 })
 
-test('Settings offers it once the sidebar hides', async () => {
+test('Design offers it once the sidebar hides', async () => {
   await open()
-  await go(h, 'sc://settings/#tabs')
-  const settings = await h.page('sc://settings')
+  await go(h, 'sc://design/#layout')
+  const settings = await h.page('sc://design')
   const over = settings.getByRole('switch', { name: 'Show it over the page' })
   await expect(settings.getByRole('switch', { name: 'Hide the sidebar until the pointer reaches it' })).toBeVisible()
   await expect(over).toHaveCount(0)

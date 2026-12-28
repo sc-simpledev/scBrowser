@@ -270,7 +270,7 @@ function IssueRow({ issue, onOpen, inPanel }: { issue: BriefIssue; onOpen: () =>
   const meta = [LENGTH_LABELS[issue.length], `${readMinutes(issue.text)} min read`, ...(sources ? [`${sources} ${sources === 1 ? 'source' : 'sources'}`] : [])]
   return (
     <li>
-      <button type="button" id={issue.id} onClick={onOpen} className={cx(inPanel ? CARD_ROW : ROW, 'scroll-my-16 text-left', inPanel ? 'w-[calc(100%+--spacing(4))]' : 'w-full')}>
+      <button type="button" id={issue.id} onClick={onOpen} className={cx('sc-brief-item', inPanel ? CARD_ROW : ROW, 'scroll-my-16 text-left', inPanel ? 'w-[calc(100%+--spacing(4))]' : 'w-full')}>
         <SiteTile name={issue.title} className={cx(full && 'self-start')} />
         <span className={ROW_TEXT}>
           <span className="flex min-w-0 items-baseline gap-3">
@@ -313,7 +313,7 @@ function Edition({ issues, onOpen }: { issues: BriefIssue[]; onOpen: (id: string
           {speech.problem}
         </p>
       )}
-      <ol className={LIST}>
+      <ol className={cx('sc-brief-list', LIST)}>
         {issues.map((issue) => (
           <IssueRow key={issue.id} issue={issue} inPanel onOpen={() => onOpen(issue.id)} />
         ))}
@@ -505,7 +505,7 @@ export function BriefsPage() {
         {byDay(todays.length >= 2 ? state.issues.filter((issue) => !todays.includes(issue)) : state.issues).map(([day, issues]) => (
           <div key={day}>
             <h3 className={cx(LIST_LABEL, 'py-1.5')}>{day}</h3>
-            <ul className={LIST}>
+            <ul className={cx('sc-brief-list', LIST)}>
               {issues.map((issue) => (
                 <IssueRow key={issue.id} issue={issue} onOpen={() => read(issue.id)} />
               ))}

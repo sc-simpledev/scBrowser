@@ -42,6 +42,18 @@ export interface ReleaseNotes {
  */
 export const WHATS_NEW: ReleaseNotes[] = [
   {
+    version: '1.3.0',
+    date: '2026-12-28',
+    items: [
+      'The Design Update. Make scTerra look how you like at sc:design: its colour, font, buttons, corners, icons, panels, new tab, assistant, briefs and the layout of its own pages. Every change shows straight away in every window, and it opens from the pages’ sidebar, the menu, Ctrl K or Customise on a new tab.',
+      'Eight looks to put on with one press: scSpace, which is how scTerra has always looked and still does until you change it, and Paper, Pebble, Console, Graphite, Aurora, Glass and Clear. Undo takes one off again, and you can save up to twelve of your own.',
+      'Any colour can be your tint now, and there are seven more fonts, among them one made to be easy to read and your computer’s own. Words stay readable whatever you pick.',
+      'Appearance has moved out of Settings to sc:design, along with where your tabs, bookmarks and toolbar buttons go. sc:appearance and your old links open it, and searching Settings still finds everything.',
+      'Pick another search engine from the magnifying glass and its icon takes the glass’s place, in the address bar and on a new tab.',
+      'Menus work from the keyboard all the way through: arrows, Home, End, the first letter of a row, and Escape. The crowded ones are shorter.'
+    ]
+  },
+  {
     version: '1.2.4',
     date: '2026-12-27',
     items: [

@@ -1,12 +1,13 @@
 import { CHAT_SITES } from './chatSites'
 import { TOOLBAR_ITEMS } from './containers'
+import { GRAPHITE, LOOK_CHOICES, LOOK_NAMES, LOOK_PRESETS, type LookChoiceKey } from './design'
 import { ACCENTS, matchCommands, type PaletteCommand } from './privacy'
 import { REPLY_STYLES, SEARCH_ENGINES, type Settings } from './settings'
 import { SITE_COLOURS } from './siteColour'
 
 /** Switches the command palette can flip, by name. Performance and Focus Mode have commands of their own. */
 const SWITCHES: [keyof Settings, string][] = [
-  ['accentTint', 'accent tint'],
+  ['accentTint', 'the tint behind the toolbar and tabs'],
   ['httpsOnly', 'HTTPS-only mode'],
   ['cleanLinks', 'clean links (taking tracking tags off addresses)'],
   ['rejectCookieBanners', 'rejecting cookie banners'],
@@ -46,7 +47,6 @@ const CHOICES: { key: keyof Settings; name: string; options: { value: string; la
   { key: 'trackingProtection', name: 'Tracking protection', options: [{ value: 'off', label: 'off' }, { value: 'standard', label: 'standard' }, { value: 'strict', label: 'strict' }] },
   { key: 'startup', name: 'On start', options: [{ value: 'restore', label: 'reopen previous tabs' }, { value: 'new-tab', label: 'open a new tab' }, { value: 'pages', label: 'open your startup pages' }] },
   { key: 'tabCycleOrder', name: 'Ctrl Tab goes through tabs', options: [{ value: 'strip', label: 'in order' }, { value: 'recent', label: 'most recently used first' }] },
-  { key: 'accent', name: 'Accent colour', options: ACCENTS.map((accent) => ({ value: accent.id, label: accent.name })) },
   { key: 'siteColours', name: 'Site colours', options: SITE_COLOURS.map(({ id, name }) => ({ value: id, label: name.toLowerCase() })) },
   { key: 'searchEngine', name: 'Search with', options: SEARCH_ENGINES.map((engine) => ({ value: engine.id, label: engine.name })) },
   { key: 'assistantSite', name: 'Assistant in the side panel', options: [{ value: 'scterra', label: 'scTerra' }, ...CHAT_SITES.map((site) => ({ value: site.id, label: site.name }))] },
@@ -55,8 +55,20 @@ const CHOICES: { key: keyof Settings; name: string; options: { value: string; la
 
 const PREFIX = 'set:'
 
+/** How scTerra looks, from sc://design: the ready-made looks, the tint, and each choice. `words` are others people call them by. */
+const LOOK_COMMANDS: (PaletteCommand & { patch: Partial<Settings> })[] = [
+  ...LOOK_PRESETS.map(({ id, name, look }) => ({ id: `${PREFIX}look=${id}`, label: `Look: ${name}`, words: 'theme design preset appearance', setting: true, patch: { ...look } })),
+  // One of scTerra's takes the place of a colour of the person's own.
+  ...ACCENTS.map(({ id, name }) => ({ id: `${PREFIX}accent="${id}"`, label: `Tint colour: ${name}`, words: 'accent color', setting: true, patch: { accent: id, ownAccent: '' } })),
+  { id: `${PREFIX}accent=graphite`, label: 'Tint colour: Graphite', words: 'accent color grey gray', setting: true, patch: { ownAccent: GRAPHITE } },
+  ...(Object.keys(LOOK_CHOICES) as LookChoiceKey[]).flatMap((key) =>
+    LOOK_CHOICES[key].map(({ id, name }) => ({ id: `${PREFIX}${key}="${id}"`, label: `${LOOK_NAMES[key]}: ${name}`, setting: true, patch: { [key]: id } as Partial<Settings> }))
+  )
+]
+
 /** Every setting change the palette offers, with what it sets. Ids are `set:<key>=<JSON value>`. */
 export const SETTING_COMMANDS: (PaletteCommand & { patch: Partial<Settings> })[] = [
+  ...LOOK_COMMANDS,
   ...CHOICES.flatMap(({ key, name, options }) =>
     options.map(({ value, label }) => ({ id: `${PREFIX}${key}=${JSON.stringify(value)}`, label: `${name}: ${label}`, setting: true, patch: { [key]: value } as Partial<Settings> }))
   ),

@@ -45,6 +45,8 @@ test('search finds settings on every page, by name, description or a related wor
   await search.fill('dark mode')
   await expect(page.getByRole('combobox', { name: 'Theme' })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Tab layout' })).toHaveCount(0)
+  // It's at sc://design, which this search goes through as well.
+  await expect(page.getByRole('heading', { name: 'Design: Colour' })).toBeVisible()
   // Nothing in the sidebar claims to be the open page while results come from all of them.
   await expect(page.getByRole('navigation').locator('[aria-current="page"]')).toHaveCount(1)
 
@@ -63,13 +65,13 @@ test('search finds settings on every page, by name, description or a related wor
   await search.press('Escape')
   await expect(search).toHaveValue('')
   await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Appearance', level: 1 })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Search results', level: 1 })).toHaveCount(0)
 })
 
 test('toolbar buttons and address bar suggestions are toggled in one row each', async () => {
   await setSetting(h, { hiddenToolbarItems: [] })
-  await go(h, 'sc://settings/#tabs')
-  const page = await h.page('sc://settings')
+  await go(h, 'sc://design/#layout')
+  const page = await h.page('sc://design')
   const buttons = page.getByRole('group', { name: 'Toolbar buttons' })
   await buttons.getByRole('button', { name: 'Reader view' }).click()
   await expect(buttons.getByRole('button', { name: 'Reader view' })).toHaveAttribute('aria-pressed', 'false')

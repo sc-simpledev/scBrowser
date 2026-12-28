@@ -1,6 +1,6 @@
 import { RotateCcw } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useState, type ComponentProps, type ReactNode } from 'react'
-import { cx, Icon, IconButton, Select } from '@scbrowser/ui'
+import { Button, cx, Icon, IconButton, Select } from '@scbrowser/ui'
 import { isChangedSetting, type Settings } from '@scbrowser/shared'
 import { Card } from './Card'
 import { ConfirmButton } from './ConfirmButton'
@@ -11,6 +11,8 @@ export const JUMP_TO_SETTING = 'sc-settings-jump'
 export interface SettingJump {
   group: string
   label: string
+  /** The row's own id, for one on another page. */
+  id: string
 }
 
 /** The page a row is on, and how it tells the page which settings it holds (for "Reset this page"). */
@@ -97,8 +99,11 @@ export function Section({ title, description, keywords = '', children }: { title
   )
 }
 
-/** A setting: its name and what it does on the left, its control on the right. */
-export function Row({ label, hint, keywords = '', tone, setting, written = false, children }: { label: string; hint?: ReactNode; keywords?: string; tone?: 'danger'; setting?: keyof Settings; /** It holds what the person wrote, which no reset takes away. */ written?: boolean; children?: ReactNode }) {
+/** A row's place on its page, for an address to lead to (#colour/set-accentTint). */
+export const rowId = (label: string, setting?: keyof Settings) => `set-${setting ?? label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+
+/** A setting: its name and what it does on the left, its control on the right. `wide` puts a control that needs the width, such as pictures to pick from, under them. */
+export function Row({ label, hint, keywords = '', tone, setting, written = false, wide = false, children }: { label: string; hint?: ReactNode; keywords?: string; tone?: 'danger'; setting?: keyof Settings; /** It holds what the person wrote, which no reset takes away. */ written?: boolean; wide?: boolean; children?: ReactNode }) {
   const shown = useShown(`${label} ${typeof hint === 'string' ? hint : ''} ${keywords}`)
   const { values, changedOnly, reset } = useContext(Values)
   const { words } = useContext(SearchScope)
@@ -116,13 +121,19 @@ export function Row({ label, hint, keywords = '', tone, setting, written = false
   if (!shown || (changedOnly && !changed)) return null
   // In search results the name leads to the setting on its own page.
   const jumps = !!scope && (words.length > 0 || changedOnly)
+  const id = rowId(label, setting)
+  const back = changed && !written && (
+    <IconButton size="sm" label={`Reset ${label} to default`} onClick={() => reset(setting!)}>
+      <RotateCcw aria-hidden size={14} />
+    </IconButton>
+  )
   return (
     // Wraps rather than squeezing the words, so a wide control drops under them in a narrow window.
-    <div id={setting ? `set-${setting}` : undefined} data-setting data-setting-label={label} className="-mx-2 flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-md px-2 py-2 [&>*:last-child:not(:first-child)]:shrink-0">
+    <div id={id} data-setting data-setting-label={label} className={cx('-mx-2 flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-md px-2 py-2', wide ? 'gap-y-3' : '[&>*:last-child:not(:first-child)]:shrink-0')}>
       <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
         <div className={cx(tone === 'danger' && 'text-danger')} role={tone === 'danger' ? 'alert' : undefined}>
           {jumps ? (
-            <button type="button" title="Show it on its page" className="sc-link text-left" onClick={() => dispatchEvent(new CustomEvent<SettingJump>(JUMP_TO_SETTING, { detail: { group: scope!.id, label } }))}>
+            <button type="button" title="Show it on its page" className="sc-link text-left" onClick={() => dispatchEvent(new CustomEvent<SettingJump>(JUMP_TO_SETTING, { detail: { group: scope!.id, label, id } }))}>
               {label}
             </button>
           ) : (
@@ -131,17 +142,29 @@ export function Row({ label, hint, keywords = '', tone, setting, written = false
         </div>
         {hint && <div className="max-w-[60ch] text-sm text-ink-2">{hint}</div>}
       </div>
-      {changed && !written ? (
+      {wide ? (
+        <>
+          {back}
+          <div className="w-full">{children}</div>
+        </>
+      ) : back ? (
         <div className="flex items-center gap-1">
-          <IconButton size="sm" label={`Reset ${label} to default`} onClick={() => reset(setting!)}>
-            <RotateCcw aria-hidden size={14} />
-          </IconButton>
+          {back}
           {children}
         </div>
       ) : (
         children
       )}
     </div>
+  )
+}
+
+/** A row that only leads to another scTerra page. */
+export function LinkRow({ label, hint, address, keywords }: { label: string; hint: string; address: string; keywords?: string }) {
+  return (
+    <Row label={label} hint={hint} keywords={keywords}>
+      <Button onClick={() => void window.scbInternal.invoke('browser:open', address)}>Open</Button>
+    </Row>
   )
 }
 
@@ -221,7 +244,7 @@ export function ChangedLately({ values, reset }: { values: Settings; reset: (key
           return (
             <li key={key} className={CARD_ROW}>
               <span className="min-w-0 flex-1 truncate">
-                <button type="button" title="Show it on its page" className="sc-link" onClick={() => dispatchEvent(new CustomEvent<SettingJump>(JUMP_TO_SETTING, { detail: { group, label } }))}>
+                <button type="button" title="Show it on its page" className="sc-link" onClick={() => dispatchEvent(new CustomEvent<SettingJump>(JUMP_TO_SETTING, { detail: { group, label, id: rowId(label, key as keyof Settings) } }))}>
                   {label}
                 </button>
               </span>

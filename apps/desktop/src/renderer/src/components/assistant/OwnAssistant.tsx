@@ -5,7 +5,7 @@ import { MEMORY_FULL, calendarDaysBetween, CODER_EFFORTS, CONTINUE_PROMPT, isCod
 import { splitPartner, useAssistant, type Turn } from '../../state/assistant'
 import { useActiveTab, useTabs } from '../../state/tabs'
 import { CopyReply, RememberOffer, ReplyContent, ReplyError, RetryReply, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
-import { ATTACHED, BOX, BOX_TEXT, CHAT_CARD, ON_BOX, SAID, UNDER_MESSAGE } from '../../shared/chatLook'
+import { ASKED, ATTACHED, BOX, BOX_TEXT, CHAT_CARD, LOG, ON_BOX, REPLY, SAID, UNDER_MESSAGE } from '../../shared/chatLook'
 import { QuoteSelection } from '../../shared/QuoteSelection'
 import { CUT_OFF } from '../../shared/stopNotes'
 import { ReportPane } from '../../shared/ReportPane'
@@ -197,7 +197,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
   const { showReport } = useAssistant.getState()
   if (turn.role === 'user') {
     return (
-      <div className="group/ask -mb-5 ml-8 flex flex-col items-end gap-1.5 self-end">
+      <div className={cx(ASKED, 'group/ask -mb-5 ml-8 flex flex-col items-end gap-1.5 self-end')}>
         {turn.image && <img src={turn.image} alt="Picture you sent" draggable={false} className="max-h-40 max-w-full rounded-lg object-contain" />}
         <SentText text={shownMessage(turn.content)} className={cx(SAID, 'px-3.5! py-2!')} />
         <div className={cx(UNDER_MESSAGE, '-mt-1 opacity-0 group-focus-within/ask:opacity-100 group-hover/ask:opacity-100')}>
@@ -207,7 +207,7 @@ function Message({ turn, streaming, newest, index, question }: { turn: Turn; str
     )
   }
   return (
-    <div data-reply className="group/reply flex flex-col gap-2 select-text">
+    <div data-reply className={cx(REPLY, 'group/reply flex flex-col gap-2 select-text')}>
       <h2 className="sr-only">scAI</h2>
       {/* The model is named under the box, so a reply only names it when another one wrote it. */}
       {turn.model && turn.model !== model && (
@@ -490,7 +490,7 @@ export function OwnAssistant({ hidden }: { hidden: boolean }) {
         ) : (
           <>
             <div className="relative flex min-h-0 flex-1 flex-col">
-              <div ref={logRef} role="log" aria-label="Conversation" className="sc-scroll-quiet relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-3">
+              <div ref={logRef} role="log" aria-label="Conversation" className={cx(LOG, 'sc-scroll-quiet relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-3')}>
                 {turns.length === 0 && (
                   <div className="flex flex-1 flex-col justify-end gap-5 pb-1">
                     <h2>{canRead && !siteOff ? 'What do you want to know about this page?' : 'What can I help with?'}</h2>

@@ -87,10 +87,7 @@ export function WelcomePage() {
     document.title = 'Welcome to scTerra'
     // The page-wide reduced motion rule (theme.css) would otherwise stop the intro's own animations too.
     if (!still) document.documentElement.dataset.motion = 'full'
-    void api().invoke('settings:get').then(({ accent }) => {
-      document.documentElement.dataset.accent = accent
-      tint.current = readTint()
-    })
+    tint.current = readTint()
     if (!canvas.current || !trails.current) return
     const created = createGlobe(canvas.current, trails.current)
     globe.current = created
@@ -273,8 +270,9 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
     void api().invoke('settings:set', patch)
   }
   const pickAccent = (accent: AccentId) => {
+    // Set here as well, so the globe takes it now rather than once main has said so.
     document.documentElement.dataset.accent = accent
-    update({ accent })
+    update({ accent, ownAccent: '' })
     onAccent()
   }
   const leave = () => {
@@ -354,9 +352,9 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
               <PanelTop aria-hidden size={18} />
             </Choice>
           </div>
-          <div role="radiogroup" aria-label="Accent colour" className="sc-welcome-swatches">
+          <div role="radiogroup" aria-label="Tint colour" className="sc-welcome-swatches">
             {ACCENTS.map((accent) => (
-              <button key={accent.id} type="button" role="radio" aria-checked={settings.accent === accent.id} aria-label={accent.name} title={accent.name} className="sc-accent-swatch" data-swatch={accent.id} onClick={() => pickAccent(accent.id)} />
+              <button key={accent.id} type="button" role="radio" aria-checked={!settings.ownAccent && settings.accent === accent.id} aria-label={accent.name} title={accent.name} className="sc-accent-swatch" data-swatch={accent.id} onClick={() => pickAccent(accent.id)} />
             ))}
           </div>
         </>

@@ -40,6 +40,12 @@ function oklch(red: number, green: number, blue: number): SiteShade {
   return { hue: ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360, chroma: Math.hypot(x, y) }
 }
 
+/** The hue and chroma of `#rrggbb`, whatever they are. */
+export function hueOf(colour: string): SiteShade {
+  const [red, green, blue] = [1, 3, 5].map((at) => Number.parseInt(colour.slice(at, at + 2), 16))
+  return oklch(red!, green!, blue!)
+}
+
 const asShade = ({ hue, chroma }: SiteShade): SiteShade | null =>
   chroma < COLOURED ? null : { hue: Math.round(hue * 10) / 10, chroma: Math.round(Math.min(STRONGEST, Math.max(FAINTEST, chroma)) * 1000) / 1000 }
 

@@ -191,7 +191,7 @@ test('settings show what is new and the wait-until-close choice', async () => {
   if (!process.env.SCB_SHOTS) return
   // A tour of the main screens in both themes, for checking by eye.
   for (const scheme of ['light', 'dark'] as const) {
-    for (const address of ['sc://newtab', 'sc://assistant', 'sc://vpn', 'sc://passwords', 'sc://history', 'sc://settings/#appearance']) {
+    for (const address of ['sc://newtab', 'sc://assistant', 'sc://vpn', 'sc://passwords', 'sc://history', 'sc://design/#colour']) {
       await go(h, address)
       const shown = await h.page(address.replace(/\/#.*$/, '').replace(/\/$/, ''))
       await shown.emulateMedia({ colorScheme: scheme })

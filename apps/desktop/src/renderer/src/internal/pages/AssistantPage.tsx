@@ -4,7 +4,7 @@ import { Button, Chip, cx, IconButton, Menu, MenuItem, MenuSeparator } from '@sc
 import { MEMORY_FULL, chatFileName, chatMarkdown, codeHandoffTask, isCompactCommand, noteMarkdown, splitRemember, withSummary, CONTINUE_PROMPT, REPAIR_PROMPT, settleReply, splitReply, stitchReply, presetById, reportMarkdown, templateFrom, replaceReport, repliesReports, type ReportThemeId, rememberCommand, MAX_MENTIONED_TABS, MAX_CHAT_IMAGES, MAX_SAVED_THINKING, newestPictures, type ChatPermission, type CoderEffort, conversationFiles, isCodeChat, presetPrompt, REPORT_PRESETS, reportVersions, reviseFilePrompt, reviseReportPrompt, shownMessage, type AiStatus, type AssistantEvent, type ChatSummary, type FileVersion, type ProjectSummary, type Report, type ReportPreset, type SavedTurn, type CoworkFolder, type CoworkPick, type ModelRef, type AttachedDocument, chatTitle, DOCUMENT_ACCEPT, documentsOf, isDocumentName, MAX_ATTACHED_DOCUMENTS, withDocuments, LONG_PASTE_CHARS, PASTED_TEXT_NAME, estimateTokens, visionGuess, MAX_DOCUMENT_CHARS, contextWindowFor, shortCount, retryText, takeBack, type RetryNotice, asWritten } from '@scbrowser/shared'
 import { markdownBody } from '../../shared/printPdf'
 import { CopyReply, latestReport, RememberOffer, ReplyContent, ReplyError, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
-import { ATTACHED, BOX, BOX_FOOT, BOX_GAP, BOX_TEXT, ON_BOX, SAID, UNDER_MESSAGE } from '../../shared/chatLook'
+import { ASKED, ATTACHED, BOX, BOX_FOOT, BOX_GAP, BOX_TEXT, LOG, ON_BOX, REPLY, SAID, UNDER_MESSAGE } from '../../shared/chatLook'
 import { QuoteSelection } from '../../shared/QuoteSelection'
 import { CHAT_NOT_SAVED, CUT_OFF, SEND_FAILED, STOP_NOTES } from '../../shared/stopNotes'
 import { ReportPane, type QuizMemory, type SaveReport } from '../../shared/ReportPane'
@@ -1325,12 +1325,12 @@ export function AssistantPage() {
           <>
             <div className="relative flex min-h-0 flex-1 flex-col">
             <div ref={logRef} role="log" aria-label="Conversation" className="sc-scroll-quiet relative min-h-0 flex-1 overflow-y-auto">
-              <div className="mx-auto flex max-w-196 flex-col gap-8 px-8 pt-4 pb-10 @max-[30rem]/chat:px-4">
+              <div className={cx(LOG, 'mx-auto flex max-w-196 flex-col gap-8 px-8 pt-4 pb-10 @max-[30rem]/chat:px-4')}>
                 {thread.map((turn, index) => {
                   const newest = index === thread.length - 1
                   const streaming = streamId !== null && newest
                   return turn.role === 'user' ? (
-                    <div key={index} data-turn={index} className="group/ask -mb-5 ml-16 flex flex-col items-end gap-1 self-end @max-[30rem]/chat:ml-6">
+                    <div key={index} data-turn={index} className={cx(ASKED, 'group/ask -mb-5 ml-16 flex flex-col items-end gap-1 self-end @max-[30rem]/chat:ml-6')}>
                       <SentDocuments content={turn.content} />
                       <SentPhotos photos={turn.images} count={turn.pictures} />
                       <SentText text={shownMessage(turn.content)} className={SAID} />
@@ -1344,7 +1344,7 @@ export function AssistantPage() {
                       </div>
                     </div>
                   ) : (
-                    <div key={index} data-turn={index} data-reply className="group/reply flex flex-col gap-2">
+                    <div key={index} data-turn={index} data-reply className={cx(REPLY, 'group/reply flex flex-col gap-2')}>
                       <h2 className="sr-only">scAI</h2>
                       {/* The box names the model, so a reply only does when another one wrote it. */}
                       {turn.model && turn.model !== model && (

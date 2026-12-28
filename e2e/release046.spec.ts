@@ -103,11 +103,11 @@ test('settings list what changed, reset one at a time, and go to and from a file
     const page = await h.page('sc://settings')
     await page.getByRole('button', { name: 'Changed only', exact: true }).click()
     await expect(page.getByRole('combobox', { name: 'Theme' })).toBeVisible()
-    await expect(page.getByRole('switch', { name: 'Accent tint' })).toBeVisible()
+    await expect(page.getByRole('switch', { name: 'Tint the toolbar and tabs' })).toBeVisible()
     await expect(page.getByRole('switch', { name: 'Memory saver' })).toHaveCount(0)
     // From Changed lately, which leads the list; the row's own Reset does the same.
-    await page.getByRole('region', { name: 'Changed lately' }).getByRole('button', { name: 'Reset Accent tint to default' }).click()
-    await expect(page.getByRole('switch', { name: 'Accent tint' })).toHaveCount(0)
+    await page.getByRole('region', { name: 'Changed lately' }).getByRole('button', { name: 'Reset Tint the toolbar and tabs to default' }).click()
+    await expect(page.getByRole('switch', { name: 'Tint the toolbar and tabs' })).toHaveCount(0)
     expect((await settingsNow()).accentTint).toBe(false)
 
     await h.app.evaluate(({ dialog }, path) => {

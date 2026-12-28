@@ -16,6 +16,8 @@
   /* The hue and strength the accents below are worked out from. Teal's own values come from scstudios.css. */
   --sc-hue: 200;
   --sc-chroma: 0.079;
+  /* How much of an accent's hue the quiet shades take: all of it, except a grey's. */
+  --sc-wash: 1;
 
   /* Colour: the browser's frame (toolbar and tabs) round the page, a step deeper than the pages' own sidebar. */
   --sc-frame: var(--sc-soft);
@@ -71,6 +73,9 @@
   --sc-round-popup: 14px;
   --sc-radius-tiny: 0 var(--sc-round-tiny) var(--sc-round-tiny) var(--sc-round-tiny);
   --sc-radius-popup: 0 var(--sc-round-popup) var(--sc-round-popup) var(--sc-round-popup);
+  /* Buttons have corners of their own, so a look can change them alone (design.css). They're a control's until it does. */
+  --sc-radius-button: var(--sc-radius-control);
+  --sc-radius-button-small: var(--sc-radius-small);
   /* A bar on top of a web page, whose own corners are square. */
   --sc-radius-bar: 0 var(--sc-round-popup) 0 0;
 
@@ -119,7 +124,7 @@
 }
 
 /*
- * The accents people can pick, and the two flags that move the accent by themselves. Each shade keeps
+ * The accents people can pick, their own colour (its hue and strength worked out by design.ts), and the two flags that move the accent by themselves. Each shade keeps
  * the lightness scStudios gives teal's, so contrast holds, and takes the accent's hue instead.
  */
 :root[data-accent='ember'] {
@@ -147,41 +152,50 @@
   --sc-chroma: 0.13;
 }
 
-:root:is([data-accent='ember'], [data-accent='ocean'], [data-accent='forest'], [data-accent='iris'], [data-accent='rose'], [data-flag-day-cycle], [data-flag-disco-accent], [data-site-colour='window']) {
-  --sc-sidebar: oklch(0.978 0.003 var(--sc-hue));
-  --sc-panel: oklch(0.969 0.009 var(--sc-hue));
-  --sc-soft: oklch(0.93 0.016 var(--sc-hue));
-  --sc-soft-hover: oklch(0.89 0.024 var(--sc-hue));
-  --sc-ink: oklch(0.232 0.014 var(--sc-hue));
-  --sc-ink-2: oklch(0.485 0.016 var(--sc-hue));
-  --sc-ink-nav: oklch(0.386 0.017 var(--sc-hue));
+:root:is([data-accent='own'], [data-accent='grey']) {
+  --sc-hue: var(--sc-own-hue);
+  --sc-chroma: var(--sc-own-chroma);
+}
+
+:root[data-accent='grey'] {
+  --sc-wash: 0.22;
+}
+
+:root:is([data-accent='ember'], [data-accent='ocean'], [data-accent='forest'], [data-accent='iris'], [data-accent='rose'], [data-accent='own'], [data-accent='grey'], [data-flag-day-cycle], [data-flag-disco-accent], [data-site-colour='window']) {
+  --sc-sidebar: oklch(0.978 calc(0.003 * var(--sc-wash)) var(--sc-hue));
+  --sc-panel: oklch(0.969 calc(0.009 * var(--sc-wash)) var(--sc-hue));
+  --sc-soft: oklch(0.93 calc(0.016 * var(--sc-wash)) var(--sc-hue));
+  --sc-soft-hover: oklch(0.89 calc(0.024 * var(--sc-wash)) var(--sc-hue));
+  --sc-ink: oklch(0.232 calc(0.014 * var(--sc-wash)) var(--sc-hue));
+  --sc-ink-2: oklch(0.485 calc(0.016 * var(--sc-wash)) var(--sc-hue));
+  --sc-ink-nav: oklch(0.386 calc(0.017 * var(--sc-wash)) var(--sc-hue));
   --sc-accent: oklch(0.505 var(--sc-chroma) var(--sc-hue));
   --sc-accent-hover: oklch(0.44 var(--sc-chroma) var(--sc-hue));
   --sc-accent-ink: oklch(0.455 var(--sc-chroma) var(--sc-hue));
-  --sc-accent-soft: oklch(0.912 0.034 var(--sc-hue));
+  --sc-accent-soft: oklch(0.912 calc(0.034 * var(--sc-wash)) var(--sc-hue));
   --sc-on-accent-soft: oklch(0.35 calc(var(--sc-chroma) * 0.7) var(--sc-hue));
-  --sc-track: oklch(0.905 0.028 var(--sc-hue));
-  --sc-outline: oklch(0.58 0.02 var(--sc-hue));
+  --sc-track: oklch(0.905 calc(0.028 * var(--sc-wash)) var(--sc-hue));
+  --sc-outline: oklch(0.58 calc(0.02 * var(--sc-wash)) var(--sc-hue));
 }
 
-:root[data-theme='dark']:is([data-accent='ember'], [data-accent='ocean'], [data-accent='forest'], [data-accent='iris'], [data-accent='rose'], [data-flag-day-cycle], [data-flag-disco-accent], [data-site-colour='window']) {
-  --sc-page: oklch(0.197 0.008 var(--sc-hue));
-  --sc-sidebar: oklch(0.226 0.01 var(--sc-hue));
-  --sc-panel: oklch(0.257 0.013 var(--sc-hue));
-  --sc-raised: oklch(0.338 0.018 var(--sc-hue));
-  --sc-soft: oklch(0.338 0.018 var(--sc-hue));
-  --sc-soft-hover: oklch(0.392 0.023 var(--sc-hue));
-  --sc-ink: oklch(0.965 0.007 var(--sc-hue));
-  --sc-ink-2: oklch(0.77 0.017 var(--sc-hue));
-  --sc-ink-nav: oklch(0.857 0.013 var(--sc-hue));
+:root[data-theme='dark']:is([data-accent='ember'], [data-accent='ocean'], [data-accent='forest'], [data-accent='iris'], [data-accent='rose'], [data-accent='own'], [data-accent='grey'], [data-flag-day-cycle], [data-flag-disco-accent], [data-site-colour='window']) {
+  --sc-page: oklch(0.197 calc(0.008 * var(--sc-wash)) var(--sc-hue));
+  --sc-sidebar: oklch(0.226 calc(0.01 * var(--sc-wash)) var(--sc-hue));
+  --sc-panel: oklch(0.257 calc(0.013 * var(--sc-wash)) var(--sc-hue));
+  --sc-raised: oklch(0.338 calc(0.018 * var(--sc-wash)) var(--sc-hue));
+  --sc-soft: oklch(0.338 calc(0.018 * var(--sc-wash)) var(--sc-hue));
+  --sc-soft-hover: oklch(0.392 calc(0.023 * var(--sc-wash)) var(--sc-hue));
+  --sc-ink: oklch(0.965 calc(0.007 * var(--sc-wash)) var(--sc-hue));
+  --sc-ink-2: oklch(0.77 calc(0.017 * var(--sc-wash)) var(--sc-hue));
+  --sc-ink-nav: oklch(0.857 calc(0.013 * var(--sc-wash)) var(--sc-hue));
   --sc-accent: oklch(0.775 calc(var(--sc-chroma) * 0.9) var(--sc-hue));
   --sc-accent-hover: oklch(0.83 calc(var(--sc-chroma) * 0.75) var(--sc-hue));
-  --sc-on-accent: oklch(0.25 0.035 var(--sc-hue));
+  --sc-on-accent: oklch(0.25 calc(0.035 * var(--sc-wash)) var(--sc-hue));
   --sc-accent-ink: oklch(0.82 calc(var(--sc-chroma) * 0.8) var(--sc-hue));
-  --sc-accent-soft: oklch(0.366 0.05 var(--sc-hue));
-  --sc-on-accent-soft: oklch(0.925 0.034 var(--sc-hue));
-  --sc-track: oklch(0.368 0.027 var(--sc-hue));
-  --sc-outline: oklch(0.651 0.022 var(--sc-hue));
+  --sc-accent-soft: oklch(0.366 calc(0.05 * var(--sc-wash)) var(--sc-hue));
+  --sc-on-accent-soft: oklch(0.925 calc(0.034 * var(--sc-wash)) var(--sc-hue));
+  --sc-track: oklch(0.368 calc(0.027 * var(--sc-wash)) var(--sc-hue));
+  --sc-outline: oklch(0.651 calc(0.022 * var(--sc-wash)) var(--sc-hue));
 }
 
 /* Accent tint, for people who turn it on in Settings: the frame takes on more of it. */
@@ -191,7 +205,7 @@
 }
 
 /*
- * Site colours (Settings › Appearance): the toolbar, or the whole window, in the hue of the site in front.
+ * Site colours (sc://design): the toolbar, or the whole window, in the hue of the site in front.
  * As with the accents, only hue and strength are the site's: how light each shade is stays scTerra's own,
  * so words read as well on any of them. state/siteColour.ts says which hue.
  */

@@ -164,8 +164,10 @@ test('whoever had the old flag on keeps the toolbar’s colour, and the flag is 
   await open('/blue', 'Blue')
   await expect(root()).toHaveAttribute('data-site-colour', 'toolbar')
   await expect(root()).toHaveAttribute('data-flag-wobbly-tabs', '')
+  // Where the setting was when it had just been moved, which still leads to where it is.
   await go(h, 'sc://settings/#appearance')
-  const settings = await h.page('sc://settings')
+  const settings = await h.page('sc://design')
+  await settings.getByRole('link', { name: 'Colour', exact: true }).click()
   await expect(settings.getByRole('combobox', { name: 'Site colours' })).toHaveValue('toolbar')
   await settings.getByRole('combobox', { name: 'Site colours' }).selectOption('off')
   await h.close()

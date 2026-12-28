@@ -132,18 +132,17 @@ test('every colour to pick from shows where the keyboard is', async () => {
       const { outlineColor, outlineWidth } = getComputedStyle(drawn)
       return `${outlineWidth} ${outlineColor}`
     })
-  await go(h, 'sc://settings')
-  const settings = await h.page('sc://settings')
-  await settings.evaluate(() => (location.hash = 'tabs'))
-  await settings.getByRole('radio', { name: 'Default', exact: true }).focus()
+  await go(h, 'sc://design/#layout')
+  const design = await h.page('sc://design')
+  await design.getByRole('radio', { name: 'Default', exact: true }).focus()
   for (const name of ['Sand', 'Rose', 'Amber', 'Sage', 'Ocean', 'Iris', 'Slate']) {
-    await settings.keyboard.press('Tab')
-    await expect(settings.getByRole('radio', { name, exact: true })).toBeFocused()
-    expect(await ring(settings)).toMatch(/^3px rgb\(/)
+    await design.keyboard.press('Tab')
+    await expect(design.getByRole('radio', { name, exact: true })).toBeFocused()
+    expect(await ring(design)).toMatch(/^3px rgb\(/)
   }
-  await settings.keyboard.press('Tab')
-  await expect(settings.getByLabel('Your own colour')).toBeFocused()
-  expect(await ring(settings)).toMatch(/^3px rgb\(/)
+  await design.keyboard.press('Tab')
+  await expect(design.getByLabel('Your own colour')).toBeFocused()
+  expect(await ring(design)).toMatch(/^3px rgb\(/)
 
   // New Tab's own colour, and what a screenshot is marked with, pick the same way.
   const { newTab } = (await h.chrome.evaluate(() => window.scb.invoke('settings:get'))) as { newTab: object }

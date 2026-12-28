@@ -2,8 +2,20 @@
 @import '@scbrowser/ui/tokens.css';
 @import '@scbrowser/ui/theme.css';
 @import '@scbrowser/ui/content.css';
+@import '@scbrowser/ui/fonts.css';
+@import '@scbrowser/ui/design.css';
 
 @source '../../../../../../packages/ui/src';
+
+/* Where the pages' sidebar is icons alone: in a narrow window, or picked at sc://design. */
+@custom-variant slim {
+  @media (max-width: 720px) {
+    @slot;
+  }
+  :root[data-page-nav='icons'] & {
+    @slot;
+  }
+}
 
 @layer base {
   html,
@@ -27,10 +39,106 @@
   accent-color: var(--sc-accent);
 }
 
+/*
+ * Looks from sc://design that are about whole pages (the rest are in packages/ui/src/design.css): only
+ * these pages are roomy enough for them. The browser's own bars and popups are sized in numbers main knows.
+ */
+:root[data-spacing='compact'] {
+  /* What every gap, and every height given in it, is counted in. */
+  --sc-space: 3.4px;
+  --sc-size-control: 38px;
+  --sc-size-control-lg: 44px;
+  --sc-size-nav: 32px;
+  --sc-size-row: 46px;
+}
+
+:root[data-spacing='compact'] :is(.sc-btn:not(.sc-btn--sm, .sc-btn--lg), .sc-input:not(textarea)) {
+  height: var(--sc-size-control);
+}
+
+:root[data-spacing='compact'] .sc-btn {
+  padding-inline: 14px;
+}
+
+:root[data-spacing='compact'] .sc-icon-btn {
+  width: 34px;
+  height: 34px;
+}
+
+:root[data-spacing='compact'] .sc-seg:not(.sc-seg--sm) > button {
+  height: 32px;
+}
+
+:root[data-spacing='compact'] .sc-nav-item {
+  height: 32px;
+}
+
+:root[data-spacing='compact'] .sc-nav-item--sub {
+  height: 28px;
+}
+
+:root[data-spacing='compact'] .sc-panel {
+  padding: 18px;
+}
+
+:root[data-spacing='compact'] .sc-app h1 {
+  font-size: 30px;
+  line-height: 34px;
+}
+
+/* Something for the glass to be in front of. A new tab has its own, and a picture is the person's. */
+:root[data-panels='glass'] #root,
+:root[data-panels='gradient'] #root {
+  background-image:
+    radial-gradient(46% 60% at 6% 0%, color-mix(in oklab, var(--sc-accent) var(--sc-page-wash), transparent), transparent 78%),
+    radial-gradient(42% 60% at 100% 34%, color-mix(in oklab, oklch(from var(--sc-accent) l c calc(h + 55)) var(--sc-page-wash), transparent), transparent 78%),
+    radial-gradient(50% 46% at 42% 108%, color-mix(in oklab, oklch(from var(--sc-accent) l c calc(h - 45)) var(--sc-page-wash), transparent), transparent 78%);
+  background-attachment: fixed;
+}
+
+:root[data-panels='glass'] {
+  /* As strong as it can be with quiet words still 4.5:1 on it (e2e/design.spec.ts). */
+  --sc-page-wash: 20%;
+}
+
+:root[data-panels='gradient'] {
+  --sc-page-wash: 11%;
+}
+
+:root[data-panels='glass'][data-performance] #root,
+:root[data-panels='gradient'][data-performance] #root {
+  background-image: none;
+}
+
+:root[data-panels='glass'] .sc-sidebar {
+  background: color-mix(in srgb, var(--sc-sidebar) 62%, transparent);
+}
+
+:root[data-panels='glass']:not([data-performance]) .sc-popup {
+  background: color-mix(in srgb, var(--sc-page) 84%, transparent);
+  backdrop-filter: blur(24px) saturate(1.5);
+}
+
+/* The pages' menu along the top instead of down the side. */
+.sc-topnav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 9px 16px;
+  background: var(--sc-sidebar);
+}
+
+/* Tools, at the end, also on the second row a narrow window needs. */
+.sc-topnav > :last-child {
+  margin-left: auto;
+}
+
 /* New Tab: how wide its widgets run, by the person's choice of narrow or wide. */
 .sc-newtab {
   --sc-newtab-narrow: 640px;
   --sc-newtab-wide: 960px;
+  --sc-newtab-dashboard: 1120px;
 }
 
 /* Words straight on the background, not in a widget's panel. Over a picture or colour of the person's they take its tone. */
@@ -112,8 +220,13 @@
 
 /* Settings open: one of the pages under it is the current one, unless they're hidden for want of room. */
 @media (min-width: 721px) {
-  .sc-nav-item[data-parent]:not(:hover) {
+  :root:not([data-page-nav]) .sc-nav-item[data-parent]:not(:hover) {
     background: transparent;
+  }
+
+  /* A fifth wider than the other fonts, which would cut the longest names short. */
+  :root[data-font='mono']:not([data-page-nav]) .sc-sidebar {
+    width: 248px;
   }
 }
 
@@ -222,8 +335,8 @@
   pointer-events: none;
   background:
     radial-gradient(55% 45% at 18% -4%, color-mix(in oklab, var(--sc-accent) 22%, transparent), transparent 72%),
-    radial-gradient(45% 40% at 88% 6%, oklch(0.76 0.12 calc(var(--sc-hue) + 70) / 0.17), transparent 72%),
-    radial-gradient(60% 45% at 58% 106%, oklch(0.76 0.12 calc(var(--sc-hue) - 70) / 0.14), transparent 72%);
+    radial-gradient(45% 40% at 88% 6%, oklch(0.76 calc(0.12 * var(--sc-wash)) calc(var(--sc-hue) + 70) / 0.17), transparent 72%),
+    radial-gradient(60% 45% at 58% 106%, oklch(0.76 calc(0.12 * var(--sc-wash)) calc(var(--sc-hue) - 70) / 0.14), transparent 72%);
 }
 
 html[data-flag-aurora] .sc-newtab-wash {

@@ -1,6 +1,6 @@
 import { AppWindow, BellOff, BookOpen, ChevronDown, Lock, Search, ShieldCheck, ShieldOff, SquareTerminal, Star, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { cx, IconButton } from '@scbrowser/ui'
+import { cx, IconButton, SearchMark } from '@scbrowser/ui'
 import {
   githubTarget,
   buildSuggestions,
@@ -18,7 +18,9 @@ import {
   type OmniboxAnswer,
   type SearchPlace,
   searchAddress,
+  searchMark,
   searchPlaceById,
+  searchPlaceIcon,
   type Suggestion,
   takeBack
 } from '@scbrowser/shared'
@@ -59,13 +61,14 @@ function formatUrl(url: string): { prefix: string; host: string; rest: string } 
 }
 
 function SecurityIcon({ url, editing, place, onPlaces }: { url: string; editing: boolean; place: SearchPlace | null; onPlaces: () => void }) {
+  const bookmarks = useApp((s) => s.bookmarks)
   const props = { size: 16, 'aria-hidden': true } as const
-  // The magnifying glass is where a search goes: another engine or site, for this one.
+  // The magnifying glass is where a search goes: another engine or site, for this one. While one is picked, its own mark is there instead.
   if (editing || !url || !/^https?:/.test(url)) {
     return (
       <button
         type="button"
-        aria-label="Search with something else"
+        aria-label={place ? `Searching ${place.name}. Search with something else` : 'Search with something else'}
         aria-haspopup="menu"
         title={place ? `Searching ${place.name}` : 'Search with something else'}
         onMouseDown={(e) => {
@@ -80,7 +83,7 @@ function SecurityIcon({ url, editing, place, onPlaces }: { url: string; editing:
         }}
         className="sc-no-drag -mx-1 flex h-7 shrink-0 items-center gap-0.5 rounded-sm px-1 text-ink-2 transition-colors hover:bg-hover"
       >
-        <Search {...props} />
+        {place ? <SearchMark mark={searchMark(place.template)} icon={searchPlaceIcon(place.template, bookmarks)} name={place.name} /> : <Search {...props} />}
         <ChevronDown aria-hidden size={12} />
       </button>
     )
@@ -566,9 +569,9 @@ export function Omnibox() {
       }}
     >
       <SecurityIcon url={url} editing={draft !== null && (focused || placing || !!place)} place={place} onPlaces={() => setPlacing(true)} />
-      {(scope || place) && (
+      {scope && (
         <span className="max-w-2/5 min-w-0 truncate rounded-sm bg-accent-soft px-2 text-xs leading-6 font-semibold text-on-accent-soft">
-          {place ? place.name : OMNIBOX_SCOPES.find((option) => option.id === scope)!.name}
+          {OMNIBOX_SCOPES.find((option) => option.id === scope)!.name}
         </span>
       )}
       <div className="sc-address relative min-w-0 flex-1" onPointerEnter={showAddressTip} onPointerLeave={hideAddressTip} onPointerDown={hideAddressTip}>

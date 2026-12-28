@@ -2,6 +2,8 @@
 @import '@scbrowser/ui/tokens.css';
 @import '@scbrowser/ui/theme.css';
 @import '@scbrowser/ui/content.css';
+@import '@scbrowser/ui/fonts.css';
+@import '@scbrowser/ui/design.css';
 
 @source '../../../../../packages/ui/src';
 
