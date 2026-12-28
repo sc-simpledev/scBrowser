@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer as createHttp } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -155,19 +155,14 @@ describe('VpnService', () => {
     const { deps } = setup()
     const vpn = new VpnService({ ...deps, corePath: () => core })
     await vpn.add(`trojan://secret@127.0.0.1:${(server.address() as AddressInfo).port}#Node`, null)
-    const running = () => {
-      try {
-        return execFileSync('pgrep', ['-f', core], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).length
-      } catch {
-        return 0
-      }
-    }
-    const checking = vpn.ping(vpn.state().connections.map(({ id }) => id), 300)
-    await vi.waitFor(() => expect(running()).toBe(1), { timeout: 5000 })
+    // Never waited for in one go: the check runs in this process too, and would time out behind a slow `pgrep`, as it did on a busy Mac.
+    const running = () => new Promise<number>((resolve) => execFile('pgrep', ['-f', core], (_none, pids) => resolve(pids.split('\n').filter(Boolean).length)))
+    const checking = vpn.ping(vpn.state().connections.map(({ id }) => id), 5000)
+    await vi.waitFor(async () => expect(await running()).toBe(1), { timeout: 5000 })
     vpn.stop()
-    await vi.waitFor(() => expect(running()).toBe(0), { timeout: 3000 })
+    await vi.waitFor(async () => expect(await running()).toBe(0), { timeout: 3000 })
     await checking
-    expect(running()).toBe(0)
+    expect(await running()).toBe(0)
     server.close()
     rmSync(dir, { recursive: true, force: true })
   }, 20_000)
