@@ -244,3 +244,56 @@ describe('the keys, once a list hanging from the toolbar closes', () => {
     expect(onPopupClosed).not.toHaveBeenCalled()
   })
 })
+
+describe('the keys, round the other popups (1.3.0)', () => {
+  const focuses = () => electron.log.filter((entry) => entry.startsWith('focus'))
+  const editor = { id: 1, title: 'A page', url: 'https://a.example/', groupId: null, groups: [], x: 10, y: 50 }
+  const popups = [
+    ['the bookmark editor', 'overlay:bookmark-close', (overlay: InstanceType<typeof Overlay>) => overlay.openBookmarkEditor(editor as never)],
+    ['tab search', 'overlay:tab-search-close', (overlay: InstanceType<typeof Overlay>) => overlay.toggleTabSearch([])],
+    ['Ctrl K', 'overlay:palette-close', (overlay: InstanceType<typeof Overlay>) => overlay.togglePalette()]
+  ] as const
+  function open(show: (overlay: InstanceType<typeof Overlay>) => void, keyboard: boolean) {
+    const onPopupClosed = vi.fn()
+    const made = makeOverlay({ onPopupClosed })
+    made.chromeUi.focused = keyboard
+    show(made.overlay)
+    electron.log.length = 0
+    return { ...made, onPopupClosed }
+  }
+
+  it.each(popups)('Escape in %s gives them back to its button, or to the page when they were there', (_name, channel, show) => {
+    const button = open(show, true)
+    button.ask(channel, true)
+    expect(focuses()).toEqual(['focus:chrome'])
+    expect(button.onPopupClosed).not.toHaveBeenCalled()
+    const page = open(show, false)
+    page.ask(channel, true)
+    expect(focuses()).toEqual([])
+    expect(page.onPopupClosed).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(popups.slice(1))('%s closed by a press somewhere else leaves them there', (_name, channel, show) => {
+    const { ask, onPopupClosed } = open(show, true)
+    ask(channel, false)
+    expect(focuses()).toEqual([])
+    expect(onPopupClosed).not.toHaveBeenCalled()
+  })
+
+  it('an answered question gives them to the page, rather than keeping them out of sight', () => {
+    const onPopupClosed = vi.fn()
+    const { ask } = makeOverlay({ onPopupClosed, onPasswordAnswer: () => undefined })
+    ask('overlay:permission', 1, true)
+    expect(onPopupClosed).toHaveBeenCalledTimes(1)
+    ask('overlay:password-answer', 'save')
+    expect(onPopupClosed).toHaveBeenCalledTimes(2)
+  })
+
+  it('F6 reaches a question over the page', () => {
+    const { overlay } = makeOverlay()
+    expect(overlay.focusQuestion()).toBe(false)
+    overlay.setPermission({ requestId: 1, origin: 'https://a.example', permission: 'geolocation' } as never)
+    expect(overlay.focusQuestion()).toBe(true)
+    expect(focuses()).toContain('focus:overlay')
+  })
+})

@@ -175,7 +175,7 @@ test('a colour of one’s own is taken by its hue, a grey stays grey, and pickin
 })
 
 test('what isn’t a look is refused, and websites are told nothing of the one in use', async () => {
-  await setSetting(h, { uiFont: 'comic', uiPanels: '"><script>', ownAccent: 'red', pageNav: 7, savedLooks: [{ name: 'Bad', look: { accent: 'teal' } }] })
+  await setSetting(h, { uiFont: 'comic', uiPanels: '"><script>', ownAccent: 'red', pageNav: 7, savedLooks: [{ name: 'Bad', look: { accent: { teal: 1 } } }] })
   expect(await settings()).toMatchObject({ ...DEFAULT_LOOK, savedLooks: [] })
   site = await serveSite({ '/': titled('A website') })
   await setSetting(h, { ...preset('aurora').look, httpsOnly: false })

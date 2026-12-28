@@ -229,16 +229,27 @@ export interface SavedLook {
 export const MAX_SAVED_LOOKS = 12
 export const MAX_LOOK_NAME = 40
 
-const isLook = (value: unknown): value is Look => {
-  if (typeof value !== 'object' || value === null) return false
-  const look = value as Look
-  return (
-    Object.keys(value).every((key) => (LOOK_KEYS as readonly string[]).includes(key)) &&
-    ACCENTS.some(({ id }) => id === look.accent) &&
-    isOwnAccent(look.ownAccent) &&
-    typeof look.accentTint === 'boolean' &&
-    (Object.keys(LOOK_CHOICES) as LookChoiceKey[]).every((key) => isLookChoice(key, look[key]))
-  )
+/**
+ * A saved look can come from a later scTerra on another computer, with choices this one doesn't know. It's kept
+ * as it is rather than refused, or this one would write its own list over it (`mergeSettings`), and
+ * `knownLook` makes sense of it when it's drawn or put on.
+ */
+const isLook = (value: unknown): value is Look =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.keys(value).length <= 60 &&
+  Object.entries(value).every(([key, part]) => /^[a-z]{1,40}$/i.test(key) && (typeof part === 'boolean' || (typeof part === 'string' && part.length <= 40)))
+
+/** A saved look as this scTerra can draw it: what it doesn't know is left out, and what's missing is as scSpace has it. */
+export function knownLook(look: Look): Look {
+  const known: Record<keyof Look, boolean> = {
+    accent: ACCENTS.some(({ id }) => id === look.accent),
+    ownAccent: isOwnAccent(look.ownAccent),
+    accentTint: typeof look.accentTint === 'boolean',
+    ...(Object.fromEntries((Object.keys(LOOK_CHOICES) as LookChoiceKey[]).map((key) => [key, isLookChoice(key, look[key])])) as Record<LookChoiceKey, boolean>)
+  }
+  return Object.fromEntries(LOOK_KEYS.map((key) => [key, known[key] ? look[key] : DEFAULT_LOOK[key]])) as unknown as Look
 }
 
 export const isSavedLooks = (value: unknown): value is SavedLook[] =>

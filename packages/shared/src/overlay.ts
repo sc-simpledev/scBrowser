@@ -251,7 +251,8 @@ export interface ListsPopupState {
   maxHeight: number
 }
 
-export const LISTS_POPUP = { width: 372, minHeight: 180, maxHeight: 600, gap: 6, inset: 8 }
+/** `gap` clears the strip the system draws the window's buttons on, which goes over the top edge of a list any nearer. */
+export const LISTS_POPUP = { width: 372, minHeight: 180, maxHeight: 600, gap: 8, inset: 8 }
 
 /** Under the button it hangs from, inside the window, and shorter in a short one. */
 export function placeLists(view: ListView, anchor: PageRect, windowSize: { width: number; height: number }): ListsPopupState {
@@ -411,8 +412,8 @@ export interface MenuPopupState {
   key: number
 }
 
-/** A menu's row height and width, for keeping it inside the window. */
-export const MENU_POPUP = { row: 36, separator: 13, padding: 6, minWidth: 220, maxWidth: 400, gap: 4 }
+/** A menu's row height and width, for keeping it inside the window, and the room the window's own buttons take at its top right. */
+export const MENU_POPUP = { row: 36, separator: 13, padding: 6, minWidth: 220, maxWidth: 400, gap: 4, buttons: { width: 140, height: 44 } }
 
 export interface OverlayView extends OverlayState {
   permission: PermissionPopupState | null
@@ -453,7 +454,8 @@ export const POPUP_GAP = 6
 export const TOOLTIP_GAP = 6
 /** Tooltips block clicks where they're drawn, so they take no more room than their text needs. */
 export const TOOLTIP_REGION = { maxWidth: 380, height: 28, charWidth: 8, padding: 32 }
-export const PALETTE_POPUP = { width: 600, height: 440, top: 72 }
+/** Narrower or shorter in a window with less room than that, `inset` from its edges. */
+export const PALETTE_POPUP = { width: 600, height: 440, top: 72, inset: 8 }
 export const TOAST_POPUP = { width: 340, height: 48, inset: 8 }
 export const BOOKMARK_POPUP = { width: 360, height: 316, inset: 8 }
 export const PERMISSION_POPUP = { width: 380, height: 134, inset: 8 }
@@ -462,7 +464,7 @@ export const AUTH_POPUP = { width: 380, height: 318 }
 export const EXTENSIONS_POPUP = { width: 340, rowHeight: 40, chrome: 106, maxHeight: 500 }
 export const APP_LINK_POPUP = { width: 400, height: 166 }
 export const PASSWORD_POPUP = { width: 392, height: 126, inset: 8 }
-export const CLEANUP_POPUP = { width: 560, height: 480, top: 72 }
+export const CLEANUP_POPUP = { width: 560, height: 480, top: 72, inset: 8 }
 export const WORKSPACE_POPUP = { width: 372, base: 258, vpn: 58, hours: 96 }
 
 /** The workspace box is only as tall as what it shows: the VPN switch, and the hours once they're used. */

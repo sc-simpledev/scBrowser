@@ -3,7 +3,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'nod
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { EMPTY_SYNC, folderItems, inSyncedOrder, LOCAL_SETTINGS, orderKey, MAX_SYNCED_HISTORY, mergeSync, sanitizeSettings, sendTargets, type SentTab, type Settings, type SyncData, type SyncDevice, type SyncStatus } from '@scbrowser/shared'
+import { EMPTY_SYNC, folderItems, inSyncedOrder, isChangedSetting, LOCAL_SETTINGS, orderKey, MAX_SYNCED_HISTORY, mergeSettings, mergeSync, sanitizeSettings, sendTargets, type SentTab, type Settings, type SyncData, type SyncDevice, type SyncStatus } from '@scbrowser/shared'
 import type { SettingsStore } from './settings'
 import type { BookmarksRepo } from './storage/bookmarks'
 import type { HistoryRepo } from './storage/history'
@@ -54,6 +54,9 @@ export function unseal(file: Buffer, key: Buffer): SyncData {
   const data = JSON.parse(gunzipSync(zipped).toString()) as Partial<SyncData>
   return { ...EMPTY_SYNC, ...data }
 }
+
+/** How things looked after the last sync, and which settings were last changed here (`mergeSettings`). */
+type SyncBase = SyncData & { own?: string[] }
 
 /** The system keychain. Asynchronous, as Windows no longer offers it any other way. */
 export interface KeyVault {
@@ -205,7 +208,16 @@ export class SyncService {
       const local = this.snapshot(base)
       // A device joining takes the settings already in use, rather than pushing its defaults.
       const joining = Object.keys(base.settings).length === 0 && Object.keys(remote.settings).length > 0
-      const merged = mergeSync(base, joining ? { ...local, settings: remote.settings } : local, remote)
+      const mine = joining ? { ...local, settings: remote.settings } : local
+      // The first to share its settings shares them all, so those joining have the same.
+      const untouched = Object.keys(remote.settings).length === 0 ? [] : this.untouched()
+      const { settings, known, own } = mergeSettings(base.settings, mine.settings, remote.settings, { untouched, own: base.own })
+      // A choice only a later version has stays in the folder as it is. Remembered as what this one shows instead, it isn't taken for a change made here.
+      const readable = sanitizeSettings(remote.settings)
+      for (const key of Object.keys(remote.settings) as (keyof Settings)[]) {
+        if (!Object.hasOwn(readable, key) && Object.hasOwn(local.settings, key)) Object.assign(known, { [key]: local.settings[key] })
+      }
+      const merged = { ...mergeSync(base, mine, remote), settings }
       // Tabs sent here leave the folder so no other device opens them.
       const self = this.self
       const arrived = Object.entries(merged.sent ?? {}).filter(([, tab]) => tab.to === self)
@@ -218,7 +230,7 @@ export class SyncService {
       await rename(temporary, path)
       // Whole or not at all: one cut short reads as nothing shared yet, which brings back everything
       // deleted on other devices since, and takes their settings over the ones changed here.
-      writeFileSync(`${this.deps.basePath}.partial`, JSON.stringify(merged))
+      writeFileSync(`${this.deps.basePath}.partial`, JSON.stringify({ ...merged, settings: known, own } satisfies SyncBase))
       renameSync(`${this.deps.basePath}.partial`, this.deps.basePath)
       // Quitting while the file was written: the database may be closed by now, and the windows gone.
       if (this.stopped) return this.status()
@@ -246,12 +258,19 @@ export class SyncService {
     return this.status()
   }
 
-  private readBase(): SyncData {
+  private readBase(): SyncBase {
     try {
-      return { ...EMPTY_SYNC, ...(JSON.parse(readFileSync(this.deps.basePath, 'utf8')) as Partial<SyncData>) }
+      return { ...EMPTY_SYNC, ...(JSON.parse(readFileSync(this.deps.basePath, 'utf8')) as Partial<SyncBase>) }
     } catch {
       return EMPTY_SYNC
     }
+  }
+
+  /** Settings at their defaults that nobody has ever changed on this computer. */
+  private untouched(): string[] {
+    const changed = this.deps.settings.changedAt()
+    const now = this.deps.settings.get()
+    return (Object.keys(now) as (keyof Settings)[]).filter((key) => !Object.hasOwn(changed, key) && !isChangedSetting(key, now[key]))
   }
 
   private snapshot(base: SyncData): SyncData {

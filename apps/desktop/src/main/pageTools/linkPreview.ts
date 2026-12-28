@@ -22,6 +22,8 @@ interface PreviewHost {
   errorUrl: (url: string, reason: string) => string
   /** Lets the site blocker see this page's loads, as it does for tabs. */
   watch: (contents: WebContents, onBlocked: (url: string) => void) => void
+  /** Gives the page under it the keys, which would go to nothing as the preview closes. */
+  focusPage: () => void
 }
 
 /**
@@ -148,10 +150,12 @@ export class LinkPreview {
   close(): void {
     const { view } = this
     if (!view) return
+    const hadKeys = !view.webContents.isDestroyed() && view.webContents.isFocused()
     this.view = null
     this.state = null
     this.host.show(null, null)
     takeOut(this.host.window, view)
     if (!view.webContents.isDestroyed()) view.webContents.close()
+    if (hadKeys) this.host.focusPage()
   }
 }

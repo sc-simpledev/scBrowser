@@ -175,7 +175,20 @@ const CASCADE = 32
 const cascaded = ({ x, y, width, height }: Rectangle): Rectangle => ({ x: x + CASCADE, y: y + CASCADE, width, height })
 
 
-const nativeColors = () => (nativeTheme.shouldUseDarkColors ? NATIVE_THEME.dark : NATIVE_THEME.light)
+interface FrameColours {
+  background: string
+  foreground: string
+  dark: boolean
+}
+const FRAME_KEY = 'frame-colours'
+/** The frame as a window last drew it. The next one starts from it, and so does the next start, or the strip behind its buttons would show scTerra's usual colours for a moment in any other look. */
+let lastFrame: FrameColours | undefined
+
+/** What a window's frame is drawn in: what its own page said, or the last to say, or the theme's usual, whichever is for light or dark as it is now. */
+const frameFor = (own: FrameColours | null) => {
+  const dark = nativeTheme.shouldUseDarkColors
+  return [own, lastFrame].find((colours) => colours?.dark === dark) ?? NATIVE_THEME[dark ? 'dark' : 'light']
+}
 
 interface SavedWindow {
   bounds: Rectangle
@@ -226,7 +239,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   const { privacy, downloads, blocker, vpn, sync, passwords, updates, extensions, permissionService } = core
   const kind = options.kind ?? 'browser'
   const isApp = kind === 'app'
-  const colors = nativeColors()
+  lastFrame ??= kv.get(FRAME_KEY) as FrameColours | undefined
+  const colors = frameFor(null)
   const savedWindow = isApp ? undefined : (kv.get(WINDOW_KEY) as SavedWindow | undefined)
   const openBrowsers = core.windows.filter((handle) => handle.kind === 'browser')
   // Bounds saved on a screen that has since been unplugged would open the window out of reach.
@@ -567,6 +581,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       if (isApp) window.close()
     },
     focusOmnibox,
+    focusQuestion: () => overlay.focusQuestion(),
     openFind: () => {
       chromeUi.focus()
       send('ui:open-find', null)
@@ -627,6 +642,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     siteColour,
     setFrameColours: (colours) => {
       frameColours = colours
+      // A website's colour is that page's alone.
+      if (settings.get().siteColours === 'off') lastFrame = colours
       syncTheme()
     },
     sendTargets: () => core.sync.devices(),
@@ -1476,7 +1493,6 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         settings.set(patch)
         notify(`${SETTING_COMMANDS.find((command) => command.id === id)!.label.replace(/^(\w)/, (c) => c.toUpperCase())}`, { label: 'Undo', run: () => settings.set(before) })
       },
-      onPaletteClose: () => tabs.focusActive(),
       onAppLinkAnswer: (choice) => appLinks.answer(choice),
       onQrAnswer: (choice) => {
         const { finding } = qrShown ?? {}
@@ -1523,7 +1539,6 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         bookmarks.remove(id)
         publishBookmarks()
       },
-      onBookmarkClose: () => tabs.focusActive(),
       onAnswerAction: (action) => send('omnibox:answer-action', action),
       onAnswerLink: (href) => {
         if (/^https?:/i.test(href)) tabs.create(href, { afterId: tabs.active?.id })
@@ -1578,7 +1593,12 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       onListsShown: (view) => send('ui:lists-open', view),
       onPopupClosed: () => tabs.focusActive(),
       onTooltipCleared: () => send('overlay:clear-tooltip'),
-      onPreviewAction: (action) => (action === 'close' ? preview.close() : action === 'summarise' ? summarisePreview() : preview.promote(action))
+      onPreviewAction: (action) => {
+        if (action === 'summarise') return summarisePreview()
+        if (action === 'close') preview.close()
+        else preview.promote(action)
+        tabs.focusActive()
+      }
     }
   )
   listsHost = overlay
@@ -1596,7 +1616,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     onAppLink: (contents, url) => appLinks.request(url, contents.getURL(), contents),
     // No offer of plain HTTP, which only a tab's page can take up.
     errorUrl: (url, reason) => errorPageUrl(url, reason),
-    watch: (contents, onBlocked) => core.watchPage(contents, onBlocked)
+    watch: (contents, onBlocked) => core.watchPage(contents, onBlocked),
+    focusPage: () => tabs.focusActive()
   })
   /** Both side panels that show websites: the ones in the rail, and a chat site in the assistant's place. */
   const sitePanel = (changed: 'sidebar-sites:changed' | 'assistant-site:changed') =>
@@ -1821,7 +1842,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     overlay.openSiteControls({
       ...state,
       x: Math.round(Math.max(8, Math.min(width - SITE_POPUP.width - 8, x))),
-      y: Math.round(Math.max(8, Math.min(height - siteControlsHeight(state) - 8, y)))
+      // In a short window it scrolls, rather than going up under the window's own buttons.
+      y: Math.round(Math.max(TABSTRIP_HEIGHT + 4, Math.min(height - siteControlsHeight(state) - 8, y)))
     })
     // What the site keeps, counted once the panel is up, so it opens at once.
     const contents = tabs.active ? tabs.contentsFor(tabs.active.id) : undefined
@@ -2459,7 +2481,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       const closing = [...new Set(toClose)].flatMap((id) => candidates.filter((tab) => tab.id === id))
       if (closing.length > 0) {
         const { width } = window.getContentBounds()
-        overlay.openCleanup({ rows: closing.map((tab) => ({ id: tab.id, title: tab.title || tab.url, url: tab.url, reason: 'You asked' })), x: Math.max(0, Math.round((width - CLEANUP_POPUP.width) / 2)), y: CLEANUP_POPUP.top })
+        overlay.openCleanup({ rows: closing.map((tab) => ({ id: tab.id, title: tab.title || tab.url, url: tab.url, reason: 'You asked' })), x: Math.max(CLEANUP_POPUP.inset, Math.round((width - CLEANUP_POPUP.width) / 2)), y: CLEANUP_POPUP.top })
         done.push(`${closing.length} ${closing.length === 1 ? 'tab' : 'tabs'} to close: check the list`)
       }
       const said = done.join(', ')
@@ -2484,7 +2506,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     }
     if (rows.length === 0) return notify('Your tabs look tidy')
     const { width } = window.getContentBounds()
-    overlay.openCleanup({ rows, x: Math.max(0, Math.round((width - CLEANUP_POPUP.width) / 2)), y: CLEANUP_POPUP.top })
+    overlay.openCleanup({ rows, x: Math.max(CLEANUP_POPUP.inset, Math.round((width - CLEANUP_POPUP.width) / 2)), y: CLEANUP_POPUP.top })
   }
 
   /** Chromium can refuse a capture until the page has painted, so it's asked to, and tried again. */
@@ -2585,7 +2607,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
   let introActive = false
   /** The window's own buttons, hidden while the toolbar is. */
   let controlsShown = true
-  let frameColours: { background: string; foreground: string; dark: boolean } | null = null
+  let frameColours: FrameColours | null = null
   const disposeIpc = registerIpc(chromeUi, {
     window,
     tabs,
@@ -2670,7 +2692,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
 
   function syncTheme() {
     // The accent, its tint and the hue flags all change the frame, so the UI says what it drew. Until it has, the theme's own.
-    const { background, foreground } = frameColours?.dark === nativeTheme.shouldUseDarkColors ? frameColours : nativeColors()
+    const { background, foreground } = frameFor(frameColours)
     const intro = INTRO_COLORS[nativeTheme.shouldUseDarkColors ? 'dark' : 'light']
     window.setBackgroundColor(introActive ? intro.color : background)
     if (process.platform === 'darwin') return
@@ -2744,6 +2766,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     if (pagesPutAway) return
     pagesPutAway = true
     core.closing(handle)
+    if (lastFrame) kv.set(FRAME_KEY, lastFrame)
     if (!isApp) kv.set(WINDOW_KEY, { bounds: boundsToSave(), maximized: window.isMaximized() } satisfies SavedWindow)
     // Pages run their unload handlers before the window goes, as they would in any browser: some
     // sites only write a sign-in back to storage then. The window steps out of sight meanwhile.

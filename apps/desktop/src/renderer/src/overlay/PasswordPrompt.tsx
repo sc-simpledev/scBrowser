@@ -1,12 +1,14 @@
 import { Button, Icon } from '@scbrowser/ui'
 import { PASSWORD_POPUP, type PasswordPromptState } from '@scbrowser/shared'
+import { useQuestion } from './useQuestion'
 
 const answer = (choice: 'save' | 'never' | 'dismiss') => void window.scbOverlay.invoke('overlay:password-answer', choice)
 
 /** Asked after someone signs in. The password itself stays in the main process. */
 export function PasswordPrompt({ prompt, x, y }: { prompt: PasswordPromptState; x: number; y: number }) {
+  const question = useQuestion(() => answer('dismiss'))
   return (
-    <div role="dialog" aria-label="Save password" className="sc-popup sc-tooltip absolute flex flex-col gap-2.5 p-4" style={{ left: x, top: y, width: PASSWORD_POPUP.width, height: PASSWORD_POPUP.height }}>
+    <div {...question} role="dialog" aria-label="Save password" className="sc-popup sc-tooltip absolute flex flex-col gap-2.5 p-4 outline-none" style={{ left: x, top: y, width: PASSWORD_POPUP.width, height: PASSWORD_POPUP.height }}>
       <div className="flex min-w-0 items-start gap-2.5">
         <Icon name="passwords" className="mt-0.5 text-ink-nav" />
         <div className="min-w-0">

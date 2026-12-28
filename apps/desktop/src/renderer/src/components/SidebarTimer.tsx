@@ -140,8 +140,8 @@ export function SidebarTimer({ rail }: { rail: boolean }) {
           title={breakUntil ? 'End the session' : running ? (running.endsAt ? 'Stop' : 'Pause') : 'Start'}
           onClick={toggle}
           className={cx(
-            'grid size-9 shrink-0 place-items-center rounded-md transition-colors',
-            running ? 'bg-accent text-on-accent hover:bg-accent-hover' : 'bg-soft-hover text-on-accent-soft hover:bg-press'
+            'sc-tool grid size-9 shrink-0 place-items-center rounded-button transition-colors',
+            running ? 'sc-tool--primary bg-accent text-on-accent hover:bg-accent-hover' : 'sc-tool--filled bg-soft-hover text-on-accent-soft hover:bg-press'
           )}
         >
           {running?.endsAt ? <Square aria-hidden size={14} fill="currentColor" /> : running || breakUntil ? <Pause aria-hidden size={16} /> : <Play aria-hidden size={16} className="translate-x-px" />}

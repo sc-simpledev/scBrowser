@@ -27,3 +27,15 @@ describe('Ctrl+/ (1.1.7)', () => {
     expect(web.openPage).not.toHaveBeenCalled()
   })
 })
+
+describe('F6 (1.3.0)', () => {
+  const f6 = { type: 'keyDown', key: 'F6', code: 'F6', control: false, alt: false, shift: false, meta: false } as Input
+  it('goes to a question over the page first, and to the address bar when there’s none', () => {
+    const focusOmnibox = vi.fn()
+    const press = (asked: boolean) => handleShortcut(f6, { tabs: { endRecentCycle: vi.fn() }, focusOmnibox, focusQuestion: () => asked } as unknown as BrowserActions, 'https://a.example/')
+    expect(press(true)).toBe(true)
+    expect(focusOmnibox).not.toHaveBeenCalled()
+    expect(press(false)).toBe(true)
+    expect(focusOmnibox).toHaveBeenCalledTimes(1)
+  })
+})

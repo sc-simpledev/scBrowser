@@ -27,5 +27,6 @@ export function downloadLine(download: Pick<DownloadInfo, 'state' | 'receivedByt
   if (state === 'paused') return `${sofar} · Paused`
   const rate = speed && speed > 0 ? ` · ${shortBytes(speed)}/s` : ''
   const left = speed && speed > 0 && totalBytes > 0 ? ` · ${timeLeft((totalBytes - receivedBytes) / speed)}` : ''
-  return `${sofar}${rate}${left}`
+  // How long is what people look for, so it's not the part a wide font cuts off.
+  return `${sofar}${left}${rate}`
 }

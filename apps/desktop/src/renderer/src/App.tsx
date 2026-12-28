@@ -21,6 +21,7 @@ import { connectAssistant } from './state/assistant'
 import { useFlag } from './state/flags'
 import { connectFrame } from './state/frame'
 import { connectLinkDrag } from './state/linkDrag'
+import { connectMenuPlace } from './state/menuPlace'
 import { connectOverlay, overlayTooltipHost } from './state/overlay'
 import { connectSiteColour } from './state/siteColour'
 import { connectTabs } from './state/tabs'
@@ -36,6 +37,7 @@ export function App() {
   useEffect(connectFrame, [])
   useEffect(connectSiteColour, [])
   useEffect(connectLinkDrag, [])
+  useEffect(() => connectMenuPlace(), [])
   useEffect(connectAssistant, [])
   useEffect(() => window.scb.on('study:sound', ({ sound, volume }) => playChime(sound, volume)), [])
   const vertical = useApp((s) => s.settings.tabLayout === 'vertical')

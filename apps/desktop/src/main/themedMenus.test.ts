@@ -18,7 +18,7 @@ vi.mock('electron', () => {
   }
 })
 
-const { acceleratorLabel, menuLabel, menuRows, named, setMenuHost, useThemedMenus } = await import('./themedMenus')
+const { acceleratorLabel, menuFromKeys, menuLabel, menuRows, named, setMenuHost, useThemedMenus } = await import('./themedMenus')
 const { Menu } = await import('electron')
 
 type Fake = Record<string, unknown>
@@ -168,6 +168,16 @@ describe('Menu.popup, drawn by scTerra', () => {
     expect(first).not.toHaveBeenCalled()
     expect(second).toHaveBeenCalledWith(expect.anything(), window, tab)
     expect(system.focused).toBe(tab)
+  })
+
+  it('asked for from the keyboard, opens by what had the focus, wherever the pointer is (1.3.0)', () => {
+    const host = makeHost()
+    const other = { ...window }
+    setMenuHost(other as never, host)
+    menuFromKeys(other as never, { x: 40, y: 90 })
+    build([item({ label: 'Close' })]).popup({ window: other as never })
+    expect(host.opened[0]).toMatchObject({ x: 40, y: 90 })
+    host.pick(null)
   })
 
   it('leaves it to the system with the flag on, or in a window with no overlay', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_MARKS, DEFAULT_LOOK, GRAPHITE, isSavedLooks, LOOK_CHOICES, LOOK_KEYS, LOOK_MARKS, LOOK_PRESETS, lookMarks, lookOf, MAX_SAVED_LOOKS, ownShade, presetOf, sameLook, type LookChoiceKey } from './design'
+import { ALL_MARKS, DEFAULT_LOOK, GRAPHITE, isSavedLooks, knownLook, LOOK_CHOICES, LOOK_KEYS, LOOK_MARKS, LOOK_PRESETS, lookMarks, lookOf, MAX_SAVED_LOOKS, ownShade, presetOf, sameLook, type Look, type LookChoiceKey } from './design'
 import { matchPalette, SETTING_COMMANDS, settingCommandPatch } from './settingCommands'
 import { DEFAULT_SETTINGS, sanitizeSettings } from './settings'
 import { LOCAL_SETTINGS } from './sync'
@@ -47,10 +47,19 @@ describe('looks', () => {
     expect(isSavedLooks([saved])).toBe(true)
     expect(isSavedLooks([saved, saved])).toBe(false)
     expect(isSavedLooks([{ ...saved, name: '  ' }])).toBe(false)
-    expect(isSavedLooks([{ ...saved, look: { ...DEFAULT_LOOK, extra: 1 } }])).toBe(false)
-    expect(isSavedLooks([{ ...saved, look: { accent: 'teal' } }])).toBe(false)
+    expect(isSavedLooks([{ ...saved, look: { ...DEFAULT_LOOK, extra: { deep: 1 } } }])).toBe(false)
+    expect(isSavedLooks([{ ...saved, look: { '"><script>': 'x' } }])).toBe(false)
+    expect(isSavedLooks([{ ...saved, look: ['teal'] }])).toBe(false)
     expect(isSavedLooks([null])).toBe(false)
     expect(isSavedLooks(Array.from({ length: MAX_SAVED_LOOKS + 1 }, (_, at) => ({ ...saved, name: String(at) })))).toBe(false)
+  })
+
+  it('keeps a look saved by a later version, and puts on what it knows of it', () => {
+    const later = { accent: 'iris', uiFont: 'a-new-one', uiCorners: 'square', newChoice: 'yes' }
+    expect(isSavedLooks([{ name: 'Later', look: later }])).toBe(true)
+    expect(sanitizeSettings({ savedLooks: [{ name: 'Later', look: later }] })).toEqual({ savedLooks: [{ name: 'Later', look: later }] })
+    expect(knownLook(later as unknown as Look)).toEqual({ ...DEFAULT_LOOK, accent: 'iris', uiCorners: 'square' })
+    for (const { look } of LOOK_PRESETS) expect(knownLook(look)).toEqual(look)
   })
 
   it('goes along to the person’s other computers', () => {

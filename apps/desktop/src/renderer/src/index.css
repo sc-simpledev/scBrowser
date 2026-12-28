@@ -29,10 +29,20 @@
 
 /* The browser's own bars are tighter than a page: 15px, and a closer focus ring. */
 #root {
+  /* Nothing drawn past the window's edge, such as the toolbar's colour below, gives the window somewhere to scroll to. */
+  overflow: clip;
   background: none;
   font-size: inherit;
   --sc-focus-width: 2px;
   --sc-focus-offset: 0px;
+}
+
+/*
+ * What's switched on is in the soft accent. With the tint on, or a site's colour over the whole window, that's
+ * the frame's own colour as well: a step deeper there, or a button that's on looks like one that's off.
+ */
+:root:is([data-tint], [data-site-colour='window']) body {
+  --sc-accent-soft: color-mix(in oklab, var(--sc-accent) 16%, var(--sc-frame));
 }
 
 /*

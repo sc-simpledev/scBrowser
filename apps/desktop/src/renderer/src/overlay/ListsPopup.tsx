@@ -3,6 +3,7 @@ import { TooltipProvider } from '@scbrowser/ui'
 import { LISTS_POPUP, type ListsPopupState } from '@scbrowser/shared'
 import { ListPanel } from '../components/lists/ListPanel'
 import { useApp } from '../state/app'
+import { connectMenuPlace } from '../state/menuPlace'
 import { useTabs } from '../state/tabs'
 
 /** The stores the lists read, which belong to the browser UI's page and start empty in this one. */
@@ -28,6 +29,7 @@ const close = (back: boolean) => void window.scbOverlay.invoke('overlay:lists-cl
 export default function ListsPopup({ popup, x, y, menuOpen }: { popup: ListsPopupState; x: number; y: number; menuOpen: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(connect, [])
+  useEffect(() => connectMenuPlace({ x: popup.x - x, y: popup.y - y }), [popup.x, popup.y, x, y])
   useEffect(() => {
     // So Escape and Tab start here, and a list with something to type in is ready for it.
     const input = box.current?.querySelector('input')

@@ -167,6 +167,8 @@ export function Omnibox() {
   const windowBlurred = useRef(false)
   /** The keys came back to the window with the box still focused: a press in it selects it all, as focusing it does. */
   const selectOnPress = useRef(false)
+  /** The press under way is one of those, so letting go of it mustn't put the caret there. */
+  const pressSelects = useRef(false)
   /** When letters typed on a new tab last came here: focusing the box then mustn't select them. */
   const lettersAt = useRef(-Infinity)
   const [focused, setFocused] = useState(false)
@@ -539,14 +541,17 @@ export function Omnibox() {
       const kept = accept()
       if (kept !== null) setDraft(kept)
     } else if (e.key === 'Escape') {
-      // First Escape closes the dropdown and any completion, the next restores the page's URL, then blur.
+      // First Escape closes the dropdown and any completion, the next restores the page's URL, then the page gets the keys.
       if (answer) closeAnswer()
       else if (open || autofill) {
         setDismissed(true)
         dismiss()
       } else if (scope || place) reset()
       else if (draft !== null) reset()
-      else e.currentTarget.blur()
+      else {
+        e.currentTarget.blur()
+        void window.scb.invoke('page:focus')
+      }
     }
   }
 
@@ -558,15 +563,16 @@ export function Omnibox() {
         focused && 'outline-2 outline-accent'
       )}
       onMouseDown={(e) => {
-        if (selectOnPress.current) {
-          selectOnPress.current = false
-          inputRef.current?.select()
-        }
-        if (e.target !== inputRef.current) {
-          e.preventDefault()
-          inputRef.current?.focus()
-        }
+        // The buttons in here are about the page, not its address.
+        if ((e.target as Element).closest('button')) return
+        const selects = (pressSelects.current = selectOnPress.current)
+        selectOnPress.current = false
+        // Left to itself a press in the box puts the caret there, and letting go of one on selected words does as well.
+        if (selects || e.target !== inputRef.current) e.preventDefault()
+        if (selects) inputRef.current?.select()
+        else if (e.target !== inputRef.current) inputRef.current?.focus()
       }}
+      onMouseUp={(e) => pressSelects.current && e.preventDefault()}
     >
       <SecurityIcon url={url} editing={draft !== null && (focused || placing || !!place)} place={place} onPlaces={() => setPlacing(true)} />
       {scope && (
@@ -624,7 +630,9 @@ export function Omnibox() {
             else if (performance.now() - lettersAt.current > LETTERS_MS) e.currentTarget.select()
             windowBlurred.current = false
           }}
-          onBlur={() => {
+          onBlur={(e) => {
+            // Shift Tab is on its way to the magnifying glass, which on a website would be the padlock again by then.
+            if (e.relatedTarget?.matches('[aria-haspopup=menu]') && boxRef.current?.contains(e.relatedTarget)) setPlacing(true)
             windowBlurred.current = !document.hasFocus()
             selectOnPress.current = false
             setFocused(false)
@@ -635,7 +643,8 @@ export function Omnibox() {
           onKeyDown={onKeyDown}
           className={cx(
             'block w-full bg-transparent text-sm outline-none',
-            formatted ? 'text-transparent' : 'text-ink'
+            // What was selected still is while the page has the keys, and would show through the address drawn over it.
+            formatted ? 'text-transparent selection:bg-transparent selection:text-transparent' : 'text-ink'
           )}
         />
         {formatted && (

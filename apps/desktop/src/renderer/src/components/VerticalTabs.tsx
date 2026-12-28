@@ -9,6 +9,7 @@ import { useTabDrag } from '../state/tabDrag'
 import { useTabs } from '../state/tabs'
 import { Tab } from './Tab'
 import { TabGroupHeader } from './TabGroupHeader'
+import { tabKeys } from './tabKeys'
 import { VerticalBookmarks, useVerticalBookmarks } from './VerticalBookmarks'
 import { WorkspaceBar } from './WorkspaceBar'
 import { SidebarTimer } from './SidebarTimer'
@@ -202,6 +203,7 @@ export function VerticalTabs() {
         role="tablist"
         aria-label="Tabs"
         aria-orientation="vertical"
+        onKeyDown={tabKeys(false)}
         // Like Firefox, double-clicking the empty space opens a new tab.
         onDoubleClick={(e) => {
           if (e.target === e.currentTarget) void window.scb.invoke('tabs:create')

@@ -36,8 +36,9 @@ export function BookmarksBar() {
       const count = children.findIndex((child) => end(child) > row.clientWidth - MORE_WIDTH)
       setFits(count === -1 ? children.length : count)
     }
+    // Its buttons as well as the bar: another font makes them wider without the bar changing.
     const observer = new ResizeObserver(measure)
-    observer.observe(row)
+    for (const element of [row, ...row.children]) observer.observe(element)
     measure()
     return () => observer.disconnect()
   })

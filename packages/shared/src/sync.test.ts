@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_SYNCED_HISTORY, mergeEntries, mergeSync, EMPTY_SYNC } from './sync'
+import { MAX_SYNCED_HISTORY, mergeEntries, mergeSettings, mergeSync, EMPTY_SYNC } from './sync'
 
 describe('mergeEntries', () => {
   it('combines additions from both sides', () => {
@@ -41,6 +41,33 @@ describe('mergeSync', () => {
     const merged = mergeSync(EMPTY_SYNC, { ...EMPTY_SYNC, history }, EMPTY_SYNC)
     expect(Object.keys(merged.history)).toHaveLength(MAX_SYNCED_HISTORY)
     expect(merged.history.u0).toBeUndefined()
+  })
+})
+
+describe('settings', () => {
+  it('takes the change from whichever device made one, and this one’s when both did', () => {
+    expect(mergeSettings({ accent: 'teal' }, { accent: 'teal' }, { accent: 'iris' }).settings).toEqual({ accent: 'iris' })
+    expect(mergeSettings({ accent: 'teal' }, { accent: 'rose' }, { accent: 'teal' }).settings).toEqual({ accent: 'rose' })
+    expect(mergeSettings({ accent: 'teal' }, { accent: 'rose' }, { accent: 'iris' }).settings).toEqual({ accent: 'rose' })
+  })
+
+  it('doesn’t pass on a default nobody chose, such as one an update has just brought (1.3.0)', () => {
+    const { settings, own } = mergeSettings({}, { uiFont: 'familjen' }, { uiFont: 'mono' }, { untouched: ['uiFont'] })
+    expect(settings).toEqual({ uiFont: 'mono' })
+    expect(own).toEqual([])
+    expect(mergeSettings({}, { uiFont: 'familjen' }, {}, { untouched: ['uiFont'] }).settings).toEqual({})
+    // Set back to it by hand, it's a choice like any other.
+    expect(mergeSettings({ uiFont: 'mono' }, { uiFont: 'familjen' }, { uiFont: 'mono' }).settings).toEqual({ uiFont: 'familjen' })
+  })
+
+  it('has the device that chose a setting put it back after an older version left it out, and no other', () => {
+    const chose = mergeSettings({}, { uiFont: 'mono' }, {})
+    expect(chose.own).toEqual(['uiFont'])
+    const took = mergeSettings({}, { uiFont: 'familjen' }, { uiFont: 'mono' }, { untouched: ['uiFont'] })
+    expect(mergeSettings(took.known, { uiFont: 'mono' }, {}, took).settings).toEqual({})
+    expect(mergeSettings(chose.known, { uiFont: 'mono' }, {}, chose).settings).toEqual({ uiFont: 'mono' })
+    // And it's remembered meanwhile, so a later change to it is still seen as one.
+    expect(mergeSettings(took.known, { uiFont: 'mono' }, {}, took).known).toEqual({ uiFont: 'mono' })
   })
 })
 

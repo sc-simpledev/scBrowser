@@ -14,6 +14,7 @@ import { PinDrop } from '../PinDrop'
 import { SidebarTimer } from '../SidebarTimer'
 import { Tab } from '../Tab'
 import { TabGroupHeader } from '../TabGroupHeader'
+import { tabKeys } from '../tabKeys'
 import { useGlide, useSlideBetween } from '../useGlide'
 import { useVerticalBookmarks, VerticalBookmarks } from '../VerticalBookmarks'
 import { WorkspaceMarks, WorkspaceName } from '../WorkspaceMarks'
@@ -151,7 +152,7 @@ function TabList() {
     list.current?.querySelector(`[data-tab-id="${activeId}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [activeId])
   return (
-    <div role="tablist" aria-label="Tabs" aria-orientation="vertical" className="flex min-h-0 flex-1 flex-col gap-1.5">
+    <div role="tablist" aria-label="Tabs" aria-orientation="vertical" onKeyDown={tabKeys(false)} className="flex min-h-0 flex-1 flex-col gap-1.5">
       <PinnedTiles draggingId={draggingId} onDragState={setDraggingId} />
       <div
         ref={list}

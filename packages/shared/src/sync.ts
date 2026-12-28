@@ -128,6 +128,41 @@ function recent(history: Record<string, SyncedVisit>): Record<string, SyncedVisi
   return Object.fromEntries(entries.sort(([, a], [, b]) => b.lastVisit - a.lastVisit).slice(0, MAX_SYNCED_HISTORY))
 }
 
+/** Which settings have a say in a merge, besides having changed since the last one. */
+export interface SettingsSay {
+  /**
+   * At their defaults, and nobody has ever set them on this device, such as those an update has only just
+   * brought. A default there isn't a choice: it gives way to one made elsewhere, and isn't passed on as one.
+   */
+  untouched?: readonly string[]
+  /** Last changed on this device, rather than taken from another, as `mergeSettings` said the last time. */
+  own?: readonly string[]
+}
+
+/**
+ * Settings are never deleted, so one missing from the file is one an older scTerra didn't know and left out as
+ * it wrote its own. The device it was last changed on puts it back: any other could have an older value.
+ * `known` is what to remember of them all, with those left out of the file.
+ */
+export function mergeSettings(base: Partial<Settings>, local: Partial<Settings>, remote: Partial<Settings>, { untouched = [], own = Object.keys(base) }: SettingsSay = {}) {
+  const [before, theirs] = [base, remote] as Record<string, unknown>[]
+  const settings: Record<string, unknown> = { ...remote }
+  const known: Record<string, unknown> = { ...remote }
+  const stillOwn: string[] = []
+  for (const [key, mine] of Object.entries(local)) {
+    if (untouched.includes(key)) continue
+    const there = Object.hasOwn(theirs!, key)
+    const agreed = there && same(mine, theirs![key])
+    // When both devices changed the same one, this one's stands.
+    const changed = !agreed && (!Object.hasOwn(before!, key) || !same(mine, before![key]))
+    const isOwn = changed || (own.includes(key) && (agreed || !there))
+    if (isOwn) stillOwn.push(key)
+    if (changed || (isOwn && !there)) settings[key] = mine
+    if (changed || !there) known[key] = mine
+  }
+  return { settings: settings as Partial<Settings>, known: known as Partial<Settings>, own: stillOwn }
+}
+
 export function mergeSync(base: SyncData, local: SyncData, remote: SyncData): SyncData {
   // An older version rewrote the file without groups, which isn't the same as deleting them.
   const groups = remote.groups ? mergeEntries(base.groups ?? {}, local.groups ?? {}, remote.groups) : (local.groups ?? {})
@@ -142,7 +177,7 @@ export function mergeSync(base: SyncData, local: SyncData, remote: SyncData): Sy
     order,
     bookmarks: mergeEntries(base.bookmarks, local.bookmarks, remote.bookmarks),
     history: recent(mergeEntries(base.history, local.history, remote.history, newestVisit)),
-    settings: mergeEntries(base.settings, local.settings, remote.settings) as Partial<Settings>,
+    settings: mergeSettings(base.settings, local.settings, remote.settings).settings,
     devices: mergeEntries(base.devices ?? {}, local.devices ?? {}, remote.devices ?? {}, (a, b) => (a.seen >= b.seen ? a : b)),
     sent: freshSent(mergeEntries(base.sent ?? {}, local.sent ?? {}, remote.sent ?? {}))
   }

@@ -46,6 +46,11 @@ describe('settings files', () => {
     expect(settingsFromFile({ kind: 'scterra-settings', settings: { theme: 'purple', httpsOnly: false, nope: 1 } })).toEqual({ httpsOnly: false })
   })
 
+  it('put a tint from before 1.3.0 in place of a person’s own colour, which would hide it', () => {
+    expect(settingsFromFile({ kind: 'scterra-settings', settings: { accent: 'iris' } })).toEqual({ accent: 'iris', ownAccent: '' })
+    expect(settingsFromFile({ kind: 'scterra-settings', settings: { accent: 'iris', ownAccent: '#aa3355' } })).toEqual({ accent: 'iris', ownAccent: '#aa3355' })
+  })
+
   it('tell a changed setting from a default one', () => {
     expect(isChangedSetting('theme', DEFAULT_SETTINGS.theme)).toBe(false)
     expect(isChangedSetting('theme', 'dark')).toBe(true)

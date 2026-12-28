@@ -142,19 +142,19 @@ export function SiteControls({ state, x, y }: { state: SiteControlsState; x: num
         </Line>
         <Line label="Zoom">
           <div className="flex items-center gap-0.5">
-            <button type="button" aria-label="Zoom out" onClick={() => act('zoom-out')} className="grid size-9 place-items-center rounded-md bg-soft text-on-accent-soft hover:bg-soft-hover">
+            <button type="button" aria-label="Zoom out" onClick={() => act('zoom-out')} className="sc-tool sc-tool--filled grid size-9 place-items-center rounded-button bg-soft text-on-accent-soft hover:bg-soft-hover">
               <Minus aria-hidden size={16} />
             </button>
             <button type="button" aria-label="Reset zoom" title="Reset zoom" onClick={() => act('zoom-reset')} className="h-9 w-14 rounded-md text-sm tabular-nums hover:bg-hover">
               {state.zoom}%
             </button>
-            <button type="button" aria-label="Zoom in" onClick={() => act('zoom-in')} className="grid size-9 place-items-center rounded-md bg-soft text-on-accent-soft hover:bg-soft-hover">
+            <button type="button" aria-label="Zoom in" onClick={() => act('zoom-in')} className="sc-tool sc-tool--filled grid size-9 place-items-center rounded-button bg-soft text-on-accent-soft hover:bg-soft-hover">
               <Plus aria-hidden size={16} />
             </button>
           </div>
         </Line>
         <Line label="Font">
-          <Select aria-label="Font on this site" className="h-9 w-32" value={state.font} onChange={(e) => act(`font:${e.target.value as SiteFont}`)}>
+          <Select aria-label="Font on this site" className="h-9 w-36" value={state.font} onChange={(e) => act(`font:${e.target.value as SiteFont}`)}>
             <option value="default">Site’s own</option>
             <option value="sans">Sans</option>
             <option value="serif">Serif</option>

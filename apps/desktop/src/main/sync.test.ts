@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
-import { EMPTY_SYNC } from '@scbrowser/shared'
+import { EMPTY_SYNC, LOOK_PRESETS, type Settings } from '@scbrowser/shared'
 
 vi.mock('electron', () => ({ nativeTheme: { themeSource: 'system' } }))
 
@@ -88,7 +88,7 @@ function device(folder: string, name = 'Laptop', vault: KeyVault = { encrypt: as
   const opened: SentTab[] = []
   /** The next start, with everything it had kept. */
   const restart = () => new SyncService(deps)
-  return { sync, settings, history, bookmarks, folder, opened, db, restart }
+  return { sync, settings, history, bookmarks, folder, opened, db, restart, basePath: deps.basePath }
 }
 
 describe('SyncService', () => {
@@ -117,6 +117,17 @@ describe('SyncService', () => {
     expect(readFileSync(join(folder, 'scdelta-sync.bin')).includes('one.example')).toBe(false)
   })
 
+  it('gives a computer that joins what the first one has, down to what nobody there ever changed', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'scb-folder-'))
+    const one = device(folder)
+    const two = device(folder)
+    two.settings.set({ bookmarksBar: 'new-tab', uiFont: 'mono' })
+    expect((await one.sync.enable(folder, PASS)).error).toBeNull()
+    expect((await two.sync.enable(folder, PASS)).error).toBeNull()
+    for (const { sync } of [two, one, two]) expect((await sync.run()).error).toBeNull()
+    for (const { settings } of [one, two]) expect(settings.get()).toMatchObject({ bookmarksBar: 'always', uiFont: 'familjen' })
+  })
+
   it('leaves using apps and the thinking level to each computer (bug scan after 1.1.3)', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'scb-folder-'))
     const one = device(folder)
@@ -133,6 +144,51 @@ describe('SyncService', () => {
     expect(one.settings.get().appControl).toBe(true)
     expect(two.settings.get().appControl).toBe(false)
     expect(two.settings.get().assistantEffort).toBeNull()
+  })
+
+  it('keeps a look chosen on one computer when another updates from a version without looks (1.3.0)', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'scb-folder-'))
+    const one = device(folder)
+    const two = device(folder, 'Desktop')
+    const saved = [{ name: 'Mine', look: LOOK_PRESETS[1]!.look }]
+    await one.sync.enable(folder, PASS)
+    await two.sync.enable(folder, PASS)
+    one.settings.set({ uiFont: 'mono', uiCorners: 'square', savedLooks: saved })
+    expect((await one.sync.run()).error).toBeNull()
+
+    // 1.2.4 writes the file without what it doesn't know, and remembers none of it.
+    const path = join(folder, 'scdelta-sync.bin')
+    const salted = saltOf(readFileSync(path))
+    const key = await deriveKey(PASS, salted)
+    const without = (settings: Partial<Settings>) => Object.fromEntries(Object.entries(settings).filter(([name]) => !name.startsWith('ui') && name !== 'savedLooks'))
+    const shared = unseal(readFileSync(path), key)
+    writeFileSync(path, seal({ ...shared, settings: without(shared.settings) }, key, salted))
+    const remembered = JSON.parse(readFileSync(two.basePath, 'utf8'))
+    writeFileSync(two.basePath, JSON.stringify({ ...remembered, own: undefined, settings: without(remembered.settings) }))
+
+    // The second computer updates: its look is only what 1.3.0 starts with.
+    for (const { sync } of [two, one, two]) expect((await sync.run()).error).toBeNull()
+    for (const { settings } of [one, two]) expect(settings.get()).toMatchObject({ uiFont: 'mono', uiCorners: 'square', savedLooks: saved })
+  })
+
+  it('leaves a choice only a later version has as it is, until one is made here', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'scb-folder-'))
+    const one = device(folder)
+    await one.sync.enable(folder, PASS)
+    one.settings.set({ uiFont: 'onest' })
+    await one.sync.run()
+    const path = join(folder, 'scdelta-sync.bin')
+    const salted = saltOf(readFileSync(path))
+    const key = await deriveKey(PASS, salted)
+    const font = () => unseal(readFileSync(path), key).settings.uiFont as string
+    const shared = unseal(readFileSync(path), key)
+    writeFileSync(path, seal({ ...shared, settings: { ...shared.settings, uiFont: 'a-later-font' as 'mono' } }, key, salted))
+    for (let run = 0; run < 3; run++) expect((await one.sync.run()).error).toBeNull()
+    expect(font()).toBe('a-later-font')
+    expect(one.settings.get().uiFont).toBe('onest')
+    one.settings.set({ uiFont: 'nunito' })
+    await one.sync.run()
+    expect(font()).toBe('nunito')
   })
 
   it('carries deletions, and clearing history stays cleared', async () => {

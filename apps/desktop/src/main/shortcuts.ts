@@ -84,6 +84,8 @@ export function handleShortcut(input: Input, actions: BrowserActions, url = '', 
   if (PAGE_KEEPS.has(id) && !ui && !url.startsWith('sc:')) return false
   // An installed site's window has one page, so only what acts on that page applies.
   if (actions.appWindow && !(SHORTCUTS.find((shortcut) => shortcut.id === id) as { app?: boolean }).app) return false
+  // F6 goes round the parts of the window, as in other browsers, and a question over the page comes first.
+  if (id === 'address-bar' && input.key === 'F6' && actions.focusQuestion()) return true
   runShortcut(id, actions)
   return true
 }

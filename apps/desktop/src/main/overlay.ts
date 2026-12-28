@@ -108,7 +108,6 @@ export class Overlay {
     onPermission: (requestId: number, allow: boolean) => void,
     private readonly hooks: {
       onPaletteRun: (id: string) => void
-      onPaletteClose: () => void
       onAppLinkAnswer: (choice: 'open' | 'always' | 'cancel') => void
       onQrAnswer: (choice: 'open' | 'copy' | 'close') => void
       onExtensionsAction: (action: 'open' | 'pin' | 'menu' | 'store' | 'manage', id: string, x: number, y: number) => void
@@ -118,7 +117,6 @@ export class Overlay {
       onTabSearchReopen: (key: string) => void
       onBookmarkSave: (edit: BookmarkEdit) => string | null
       onBookmarkRemove: (id: number) => void
-      onBookmarkClose: () => void
       onAnswerAction: (action: ChromeEvents['omnibox:answer-action']) => void
       onAnswerLink: (href: string) => void
       onAuth: (requestId: number, login: { username: string; password: string } | null) => void
@@ -164,6 +162,7 @@ export class Overlay {
       if (event.sender !== contents) throw new Error('Rejected overlay:permission from untrusted sender')
       if (!Number.isInteger(requestId) || typeof allow !== 'boolean') throw new Error('Invalid arguments')
       onPermission(requestId as number, allow)
+      this.hooks.onPopupClosed()
     })
     const fromOverlay = (event: Electron.IpcMainInvokeEvent) => {
       if (event.sender !== contents) throw new Error('Rejected bookmark edit from untrusted sender')
@@ -190,12 +189,14 @@ export class Overlay {
     route(contents, 'overlay:palette-run', (event, id: unknown) => {
       if (event.sender !== contents) throw new Error('Rejected overlay:palette-run from untrusted sender')
       if (typeof id !== 'string') throw new Error('Invalid arguments')
-      this.closePalette()
+      this.closePalette(false)
+      // What it does is to the page.
+      hooks.onPopupClosed()
       hooks.onPaletteRun(id)
     })
-    route(contents, 'overlay:palette-close', (event) => {
+    route(contents, 'overlay:palette-close', (event, back: unknown) => {
       if (event.sender !== contents) throw new Error('Rejected overlay:palette-close from untrusted sender')
-      this.closePalette()
+      this.closePalette(back === true)
     })
     const handle = (channel: string, listener: (...args: unknown[]) => void) => {
       this.channels.push(channel)
@@ -217,6 +218,7 @@ export class Overlay {
     handle('overlay:password-answer', (choice) => {
       if (choice !== 'save' && choice !== 'never' && choice !== 'dismiss') throw new Error('Invalid arguments')
       this.hooks.onPasswordAnswer(choice)
+      this.hooks.onPopupClosed()
     })
     handle('overlay:password-suggest', (choice) => {
       if (typeof choice !== 'string' || choice.length > 200) throw new Error('Invalid arguments')
@@ -255,11 +257,11 @@ export class Overlay {
       this.hooks.onSiteAction(action)
     })
     handle('overlay:site-close', (back) => {
-      if (back !== true) return this.closeSiteControls()
       this.siteControls = null
       this.render()
-      this.giveBackKeys()
+      if (back === true) this.giveBackKeys()
     })
+    handle('overlay:question-leave', () => this.hooks.onPopupClosed())
     handle('overlay:tooltip-clear', () => this.clearTooltip())
     handle('overlay:toast-action', () => {
       const run = this.toastAction
@@ -267,6 +269,8 @@ export class Overlay {
       this.toast = null
       this.toastAction = null
       this.render()
+      // The press on its button brought the keys here, and there's nothing left to have them.
+      this.hooks.onPopupClosed()
       run?.()
     })
     handle('overlay:preview-action', (action) => {
@@ -298,7 +302,10 @@ export class Overlay {
     handle('overlay:downloads-action', (id, action) => {
       if (typeof id !== 'string' || !isDownloadAction(action)) throw new Error('Invalid arguments')
       // Opening the file or its folder is the end of it; pausing and the rest keep the panel up.
-      if (action === 'open' || action === 'show') this.closeDownloads()
+      if (action === 'open' || action === 'show') {
+        this.closeDownloads()
+        this.giveBackKeys()
+      }
       this.hooks.onDownloadsAction(id, action)
     })
     handle('overlay:downloads-all', () => {
@@ -348,7 +355,7 @@ export class Overlay {
       this.render()
       this.hooks.onTabSearchReopen(key)
     })
-    handle('overlay:tab-search-close', () => this.closeTabSearch())
+    handle('overlay:tab-search-close', (back) => this.closeTabSearch(back === true))
     handle('overlay:menu-pick', (key, id) => {
       if (key !== this.menu?.key) return
       this.closeMenu(Number.isInteger(id) ? (id as number) : null)
@@ -427,16 +434,23 @@ export class Overlay {
     else this.hooks.onPopupClosed()
   }
 
+  /** F6, while a question is up: they come by themselves and leave the page its keys, so there's no other way to them. False when there's none. */
+  focusQuestion(): boolean {
+    if (!this.permission && !this.passwordPrompt && !this.appLink && !this.qrResult) return false
+    this.view.webContents.focus()
+    return true
+  }
+
   openBookmarkEditor(editor: BookmarkEditorState): void {
     this.bookmarkEditor = editor
     this.render()
-    this.view.webContents.focus()
+    this.takeKeys()
   }
 
   private closeBookmarkEditor(): void {
     this.bookmarkEditor = null
     this.render()
-    this.hooks.onBookmarkClose()
+    this.giveBackKeys()
   }
 
   setAuth(auth: AuthPopupState | null): void {
@@ -676,7 +690,7 @@ export class Overlay {
 
   private centred(): { x: number; y: number } {
     const { width } = this.window.getContentBounds()
-    return { x: Math.max(0, Math.round((width - PALETTE_POPUP.width) / 2)), y: PALETTE_POPUP.top }
+    return { x: Math.max(PALETTE_POPUP.inset, Math.round((width - PALETTE_POPUP.width) / 2)), y: PALETTE_POPUP.top }
   }
 
   togglePalette(extra: Pick<PaletteState, 'recent' | 'skills' | 'hidden' | 'keys'> = { recent: [], skills: [] }): void {
@@ -687,7 +701,7 @@ export class Overlay {
     this.tabSearch = null
     this.palette = { ...this.centred(), ...extra }
     this.render()
-    this.view.webContents.focus()
+    this.takeKeys()
   }
 
   toggleTabSearch(rows: TabSearchRow[], putAway: PutAwayTab[] = []): void {
@@ -698,7 +712,7 @@ export class Overlay {
     this.palette = null
     this.tabSearch = { rows, putAway, ...this.centred() }
     this.render()
-    this.view.webContents.focus()
+    this.takeKeys()
   }
 
   /** Keeps an open list true to the tabs, as rows can be closed from it. */
@@ -708,18 +722,18 @@ export class Overlay {
     this.render()
   }
 
-  private closeTabSearch(): void {
+  private closeTabSearch(back = true): void {
     if (!this.tabSearch) return
     this.tabSearch = null
     this.render()
-    this.hooks.onPopupClosed()
+    if (back) this.giveBackKeys()
   }
 
-  private closePalette(): void {
+  private closePalette(back = true): void {
     if (!this.palette) return
     this.palette = null
     this.render()
-    this.hooks.onPaletteClose()
+    if (back) this.giveBackKeys()
   }
 
   private current(): OverlayView {

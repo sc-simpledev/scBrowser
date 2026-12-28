@@ -18,7 +18,7 @@ export function CleanupPopup({ cleanup, x, y }: { cleanup: CleanupPopupState; x:
       role="dialog"
       aria-label="Clean up tabs"
       className="sc-popup sc-tooltip absolute flex flex-col overflow-hidden"
-      style={{ left: x, top: y, width: CLEANUP_POPUP.width, maxHeight: CLEANUP_POPUP.height }}
+      style={{ left: x, top: y, width: CLEANUP_POPUP.width, maxWidth: `calc(100vw - ${x + CLEANUP_POPUP.inset}px)`, maxHeight: `min(${CLEANUP_POPUP.height}px, 100vh - ${y + CLEANUP_POPUP.inset}px)` }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') return dismiss()
         rowKeys(e)

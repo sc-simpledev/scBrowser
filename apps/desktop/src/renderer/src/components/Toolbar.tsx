@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, House, ArrowUpCircle, Coffee, Timer, CircleUserRound, Columns2, Download, EllipsisVertical, EyeOff, RotateCw, Sparkles, X, LockKeyhole, Puzzle } from 'lucide-react'
-import { useEffect, useLayoutEffect, useState, type ReactNode, useRef, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useState, type DragEvent, type ReactNode, useRef, type CSSProperties } from 'react'
 import { cx, Icon, IconButton } from '@scbrowser/ui'
 import { stopwatch, containerPartition, fullToolbarOrder, type BriefSummary, type StudySummary, type ExtensionSummary, type ToolbarSlot, type UpdateState, type VpnSummary, type PasswordState } from '@scbrowser/shared'
 import { useApp } from '../state/app'
@@ -284,11 +284,11 @@ function UpdateButton() {
     return window.scb.on('updates:changed', setUpdate)
   }, [])
   if (!update) return null
-  const chip = 'sc-no-drag flex h-8 shrink-0 items-center gap-1.5 rounded-md text-sm font-semibold transition-colors'
+  const chip = 'sc-no-drag flex h-8 shrink-0 items-center gap-1.5 text-sm font-semibold transition-colors'
   const ready = update.phase === 'ready' && !(waitForQuit && update.installsOnQuit)
   if (ready || update.phase === 'manual') {
     return (
-      <button type="button" onClick={() => void window.scb.invoke('updates:install')} className={cx(chip, 'bg-accent px-3 text-on-accent hover:bg-accent-hover')}>
+      <button type="button" onClick={() => void window.scb.invoke('updates:install')} className={cx(chip, 'sc-tool sc-tool--primary rounded-button bg-accent px-3 text-on-accent hover:bg-accent-hover')}>
         <ArrowUpCircle aria-hidden size={16} />
         {update.phase === 'ready' ? 'Restart to update' : 'Update available'}
       </button>
@@ -296,7 +296,7 @@ function UpdateButton() {
   }
   if (!update.whatsNew) return null
   return (
-    <span className={cx(chip, 'gap-0 bg-accent-soft text-on-accent-soft')}>
+    <span className={cx(chip, 'gap-0 rounded-md bg-accent-soft text-on-accent-soft')}>
       <button type="button" className="flex h-full items-center gap-1.5 pr-1 pl-3" onClick={() => void window.scb.invoke('tabs:create', 'sc://settings/#about/whats-new')}>
         <Sparkles aria-hidden size={16} />
         What’s new in {update.whatsNew}
@@ -387,6 +387,13 @@ function Slot({ slot, dragging, target, onDrag, onTarget, onDrop, children }: {
   children: ReactNode
 }) {
   const wide = slot === 'omnibox'
+  // Coming in counts as well as moving, as on a tab: a pointer that stops as it arrives sends no more moves, and the drop would be refused.
+  const draggedOver = (e: DragEvent<HTMLDivElement>) => {
+    if (!dragging || dragging === slot) return
+    e.preventDefault()
+    const rect = e.currentTarget.getBoundingClientRect()
+    onTarget({ slot, after: e.clientX > rect.left + rect.width / 2 })
+  }
   return (
     <div
       data-toolbar-slot={slot}
@@ -398,12 +405,8 @@ function Slot({ slot, dragging, target, onDrag, onTarget, onDrop, children }: {
         onDrag(slot)
       }}
       onDragEnd={() => onDrag(null)}
-      onDragOver={(e) => {
-        if (!dragging || dragging === slot) return
-        e.preventDefault()
-        const rect = e.currentTarget.getBoundingClientRect()
-        onTarget({ slot, after: e.clientX > rect.left + rect.width / 2 })
-      }}
+      onDragEnter={draggedOver}
+      onDragOver={draggedOver}
       onDrop={(e) => {
         e.preventDefault()
         onDrop()

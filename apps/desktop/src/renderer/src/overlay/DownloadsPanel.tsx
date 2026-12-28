@@ -132,23 +132,21 @@ export function DownloadsPanel({ popup, x, y }: { popup: DownloadsPopupState; x:
     }
   }, [])
   const running = popup.items.filter((item) => item.state === 'progressing' || item.state === 'paused').length
+  // With two or more going, all of them pause or resume at once, older ones out of sight too (1.1.7).
+  const every = downloadsForAll(popup.items, 'pause').length >= 2 ? (['Pause all', 'pause'] as const) : downloadsForAll(popup.items, 'resume').length >= 2 ? (['Resume all', 'resume'] as const) : null
   return (
     <div ref={root} tabIndex={-1} role="dialog" aria-label="Downloads" onKeyDown={rowKeys} className="sc-popup sc-tooltip absolute flex flex-col overflow-hidden outline-none" style={{ left: x, top: y, width: DOWNLOADS_POPUP.width, height: downloadsPopupHeight(popup) }}>
       <header className="flex shrink-0 items-center gap-2.5 px-4" style={{ height: DOWNLOADS_POPUP.header }}>
         <span className="text-md font-semibold">Downloads</span>
-        {running > 0 && <span className="text-xs text-ink-2">{running} in progress</span>}
-        {/* With two or more going, all of them pause or resume at once, older ones out of sight too (1.1.7). */}
-        {(() => {
-          const [label, action] = downloadsForAll(popup.items, 'pause').length >= 2 ? ['Pause all', 'pause' as const] : downloadsForAll(popup.items, 'resume').length >= 2 ? ['Resume all', 'resume' as const] : [null, null]
-          if (!label || !action) return null
-          return (
-            <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-every', action)} className="h-8 rounded-sm px-2.5 text-sm font-semibold text-accent-ink transition-colors hover:bg-hover">
-              {label}
-            </button>
-          )
-        })()}
+        {/* The count gives way to the buttons: there's room for one or the other. */}
+        {running > 0 && !every && <span className="whitespace-nowrap text-xs text-ink-2">{running} in progress</span>}
+        {every && (
+          <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-every', every[1])} className="h-8 whitespace-nowrap rounded-sm px-2 text-sm font-semibold text-accent-ink transition-colors hover:bg-hover">
+            {every[0]}
+          </button>
+        )}
         {popup.items.some((item) => item.state !== 'progressing' && item.state !== 'paused') && (
-          <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-clear')} className="ml-auto h-8 rounded-sm px-2.5 text-sm font-semibold text-accent-ink transition-colors hover:bg-hover">
+          <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-clear')} className="ml-auto h-8 whitespace-nowrap rounded-sm px-2 text-sm font-semibold text-accent-ink transition-colors hover:bg-hover">
             Clear finished
           </button>
         )}

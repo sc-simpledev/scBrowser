@@ -2,6 +2,7 @@ import { QrCode, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@scbrowser/ui'
 import { QR_NOTES, QR_RESULT_POPUP, qrCopyText, qrResultHeight, type QrFinding, type QrResultState } from '@scbrowser/shared'
+import { useQuestion } from './useQuestion'
 
 /** As for app links: the page decides when this comes up, so a click it lured there mustn't land on Open. */
 const ARM_DELAY_MS = 500
@@ -21,14 +22,15 @@ export function QrResult({ result, x, y }: { result: QrResultState; x: number; y
     const timer = setTimeout(() => setArmed(true), ARM_DELAY_MS)
     return () => clearTimeout(timer)
   }, [])
+  const question = useQuestion(() => answer('close'))
   const opens = finding.kind === 'web' || finding.kind === 'app'
   return (
     <div
+      {...question}
       role="dialog"
       aria-label="QR code"
-      className="sc-popup sc-tooltip absolute flex flex-col gap-2 p-4"
+      className="sc-popup sc-tooltip absolute flex flex-col gap-2 p-4 outline-none"
       style={{ left: x, top: y, width: QR_RESULT_POPUP.width, height: qrResultHeight(result) }}
-      onKeyDown={(e) => e.key === 'Escape' && answer('close')}
     >
       <div className="flex min-w-0 items-start gap-2.5">
         <QrCode aria-hidden size={18} className="mt-0.5 shrink-0 text-ink-nav" />

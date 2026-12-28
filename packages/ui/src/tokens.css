@@ -226,6 +226,7 @@
   /* Over the hue flags too, which set theirs on the element itself. */
   --sc-hue: var(--sc-site-hue) !important;
   --sc-chroma: var(--sc-site-chroma) !important;
+  --sc-wash: 1;
   --sc-frame: var(--sc-site-frame);
   --sc-tile: oklch(0.945 calc(var(--sc-site-chroma) * 0.3) var(--sc-site-hue));
   --sc-page: oklch(0.984 calc(var(--sc-site-chroma) * 0.1) var(--sc-site-hue));

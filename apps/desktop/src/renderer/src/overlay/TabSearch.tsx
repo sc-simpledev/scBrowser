@@ -56,7 +56,8 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
   const firstText = items.findIndex((item) => item.kind === 'text')
   const firstAway = items.findIndex((item) => item.kind === 'away')
 
-  const close = () => void window.scbOverlay.invoke('overlay:tab-search-close')
+  /** `back` for Escape, which gives the keys to what had them. A press somewhere else has them already. */
+  const close = (back: boolean) => void window.scbOverlay.invoke('overlay:tab-search-close', back)
   const pick = (item: Item | undefined) => {
     if (!item) return
     if (item.kind === 'away') void window.scbOverlay.invoke('overlay:tab-search-reopen', item.away.key)
@@ -66,8 +67,9 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
 
   useEffect(() => {
     inputRef.current?.focus()
-    window.addEventListener('blur', close)
-    return () => window.removeEventListener('blur', close)
+    const away = () => close(false)
+    window.addEventListener('blur', away)
+    return () => window.removeEventListener('blur', away)
   }, [])
 
   // Only the keyboard scrolls the list: following the pointer would move rows out from under it.
@@ -80,7 +82,7 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
       role="dialog"
       aria-label="Search tabs"
       className="sc-popup sc-tooltip absolute flex flex-col overflow-hidden"
-      style={{ left: x, top: y, width: PALETTE_POPUP.width, height: PALETTE_POPUP.height }}
+      style={{ left: x, top: y, width: PALETTE_POPUP.width, maxWidth: `calc(100vw - ${x + PALETTE_POPUP.inset}px)`, height: PALETTE_POPUP.height, maxHeight: `calc(100vh - ${y + PALETTE_POPUP.inset}px)` }}
     >
       <Search aria-hidden size={18} className="pointer-events-none absolute top-4.25 left-4.5 text-ink-2" />
       <input
@@ -100,7 +102,7 @@ export function TabSearch({ rows, putAway, x, y }: { rows: TabSearchRow[]; putAw
         }}
         onKeyDown={(e) => {
           if (isComposing(e)) return
-          if (e.key === 'Escape') close()
+          if (e.key === 'Escape') close(true)
           if (e.key === 'Enter') pick(items[current])
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()

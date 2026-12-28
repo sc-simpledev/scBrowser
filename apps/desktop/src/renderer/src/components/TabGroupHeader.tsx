@@ -61,9 +61,9 @@ export function TabGroupHeader({ name, tabs, layout }: { name: string; tabs: Tab
         onFocus={(e) => e.target.select()}
         onBlur={() => finish(true)}
         onKeyDown={(e) => {
-          if (isComposing(e)) return
-          if (e.key === 'Enter') finish(true)
-          if (e.key === 'Escape') finish(false)
+          if (isComposing(e) || (e.key !== 'Enter' && e.key !== 'Escape')) return
+          finish(e.key === 'Enter')
+          void window.scb.invoke('page:focus')
         }}
         className={cx(
           'sc-no-drag shrink-0 rounded-sm border border-outline bg-page px-2 text-xs text-ink',

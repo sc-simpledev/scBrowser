@@ -14,6 +14,8 @@ export interface BrowserActions {
   openInBrowser: () => void
   /** `typed` starts the address off, rather than selecting what's there. */
   focusOmnibox: (typed?: string) => void
+  /** Gives the keys to a question over the page, such as a site asking for the camera. False when there's none. */
+  focusQuestion: () => boolean
   openFind: () => void
   /** Opens the find bar on these words, for the tab that's just been brought up. */
   findText: (text: string, tabId: number) => void

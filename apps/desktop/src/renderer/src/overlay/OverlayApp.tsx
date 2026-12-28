@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Button, cx, TooltipBubble } from '@scbrowser/ui'
+import { Button, cx, TooltipBubble, useMark } from '@scbrowser/ui'
 import {
   EMPTY_OVERLAY,
   OVERLAY_MARGIN,
@@ -32,6 +32,7 @@ import { TabSearch } from './TabSearch'
 import { WorkspaceEditor } from './WorkspaceEditor'
 import { SiteControls } from './SiteControls'
 import { LinkPreviewCard } from './LinkPreviewCard'
+import { useQuestion } from './useQuestion'
 import { ContextMenu } from './ContextMenu'
 
 // Only the new topbar has these, so their code waits until one is opened.
@@ -57,6 +58,9 @@ export function OverlayApp() {
   const { omnibox, tooltip, permission, palette, tabSearch, appLink, extensionsPopup, extensionFrame, toast, bookmarkEditor, auth, passwordPrompt, passwordSuggest, cleanup, workspaceEditor, linkPreview, siteControls, downloads, lists, qrResult, menu, siteShade = null } = state
 
   useEffect(() => applySiteShade(siteShade, 'window'), [siteShade])
+  // Fetched ahead: a menu is placed by how wide its words are, and the first one in another font was placed by the wrong ones.
+  const font = useMark('data-font')
+  useEffect(() => void document.fonts.load(`1em ${getComputedStyle(document.body).fontFamily}`), [font])
   return (
     <>
       {omnibox && (omnibox.answer || omnibox.suggestions.length > 0) && (
@@ -148,12 +152,14 @@ function PermissionPopup({ popup, origin }: { popup: PermissionPopupState; origi
     const timer = setTimeout(() => setArmed(true), PROMPT_ARM_DELAY_MS)
     return () => clearTimeout(timer)
   }, [])
+  const question = useQuestion(() => void window.scbOverlay.invoke('overlay:question-leave'))
   const wants = prompt.permissions.map((p) => PERMISSION_LABELS[p]).join(' and ')
   return (
     <div
+      {...question}
       role="alertdialog"
       aria-label="Site permission"
-      className="sc-popup sc-tooltip absolute flex flex-col justify-between gap-3 p-4"
+      className="sc-popup sc-tooltip absolute flex flex-col justify-between gap-3 p-4 outline-none"
       style={{
         left: x + PERMISSION_POPUP.inset - origin.x,
         top: y + PERMISSION_POPUP.inset - origin.y,
@@ -219,8 +225,11 @@ function PlacedTooltip({ centerX, top, label, shortcut }: { centerX: number; top
 
   useLayoutEffect(() => {
     const width = ref.current?.offsetWidth ?? 0
+    const middle = centerX - width / 2
     const max = window.innerWidth - width - OVERLAY_MARGIN / 2
-    setLeft(Math.max(OVERLAY_MARGIN / 2, Math.min(max, centerX - width / 2)))
+    // While something that matters more is up elsewhere, this view covers only that (`overlayBounds`): nudged in, a button's name would land on a site's question.
+    const outside = middle > window.innerWidth || middle + width < 0
+    setLeft(outside ? middle : Math.max(OVERLAY_MARGIN / 2, Math.min(max, middle)))
   }, [centerX, label, shortcut])
 
   return (

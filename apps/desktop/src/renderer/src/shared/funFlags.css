@@ -151,7 +151,8 @@ html[data-flag-squishy-buttons] button:active:not(:disabled) {
   transition: scale 80ms var(--sc-ease-out);
 }
 
-html[data-flag-typewriter] {
+/* Over a font picked at sc://design too, which it was turned on after. */
+:root[data-flag-typewriter][data-flag-typewriter] {
   --sc-font-sans: var(--sc-font-mono);
 }
 

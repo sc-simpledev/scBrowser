@@ -5,6 +5,7 @@ import { useApp } from '../state/app'
 import { useTabs } from '../state/tabs'
 import { Tab } from './Tab'
 import { TabGroupHeader } from './TabGroupHeader'
+import { tabKeys } from './tabKeys'
 import { useOpenTabInView } from './useOpenTabInView'
 import { WorkspaceBar } from './WorkspaceBar'
 
@@ -26,6 +27,7 @@ export function TabStrip() {
         ref={list}
         role="tablist"
         aria-label="Tabs"
+        onKeyDown={tabKeys(true)}
         onWheel={(e) => {
           if (e.deltaY !== 0 && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) e.currentTarget.scrollLeft += e.deltaY
         }}

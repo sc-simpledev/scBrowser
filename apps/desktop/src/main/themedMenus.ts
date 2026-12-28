@@ -108,7 +108,15 @@ export function viewOrigin(window: BaseWindow, contents: WebContents): { x: numb
   return walk(window.contentView, 0, 0)
 }
 
-const presses = new WeakMap<BaseWindow, { x: number; y: number; at: number }>()
+interface Spot {
+  x: number
+  y: number
+  at: number
+}
+
+const presses = new WeakMap<BaseWindow, Spot>()
+/** Apart from the presses, as `justPressed` tells the mouse from the keyboard. */
+const fromKeys = new WeakMap<BaseWindow, Spot>()
 
 /**
  * Notes where each mouse press lands in `contents`, which sits at `origin` in the window, so a menu
@@ -131,10 +139,16 @@ export function justPressed(window: BaseWindow): boolean {
   return !!press && Date.now() - press.at < 1000
 }
 
-/** Where the pointer is in the window, kept inside it: a menu asked for by key can have the pointer anywhere. */
+/** The next menu is asked for from the keyboard, by what has the focus there. */
+export function menuFromKeys(window: BaseWindow, { x, y }: { x: number; y: number }): void {
+  fromKeys.set(window, { x, y, at: Date.now() })
+}
+
+/** Where a menu goes that wasn't given a place: where it was asked for. Failing that, the pointer, kept inside the window as it can be anywhere. */
 function pointer(window: BaseWindow): { x: number; y: number } {
-  const press = presses.get(window)
-  if (press && Date.now() - press.at < 2000) return { x: press.x, y: press.y }
+  const [press, keys] = [presses.get(window), fromKeys.get(window)]
+  const asked = keys && (!press || keys.at >= press.at) ? keys : press
+  if (asked && Date.now() - asked.at < 2000) return { x: asked.x, y: asked.y }
   const cursor = screen.getCursorScreenPoint()
   const area: PageRect = window.getContentBounds()
   return { x: Math.min(Math.max(0, cursor.x - area.x), area.width), y: Math.min(Math.max(0, cursor.y - area.y), area.height) }

@@ -7,6 +7,7 @@ import {
   DEFAULT_NEW_TAB,
   fullToolbarOrder,
   GRAPHITE,
+  knownLook,
   LOOK_KEYS,
   LOOK_PRESETS,
   lookOf,
@@ -101,11 +102,12 @@ function LooksPart({ settings, update }: PartProps) {
             {saved.length > 0 && (
               <ul aria-label="Your looks" className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
                 {saved.map((one) => {
-                  const on = sameLook(one.look, look)
+                  const its = knownLook(one.look)
+                  const on = sameLook(its, look)
                   return (
                     <li key={one.name} className={cx('relative flex min-w-0 flex-col rounded-md', on ? 'bg-accent-soft text-on-accent-soft' : 'bg-soft')}>
-                      <button type="button" aria-pressed={on} aria-label={`Put on ${one.name}`} onClick={() => wear(one.look, one.name)} className="flex flex-col gap-2 rounded-md p-1.5 pb-2 text-left hover:bg-soft-hover">
-                        <WindowSample look={one.look} />
+                      <button type="button" aria-pressed={on} aria-label={`Put on ${one.name}`} onClick={() => wear(its, one.name)} className="flex flex-col gap-2 rounded-md p-1.5 pb-2 text-left hover:bg-soft-hover">
+                        <WindowSample look={its} />
                         <span className="flex min-h-7 items-center gap-2 pr-9 pl-1.5">
                           <span className="min-w-0 truncate font-semibold">{one.name}</span>
                           {on && <Icon name="tick" size={16} className="shrink-0" />}

@@ -2,7 +2,7 @@ import { clipboard, Menu, screen, type BaseWindow, type WebContents } from 'elec
 import { tweakSite } from './ai/siteTweak'
 import { TAB_GROUP_COLOURS, TAB_GROUP_COLOUR_NAMES, type TabGroupColour, MAX_TWEAK_REQUEST, READER_CHOICES, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, isCoderEffort, isCoworkOutputs, MAX_SAVED_THINKING, MAX_MODEL_NAME, type ReaderStyle } from '@scbrowser/shared'
 import { keyFor } from './shortcuts'
-import { named } from './themedMenus'
+import { menuFromKeys, named } from './themedMenus'
 import {
   chatPermission,
   engineById,
@@ -258,6 +258,7 @@ const validators: Validators = {
   'tabs:capture': noArgs,
   'omnibox:context-menu': (args): args is [string?] => args.length === 0 || (args.length === 1 && isSearchPlaceId(args[0])),
   'omnibox:refocus': noArgs,
+  'page:focus': noArgs,
   'history:forget': (args): args is [string] => args.length === 1 && isShortString(args[0], MAX_ADDRESS_CHARS),
   'tabs:split-link': noArgs,
   'tabs:split-keep': (args): args is [number] => args.length === 1 && Number.isInteger(args[0]),
@@ -290,6 +291,7 @@ const validators: Validators = {
   'window:site-shade': (args): args is [SiteShade | null] => args.length === 1 && (args[0] === null || isSiteShade(args[0])),
   'window:frame': (args): args is [string, string, boolean] => args.length === 3 && [args[0], args[1]].every((colour) => typeof colour === 'string' && /^#[0-9a-f]{6}$/.test(colour)) && typeof args[2] === 'boolean',
   'window:pointer': noArgs,
+  'window:menu-at': (args): args is [number, number] => args.length === 2 && Number.isFinite(args[0]) && Number.isFinite(args[1]),
   'window:control': (args): args is ['minimize' | 'maximize' | 'close'] => args.length === 1 && (args[0] === 'minimize' || args[0] === 'maximize' || args[0] === 'close'),
   'extensions:summary': noArgs,
   'extensions:menu': (args): args is [number, number] => args.length === 2 && Number.isFinite(args[0]) && Number.isFinite(args[1]),
@@ -525,6 +527,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'omnibox:refocus': () => {
       if (!chromeUi.isDestroyed()) chromeUi.focus()
     },
+    'page:focus': () => tabs.focusActive(),
     'history:forget': (url) => history.delete(url),
     'tabs:split-link': () => tabs.toggleSplitLinked(),
     'tabs:split-keep': (id) => tabs.keepSplitSide(id),
@@ -632,6 +635,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
       const { x, y } = window.getContentBounds()
       return { x: cursor.x - x, y: cursor.y - y }
     },
+    'window:menu-at': (x, y) => menuFromKeys(window, { x, y }),
     'window:control': (action) => {
       if (action === 'minimize') window.minimize()
       else if (action === 'maximize') (window.isMaximized() ? window.unmaximize() : window.maximize())
@@ -647,7 +651,10 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'extensions:panel-rect': ({ x, y, width, height }) =>
       extensions.setPanelBounds({ x: Math.round(x), y: Math.round(y), width: Math.max(0, Math.round(width)), height: Math.max(0, Math.round(height)) }, window),
     'extensions:panel-toggle': (id) => extensions.togglePanel(id),
-    'extensions:panel-close': () => extensions.closePanel(),
+    'extensions:panel-close': () => {
+      extensions.closePanel()
+      tabs.focusActive()
+    },
     'bookmarks:drop': (dropped, place) => {
       const folder = bookmarks.drop(dropped, place)
       onBookmarksChanged()
@@ -675,9 +682,14 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     'settings:get': () => settings.get(),
     'settings:set': (patch) => settings.set(patch),
     'find:query': (text, options) => tabs.find(text, options),
-    'find:stop': () => tabs.stopFind(),
+    // What sends these goes away once it has, and would leave the keys with nothing.
+    'find:stop': () => {
+      tabs.stopFind()
+      tabs.focusActive()
+    },
     'zoom:reset': () => {
       if (tabs.active) tabs.setZoom(tabs.active.id, actions.defaultZoom())
+      tabs.focusActive()
     },
     'menu:open': (x, y, compact) => popupAppMenu(actions, settings.get().bookmarksBar === 'always', updates.state(), compact, window, x, y),
     'downloads:open-page': () => actions.openPage('downloads'),
@@ -784,7 +796,10 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
     },
     'sidebar-sites:rect': (rect) => sidebar.sites.setBounds(wholeRect(rect)),
     'sidebar-sites:state': () => sidebar.sites.state(),
-    'sidebar-sites:action': (action) => sidebar.sites.act(action),
+    'sidebar-sites:action': (action) => {
+      sidebar.sites.act(action)
+      if (action === 'close') tabs.focusActive()
+    },
     'sidebar-sites:add-current': () => sidebar.addCurrent(),
     'sidebar-sites:menu': (url, x, y) => sidebar.menu(url, x, y),
     'chats:export': (turns) => saveChatMarkdown(window, turns, settings.get().downloadDir),

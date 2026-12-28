@@ -103,7 +103,8 @@ export class ExtensionManager {
     this.popover = new ExtensionPopover({
       anchor: (window) => this.anchors.get(window),
       prepare,
-      frame: host.setFrame
+      frame: host.setFrame,
+      focusPage: (window) => host.activeTab(window)?.focus()
     })
     this.panels = new SidePanels(kv, {
       window: () => host.window(),

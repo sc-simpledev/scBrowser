@@ -7,14 +7,15 @@ const ROWS = '[role^="menuitem"]:not([aria-disabled="true"])'
 /** How long the pointer rests on a row with more in it before that opens, so a pass over it on the way down doesn't. */
 const SUBMENU_DELAY_MS = 160
 
-/** Keeps a box of `size` inside `area`: past the right or bottom edge it goes the other way from `at`, as system menus do. */
+/** Keeps a box of `size` inside `area`: past the right or bottom edge it goes the other way from `at`, as system menus do. It stays below the window's own buttons, which the system draws over anything here. */
 function place(at: { x: number; y: number }, size: { width: number; height: number }, area: PageRect, flipFrom?: number): { x: number; y: number } {
   const edge = 4
   let x = at.x
   if (x + size.width > area.width - edge) x = Math.max(edge, (flipFrom ?? at.x) - size.width)
   let y = at.y
   if (y + size.height > area.height - edge) y = Math.max(edge, flipFrom === undefined && at.y - size.height >= edge ? at.y - size.height : area.height - edge - size.height)
-  return { x, y }
+  const { width, height } = MENU_POPUP.buttons
+  return { x, y: x + size.width > area.width - width ? Math.max(height + edge, y) : y }
 }
 
 /**
@@ -89,6 +90,8 @@ function Panel({
   const [child, setChild] = useState<{ name: string; rows: MenuRow[]; at: { x: number; y: number }; flipFrom: number } | null>(null)
   const [focusChild, setFocusChild] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  /** The row the pointer last chose, until a key chooses another. */
+  const pointed = useRef<number | null>(null)
   const marks = rows.some((row) => row.kind === 'checkbox' || row.kind === 'radio' || row.icon || row.place)
   const openId = open[depth]
 
@@ -138,6 +141,7 @@ function Panel({
   }
 
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
+    pointed.current = null
     const list = rowsOf()
     const at = list.indexOf(document.activeElement as HTMLElement)
     // The keys stay in the menu, as in the system's.
@@ -166,13 +170,14 @@ function Panel({
         tabIndex={-1}
         onKeyDown={keys}
         onMouseEnter={onEnter}
+        onMouseLeave={() => (pointed.current = null)}
         className="sc-popup absolute flex flex-col overflow-y-auto p-1.5 outline-none"
         style={{
           left: spot?.x ?? at.x,
           top: spot?.y ?? at.y,
           minWidth: MENU_POPUP.minWidth,
           maxWidth: MENU_POPUP.maxWidth,
-          maxHeight: area.height - 8,
+          maxHeight: area.height - 4 - (spot?.y ?? 4),
           visibility: spot ? 'visible' : 'hidden'
         }}
       >
@@ -191,8 +196,10 @@ function Panel({
               aria-haspopup={row.kind === 'submenu' ? 'menu' : undefined}
               aria-expanded={row.kind === 'submenu' ? openId === row.id : undefined}
               tabIndex={-1}
-              onMouseEnter={(event) => {
-                if (!row.enabled) return
+              // A menu opening or scrolling under a still pointer fires mouse events too: only real movement counts.
+              onMouseMove={(event) => {
+                if (!row.enabled || pointed.current === row.id || (event.movementX === 0 && event.movementY === 0)) return
+                pointed.current = row.id
                 const element = event.currentTarget
                 element.focus()
                 clearTimeout(timer.current)

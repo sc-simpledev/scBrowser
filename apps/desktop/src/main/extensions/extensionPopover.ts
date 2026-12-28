@@ -36,6 +36,8 @@ interface PopoverHost {
   prepare: (contents: WebContents, extensionId: string) => void
   /** Draws its border and shadow in the overlay, with this view kept above that. */
   frame: (window: BaseWindow, rect: PageRect | null, view: WebContentsView | null) => void
+  /** Gives the page the keys: with the popup gone nothing has them, and no shortcut works. */
+  focusPage: (window: BaseWindow) => void
 }
 
 export interface PopoverRequest {
@@ -167,9 +169,11 @@ export class ExtensionPopover {
     this.closedId = request.extensionId
     this.closedAt = Date.now()
     if (!request.window.isDestroyed()) this.host.frame(request.window, null, null)
-    takeOut(request.window, view)
     const contents = view.webContents as WebContents | undefined
+    const hadKeys = contents && !contents.isDestroyed() && contents.isFocused()
+    takeOut(request.window, view)
     if (contents && !contents.isDestroyed()) contents.close()
+    if (hadKeys) this.host.focusPage(request.window)
   }
 
   /** For `chrome.windows.remove`, which is only meant to reach a window the extension asked for. */

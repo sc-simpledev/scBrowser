@@ -65,7 +65,7 @@ export function FindBar() {
 
   if (!open) return null
   return (
-    <div role="search" className="flex h-11 shrink-0 items-center justify-end gap-1 px-2 pb-2">
+    <div role="search" onKeyDown={(e) => e.key === 'Escape' && !isComposing(e) && close()} className="flex h-11 shrink-0 items-center justify-end gap-1 px-2 pb-2">
       <Input
         ref={inputRef}
         aria-label="Find in page"
@@ -77,9 +77,7 @@ export function FindBar() {
           search(e.target.value, true, false)
         }}
         onKeyDown={(e) => {
-          if (isComposing(e)) return
-          if (e.key === 'Enter') search(text, !e.shiftKey, true)
-          if (e.key === 'Escape') close()
+          if (e.key === 'Enter' && !isComposing(e)) search(text, !e.shiftKey, true)
         }}
       />
       <IconButton

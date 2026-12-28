@@ -16,7 +16,9 @@ export function settingsFile(settings: Settings, at = Date.now()) {
 export function settingsFromFile(json: unknown): Partial<Settings> | null {
   const file = json as { kind?: unknown; settings?: unknown } | null
   if (typeof file !== 'object' || file === null || file.kind !== KIND) return null
-  return portable(sanitizeSettings(file.settings))
+  const patch = portable(sanitizeSettings(file.settings))
+  // One from before 1.3.0 names one of scTerra's tints and knows nothing of a person's own, which would hide it.
+  return patch.accent && patch.ownAccent === undefined ? { ...patch, ownAccent: '' } : patch
 }
 
 /** Whether a setting differs from what scTerra starts with. */

@@ -56,13 +56,17 @@ vi.mock('electron', async () => {
   class WebContentsView extends View {
     readonly webContents = new FakeContents()
     private visible = true
+    background = '#ffffff'
+    setBackgroundColor(colour: string) {
+      this.background = colour
+    }
     setBorderRadius() {}
     setVisible(visible: boolean) {
       this.visible = visible
     }
     getVisible = () => this.visible
   }
-  return { app: { getAppMetrics: () => [] }, session: { fromPartition: () => ({}) }, nativeImage: {}, dialog: {}, View, WebContentsView }
+  return { app: { getAppMetrics: () => [] }, nativeTheme: { shouldUseDarkColors: false }, session: { fromPartition: () => ({}) }, nativeImage: {}, dialog: {}, View, WebContentsView }
 })
 
 const { TabManager } = await import('./TabManager')
@@ -110,6 +114,22 @@ function setup(onTabCreated: (contents: unknown) => void = () => undefined) {
   })
   return tabs
 }
+
+describe('before a page is drawn (1.3.0)', () => {
+  it('scTerra’s own is dark when the browser is, and a website keeps the white it counts on', async () => {
+    const { nativeTheme } = await import('electron')
+    const background = (tabs: InstanceType<typeof TabManager>, id: number) => (tabs as unknown as { tabs: Map<number, { view: { background: string } }> }).tabs.get(id)!.view.background
+    Object.assign(nativeTheme, { shouldUseDarkColors: true })
+    const tabs = setup()
+    const own = tabs.create('sc://newtab/')
+    const site = tabs.create('https://a.example/')
+    Object.assign(nativeTheme, { shouldUseDarkColors: false })
+    expect(background(tabs, own)).not.toBe('#ffffff')
+    expect(background(tabs, site)).toBe('#ffffff')
+    ;(tabs.contentsFor(own) as unknown as { emit: (event: string, details: object) => void }).emit('did-start-navigation', { isMainFrame: true, url: 'https://a.example/' })
+    expect(background(tabs, own)).toBe('#ffffff')
+  })
+})
 
 describe('TabManager split view and sleep', () => {
   it('keeps the open side of split view when the other side is put to sleep', () => {

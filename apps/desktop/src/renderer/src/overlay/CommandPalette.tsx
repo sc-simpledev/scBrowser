@@ -15,15 +15,17 @@ export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: numb
   const byKeyboard = useRef(false)
   const commands = useMemo(() => matchPalette(query, { recent, skills, hidden }), [query, recent, skills, hidden])
 
-  const close = () => void window.scbOverlay.invoke('overlay:palette-close')
+  /** `back` for Escape, which gives the keys to what had them. A press somewhere else has them already. */
+  const close = (back: boolean) => void window.scbOverlay.invoke('overlay:palette-close', back)
   const run = (id: string | undefined) => {
     if (id) void window.scbOverlay.invoke('overlay:palette-run', id)
   }
 
   useEffect(() => {
     inputRef.current?.focus()
-    window.addEventListener('blur', close)
-    return () => window.removeEventListener('blur', close)
+    const away = () => close(false)
+    window.addEventListener('blur', away)
+    return () => window.removeEventListener('blur', away)
   }, [])
 
   // Only the keyboard scrolls the list: following the pointer would move rows out from under it.
@@ -38,7 +40,7 @@ export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: numb
       role="dialog"
       aria-label="Command palette"
       className="sc-popup sc-tooltip absolute flex flex-col overflow-hidden"
-      style={{ left: x, top: y, width: PALETTE_POPUP.width, height: PALETTE_POPUP.height }}
+      style={{ left: x, top: y, width: PALETTE_POPUP.width, maxWidth: `calc(100vw - ${x + PALETTE_POPUP.inset}px)`, height: PALETTE_POPUP.height, maxHeight: `calc(100vh - ${y + PALETTE_POPUP.inset}px)` }}
     >
       <Search aria-hidden size={18} className="pointer-events-none absolute top-4.25 left-4.5 text-ink-2" />
       <input
@@ -58,7 +60,7 @@ export function CommandPalette({ x, y, recent, skills, hidden, keys }: { x: numb
         }}
         onKeyDown={(e) => {
           if (isComposing(e)) return
-          if (e.key === 'Escape') close()
+          if (e.key === 'Escape') close(true)
           if (e.key === 'Enter') run(commands[selected]?.id)
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()

@@ -72,6 +72,8 @@ export interface ChromeCommands {
   'omnibox:context-menu': (picked?: string) => void
   /** Gives the keyboard back to the address bar after a row was clicked in the overlay. */
   'omnibox:refocus': () => void
+  /** Gives the keyboard to the page, once Escape has nothing left to undo in the address bar or the box a name was typed in has gone. */
+  'page:focus': () => void
   /** Pages visited, newest first, for the new sidebar's History; words narrow it down. */
   'history:recent': (query: string) => HistoryEntry[]
   /** What the new sidebar's Today shows: reading to carry on with, tabs coming back and ones just closed. */
@@ -205,6 +207,8 @@ export interface ChromeCommands {
   'window:control': (action: 'minimize' | 'maximize' | 'close') => void
   /** Where the pointer is, from the window's top left corner, which can be outside the window. */
   'window:pointer': () => { x: number; y: number }
+  /** Where the next menu goes, when it's asked for from the keyboard. */
+  'window:menu-at': (x: number, y: number) => void
   'extensions:summary': () => ExtensionSummary
   'extensions:menu': (x: number, y: number) => void
   /** Where the toolbar's Extensions button is, for hanging panels from. */
@@ -359,7 +363,7 @@ export interface OverlayCommands {
   'overlay:downloads-close': (back: boolean) => void
   'overlay:permission': (requestId: number, allow: boolean) => void
   'overlay:palette-run': (id: string) => void
-  'overlay:palette-close': () => void
+  'overlay:palette-close': (back: boolean) => void
   'overlay:app-link-answer': (choice: 'open' | 'always' | 'cancel') => void
   'overlay:extensions-action': (action: 'open' | 'pin' | 'menu' | 'store' | 'manage', id: string, x: number, y: number) => void
   'overlay:extensions-close': (back: boolean) => void
@@ -370,7 +374,7 @@ export interface OverlayCommands {
   'overlay:tab-search-remove': (id: TabId) => void
   /** Brings back a closed, archived or snoozed tab by its `PutAwayTab.key`. */
   'overlay:tab-search-reopen': (key: string) => void
-  'overlay:tab-search-close': () => void
+  'overlay:tab-search-close': (back: boolean) => void
   /** Returns what's wrong, or null once saved. */
   'overlay:bookmark-save': (edit: BookmarkEdit) => string | null
   'overlay:bookmark-remove': (id: number) => void
@@ -389,6 +393,8 @@ export interface OverlayCommands {
   'overlay:workspace-hours': (shown: boolean) => void
   'overlay:site-action': (action: SiteAction) => void
   'overlay:site-close': (back: boolean) => void
+  /** Back to the page, leaving the question up. */
+  'overlay:question-leave': () => void
   'overlay:tooltip-clear': () => void
   /** A row of the menu drawn in place of the system's, or null when it closed without one. */
   'overlay:menu-pick': (key: number, id: number | null) => void
@@ -428,6 +434,7 @@ export const COMMAND_CHANNELS = [
   'omnibox:copy',
   'omnibox:context-menu',
   'omnibox:refocus',
+  'page:focus',
   'history:forget',
   'history:recent',
   'sidebar:today',
@@ -518,6 +525,7 @@ export const COMMAND_CHANNELS = [
   'window:site-shade',
   'window:control',
   'window:pointer',
+  'window:menu-at',
   'extensions:summary',
   'extensions:menu',
   'extensions:anchor',
@@ -611,7 +619,7 @@ export const EVENT_CHANNELS = [
   'ui:sidebar-reach'
 ] as const satisfies readonly EventChannel[]
 
-export const OVERLAY_COMMAND_CHANNELS = ['overlay:lists-close', 'overlay:lists-height', 'overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-every', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:qr-answer', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:workspace-hours', 'overlay:site-action', 'overlay:site-close', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]
+export const OVERLAY_COMMAND_CHANNELS = ['overlay:lists-close', 'overlay:lists-height', 'overlay:downloads-action', 'overlay:downloads-all', 'overlay:downloads-drag', 'overlay:downloads-clear', 'overlay:downloads-every', 'overlay:downloads-close', 'overlay:pick', 'overlay:toast-action', 'overlay:qr-answer', 'overlay:permission', 'overlay:palette-run', 'overlay:palette-close', 'overlay:app-link-answer', 'overlay:extensions-action', 'overlay:extensions-close', 'overlay:tab-search-pick', 'overlay:tab-search-text', 'overlay:tab-search-remove', 'overlay:tab-search-reopen', 'overlay:tab-search-close', 'overlay:bookmark-save', 'overlay:bookmark-remove', 'overlay:bookmark-close', 'overlay:answer-action', 'overlay:answer-link', 'overlay:password-answer', 'overlay:password-suggest', 'overlay:auth', 'overlay:cleanup', 'overlay:workspace-save', 'overlay:workspace-remove', 'overlay:workspace-close', 'overlay:workspace-hours', 'overlay:site-action', 'overlay:site-close', 'overlay:question-leave', 'overlay:tooltip-clear', 'overlay:preview-action', 'overlay:menu-pick'] as const satisfies readonly (keyof OverlayCommands)[]
 export const OVERLAY_EVENT_CHANNELS = ['overlay:state'] as const satisfies readonly (keyof OverlayEvents)[]
 
 /**
@@ -621,7 +629,7 @@ export const OVERLAY_EVENT_CHANNELS = ['overlay:state'] as const satisfies reado
 export const LIST_COMMAND_CHANNELS = [
   'tabs:snapshot', 'tabs:create', 'tabs:open-in-background', 'tabs:navigate', 'settings:get', 'sidebar:today', 'sidebar:bring-back', 'briefs:summary', 'briefs:open',
   'reading:list', 'reading:open', 'reading:set-read', 'reading:remove', 'history:recent', 'chats:list', 'ai:open-chat',
-  'bookmarks:list', 'bookmarks:groups', 'bookmarks:context-menu', 'bookmarks:group-menu', 'bookmarks:rename-group', 'bookmarks:drop', 'study:summary', 'study:toggle', 'study:menu', 'study:open'
+  'bookmarks:list', 'bookmarks:groups', 'bookmarks:context-menu', 'bookmarks:group-menu', 'bookmarks:rename-group', 'bookmarks:drop', 'study:summary', 'study:toggle', 'study:menu', 'study:open', 'window:menu-at'
 ] as const satisfies readonly CommandChannel[]
 export const LIST_EVENT_CHANNELS = ['tabs:changed', 'settings:changed', 'bookmarks:changed', 'bookmark-groups:changed', 'briefs:changed', 'study:changed'] as const satisfies readonly EventChannel[]
 /** These go somewhere, which ends the list; the rest leave it open. */

@@ -10,6 +10,7 @@ import { Dock } from './lists/Dock'
 import { PinDrop } from './PinDrop'
 import { Tab } from './Tab'
 import { TabGroupHeader } from './TabGroupHeader'
+import { tabKeys } from './tabKeys'
 import { useGlide, useSlideBetween } from './useGlide'
 import { useOpenTabInView } from './useOpenTabInView'
 import { WorkspaceMarks, WorkspaceName } from './WorkspaceMarks'
@@ -108,7 +109,7 @@ export function NewTopbar() {
         <WorkspaceName />
         <WorkspaceMarks across />
       </div>
-      <div role="tablist" aria-label="Tabs" className="flex h-full min-w-0 items-center gap-1.5">
+      <div role="tablist" aria-label="Tabs" onKeyDown={tabKeys(true)} className="flex h-full min-w-0 items-center gap-1.5">
         <PinnedTiles draggingId={draggingId} onDragState={setDraggingId} />
         <div
           ref={list}

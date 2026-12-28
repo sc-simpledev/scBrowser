@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { app, session, View, WebContentsView, type AuthInfo, type AuthenticationResponseDetails, type BaseWindow, type Session, type WebContents, type BrowserWindowConstructorOptions } from 'electron'
+import { app, nativeTheme, session, View, WebContentsView, type AuthInfo, type AuthenticationResponseDetails, type BaseWindow, type Session, type WebContents, type BrowserWindowConstructorOptions } from 'electron'
+import { NATIVE_THEME } from '@scbrowser/ui/native-theme'
 import {
   canCoverPage,
   containerPartition,
@@ -2006,6 +2007,11 @@ export class TabManager {
       }
     })
     view.setVisible(false)
+    // White until its page is drawn, which in dark flashes before each of scTerra's own. A website counts on the white, so it's back before one loads.
+    if (/^sc:/i.test(tab.state.url) && nativeTheme.shouldUseDarkColors) {
+      view.setBackgroundColor(NATIVE_THEME.dark.background)
+      view.webContents.on('did-start-navigation', ({ isMainFrame, url }) => isMainFrame && !/^sc:/i.test(url) && view.setBackgroundColor('#ffffff'))
+    }
     tab.view = view
     tab.state.isSleeping = false
     this.pages.addChildView(view)

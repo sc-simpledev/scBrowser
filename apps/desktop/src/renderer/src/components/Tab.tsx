@@ -7,6 +7,7 @@ import { useOverlay } from '../state/overlay'
 import { useTabs } from '../state/tabs'
 import { endTabDrag, holdOnto, letGoOf, pressTab, startTabDrag, useTabDrag } from '../state/tabDrag'
 import { Favicon } from './Favicon'
+import { oneTabsKeys } from './tabKeys'
 
 const fullTitle = (tab: TabState) => tab.title || (isNewTabUrl(tab.url) ? 'New tab' : tab.url)
 /** A title tidied by the AI when there is one; the full one shows on hover. */
@@ -115,7 +116,7 @@ function AudioButton({ tab, corner }: { tab: TabState; corner: boolean }) {
 }
 
 /** The rail has no room for a button, so the favicon turns into an X when the pointer is on it. */
-function FaviconCloseButton({ tab, onClose }: { tab: TabState; onClose: () => void }) {
+function FaviconCloseButton({ tab, active, onClose }: { tab: TabState; active: boolean; onClose: () => void }) {
   return (
     <span className="group/icon relative grid size-5 shrink-0 place-items-center">
       <span className="grid place-items-center group-hover/icon:opacity-0 group-focus-within/icon:opacity-0">
@@ -124,6 +125,7 @@ function FaviconCloseButton({ tab, onClose }: { tab: TabState; onClose: () => vo
       <button
         type="button"
         aria-label="Close tab"
+        tabIndex={active ? 0 : -1}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={onClose}
         className="absolute -inset-0.5 grid place-items-center rounded-sm bg-soft-hover text-ink opacity-0 transition-opacity group-hover/icon:opacity-100 focus-visible:opacity-100"
@@ -170,6 +172,7 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
       // Only its icon shows when pinned or in the narrow rail, so the title is its name.
       aria-label={iconOnly ? fullTitle(tab) : undefined}
       tabIndex={active ? 0 : -1}
+      onKeyDown={(e) => oneTabsKeys(e, () => void window.scb.invoke('tabs:activate', tab.id), close)}
       title={side || previews ? undefined : fullTitle(tab)}
       draggable
       onDragStart={(e) => {
@@ -259,7 +262,7 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
       )}
     >
       {layout === 'rail' && !tab.pinned ? (
-        <FaviconCloseButton tab={tab} onClose={close} />
+        <FaviconCloseButton tab={tab} active={active} onClose={close} />
       ) : layout === 'vertical' && !tab.pinned ? (
         // The same box as the New tab row's icon, so the two line up.
         <span className="grid size-5 shrink-0 place-items-center">
@@ -295,6 +298,7 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
             <button
               type="button"
               aria-label="Sleep tab"
+              tabIndex={active ? 0 : -1}
               title="Sleep tab, to free its memory"
               onMouseDown={(e) => e.stopPropagation()}
               onClick={() => void window.scb.invoke('tabs:sleep', tab.id)}
@@ -306,6 +310,8 @@ export function Tab({ tab, active, split, layout, index, draggingId, onDragState
           <button
             type="button"
             aria-label="Close tab"
+            // The open tab is the one stop on the way through; the rest are reached with the arrow keys, and closed with Delete.
+            tabIndex={active ? 0 : -1}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={close}
             className="flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-2 hover:bg-hover hover:text-ink"

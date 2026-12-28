@@ -147,8 +147,8 @@
 
 /* ——— Icons ——— */
 
-/* The scStudios icons are swapped for outlines by `Icon`. These are Lucide's own that close, so there's an inside to fill. */
-:root[data-icons='two-tone'] :is(.sc-icon-line, .lucide-app-window, .lucide-bell, .lucide-book-open, .lucide-bookmark, .lucide-calendar, .lucide-circle-help, .lucide-clock, .lucide-copy, .lucide-eye, .lucide-file, .lucide-file-down, .lucide-file-text, .lucide-folder, .lucide-folder-closed, .lucide-folder-open, .lucide-globe, .lucide-heart, .lucide-image, .lucide-info, .lucide-key-round, .lucide-layout-grid, .lucide-lock, .lucide-message-circle, .lucide-moon, .lucide-panel-left, .lucide-panel-right, .lucide-puzzle, .lucide-search, .lucide-shield, .lucide-shield-check, .lucide-square-terminal, .lucide-star, .lucide-sticky-note, .lucide-sun, .lucide-trash-2, .lucide-triangle-alert, .lucide-user, .lucide-volume-2) {
+/* The scStudios icons are swapped for outlines by `Icon`. These are Lucide's own that close, so there's an inside to fill. One already filled, as a bookmarked page's star is, stays so: that's what says it's on. */
+:root[data-icons='two-tone'] :is(.sc-icon-line, .lucide-app-window, .lucide-bell, .lucide-book-open, .lucide-bookmark, .lucide-calendar, .lucide-circle-help, .lucide-clock, .lucide-copy, .lucide-eye, .lucide-file, .lucide-file-down, .lucide-file-text, .lucide-folder, .lucide-folder-closed, .lucide-folder-open, .lucide-globe, .lucide-heart, .lucide-image, .lucide-info, .lucide-key-round, .lucide-layout-grid, .lucide-lock, .lucide-message-circle, .lucide-moon, .lucide-panel-left, .lucide-panel-right, .lucide-puzzle, .lucide-search, .lucide-shield, .lucide-shield-check, .lucide-square-terminal, .lucide-star, .lucide-sticky-note, .lucide-sun, .lucide-trash-2, .lucide-triangle-alert, .lucide-user, .lucide-volume-2):not(.fill-current) {
   fill: color-mix(in srgb, currentColor 24%, transparent);
 }
 
