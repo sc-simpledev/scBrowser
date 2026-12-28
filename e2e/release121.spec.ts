@@ -374,7 +374,7 @@ test('the More, tab and page menus are short, and everything they had is still i
       ...['New tab', 'New window', 'New private window', 'History', 'Downloads', 'Find in page…', 'VPN', 'Settings', 'Quit'],
       ...['Tabs › Search tabs', 'Tabs › Split view', 'Bookmarks › Bookmark all tabs…', 'Library › Reading list', 'AI › Assistant', 'Focus › Site blocker'],
       ...['This page › Print…', 'This page › Screenshot', 'This page › Screenshot and mark up…', 'This page › Reader view', 'This page › Translate page', 'This page › Install this site as an app…', 'This page › View page source'],
-      ...['More tools › Command palette', 'More tools › Open file…', 'More tools › Notifications', 'More tools › Performance Mode', 'More tools › Task Manager', 'More tools › Developer tools'],
+      ...['More tools › Command palette', 'More tools › Open file…', 'More tools › Notifications', 'More tools › Performance Mode', 'More tools › scTerminal', 'More tools › Task Manager', 'More tools › Developer tools'],
       expect.stringMatching(/^Zoom \(\d+%\) › Full screen$/)
     ])
   )

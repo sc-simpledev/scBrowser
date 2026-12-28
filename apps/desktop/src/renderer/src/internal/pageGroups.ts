@@ -9,6 +9,8 @@ export interface PageGroup {
 /** What the sidebar and the page itself need of them. */
 export interface PageParts {
   list: readonly PageGroup[]
+  /** The open one, now. */
+  current: () => string
   useGroup: () => string
   open: (id: string) => void
 }
@@ -37,7 +39,7 @@ export function pageGroups<const List extends readonly PageGroup[]>(list: List) 
     dispatchEvent(new HashChangeEvent('hashchange'))
     document.querySelector('main')?.scrollTo({ top: 0 })
   }
-  return { list, useGroup, open }
+  return { list, current, useGroup, open }
 }
 
 const SEARCHING = 'sc-settings-searching'
@@ -47,12 +49,19 @@ export function announceSearching(searching: boolean) {
   dispatchEvent(new CustomEvent(SEARCHING, { detail: searching }))
 }
 
-export function useSettingsSearching(): boolean {
+/** The part to mark in the menu of a page that has them. While searching, results come from every part, so none of them is. */
+export function useOpenPart(parts: PageParts | undefined): string | null {
   const [searching, setSearching] = useState(false)
+  const [part, setPart] = useState(() => parts?.current() ?? null)
   useEffect(() => {
-    const changed = (event: Event) => setSearching((event as CustomEvent<boolean>).detail)
-    addEventListener(SEARCHING, changed)
-    return () => removeEventListener(SEARCHING, changed)
-  }, [])
-  return searching
+    const moved = () => setPart(parts?.current() ?? null)
+    const searched = (event: Event) => setSearching((event as CustomEvent<boolean>).detail)
+    addEventListener('hashchange', moved)
+    addEventListener(SEARCHING, searched)
+    return () => {
+      removeEventListener('hashchange', moved)
+      removeEventListener(SEARCHING, searched)
+    }
+  }, [parts])
+  return searching ? null : part
 }

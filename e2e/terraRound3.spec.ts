@@ -301,8 +301,8 @@ test('the tab sidebar can hide until the pointer reaches the edge, and take a co
   await expect(sidebar).toBeVisible()
   await h.chrome.evaluate(() => window.dispatchEvent(new Event('blur')))
   await expect(sidebar).toHaveCount(0)
-  // At sc://design, with tabs down the side.
-  await go(h, 'sc://design/#layout')
+  // At sc://design, with the other colours, while tabs are down the side.
+  await go(h, 'sc://design/#colour')
   const settings = await h.page('sc://design')
   await settings.getByRole('radio', { name: 'Sage' }).click()
   await expect.poll(() => h.chrome.evaluate(() => (window as any).scb.invoke('settings:get').then((s: { sidebarColor: string }) => s.sidebarColor))).toBe('#6fae7f')

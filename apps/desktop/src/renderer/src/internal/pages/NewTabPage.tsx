@@ -1473,8 +1473,11 @@ function CustomisePanel({ config, update, layout, onLayout, onClose }: { config:
   const [canScreensave, setCanScreensave] = useState(false)
   const has = (id: NewTabWidgetId) => config.widgets.some((widget) => widget.id === id)
   useEffect(() => void api().invoke('flags:get').then((flags) => setCanScreensave(flags.includes(SCREENSAVER_FLAG))), [])
+  // The button that opened it has gone, so the panel takes the keys.
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => panel.current?.focus(), [])
   return (
-    <aside aria-label="Customise new tab" className="fixed inset-y-0 right-0 z-10 flex w-90 max-w-full flex-col bg-sidebar text-ink">
+    <aside ref={panel} tabIndex={-1} onKeyDown={(event) => event.key === 'Escape' && onClose()} aria-label="Customise new tab" className="fixed inset-y-0 right-0 z-10 flex w-90 max-w-full flex-col bg-sidebar text-ink outline-none">
       <header className="flex items-center justify-between py-4 pr-4 pl-6">
         <h2>Customise</h2>
         <IconButton label="Close" onClick={onClose}>
@@ -1484,42 +1487,6 @@ function CustomisePanel({ config, update, layout, onLayout, onClose }: { config:
       <div className="sc-scroll-quiet flex flex-1 flex-col gap-8 overflow-y-auto px-6 pt-2 pb-6">
         <WidgetList config={config} update={update} widths={layout === 'stack' || layout === 'quiet'} />
         <BackgroundOptions config={config} update={update} />
-        {/* Only what does something: a clock and a greeting are widgets, which many new tabs don't have. */}
-        {(has('clock') || has('greeting') || canScreensave) && <Group title={has('greeting') ? 'Clock and greeting' : 'Clock'}>
-          {(has('clock') || canScreensave) && (
-            <>
-              <Row label="24-hour clock">
-                <Switch label="24-hour clock" checked={config.clock24} onChange={(clock24) => update({ clock24 })} />
-              </Row>
-              <Row label="Show seconds">
-                <Switch label="Show seconds" checked={config.clockSeconds} onChange={(clockSeconds) => update({ clockSeconds })} />
-              </Row>
-            </>
-          )}
-          {canScreensave && (
-            <Row label="Time in the screensaver">
-              <Switch label="Time in the screensaver" checked={screensaverHasClock(config)} onChange={(screensaverClock) => update({ screensaverClock })} />
-            </Row>
-          )}
-          {has('greeting') && (
-            <Row label="Your name">
-              <Input aria-label="Your name" maxLength={40} className="w-40" value={config.name} onChange={(e) => update({ name: e.target.value })} />
-            </Row>
-          )}
-        </Group>}
-        {has('media') && (
-          <Group title="Now playing">
-            <Row label="Fold when there are">
-              <Select aria-label="Fold when there are" value={config.mediaFold} onChange={(e) => update({ mediaFold: Number(e.target.value) })}>
-                {MEDIA_FOLDS.map((count) => (
-                  <option key={count} value={count}>
-                    {count === 0 ? 'Never fold' : `${count} or more`}
-                  </option>
-                ))}
-              </Select>
-            </Row>
-          </Group>
-        )}
         <Group title="Layout">
           <Row label="Arrangement">
             <Select aria-label="Arrangement" value={layout} onChange={(e) => onLayout(e.target.value as NewTabLayoutId)}>
@@ -1560,6 +1527,42 @@ function CustomisePanel({ config, update, layout, onLayout, onClose }: { config:
             Change the look of everything
           </button>
         </Group>
+        {/* From here on, what single widgets have to choose. Only what does something: a clock and a greeting are widgets, which many new tabs don't have. */}
+        {(has('clock') || has('greeting') || canScreensave) && <Group title={has('greeting') ? 'Clock and greeting' : 'Clock'}>
+          {(has('clock') || canScreensave) && (
+            <>
+              <Row label="24-hour clock">
+                <Switch label="24-hour clock" checked={config.clock24} onChange={(clock24) => update({ clock24 })} />
+              </Row>
+              <Row label="Show seconds">
+                <Switch label="Show seconds" checked={config.clockSeconds} onChange={(clockSeconds) => update({ clockSeconds })} />
+              </Row>
+            </>
+          )}
+          {canScreensave && (
+            <Row label="Time in the screensaver">
+              <Switch label="Time in the screensaver" checked={screensaverHasClock(config)} onChange={(screensaverClock) => update({ screensaverClock })} />
+            </Row>
+          )}
+          {has('greeting') && (
+            <Row label="Your name">
+              <Input aria-label="Your name" maxLength={40} className="w-40" value={config.name} onChange={(e) => update({ name: e.target.value })} />
+            </Row>
+          )}
+        </Group>}
+        {has('media') && (
+          <Group title="Now playing">
+            <Row label="Fold when there are">
+              <Select aria-label="Fold when there are" value={config.mediaFold} onChange={(e) => update({ mediaFold: Number(e.target.value) })}>
+                {MEDIA_FOLDS.map((count) => (
+                  <option key={count} value={count}>
+                    {count === 0 ? 'Never fold' : `${count} or more`}
+                  </option>
+                ))}
+              </Select>
+            </Row>
+          </Group>
+        )}
         <ShortcutOptions config={config} update={update} />
         <Button variant="ghost" className="-ml-3 self-start" onClick={() => update({ ...DEFAULT_NEW_TAB, notes: config.notes, links: config.links })}>
           Reset layout and background
@@ -1743,9 +1746,12 @@ export function NewTabPage() {
   const [customising, setCustomising] = useState(() => new URLSearchParams(location.search).has('customise'))
   const [isPrivate, setPrivate] = useState(false)
   const latest = useRef<NewTabConfig | null>(null)
+  const customise = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     document.title = 'New tab'
+    // Opened at Customise, which is only a way in: it's a new tab like any other, with nothing in the address bar.
+    if (location.search) history.replaceState(null, '', location.pathname)
     void api().invoke('browser:is-private').then(setPrivate)
     const load = () =>
       void api()
@@ -1825,12 +1831,15 @@ export function NewTabPage() {
             setSettings((current) => current && { ...current, newTabLayout })
             void api().invoke('settings:set', { newTabLayout })
           }}
-          onClose={() => setCustomising(false)}
+          onClose={() => {
+            setCustomising(false)
+            requestAnimationFrame(() => customise.current?.focus())
+          }}
         />
       ) : (
         <div className="fixed right-4 bottom-4 flex items-center gap-2">
           {!isPrivate && <BriefsMenu issues={briefs} />}
-          <Button size="sm" onClick={() => setCustomising(true)}>
+          <Button ref={customise} size="sm" onClick={() => setCustomising(true)}>
             <Settings2 aria-hidden size={16} />
             Customise
           </Button>

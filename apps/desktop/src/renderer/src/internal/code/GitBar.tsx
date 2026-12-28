@@ -185,7 +185,7 @@ export function GitMenu({ session, git, busy, working, onAction }: { session: st
           {/* The midway section ends in a line of its own, and nothing may come before the branches. */}
           {!git.midway && (git.remote || git.repo) && <MenuSeparator />}
           <MenuLabel>Branches</MenuLabel>
-          <div className="sc-scroll-quiet flex max-h-44 shrink-0 flex-col overflow-y-auto">
+          <div tabIndex={-1} className="sc-scroll-quiet flex max-h-44 shrink-0 flex-col overflow-y-auto">
             {git.branches.map((branch) => (
               <Row key={branch} icon={GitBranch} label={branch} current={branch === git.branch} disabled={stopped || !!git.midway} onClick={() => act(`switch:${branch}`)} />
             ))}
@@ -202,7 +202,7 @@ export function GitMenu({ session, git, busy, working, onAction }: { session: st
             <>
               <MenuSeparator />
               <MenuLabel>Recent commits</MenuLabel>
-              <div className="sc-scroll-quiet flex max-h-44 shrink-0 flex-col overflow-y-auto">
+              <div tabIndex={-1} className="sc-scroll-quiet flex max-h-44 shrink-0 flex-col overflow-y-auto">
                 {commits.slice(0, 10).map((entry) => (
                   <MenuItem key={entry.sha} icon={<GitCommitHorizontal size={16} />} label={entry.subject} hint={`${entry.sha.slice(0, 7)} · ${since(entry.when)} ago`} onClick={() => setCommit(entry)} />
                 ))}

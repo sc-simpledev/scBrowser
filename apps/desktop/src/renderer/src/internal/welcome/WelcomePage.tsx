@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Columns2, PanelTop, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, cx, Segmented } from '@scbrowser/ui'
+import { Button, cx, RadioGroup, Segmented } from '@scbrowser/ui'
 import { ACCENTS, DEFAULT_BROWSER_BOOST, DEFAULT_NEW_TAB, timesLabel, type AccentId, type ImportResult, type ImportSource, type NewTabWidgetId, type Settings } from '@scbrowser/shared'
 import { api } from '../api'
 import { createGlobe, type Globe, type Shot } from './globe'
@@ -344,19 +344,19 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
             onChange={(theme) => update({ theme })}
           />
           <Segmented label="Search with" value={settings.searchEngine} options={SETUP_ENGINES} onChange={(searchEngine) => update({ searchEngine })} />
-          <div role="radiogroup" aria-label="Tab layout" className="sc-welcome-list">
+          <RadioGroup label="Tab layout" className="sc-welcome-list">
             <Choice selected={settings.tabLayout === 'vertical'} onPick={() => update({ tabLayout: 'vertical' })} title="Tabs down the side" hint="More room for long titles">
               <Columns2 aria-hidden size={18} />
             </Choice>
             <Choice selected={settings.tabLayout === 'horizontal'} onPick={() => update({ tabLayout: 'horizontal' })} title="Tabs across the top" hint="The familiar layout">
               <PanelTop aria-hidden size={18} />
             </Choice>
-          </div>
-          <div role="radiogroup" aria-label="Tint colour" className="sc-welcome-swatches">
+          </RadioGroup>
+          <RadioGroup label="Tint colour" className="sc-welcome-swatches">
             {ACCENTS.map((accent) => (
               <button key={accent.id} type="button" role="radio" aria-checked={!settings.ownAccent && settings.accent === accent.id} aria-label={accent.name} title={accent.name} className="sc-accent-swatch" data-swatch={accent.id} onClick={() => pickAccent(accent.id)} />
             ))}
-          </div>
+          </RadioGroup>
         </>
       )
     },
@@ -364,11 +364,11 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
       title: 'Choose your AI',
       lead: 'Nothing goes to an AI service unless you ask it something.',
       body: (
-        <div role="radiogroup" aria-label="AI" className="sc-welcome-list">
+        <RadioGroup label="AI" className="sc-welcome-list">
           {hostedAvailable && <Choice selected={ai === 'hosted'} onPick={() => setAi('hosted')} title="scTerra AI" hint="Ready now, with no key. Limited each day." />}
           <Choice selected={ai === 'own'} onPick={() => setAi('own')} title="Use my own key" hint="Anthropic, OpenAI, Gemini, Ollama and others" />
           <Choice selected={ai === 'later'} onPick={() => setAi('later')} title="Not now" hint="Set it up whenever you like" />
-        </div>
+        </RadioGroup>
       )
     },
     {

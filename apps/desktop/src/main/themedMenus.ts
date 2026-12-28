@@ -3,7 +3,7 @@ import type { MenuRow, PageRect } from '@scbrowser/shared'
 
 /** What draws a window's menus: its overlay. */
 export interface MenuHost {
-  openMenu(menu: { x: number; y: number; rows: MenuRow[] }, onPick: (id: number | null) => void): void
+  openMenu(menu: { x: number; y: number; rows: MenuRow[]; name?: string }, onPick: (id: number | null) => void): void
   /** Closes the menu showing, if any, as if nothing were picked. */
   closeMenu(): void
   /** One of its menus is showing, and has the keys. */
@@ -26,6 +26,13 @@ export function menuOpenIn(window: BaseWindow): boolean {
   return hosts.get(window)?.menuOpen ?? false
 }
 
+/** A menu's name, for a screen reader, to go among what `popup` is given: Electron's own menus have none, and pass it by. */
+export const named = (name: string): PopupOptions => ({ scbName: name }) as PopupOptions
+const nameOf = (options: PopupOptions) => (options as { scbName?: string }).scbName
+
+/** The order keys are written in, whichever way round Electron gives them: "Shift+Ctrl+Z" reads as another key than "Ctrl+Shift+Z". */
+const HELD = ['Ctrl', 'Alt', 'Shift', 'Super']
+
 /** Writes a key the way the rest of scTerra shows them: "CmdOrCtrl+Shift+T" becomes "Ctrl+Shift+T". */
 export function acceleratorLabel(accelerator: string): string {
   return accelerator
@@ -39,6 +46,8 @@ export function acceleratorLabel(accelerator: string): string {
       if (/^(Delete|Backspace|Escape|Enter|Return|Tab|Space|Home|End|PageUp|PageDown|Insert)$/i.test(part)) return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
       return part.length === 1 ? part.toUpperCase() : part
     })
+    // What isn't held (the key itself) keeps its place at the end.
+    .toSorted((a, b) => (HELD.indexOf(a) + 1 || HELD.length + 1) - (HELD.indexOf(b) + 1 || HELD.length + 1))
     .join('+')
 }
 
@@ -116,6 +125,12 @@ export function trackPresses(window: BaseWindow, contents: WebContents, origin: 
   })
 }
 
+/** Whether something in the window has only just been opened with the mouse, rather than from the keyboard. */
+export function justPressed(window: BaseWindow): boolean {
+  const press = presses.get(window)
+  return !!press && Date.now() - press.at < 1000
+}
+
 /** Where the pointer is in the window, kept inside it: a menu asked for by key can have the pointer anywhere. */
 function pointer(window: BaseWindow): { x: number; y: number } {
   const press = presses.get(window)
@@ -155,7 +170,7 @@ export function useThemedMenus(themed: () => boolean): void {
     // with no window manager), otherwise what has them.
     const frame = options.frame && !options.frame.isDestroyed() ? options.frame : null
     const focused = (frame ? allContents.fromFrame(frame) : undefined) ?? allContents.getFocusedWebContents()
-    host.openMenu({ ...at, rows }, (id) => {
+    host.openMenu({ ...at, rows, name: nameOf(options) }, (id) => {
       const item = id === null ? undefined : items.get(id)
       if (focused && !focused.isDestroyed()) focused.focus()
       try {

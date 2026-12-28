@@ -1,4 +1,4 @@
-import { literal } from '../themedMenus'
+import { literal, named } from '../themedMenus'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, Menu, nativeImage, session as electronSession, type BaseWindow, type MenuItemConstructorOptions, type NativeImage, type Session, type WebContents, type WebContentsView } from 'electron'
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
@@ -399,7 +399,7 @@ export class ExtensionManager {
       return this.refreshList(window)
     }
     const row = this.menu().find((candidate) => candidate.id === id)
-    if (Array.isArray(row?.submenu)) Menu.buildFromTemplate(row.submenu).popup({ window, x: Math.round(x), y: Math.round(y) })
+    if (Array.isArray(row?.submenu)) Menu.buildFromTemplate(row.submenu).popup({ ...named(String(row.label)), window, x: Math.round(x), y: Math.round(y) })
   }
 
   private refreshList(window: BaseWindow): void {
@@ -480,7 +480,7 @@ export class ExtensionManager {
       this.host.openPopup(window, this.popupState(window))
       return
     }
-    Menu.buildFromTemplate(this.menu()).popup({ window: this.host.window(), x: Math.round(x), y: Math.round(y) })
+    Menu.buildFromTemplate(this.menu()).popup({ ...named('Extensions'), window: this.host.window(), x: Math.round(x), y: Math.round(y) })
   }
 
   /** Turning one off unloads it everywhere and leaves its files, its settings and its place in the list. */

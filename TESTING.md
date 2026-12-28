@@ -66,6 +66,7 @@ Nothing here can run in CI. Take a release build, tick what works, and note what
 - [ ] sc:design: put on each ready-made look, light and dark, on your own screen. Words stay readable, nothing is cut off, and the strip behind the window's buttons matches on Windows
 - [ ] sc:design › Font › Your system's: scTerra takes the font your other apps use, and menus and popups still fit
 - [ ] sc:design › Colour: drag your own colour about. Every window follows without lagging
+- [ ] With a screen reader on (NVDA, VoiceOver or Orca): the pages' own menu, sc:design and the More menu say what each row is and which one is on, and nothing is read twice
 - [ ] The Glass and Aurora looks scroll smoothly on an older or battery-powered computer; Performance Mode makes them plain
 - [ ] A long working session: Settings, History, the assistant and Terra Code in a narrow window and in split view, with nothing cut off or squeezed
 - [ ] Linux AppImage: Install on its first window, and Restart on sc://flags, both bring scTerra back by themselves

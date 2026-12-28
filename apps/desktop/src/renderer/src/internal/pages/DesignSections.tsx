@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Button, Chip, cx, Icon, Input, radioKeys, Switch } from '@scbrowser/ui'
+import { Button, Chip, cx, Icon, Input, RadioGroup, Switch } from '@scbrowser/ui'
 import {
   ACCENTS,
   canCoverPage,
@@ -42,7 +42,7 @@ interface PartProps {
 
 const open = (address: string) => void api().invoke('browser:open', address)
 
-const LOOK_WORDS = `presets themes skins looks ${LOOK_PRESETS.map(({ name, hint }) => `${name} ${hint}`).join(' ')}`
+const LOOK_WORDS = `appearance presets themes skins looks ${LOOK_PRESETS.map(({ name, hint }) => `${name} ${hint}`).join(' ')}`
 
 /** Ready-made looks and the person's own. Putting one on changes every part of a look at once, so what was there can be put back. */
 function LooksPart({ settings, update }: PartProps) {
@@ -183,7 +183,6 @@ function Tint({ settings, update }: PartProps) {
       aria-checked={value === id}
       aria-label={name}
       title={name}
-      tabIndex={value === id ? 0 : -1}
       onClick={onPick}
       data-swatch={props.swatch}
       style={props.style}
@@ -198,11 +197,11 @@ function Tint({ settings, update }: PartProps) {
   }
   return (
     <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label="Tint colour" onKeyDown={radioKeys} className="flex flex-wrap items-center gap-2.5 p-1">
+      <RadioGroup label="Tint colour" className="flex flex-wrap items-center gap-2.5 p-1">
         {ACCENTS.map(({ id, name }) => swatch(id, name, () => update({ accent: id, ownAccent: '' }), { swatch: id, className: 'sc-accent-swatch' }))}
         {swatch('graphite', 'Graphite', () => update({ ownAccent: GRAPHITE }), { style: shade(GRAPHITE), className: 'sc-accent-swatch' })}
         {swatch('own', 'Your own colour', () => !own && update({ ownAccent: FIRST_OWN_COLOUR }), own ? { style: shade(ownAccent), className: 'sc-accent-swatch' } : { style: { background: COLOUR_WHEEL } })}
-      </div>
+      </RadioGroup>
       {own && (
         <div className="max-w-80">
           <ColorPicker value={ownAccent} onChange={drag} />
@@ -229,6 +228,12 @@ function ColourPart({ settings, update }: PartProps) {
       <Row setting="accentTint" label="Tint the toolbar and tabs" hint="A wash of the tint behind them, and behind the bars of scTerra’s pages." keywords="color accent tint">
         <Switch label="Tint the toolbar and tabs" checked={settings.accentTint} onChange={(accentTint) => update({ accentTint })} />
       </Row>
+      {/* Tabs across the top have no sidebar to colour. */}
+      {settings.tabLayout === 'vertical' && (
+        <Row setting="sidebarColor" label="Sidebar colour" hint="A wash of colour behind the tabs, which suits light and dark." keywords="sidebar color colour tint background">
+          <SidebarColors value={settings.sidebarColor} onChange={(sidebarColor) => update({ sidebarColor })} />
+        </Row>
+      )}
       <Row
         setting="siteColours"
         label="Site colours"
@@ -254,32 +259,32 @@ function ColourPart({ settings, update }: PartProps) {
 }
 
 const FontPart = (props: PartProps) => (
-  <Section title="Font" description="For scTerra itself. Websites keep their own.">
-    <LookChoice {...props} setting="uiFont" keywords="typeface letters text serif rounded monospace dyslexia readable" sample={(look) => <FontSample look={look} />} />
+  <Section title="Font" untitled>
+    <LookChoice {...props} setting="uiFont" heading="Font" hint="For scTerra itself. Websites keep their own." keywords="typeface letters text serif rounded monospace dyslexia readable" sample={(look) => <FontSample look={look} />} />
   </Section>
 )
 
 const ButtonsPart = (props: PartProps) => (
   <>
-    <Section title="Buttons">
-      <LookChoice {...props} setting="uiButtons" keywords="shape pill gradient shadow" sample={(look) => <ButtonSample look={look} />} />
+    <Section title="Buttons" untitled>
+      <LookChoice {...props} setting="uiButtons" heading="Buttons" keywords="shape pill gradient shadow" sample={(look) => <ButtonSample look={look} />} />
     </Section>
-    <Section title="Corners">
-      <LookChoice {...props} setting="uiCorners" keywords="round rounded square radius" sample={(look) => <CornerSample look={look} />} />
+    <Section title="Corners" untitled>
+      <LookChoice {...props} setting="uiCorners" heading="Corners" keywords="round rounded square radius" sample={(look) => <CornerSample look={look} />} />
     </Section>
   </>
 )
 
 const IconsPart = (props: PartProps) => (
-  <Section title="Icons">
-    <LookChoice {...props} setting="uiIcons" keywords="symbols pictures outline filled" sample={(look) => <IconSample look={look} />} />
+  <Section title="Icons" untitled>
+    <LookChoice {...props} setting="uiIcons" heading="Icons" keywords="symbols pictures outline filled" sample={(look) => <IconSample look={look} />} />
   </Section>
 )
 
 const PagesPart = (props: PartProps) => (
   <>
-    <Section title="Panels" description="The boxes on scTerra’s pages, and what pops up over them.">
-      <LookChoice {...props} setting="uiPanels" label="Panels and popups" keywords="cards menus shadow glass gradient transparent blur border" sample={(look) => <PanelSample look={look} />} />
+    <Section title="Panels" untitled>
+      <LookChoice {...props} setting="uiPanels" label="Panels and popups" heading="Panels and popups" hint="The boxes on scTerra’s pages, and what pops up over them." keywords="cards menus shadow glass gradient transparent blur border" sample={(look) => <PanelSample look={look} />} />
     </Section>
     <Section title="scTerra’s pages" description="History, bookmarks, settings and the rest of the sc:// pages.">
       <LookChoice {...props} setting="pageNav" label="Menu" keywords="navigation sidebar icons top bar sc pages" sample={(look) => <NavSample look={look} />} />
@@ -296,8 +301,8 @@ function NewTabPart({ settings, update }: PartProps) {
       .then(({ newTab }) => update({ newTab: { ...DEFAULT_NEW_TAB, ...newTab, mediaFold } }))
   return (
     <>
-      <Section title="Layout">
-        <LookChoice settings={settings} update={update} setting="newTabLayout" label="Layout" keywords="new tab page dashboard split quiet stack columns" sample={(look) => <NewTabSample look={look} />} />
+      <Section title="Layout" untitled>
+        <LookChoice settings={settings} update={update} setting="newTabLayout" label="Layout" heading="Layout" keywords="new tab page dashboard split quiet stack columns" sample={(look) => <NewTabSample look={look} />} />
       </Section>
       <Section title="What’s on it">
         <Row label="Widgets, background and layout" keywords="wallpaper picture clock shortcuts logo media now playing fold collapse">
@@ -318,14 +323,15 @@ function NewTabPart({ settings, update }: PartProps) {
 }
 
 const AssistantPart = (props: PartProps) => (
-  <Section title="Conversations" description="On the assistant’s page and in the side panel.">
-    <LookChoice {...props} setting="assistantLook" label="Assistant" keywords="chat ai bubbles messages side panel" sample={(look) => <AssistantSample look={look} />} />
+  <Section title="Conversations" untitled>
+    <LookChoice {...props} setting="assistantLook" label="Assistant" heading="Conversations" hint="On the assistant’s page and in the side panel." keywords="chat ai bubbles messages side panel" sample={(look) => <AssistantSample look={look} />} />
+    <LinkRow label="How it replies, and what’s in the side panel" hint="Its style and what it may do are in Settings, under AI." address="sc://settings/#ai" keywords="reply style claude chatgpt" />
   </Section>
 )
 
 const BriefsPart = (props: PartProps) => (
-  <Section title="Reading a brief">
-    <LookChoice {...props} setting="briefLook" label="Briefs" keywords="brief newspaper article news notebook" sample={(look) => <BriefSample look={look} />} />
+  <Section title="Reading a brief" untitled>
+    <LookChoice {...props} setting="briefLook" label="Briefs" heading="Reading a brief" keywords="brief newspaper article news notebook" sample={(look) => <BriefSample look={look} />} />
     <LinkRow label="Your briefs" hint="What scAI writes for you, and when." address="sc://briefs" />
   </Section>
 )
@@ -333,7 +339,7 @@ const BriefsPart = (props: PartProps) => (
 function LayoutPart({ settings, update }: PartProps) {
   return (
     <>
-      <Section title="Layout" keywords="tabs sidebar">
+      <Section title="Tabs" keywords="layout sidebar">
         <Row setting="tabLayout" label="Tab layout" keywords="vertical horizontal side">
           <RowSelect aria-label="Tab layout" value={settings.tabLayout} onChange={(e) => update({ tabLayout: e.target.value as Settings['tabLayout'] })}>
             <option value="horizontal">Across the top</option>
@@ -353,11 +359,6 @@ function LayoutPart({ settings, update }: PartProps) {
         {settings.tabLayout === 'vertical' && (
           <Row setting="toolbarAutoHide" label="Hide the toolbar until needed" hint="The page gets the window's whole height. The toolbar comes down when the pointer reaches the top edge, or with Ctrl L, and the window's buttons move to the top of the sidebar." keywords="compact mode zen arc address bar full height hide toolbar">
             <Switch label="Hide the toolbar until needed" checked={settings.toolbarAutoHide} onChange={(toolbarAutoHide) => update({ toolbarAutoHide })} />
-          </Row>
-        )}
-        {settings.tabLayout === 'vertical' && (
-          <Row setting="sidebarColor" label="Sidebar colour" hint="A wash of colour behind the tabs, which suits light and dark." keywords="sidebar color colour tint background">
-            <SidebarColors value={settings.sidebarColor} onChange={(sidebarColor) => update({ sidebarColor })} />
           </Row>
         )}
         <Row
@@ -462,29 +463,31 @@ function WebsitesPart({ settings, update }: PartProps) {
   )
 }
 
-/** The sidebar's colour: a row of swatches, then one of the person's own. */
+/** The sidebar's colour: a row of swatches, then one of the person's own, which opens the system's own picker and so is a Tab stop of its own. */
 function SidebarColors({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const custom = value !== 'default' && !SIDEBAR_COLORS.some((color) => color.id === value)
   return (
-    <div role="radiogroup" aria-label="Sidebar colour" className="flex flex-wrap items-center gap-1.5">
-      {SIDEBAR_COLORS.map((color) => (
-        <button
-          key={color.id}
-          type="button"
-          role="radio"
-          aria-checked={value === color.id}
-          aria-label={color.name}
-          title={color.name}
-          onClick={() => onChange(color.id)}
-          className={cx(SWATCH, value === color.id ? 'outline-accent' : 'outline-transparent')}
-          style={{ background: sidebarBackground(color.id) ?? 'var(--sc-frame)' }}
-        >
-          {value === color.id && <Icon name="tick" size={14} />}
-        </button>
-      ))}
-      <label title="Your own" className={cx(SWATCH, 'relative cursor-pointer overflow-hidden', custom ? 'outline-accent' : 'outline-transparent')} style={{ background: COLOUR_WHEEL }}>
-        <span className="sr-only">Your own colour</span>
-        <input type="color" aria-label="Your own colour" value={custom ? value : FIRST_OWN_COLOUR} onChange={(event) => onChange(event.target.value.toLowerCase())} className="absolute inset-0 cursor-pointer opacity-0" />
+    <div className="flex flex-wrap items-center gap-1.5">
+      <RadioGroup label="Sidebar colour" className="flex flex-wrap items-center gap-1.5">
+        {SIDEBAR_COLORS.map((color) => (
+          <button
+            key={color.id}
+            type="button"
+            role="radio"
+            aria-checked={value === color.id}
+            aria-label={color.name}
+            title={color.name}
+            onClick={() => onChange(color.id)}
+            className={cx(SWATCH, value === color.id ? 'outline-accent' : 'outline-transparent')}
+            style={{ background: sidebarBackground(color.id) ?? 'var(--sc-frame)' }}
+          >
+            {value === color.id && <Icon name="tick" size={14} />}
+          </button>
+        ))}
+      </RadioGroup>
+      <label title="Your own" className={cx(SWATCH, 'relative cursor-pointer overflow-hidden', custom ? 'outline-accent' : 'outline-transparent')} style={{ background: custom ? (sidebarBackground(value) ?? undefined) : COLOUR_WHEEL }}>
+        {custom && <Icon name="tick" size={14} />}
+        <input type="color" aria-label={custom ? 'Your own colour, in use' : 'Your own colour'} value={custom ? value : FIRST_OWN_COLOUR} onChange={(event) => onChange(event.target.value.toLowerCase())} className="absolute inset-0 cursor-pointer opacity-0" />
       </label>
     </div>
   )

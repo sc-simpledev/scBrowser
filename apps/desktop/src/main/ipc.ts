@@ -2,6 +2,7 @@ import { clipboard, Menu, screen, type BaseWindow, type WebContents } from 'elec
 import { tweakSite } from './ai/siteTweak'
 import { TAB_GROUP_COLOURS, TAB_GROUP_COLOUR_NAMES, type TabGroupColour, MAX_TWEAK_REQUEST, READER_CHOICES, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, isCoderEffort, isCoworkOutputs, MAX_SAVED_THINKING, MAX_MODEL_NAME, type ReaderStyle } from '@scbrowser/shared'
 import { keyFor } from './shortcuts'
+import { named } from './themedMenus'
 import {
   chatPermission,
   engineById,
@@ -516,7 +517,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
         pick('theme', 'Colours'),
         { type: 'separator' },
         { label: 'Leave reader view', accelerator: keyFor('reader'), registerAccelerator: false, click: actions.toggleReader }
-      ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+      ]).popup({ ...named('Reader view'), window, x: Math.round(x), y: Math.round(y) })
     },
     'tabs:capture': () => tabs.capture(),
     'omnibox:context-menu': (picked) =>
@@ -600,7 +601,7 @@ export function registerIpc(chromeUi: WebContents, services: IpcServices): () =>
           { label: 'Ungroup', click: () => tabs.ungroup(name) },
           { label: 'Close group', toolTip: 'Keeps it, to reopen from the tab menu or the archive page', click: () => actions.closeGroup(name, true) },
           { label: 'Delete group', click: () => actions.closeGroup(name, false) }
-        ]).popup({ window, callback: () => setTimeout(() => resolve(picked), 0) })
+        ]).popup({ ...named(`Tab group ${name}`), window, callback: () => setTimeout(() => resolve(picked), 0) })
       }),
     'tabs:open-in-background': (url) => {
       tabs.create(url, { activate: false, afterId: tabs.active?.id })

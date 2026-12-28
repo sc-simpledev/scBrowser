@@ -1,18 +1,17 @@
 import { X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, Icon, Input, Select } from '@scbrowser/ui'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { Button, Icon, Input, moveKeys, Select } from '@scbrowser/ui'
 import { DEFAULT_SETTINGS, type Settings } from '@scbrowser/shared'
 import { api } from './api'
 import { PageHeader } from './PageHeader'
 import { announceSearching, type PageGroup, type PageParts } from './pageGroups'
-import { ChangedLately, Group, JUMP_TO_SETTING, SearchProvider, searchWords, type SettingJump } from './settingsParts'
+import { ChangedLately, controlOf, Group, JUMP_TO_SETTING, SearchProvider, searchWords, type SettingJump } from './settingsParts'
 import { useSlashSearch } from './useSlashSearch'
 
 export type Update = (patch: Partial<Settings>) => void
 export type GroupPage = (props: { settings: Settings; update: Update }) => ReactNode
 
-function SearchBox({ label, query, setQuery }: { label: string; query: string; setQuery: (query: string) => void }) {
-  const input = useRef<HTMLInputElement>(null)
+function SearchBox({ label, input, query, setQuery, onDown }: { label: string; input: RefObject<HTMLInputElement | null>; query: string; setQuery: (query: string) => void; onDown: () => void }) {
   useSlashSearch(input)
   return (
     <div role="search" className="relative">
@@ -28,6 +27,10 @@ function SearchBox({ label, query, setQuery }: { label: string; query: string; s
           if (e.key === 'Escape' && query) {
             e.preventDefault()
             setQuery('')
+          }
+          if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            onDown()
           }
         }}
       />
@@ -55,10 +58,15 @@ function flash(target: HTMLElement, block: ScrollLogicalPosition) {
   void target.offsetWidth
   target.classList.add('sc-flash')
   if (!target.dataset.settingLabel) return
-  // The setting's own control, not the Reset button beside a changed one.
-  const control = target.querySelector<HTMLElement>('[role="switch"], select, input, textarea, [role="radio"][tabindex="0"]') ?? target.querySelector<HTMLElement>('button:not([aria-label^="Reset"])')
-  control?.focus({ preventScroll: true })
+  controlOf(target)?.focus({ preventScroll: true })
 }
+
+/** What the keyboard lands on in each result on show: its name, which leads to its page, or its first control where it has none. */
+const resultStops = (results: HTMLElement) =>
+  [...results.querySelectorAll<HTMLElement>('[data-setting]')]
+    .filter((result) => result.checkVisibility())
+    .map((result) => result.querySelector<HTMLElement>('[data-result]') ?? result.querySelector<HTMLElement>('button, select, input, textarea, a[href]'))
+    .filter((stop) => stop !== null)
 
 /** Once what's just been asked for is on the page. */
 const onceDrawn = (run: () => void) => requestAnimationFrame(() => requestAnimationFrame(run))
@@ -85,9 +93,11 @@ export function SettingsShell({
   const [settings, setSettings] = useState<Settings | null>(null)
   const [query, setQuery] = useState('')
   const [changedOnly, setChangedOnly] = useState(false)
-  const [nothingFound, setNothingFound] = useState(false)
+  /** How many settings a search has found, or null with none on. */
+  const [found, setFound] = useState<number | null>(null)
   const group = groups.useGroup()
   const results = useRef<HTMLDivElement>(null)
+  const searchBox = useRef<HTMLInputElement>(null)
   const words = searchWords(query)
   // Searching, or listing what's changed, shows matches from every part at once.
   const filtering = words.length > 0 || changedOnly
@@ -121,12 +131,16 @@ export function SettingsShell({
     addEventListener('hashchange', show)
     return () => removeEventListener('hashchange', show)
   }, [loaded])
-  // Picking a part in the sidebar leaves the search, and one opened by its address starts at the top.
+  // Picking a part leaves the search, the one it was opened from as well, and one opened by its address starts at the top.
   useEffect(() => {
-    setQuery('')
-    setChangedOnly(false)
-    if (!location.hash.includes('/')) document.querySelector('main')?.scrollTo(0, 0)
-  }, [group])
+    const picked = () => {
+      setQuery('')
+      setChangedOnly(false)
+      if (!location.hash.includes('/')) document.querySelector('main')?.scrollTo(0, 0)
+    }
+    addEventListener('hashchange', picked)
+    return () => removeEventListener('hashchange', picked)
+  }, [])
   useEffect(() => announceSearching(filtering), [filtering])
   // A search result's name was clicked: leave the search, open its part, and show where it is.
   useEffect(() => {
@@ -144,7 +158,7 @@ export function SettingsShell({
     addEventListener(JUMP_TO_SETTING, jump)
     return () => removeEventListener(JUMP_TO_SETTING, jump)
   }, [group, groups, also])
-  useLayoutEffect(() => setNothingFound(filtering && !results.current?.querySelector('[data-setting]')))
+  useLayoutEffect(() => setFound(filtering ? (results.current?.querySelectorAll('[data-setting]').length ?? 0) : null))
 
   if (!settings) return null
 
@@ -163,6 +177,14 @@ export function SettingsShell({
   const props = { settings, update }
   const { list } = groups
   const shown = list.find(({ id }) => id === group)!
+  /** Up and down go from one result's name to the next, and up from the first is back in the box. A control's own keys stay its own. */
+  const alongResults = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!filtering || !(event.target as HTMLElement).matches('[data-result]') || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    const stops = resultStops(event.currentTarget)
+    if (event.key !== 'ArrowUp' || stops[0] !== event.target) return void moveKeys(event, stops)
+    event.preventDefault()
+    searchBox.current?.focus()
+  }
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
@@ -170,7 +192,7 @@ export function SettingsShell({
         actions={
           <div className="flex min-w-0 flex-wrap items-center gap-2 max-[720px]:w-full">
             <div className="w-[13rem] max-[720px]:w-full">
-              <SearchBox label={search} query={query} setQuery={setQuery} />
+              <SearchBox label={search} input={searchBox} query={query} setQuery={setQuery} onDown={() => filtering && resultStops(results.current!)[0]?.focus()} />
             </div>
             <Button aria-pressed={changedOnly} className="aria-pressed:bg-accent-soft" onClick={() => setChangedOnly(!changedOnly)}>
               {changedOnly && <Icon name="tick" size={14} />}
@@ -188,7 +210,7 @@ export function SettingsShell({
         }
       />
       <SearchProvider words={words} values={{ values: settings, changedOnly, reset }}>
-        <div ref={results} data-settings-searching={filtering ? '' : undefined} className="flex flex-col gap-10">
+        <div ref={results} onKeyDown={alongResults} data-settings-searching={filtering ? '' : undefined} className="flex flex-col gap-10">
           {changedOnly && words.length === 0 && <ChangedLately values={settings} reset={reset} />}
           {list.filter(({ id }) => filtering || group === id).map(({ id, title }) => {
             const Page = pages[id]!
@@ -209,11 +231,16 @@ export function SettingsShell({
             })}
         </div>
       </SearchProvider>
-      {nothingFound && (
-        <p role="status" className="text-ink-2">
-          {words.length > 0 ? `No ${changedOnly ? 'changed ' : ''}settings match “${query.trim()}”.` : 'Everything is as scTerra comes. Settings you change show up here, each with a button to put it back.'}
-        </p>
-      )}
+      {/* Always there, so a screen reader hears it change. How many were found is only said, as the page shows them. */}
+      <p role="status" className={found === 0 ? 'text-ink-2' : 'sr-only'}>
+        {found === null
+          ? ''
+          : found > 0
+            ? `${found} ${found === 1 ? 'setting' : 'settings'} found`
+            : words.length > 0
+              ? `No ${changedOnly ? 'changed ' : ''}settings match “${query.trim()}”.`
+              : 'Everything is as scTerra comes. Settings you change show up here, each with a button to put it back.'}
+      </p>
     </div>
   )
 }

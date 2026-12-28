@@ -130,6 +130,8 @@ export interface PasswordPromptState {
 
 /** The list under a sign-in field: saved logins to fill, or a new strong password for a sign-up form. */
 export interface PasswordSuggestState {
+  /** Down in the field has brought the keys to the list. */
+  keys?: boolean
   host: string
   logins: { id: string; username: string }[]
   /** The vault is locked, so the only row is to open it. */
@@ -401,6 +403,8 @@ export interface MenuPopupState {
   x: number
   y: number
   rows: MenuRow[]
+  /** What it's a menu of, for a screen reader. */
+  name?: string
   /** The window's whole page area. The overlay covers it while a menu is open, so a click anywhere else closes it, as with the system's. */
   area: PageRect
   /** New for every menu, so an answer meant for one that has gone is ignored. */

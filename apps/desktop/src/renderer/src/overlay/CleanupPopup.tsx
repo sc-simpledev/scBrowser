@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Tick } from '@scbrowser/ui'
 import { CLEANUP_POPUP, type CleanupPopupState } from '@scbrowser/shared'
+import { rowKeys } from '../shared/rowKeys'
 
 const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host || url : url)
 
@@ -19,7 +20,8 @@ export function CleanupPopup({ cleanup, x, y }: { cleanup: CleanupPopupState; x:
       className="sc-popup sc-tooltip absolute flex flex-col overflow-hidden"
       style={{ left: x, top: y, width: CLEANUP_POPUP.width, maxHeight: CLEANUP_POPUP.height }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') dismiss()
+        if (e.key === 'Escape') return dismiss()
+        rowKeys(e)
       }}
     >
       <header className="shrink-0 px-4 pt-4 pb-2">
@@ -33,6 +35,7 @@ export function CleanupPopup({ cleanup, x, y }: { cleanup: CleanupPopupState; x:
             <li key={row.id}>
               <button
                 type="button"
+                data-row=""
                 role="checkbox"
                 aria-checked={on}
                 onClick={() => setKept(on ? [...kept, row.id] : kept.filter((id) => id !== row.id))}

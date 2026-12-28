@@ -2,6 +2,7 @@ import { ExternalLink, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { cx, Icon, IconButton, Input } from '@scbrowser/ui'
 import { isCodeChat, isHalfRead, minutesLeft, shortWhen, type BriefSummary, type ChatSummary, type HistoryEntry, type ListView, type ReadingItem, type SidebarToday } from '@scbrowser/shared'
+import { rowKeys } from '../../shared/rowKeys'
 import { siteLabel } from '../../shared/urls'
 import { useApp } from '../../state/app'
 import { useTabs } from '../../state/tabs'
@@ -58,7 +59,7 @@ function SiteMark({ url }: { url: string }) {
 
 function Row({ mark, title, meta, onOpen, onBackground, children }: { mark: ReactNode; title: string; meta?: string; onOpen: () => void; onBackground?: () => void; children?: ReactNode }) {
   return (
-    <div className="group/row flex shrink-0 items-center rounded-md pr-1 transition-colors focus-within:bg-hover hover:bg-hover">
+    <div data-row="" className="group/row flex shrink-0 items-center rounded-md pr-1 transition-colors focus-within:bg-hover hover:bg-hover">
       <button
         type="button"
         title={title}
@@ -237,7 +238,7 @@ export function ListPanel({ view, onClose, closeLabel }: { view: ListView; onClo
     <section
       aria-label={title}
       onKeyDown={(e) => {
-        if (e.key !== 'Escape') return
+        if (e.key !== 'Escape') return rowKeys(e)
         // The first one clears what's typed, as in a search box anywhere.
         if (typed) setTyped('')
         else onClose()

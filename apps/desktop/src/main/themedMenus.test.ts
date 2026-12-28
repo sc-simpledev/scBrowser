@@ -18,7 +18,7 @@ vi.mock('electron', () => {
   }
 })
 
-const { acceleratorLabel, menuLabel, menuRows, setMenuHost, useThemedMenus } = await import('./themedMenus')
+const { acceleratorLabel, menuLabel, menuRows, named, setMenuHost, useThemedMenus } = await import('./themedMenus')
 const { Menu } = await import('electron')
 
 type Fake = Record<string, unknown>
@@ -31,6 +31,8 @@ describe('menus drawn by scTerra', () => {
     expect(acceleratorLabel('Alt+Left')).toBe('Alt+Left')
     expect(acceleratorLabel('F11')).toBe('F11')
     expect(acceleratorLabel('CmdOrCtrl+delete')).toBe('Ctrl+Delete')
+    // Electron's own for Redo has them the other way round from every other key in the menus.
+    expect(acceleratorLabel('Shift+CommandOrControl+Z')).toBe('Ctrl+Shift+Z')
   })
 
   it('reads ampersands as Windows and Linux menus do', () => {
@@ -111,8 +113,8 @@ describe('Menu.popup, drawn by scTerra', () => {
     system.focused = tab
     const click = vi.fn()
     const callback = vi.fn()
-    build([item({ label: 'Copy', click })]).popup({ window: window as never, x: 5, y: 6, callback })
-    expect(host.opened[0]).toMatchObject({ x: 5, y: 6, rows: [{ id: 0, label: 'Copy' }] })
+    build([item({ label: 'Copy', click })]).popup({ ...named('This page'), window: window as never, x: 5, y: 6, callback })
+    expect(host.opened[0]).toMatchObject({ x: 5, y: 6, name: 'This page', rows: [{ id: 0, label: 'Copy' }] })
     expect(system.focused).not.toBe(tab)
     host.pick(0)
     expect(tab.focus).toHaveBeenCalled()

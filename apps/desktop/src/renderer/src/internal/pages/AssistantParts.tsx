@@ -425,7 +425,7 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onExportP
               />
               <MenuItem
                 icon={<Pencil size={16} />}
-                label="Rename"
+                label="Rename chat"
                 onClick={() => {
                   close()
                   setRenaming(true)
@@ -453,7 +453,7 @@ export function ChatTitle({ chat, projects, busy, onChanged, onExport, onExportP
                 <>
                   <MenuSeparator />
                   <MenuLabel>Project</MenuLabel>
-                  <div className="sc-scroll-quiet flex max-h-40 flex-col overflow-y-auto">
+                  <div tabIndex={-1} className="sc-scroll-quiet flex max-h-40 flex-col overflow-y-auto">
                     <MenuItem
                       label="None"
                       checked={!chat.project}

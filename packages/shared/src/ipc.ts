@@ -348,7 +348,7 @@ export interface OverlayCommands {
   'overlay:pick': (index: number) => void
   'overlay:downloads-action': (id: string, action: DownloadAction) => void
   'overlay:downloads-all': () => void
-  /** `back` gives the page the keys again. */
+  /** `back` gives the keys again to the button it was opened from, or the page. */
   'overlay:lists-close': (back: boolean) => void
   'overlay:lists-height': (height: number) => void
   /** Drags a finished download out of the panel, into a folder or another app. */
@@ -356,13 +356,13 @@ export interface OverlayCommands {
   'overlay:downloads-clear': () => void
   /** Pause all or Resume all: every download going, or paused, not only the panel's newest few (1.1.7). */
   'overlay:downloads-every': (action: 'pause' | 'resume') => void
-  'overlay:downloads-close': () => void
+  'overlay:downloads-close': (back: boolean) => void
   'overlay:permission': (requestId: number, allow: boolean) => void
   'overlay:palette-run': (id: string) => void
   'overlay:palette-close': () => void
   'overlay:app-link-answer': (choice: 'open' | 'always' | 'cancel') => void
   'overlay:extensions-action': (action: 'open' | 'pin' | 'menu' | 'store' | 'manage', id: string, x: number, y: number) => void
-  'overlay:extensions-close': () => void
+  'overlay:extensions-close': (back: boolean) => void
   /** `find` opens the tab's find bar with these words, for a match inside the page. */
   'overlay:tab-search-pick': (id: TabId, find?: string) => void
   /** Tabs whose pages hold these words, read on this computer. */
@@ -388,7 +388,7 @@ export interface OverlayCommands {
   'overlay:workspace-close': () => void
   'overlay:workspace-hours': (shown: boolean) => void
   'overlay:site-action': (action: SiteAction) => void
-  'overlay:site-close': () => void
+  'overlay:site-close': (back: boolean) => void
   'overlay:tooltip-clear': () => void
   /** A row of the menu drawn in place of the system's, or null when it closed without one. */
   'overlay:menu-pick': (key: number, id: number | null) => void

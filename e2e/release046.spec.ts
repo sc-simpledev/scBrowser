@@ -116,7 +116,7 @@ test('settings list what changed, reset one at a time, and go to and from a file
     }, file)
     await page.getByRole('button', { name: 'Changed only', exact: true }).click()
     await page.evaluate(() => {
-      location.hash = 'about'
+      location.hash = 'data'
     })
     await page.getByRole('button', { name: 'Export', exact: true }).click()
     await expect.poll(() => existsSync(file)).toBe(true)

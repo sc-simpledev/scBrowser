@@ -413,12 +413,26 @@ function DownloadRulesEditor({ settings, update }: { settings: Settings; update:
   )
 }
 
+/** Whether links from other apps come here, and a way to have them do so. */
+function DefaultBrowserRow() {
+  const [isDefault, setIsDefault] = useState(false)
+  useEffect(() => void api().invoke('browser:is-default').then(setIsDefault), [])
+  return (
+    <Row label="Default browser" hint={isDefault ? `scTerra is your default browser, so scTerra AI gives you ${timesLabel(DEFAULT_BROWSER_BOOST)} its daily limits.` : `Links from other apps open in another browser. As the default, scTerra AI gives you ${timesLabel(DEFAULT_BROWSER_BOOST)} its daily limits.`} keywords="default browser bonus scterra ai limits">
+      {!isDefault && (
+        <Button onClick={() => void api().invoke('browser:set-default').then(() => api().invoke('browser:is-default')).then(setIsDefault)}>Make default</Button>
+      )}
+    </Row>
+  )
+}
+
 function BrowsingPage({ settings, update }: { settings: Settings; update: Update }) {
   const [spellLanguages, setSpellLanguages] = useState<string[]>([])
   useEffect(() => void api().invoke('spelling:languages').then(setSpellLanguages), [])
   return (
     <>
       <Section title="Startup">
+        <DefaultBrowserRow />
         <Row setting="startup" label="When scTerra starts" keywords="restore session open">
           <RowSelect aria-label="When scTerra starts" value={settings.startup} onChange={(e) => update({ startup: e.target.value as Settings['startup'] })}>
             <option value="restore">Reopen previous tabs</option>
@@ -432,6 +446,9 @@ function BrowsingPage({ settings, update }: { settings: Settings; update: Update
           </Searchable>
         )}
         <HomePageRow settings={settings} update={update} />
+      </Section>
+      <Section title="Look" keywords="appearance theme dark light">
+        <LinkRow label="Colours, fonts, shapes and layouts" hint="Everything about how scTerra looks has a page of its own, Design." address="sc://design" />
       </Section>
       <Section title="Mouse" keywords="mouse buttons">
         <Row setting="middleClickScroll" label="Scroll with the middle button" hint="Press the wheel on a page, then move the pointer to scroll that way, faster the further you go. Press again to stop." keywords="autoscroll auto scroll wheel click">
@@ -563,31 +580,16 @@ function PrivacyPage({ settings, update }: { settings: Settings; update: Update 
           <ClearDataPanel />
         </Section>
       </div>
-      <Section title="Protection">
+      <Section title="Ads and trackers" keywords="protection privacy">
         <BlockingRows settings={settings} update={update} />
-        <Row setting="httpsOnly" label="HTTPS-only mode" hint="Moves sites to secure connections, and asks before using an insecure one." keywords="secure ssl">
-          <Switch label="HTTPS-only mode" checked={settings.httpsOnly} onChange={(httpsOnly) => update({ httpsOnly })} />
+        <Row setting="rejectCookieBanners" label="Reject cookie banners" hint="Presses Reject or Only necessary on cookie banners for you. It never accepts. Sites with tracking protection off are left alone." keywords="consent gdpr">
+          <Switch label="Reject cookie banners" checked={settings.rejectCookieBanners} onChange={(rejectCookieBanners) => update({ rejectCookieBanners })} />
         </Row>
         <Row setting="cleanLinks" label="Clean links" hint="Takes tracking tags like utm_source and fbclid off addresses as pages open. Sites where tracking protection is off keep theirs." keywords="utm fbclid gclid tracking parameters query strip">
           <Switch label="Clean links" checked={settings.cleanLinks} onChange={(cleanLinks) => update({ cleanLinks })} />
         </Row>
-        <Row setting="secureDns" label="Encrypted DNS" hint="Hides which sites you look up from your network. If you pick a service and it can't be reached, pages won't load." keywords="doh dns over https cloudflare quad9 google">
-          <RowSelect aria-label="Encrypted DNS" value={settings.secureDns} onChange={(e) => update({ secureDns: e.target.value as Settings['secureDns'] })}>
-            {Object.entries(SECURE_DNS).map(([id, { name }]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </RowSelect>
-        </Row>
         <Row setting="globalPrivacyControl" label="Global Privacy Control" hint="Tells every site you don’t want your data sold or shared. Some places, such as California, make sites honour it." keywords="gpc do not track dnt sell share">
           <Switch label="Global Privacy Control" checked={settings.globalPrivacyControl} onChange={(globalPrivacyControl) => update({ globalPrivacyControl })} />
-        </Row>
-        <Row setting="rejectCookieBanners" label="Reject cookie banners" hint="Presses Reject or Only necessary on cookie banners for you. It never accepts. Sites with tracking protection off are left alone." keywords="consent gdpr">
-          <Switch label="Reject cookie banners" checked={settings.rejectCookieBanners} onChange={(rejectCookieBanners) => update({ rejectCookieBanners })} />
-        </Row>
-        <Row setting="keepSignIns" label="Stay signed in after closing" hint="Some sites sign you in only until the browser closes. This keeps those sign-ins, as Chrome does when it continues where you left off. Applies to sign-ins from now on." keywords="cookies session login">
-          <Switch label="Stay signed in after closing" checked={settings.keepSignIns} onChange={(keepSignIns) => update({ keepSignIns })} />
         </Row>
       </Section>
       {offHosts.length > 0 && (
@@ -607,9 +609,24 @@ function PrivacyPage({ settings, update }: { settings: Settings; update: Update 
           ))}
         </Section>
       )}
-      <Section title="Protected content" description="Netflix, Spotify, Disney+ and other services encrypt their video and music (DRM). scTerra plays it with Google’s Widevine, downloaded the first time it starts." keywords="drm widevine netflix spotify disney prime video eme encrypted media">
-        <Row setting="protectedContent" label="Play protected content" hint={drmStatusText(drm ?? { state: 'off', version: null, error: null }, settings.protectedContent)} keywords="drm widevine">
-          <Switch label="Play protected content" checked={settings.protectedContent} onChange={(protectedContent) => update({ protectedContent })} />
+      <Section title="Secure connections" keywords="protection network">
+        <Row setting="httpsOnly" label="HTTPS-only mode" hint="Moves sites to secure connections, and asks before using an insecure one." keywords="secure ssl">
+          <Switch label="HTTPS-only mode" checked={settings.httpsOnly} onChange={(httpsOnly) => update({ httpsOnly })} />
+        </Row>
+        <Row setting="secureDns" label="Encrypted DNS" hint="Hides which sites you look up from your network. If you pick a service and it can't be reached, pages won't load." keywords="doh dns over https cloudflare quad9 google">
+          <RowSelect aria-label="Encrypted DNS" value={settings.secureDns} onChange={(e) => update({ secureDns: e.target.value as Settings['secureDns'] })}>
+            {Object.entries(SECURE_DNS).map(([id, { name }]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </RowSelect>
+        </Row>
+      </Section>
+      <Section title="Passwords and sign-ins">
+        <LinkRow label="Passwords" hint="Saved logins, two-step codes, autofill and leak checks." address="sc://passwords" keywords="vault login autofill master password addresses" />
+        <Row setting="keepSignIns" label="Stay signed in after closing" hint="Some sites sign you in only until the browser closes. This keeps those sign-ins, as Chrome does when it continues where you left off. Applies to sign-ins from now on." keywords="cookies session login">
+          <Switch label="Stay signed in after closing" checked={settings.keepSignIns} onChange={(keepSignIns) => update({ keepSignIns })} />
         </Row>
       </Section>
       <Section title="Forget when scTerra closes" description="Their cookies, site data and history are cleared each time scTerra closes." keywords="cookies clear data">
@@ -622,8 +639,12 @@ function PrivacyPage({ settings, update }: { settings: Settings; update: Update 
           <ForgetOnClose settings={settings} update={update} when="tabs" />
         </Searchable>
       </Section>
+      <Section title="Protected content" description="Netflix, Spotify, Disney+ and other services encrypt their video and music (DRM). scTerra plays it with Google’s Widevine, downloaded the first time it starts." keywords="drm widevine netflix spotify disney prime video eme encrypted media">
+        <Row setting="protectedContent" label="Play protected content" hint={drmStatusText(drm ?? { state: 'off', version: null, error: null }, settings.protectedContent)} keywords="drm widevine">
+          <Switch label="Play protected content" checked={settings.protectedContent} onChange={(protectedContent) => update({ protectedContent })} />
+        </Row>
+      </Section>
       <Section title="More privacy tools">
-        <LinkRow label="Passwords" hint="Saved logins, two-step codes, autofill and leak checks." address="sc://passwords" keywords="vault login autofill master password addresses" />
         <LinkRow label="Site blocker" hint="Block sites by time, Focus Mode or category." address="sc://blocker" keywords="focus study distractions" />
         <Row setting="vpnInstalled" label="VPN" hint={settings.vpnInstalled ? "Send scTerra's traffic through your own connection. Turn this off to remove the VPN: its button, menu rows and Xray core." : 'Removed. Turn this on to install it again, with any connections you kept.'} keywords="proxy xray remove install uninstall">
           <div className="flex items-center gap-2">
@@ -872,6 +893,7 @@ function DataPage({ settings, update }: { settings: Settings; update: Update }) 
           </form>
         </Row>
       </Section>
+      <BackupSection />
     </>
   )
 }
@@ -1048,19 +1070,31 @@ function AiPage({ settings, update }: { settings: Settings; update: Update }) {
             ))}
           </RowSelect>
         </Row>
+        <Row setting="voiceInput" label="Microphone button" hint="Speak instead of typing. The recording goes only to an AI service you set up here (OpenAI, Gemini, Groq or a Whisper server of your own), and only while you hold it on." keywords="voice speech dictation whisper transcribe talk">
+          <Switch label="Microphone button" checked={settings.voiceInput} onChange={(voiceInput) => update({ voiceInput })} />
+        </Row>
         <Row setting="assistantStatusLine" label="Status line" hint="Under the assistant's box: this chat's tokens and cost, and how full the model's memory is. /compact sums up a long chat." keywords="tokens cost context usage meter">
           <Switch label="Status line" checked={settings.assistantStatusLine} onChange={(assistantStatusLine) => update({ assistantStatusLine })} />
         </Row>
+      </Section>
+      <Section title="What it may do" keywords="ai assistant permissions">
         <Row setting="assistantHistory" label="Let it look through my history" hint="When you ask about something you read before, the assistant can search your history by itself. Only page titles and addresses go to the model, never the pages, and sites with AI off are left out." keywords="browsing history search remember article">
           <Switch label="Let it look through my history" checked={settings.assistantHistory} onChange={(assistantHistory) => update({ assistantHistory })} />
         </Row>
         <AppsRow on={settings.appControl} update={update} />
         {settings.appControl && <AllowedApps apps={settings.appsAllowed} update={update} />}
-        <Row setting="voiceInput" label="Microphone button" hint="Speak instead of typing. The recording goes only to an AI service you set up here (OpenAI, Gemini, Groq or a Whisper server of your own), and only while you hold it on." keywords="voice speech dictation whisper transcribe talk">
-          <Switch label="Microphone button" checked={settings.voiceInput} onChange={(voiceInput) => update({ voiceInput })} />
-        </Row>
         <Row setting="agentPlanFirst" label="Act on page: plan first" hint="The assistant shows its plan before acting on a page. Once you approve it, steps that only read the page run without asking; clicks and typing still ask." keywords="agent mode approve steps">
           <Switch label="Act on page: plan first" checked={settings.agentPlanFirst} onChange={(agentPlanFirst) => update({ agentPlanFirst })} />
+        </Row>
+      </Section>
+      <Section title="Chats and notes" keywords="ai assistant">
+        <Row setting="saveChats" label="Keep chats on this device" hint="Page text sent with a message isn't kept." keywords="history save">
+          <Switch label="Keep chats on this device" checked={settings.saveChats} onChange={(saveChats) => update({ saveChats })} />
+        </Row>
+        <Row label="Saved chats" keywords="delete clear">
+          <ConfirmButton variant="ghost" onConfirm={() => void api().invoke('chats:clear')}>
+            Delete all
+          </ConfirmButton>
         </Row>
         <Row setting="notesFolder" label="Notes folder" hint={settings.notesFolder ? `“Save as a note” writes Markdown files to ${settings.notesFolder}` : '“Save as a note” asks where each time. Pick a folder, such as an Obsidian vault, to save straight there.'} keywords="obsidian markdown save answer note">
           <div className="flex gap-1.5">
@@ -1071,14 +1105,6 @@ function AiPage({ settings, update }: { settings: Settings; update: Update }) {
             )}
             <Button onClick={() => void api().invoke('settings:pick-download-dir').then((notesFolder) => notesFolder && update({ notesFolder }))}>{settings.notesFolder ? 'Change' : 'Choose'}</Button>
           </div>
-        </Row>
-        <Row setting="saveChats" label="Keep chats on this device" hint="Page text sent with a message isn't kept." keywords="history save">
-          <Switch label="Keep chats on this device" checked={settings.saveChats} onChange={(saveChats) => update({ saveChats })} />
-        </Row>
-        <Row label="Saved chats" keywords="delete clear">
-          <ConfirmButton variant="ghost" onConfirm={() => void api().invoke('chats:clear')}>
-            Delete all
-          </ConfirmButton>
         </Row>
       </Section>
       <Section title="Translation" keywords="translate language">
@@ -1237,10 +1263,8 @@ function WhatsNewSection() {
 }
 
 function AboutPage({ settings, update }: { settings: Settings; update: Update }) {
-  const [isDefault, setIsDefault] = useState(false)
   const [version, setVersion] = useState<ReturnType<InternalCommands['browser:version']> | null>(null)
   useEffect(() => {
-    void api().invoke('browser:is-default').then(setIsDefault)
     void api().invoke('browser:version').then(setVersion)
   }, [])
   return (
@@ -1259,16 +1283,10 @@ function AboutPage({ settings, update }: { settings: Settings; update: Update })
         </div>
       </Searchable>
       <UpdatesSection settings={settings} update={update} />
+      <WhatsNewSection />
       <AdminRightsSection />
       <TerminalSection />
-      <WhatsNewSection />
-      <BackupSection />
       <Section title="scTerra">
-        <Row label="Default browser" hint={isDefault ? `scTerra is your default browser, so scTerra AI gives you ${timesLabel(DEFAULT_BROWSER_BOOST)} its daily limits.` : `Links from other apps open in another browser. As the default, scTerra AI gives you ${timesLabel(DEFAULT_BROWSER_BOOST)} its daily limits.`} keywords="default browser bonus scterra ai limits">
-          {!isDefault && (
-            <Button onClick={() => void api().invoke('browser:set-default').then(() => api().invoke('browser:is-default')).then(setIsDefault)}>Make default</Button>
-          )}
-        </Row>
         <LinkRow label="Flags" hint="Experimental switches, and some just for fun." address="sc://flags" keywords="experiments labs" />
         <Row label="Welcome intro" hint="Browse the World.">
           <Button variant="ghost" onClick={() => void api().invoke('welcome:replay')}>

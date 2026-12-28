@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { cx, Icon, SearchMark } from '@scbrowser/ui'
+import { cx, Icon, moveKeys, SearchMark } from '@scbrowser/ui'
 import { MENU_POPUP, type MenuPopupState, type MenuRow, type PageRect } from '@scbrowser/shared'
 
 const ROWS = '[role^="menuitem"]:not([aria-disabled="true"])'
@@ -49,12 +49,13 @@ export function ContextMenu({ menu, origin }: { menu: MenuPopupState; origin: { 
         if (event.target === event.currentTarget) pick(null)
       }}
     >
-      <Panel rows={menu.rows} at={{ x: menu.x - menu.area.x, y: menu.y - menu.area.y }} area={area} depth={0} open={open} setOpen={setOpen} onPick={pick} autoFocus />
+      <Panel name={menu.name ?? 'Menu'} rows={menu.rows} at={{ x: menu.x - menu.area.x, y: menu.y - menu.area.y }} area={area} depth={0} open={open} setOpen={setOpen} onPick={pick} autoFocus />
     </div>
   )
 }
 
 function Panel({
+  name,
   rows,
   at,
   area,
@@ -67,6 +68,7 @@ function Panel({
   onBack,
   onEnter
 }: {
+  name: string
   rows: MenuRow[]
   at: { x: number; y: number }
   area: PageRect
@@ -84,7 +86,7 @@ function Panel({
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const [spot, setSpot] = useState<{ x: number; y: number } | null>(null)
-  const [child, setChild] = useState<{ rows: MenuRow[]; at: { x: number; y: number }; flipFrom: number } | null>(null)
+  const [child, setChild] = useState<{ name: string; rows: MenuRow[]; at: { x: number; y: number }; flipFrom: number } | null>(null)
   const [focusChild, setFocusChild] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const marks = rows.some((row) => row.kind === 'checkbox' || row.kind === 'radio' || row.icon || row.place)
@@ -119,7 +121,7 @@ function Panel({
     clearTimeout(timer.current)
     const box = element.getBoundingClientRect()
     setOpen([...open.slice(0, depth), row.id])
-    setChild({ rows: row.rows ?? [], at: { x: box.right - area.x + MENU_POPUP.gap, y: box.top - area.y - MENU_POPUP.padding - 1 }, flipFrom: box.left - area.x - MENU_POPUP.gap })
+    setChild({ name: row.label, rows: row.rows ?? [], at: { x: box.right - area.x + MENU_POPUP.gap, y: box.top - area.y - MENU_POPUP.padding - 1 }, flipFrom: box.left - area.x - MENU_POPUP.gap })
     setFocusChild(focus)
   }
 
@@ -138,16 +140,8 @@ function Panel({
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     const list = rowsOf()
     const at = list.indexOf(document.activeElement as HTMLElement)
-    const move = (index: number) => {
-      event.preventDefault()
-      list[(index + list.length) % list.length]?.focus()
-    }
     // The keys stay in the menu, as in the system's.
     if (event.key === 'Tab') return event.preventDefault()
-    if (event.key === 'ArrowDown') return move(at + 1)
-    if (event.key === 'ArrowUp') return move(at < 0 ? -1 : at - 1)
-    if (event.key === 'Home') return move(0)
-    if (event.key === 'End') return move(-1)
     if (event.key === 'Escape' || (event.key === 'ArrowLeft' && depth > 0)) {
       event.preventDefault()
       event.stopPropagation()
@@ -160,16 +154,7 @@ function Panel({
       event.stopPropagation()
       return run(row, list[at]!, true)
     }
-    // A letter goes to the next row starting with it.
-    if (event.key.length === 1 && /\S/.test(event.key) && !event.ctrlKey && !event.altKey && !event.metaKey) {
-      const letter = event.key.toLowerCase()
-      const order = [...list.slice(at + 1), ...list.slice(0, at + 1)]
-      const next = order.find((element) => element.textContent?.trim().toLowerCase().startsWith(letter))
-      if (next) {
-        event.preventDefault()
-        next.focus()
-      }
-    }
+    moveKeys(event, list)
   }
 
   return (
@@ -177,7 +162,7 @@ function Panel({
       <div
         ref={panel}
         role="menu"
-        aria-label="Menu"
+        aria-label={name}
         tabIndex={-1}
         onKeyDown={keys}
         onMouseEnter={onEnter}
@@ -243,6 +228,7 @@ function Panel({
       {child && openId !== undefined && (
         <Panel
           key={openId}
+          name={child.name}
           rows={child.rows}
           at={child.at}
           flipFrom={child.flipFrom}

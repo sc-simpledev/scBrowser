@@ -132,16 +132,18 @@ test('every colour to pick from shows where the keyboard is', async () => {
       const { outlineColor, outlineWidth } = getComputedStyle(drawn)
       return `${outlineWidth} ${outlineColor}`
     })
-  await go(h, 'sc://design/#layout')
+  await go(h, 'sc://design/#colour')
   const design = await h.page('sc://design')
-  await design.getByRole('radio', { name: 'Default', exact: true }).focus()
+  const sidebar = design.getByRole('radiogroup', { name: 'Sidebar colour' })
+  await sidebar.getByRole('radio', { name: 'Default', exact: true }).focus()
+  // One Tab stop, with the arrow keys going along it.
   for (const name of ['Sand', 'Rose', 'Amber', 'Sage', 'Ocean', 'Iris', 'Slate']) {
-    await design.keyboard.press('Tab')
-    await expect(design.getByRole('radio', { name, exact: true })).toBeFocused()
+    await design.keyboard.press('ArrowRight')
+    await expect(sidebar.getByRole('radio', { name, exact: true })).toBeFocused()
     expect(await ring(design)).toMatch(/^3px rgb\(/)
   }
   await design.keyboard.press('Tab')
-  await expect(design.getByLabel('Your own colour')).toBeFocused()
+  await expect(design.locator('input[type="color"]')).toBeFocused()
   expect(await ring(design)).toMatch(/^3px rgb\(/)
 
   // New Tab's own colour, and what a screenshot is marked with, pick the same way.
@@ -157,7 +159,7 @@ test('every colour to pick from shows where the keyboard is', async () => {
   await h.app.evaluate(() => (globalThis as unknown as { scbActions: { screenshotMarkup(): void } }).scbActions.screenshotMarkup())
   const markup = await h.page('sc://markup')
   await markup.getByRole('radio', { name: 'Colour #e5484d' }).focus()
-  await markup.keyboard.press('Tab')
+  await markup.keyboard.press('ArrowRight')
   await expect(markup.getByRole('radio', { name: 'Colour #f5a524' })).toBeFocused()
   expect(await ring(markup)).toMatch(/^3px rgb\(/)
 })

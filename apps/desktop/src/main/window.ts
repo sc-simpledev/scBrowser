@@ -96,7 +96,7 @@ import { HttpAuthService, type AuthPrompt } from './passwords/httpAuth'
 import { registerInternalIpc } from './internalIpc'
 import { registerIpc } from './ipc'
 import { attachPageMenu } from './menus'
-import { literal } from './themedMenus'
+import { literal, named } from './themedMenus'
 import { Overlay } from './overlay'
 import { extractArticle } from './ai/pageText'
 import { downloadPdf } from './internal/pdf'
@@ -341,8 +341,13 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     onTabCreated: (contents) => {
       trackPageErrors(contents)
       trackPress(contents)
-      contents.on('before-input-event', (_event, input) => {
+      contents.on('before-input-event', (event, input) => {
         if (qrShown?.contents === contents && input.type === 'keyDown' && input.key === 'Escape') closeQrResult()
+        // Down from a sign-in field goes into the list of logins under it.
+        if (suggestFor?.contents === contents && input.type === 'keyDown' && input.key === 'ArrowDown' && !input.control && !input.alt && !input.shift && !input.meta) {
+          event.preventDefault()
+          overlay.focusPasswordSuggest()
+        }
       })
       attachShortcuts(contents, actions)
       attachPageMenu(contents, actions, window, (page, params) => extensions.menuItems(page, params))
@@ -638,6 +643,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       const running = study.running()
       const prefs = study.prefs()
       Menu.buildFromTemplate([
+        { label: running ? 'Timing' : 'Start timing', enabled: false },
         ...study.subjects().map((subject) => ({
           label: literal(subject.name),
           type: 'radio' as const,
@@ -650,7 +656,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         { type: 'separator' },
         ...(running || study.onBreak() ? [{ label: 'Stop the timer', click: () => study.stop() }] : []),
         { label: 'Open the focus timer', click: () => tabs.openInternal('sc://focus') }
-      ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+      ]).popup({ ...named('Focus timer'), window, x: Math.round(x), y: Math.round(y) })
     },
     toggleStudy: () => {
       const study = core.study
@@ -1011,7 +1017,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
           }
         },
         { label: 'Pop-up settings', click: () => actions.openPage('settings', 'sites') }
-      ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+      ]).popup({ ...named('Blocked pop-ups'), window, x: Math.round(x), y: Math.round(y) })
     },
     mediaAction: (id, action) => {
       if (action === 'focus') return tabs.activate(id)
@@ -1042,7 +1048,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         { type: 'separator' },
         { label: 'Hide until it plays again', click: () => tabs.dismissMedia(id) },
         { label: 'Turn off Now playing', click: () => settings.set({ mediaControls: false }) }
-      ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+      ]).popup({ ...named('Now playing'), window, x: Math.round(x), y: Math.round(y) })
     },
     styleMenu: (x, y) => {
       const { replyStyle, assistantEffort } = settings.get()
@@ -1065,7 +1071,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
             click: () => settings.set({ assistantEffort: level.id })
           }))
         }
-      ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+      ]).popup({ ...named('Reply style'), window, x: Math.round(x), y: Math.round(y) })
     },
     quit: () => app.quit(),
     openPrivateWindow: () => openPrivateWindow(settings.get(), bookmarks.list(), core.privateRoute()),
@@ -1626,7 +1632,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     Menu.buildFromTemplate([
       { label: 'scTerra’s assistant', type: 'radio', checked: assistantSite === 'scterra', click: () => pick('scterra') },
       ...CHAT_SITES.map((site) => ({ label: site.name, sublabel: `${site.host}, with your own account`, type: 'radio' as const, checked: assistantSite === site.id, click: () => pick(site.id) }))
-    ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+    ]).popup({ ...named('Assistant in the side panel'), window, x: Math.round(x), y: Math.round(y) })
   }
   const addSidebarSite = () => {
     const active = tabs.active
@@ -1662,7 +1668,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         : []),
       { type: 'separator' },
       { label: 'Remove from sidebar', click: () => settings.set({ sidebarSites: sites.filter((site) => site.url !== url) }) }
-    ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+    ]).popup({ ...named('This site in the sidebar'), window, x: Math.round(x), y: Math.round(y) })
   }
   const openPreview = (url: string, target: Electron.Session, container: string | null) => {
     previewContainer = container
@@ -1745,7 +1751,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
         : []),
       { label: 'Edit this workspace…', click: () => editWorkspace(open.id, x, y) },
       { label: 'New workspace…', click: () => editWorkspace(null, x, y) }
-    ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+    ]).popup({ ...named('Workspaces'), window, x: Math.round(x), y: Math.round(y) })
   }
   /** What the new sidebar's Today offers. Private windows keep only what they closed. */
   const putAwayToday = (): SidebarToday => ({
@@ -1969,7 +1975,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     screenshot: actions.screenshot,
     'screenshot-markup': actions.screenshotMarkup,
     'bookmark-all-tabs': actions.bookmarkAllTabs,
-    notifications: () => Menu.buildFromTemplate(actions.notificationRows()).popup({ window, x: Math.round(window.getContentBounds().width / 2 - 140), y: 80 }),
+    notifications: () => Menu.buildFromTemplate(actions.notificationRows()).popup({ ...named('Notifications'), window, x: Math.round(window.getContentBounds().width / 2 - 140), y: 80 }),
     'hide-part': actions.hidePart,
     'tweak-site': () => actions.tweakSiteHelp(),
     recap: () => {
@@ -2224,6 +2230,8 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
     const target = suggestFor
     suggestFor = null
     if (choice === 'manage' || choice === 'unlock') return actions.openPage('passwords')
+    // The list can have had the keys, and the field they were typed in is where they go back to.
+    if (choice === 'close' && target && !target.contents.isDestroyed()) target.contents.focus()
     if (!target || choice === 'close' || target.contents.isDestroyed()) return
     // Checked again now, as the page may have moved on while the list was open.
     if (pageOrigin(target.contents) !== target.origin) return notify('This page has changed, so nothing was filled')
@@ -2325,7 +2333,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       },
       { label: 'Lock', click: () => passwords.lock() },
       { label: 'Manage passwords…', click: () => actions.openPage('passwords') }
-    ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+    ]).popup({ ...named('Passwords'), window, x: Math.round(x), y: Math.round(y) })
   }
 
   const openVpnMenu = (x: number, y: number) => {
@@ -2336,7 +2344,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       return Menu.buildFromTemplate([
         { label: says[main.state], enabled: false },
         ...(main.state === 'lost' ? [{ label: 'Carry on without the VPN', click: () => core.leavePrivateVpn() }] : [])
-      ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+      ]).popup({ ...named('VPN'), window, x: Math.round(x), y: Math.round(y) })
     }
     const pick = (id: string) => void vpn.select(id).then(() => (vpn.summary().enabled ? undefined : vpn.setEnabled(true))).catch(() => notify('Couldn’t switch the VPN'))
     const row = (connection: (typeof connections)[number]) => ({
@@ -2367,7 +2375,7 @@ export function createBrowserWindow(core: BrowserCore, options: WindowOptions = 
       // Nothing to check until there's a connection.
       ...(connections.length > 0 ? [{ label: 'Ping all', click: () => void pingAll() }] : []),
       { label: 'Manage connections…', click: () => actions.openPage('vpn') }
-    ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+    ]).popup({ ...named('VPN'), window, x: Math.round(x), y: Math.round(y) })
   }
   /**
    * The GitHub repository, issue or pull request in the active tab, in Terra Code. A folder of a saved

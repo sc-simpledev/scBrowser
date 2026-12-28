@@ -1,9 +1,9 @@
 import { keyFor } from './shortcuts'
-import { literal, viewOrigin } from './themedMenus'
+import { literal, named, viewOrigin } from './themedMenus'
 import { isLocalPage, pageErrorsOf, pageErrorsTask, snippetTask } from './pageErrors'
 import { clipboard, Menu, MenuItem, nativeImage, type NativeImage, type BaseWindow, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import type { RewriteStyle } from '@scbrowser/ai'
-import { searchAddress, searchMark, searchPlaceIcon, type SearchPlace, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, appScheme, CONTAINERS, isVideoPage, MAX_MENTIONED_TABS, presetById, presetPrompt, videoReportPrompt, TRANSLATE_LANGUAGES, effectiveUrl, folderTree, isJavascriptUrl, summarisePromptFor, resolveOmniboxInput, DEFAULT_SEARCH_ENGINE, cleanUrl, highlightLink, markdownLink, isReaderUrl, type BarItem, type Bookmark, type BookmarkGroup, type TabId, type UpdateState } from '@scbrowser/shared'
+import { searchAddress, searchMark, searchPlaceIcon, type SearchPlace, SNOOZE_CHOICES, SNOOZE_LABELS, snoozeUntil, appScheme, CONTAINERS, isVideoPage, MAX_MENTIONED_TABS, presetById, presetPrompt, videoReportPrompt, TRANSLATE_LANGUAGES, effectiveUrl, folderTree, isJavascriptUrl, summarisePromptFor, resolveOmniboxInput, DEFAULT_SEARCH_ENGINE, cleanUrl, highlightLink, markdownLink, isNewTabUrl, isReaderUrl, type BarItem, type Bookmark, type BookmarkGroup, type TabId, type UpdateState } from '@scbrowser/shared'
 import type { BrowserActions } from './actions'
 import { clickedPicture } from './pageTools/qrReader'
 import { listProfiles, openProfile } from './profiles'
@@ -35,7 +35,7 @@ export function attachPageMenu(
     const origin = viewOrigin(window, contents)
     // Its frame, so Copy and Paste work on this page even if its window has lost the keys.
     const frame = params.frame ?? undefined
-    menu.popup(origin ? { window, frame, x: Math.round(origin.x + params.x), y: Math.round(origin.y + params.y) } : { window, frame })
+    menu.popup({ ...named('This page'), window, frame, ...(origin ? { x: Math.round(origin.x + params.x), y: Math.round(origin.y + params.y) } : {}) })
   })
 }
 
@@ -169,6 +169,7 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
       ...(secret ? [] : [{ type: 'separator' as const }, ...actions.autofillRows(contents), { type: 'checkbox' as const, label: 'Check spelling', checked: actions.spellCheck.enabled(), click: actions.spellCheck.toggle }])
     ])
   } else if (selection) {
+    const ask = ({ label, text }: (typeof SELECTION_PROMPTS)[number]) => ({ label, click: () => actions.askAssistant({ text, selection: params.selectionText, includePage: false }) })
     groups.push([
       { role: 'copy', label: 'Copy' },
       { label: `Search for ${quoted(selection)}`, click: () => actions.searchWeb(selection) },
@@ -177,10 +178,11 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
         submenu: [
           { label: 'Ask about selection…', click: () => actions.askAssistant({ text: '', selection: params.selectionText, includePage: false }) },
           { type: 'separator' as const },
-          ...SELECTION_PROMPTS.map(({ label, text }) => ({ label, click: () => actions.askAssistant({ text, selection: params.selectionText, includePage: false }) })),
+          ask(SELECTION_PROMPTS[0]!),
+          { label: 'Explain with the page for context', click: () => actions.askAssistant({ text: 'Explain the selected text, using the rest of the page for context.', selection: params.selectionText, includePage: true }) },
+          ...SELECTION_PROMPTS.slice(1).map(ask),
           // Only the selected words go along, as the material for the notes.
-          { label: 'Make study notes from this', click: () => actions.askAssistant({ text: presetPrompt(presetById('study')!, 'the selected text', false), selection: params.selectionText, includePage: false }) },
-          { label: 'Explain with the page for context', click: () => actions.askAssistant({ text: 'Explain the selected text, using the rest of the page for context.', selection: params.selectionText, includePage: true }) }
+          { label: 'Make study notes from this', click: () => actions.askAssistant({ text: presetPrompt(presetById('study')!, 'the selected text', false), selection: params.selectionText, includePage: false }) }
         ]
       },
       ...(isWeb(params.pageURL) || params.pageURL.startsWith('file:') ? [{ label: 'Highlight', click: () => actions.highlight(contents, params.selectionText) }] : []),
@@ -240,6 +242,19 @@ function pageMenu(contents: WebContents, params: ContextMenuParams, actions: Bro
         : [])
     ])
     const web = isWeb(params.pageURL)
+    // As a right click on a desktop offers its background: a new tab is where people look for how it all looks.
+    if (isNewTabUrl(params.pageURL)) {
+      groups.push([
+        {
+          label: 'Customise this page',
+          click: () => {
+            const id = tabs.tabIdFor(contents)
+            if (id !== null) tabs.navigate(id, 'sc://newtab/?customise=1')
+          }
+        },
+        { label: 'Change how scTerra looks', click: () => actions.openPage('design') }
+      ])
+    }
     // Grouped by what they're for: keeping the page, passing it on, asking about it, and changing the site.
     groups.push([
       ...together('Save for later', [
@@ -405,7 +420,7 @@ export function popupTabMenu(id: TabId, actions: BrowserActions, window: BaseWin
         const mark = tabs.rememberedCount
         actions.closedMany(tabs.closeAfter(id), tabs.rememberedCount - mark)
       } }
-  ])).popup({ window })
+  ])).popup({ ...named('This tab'), window })
 }
 
 /** For several tabs picked with Ctrl or Shift: what can be done to all of them at once. */
@@ -436,7 +451,7 @@ export function popupSelectionMenu(ids: TabId[], actions: BrowserActions, window
     { label: `Copy links of ${count}`, click: then(() => actions.copyTabLinks(all)) },
     { type: 'separator' },
     { label: `Close ${count}`, click: then(() => tabs.closeMany(all)) }
-  ]).popup({ window })
+  ]).popup({ ...named(count), window })
 }
 
 type SnapshotTab = ReturnType<BrowserActions['tabs']['snapshot']>['tabs'][number]
@@ -490,7 +505,7 @@ export async function popupOmniboxMenu(actions: BrowserActions, window: BaseWind
     { label: isSearch ? 'Paste and search' : 'Paste and go', enabled: !!pasted && !!active, click: go },
     { type: 'separator' },
     { role: 'selectAll', label: 'Select all' }
-  ]).popup({ window })
+  ]).popup({ ...named('Address bar'), window })
 }
 
 function closedGroupRows(actions: BrowserActions): MenuItemConstructorOptions[] {
@@ -546,7 +561,7 @@ export function popupBookmarkMenu(bookmark: Bookmark, { repo, onChange, actions,
         onChange()
       }
     }
-  ]).popup({ window })
+  ]).popup({ ...named('This bookmark'), window })
 }
 
 /** Native menus can't draw every format, such as SVG, so some rows go without. */
@@ -582,7 +597,7 @@ export function popupBookmarkGroup(group: BookmarkGroup, hooks: BookmarkMenuHook
       { label: 'Rename folder', click: () => (picked = 'rename') },
       { label: 'Manage folders…', click: () => actions.openPage('bookmarks') }
       // The callback can come before the click it's about.
-    ]).popup({ window, x: Math.round(x), y: Math.round(y), callback: () => setTimeout(() => resolve(picked), 0) })
+    ]).popup({ ...named(`Folder ${group.name}`), window, x: Math.round(x), y: Math.round(y), callback: () => setTimeout(() => resolve(picked), 0) })
   })
 }
 
@@ -599,7 +614,7 @@ export function popupBookmarkOverflow(items: BarItem[], hooks: BookmarkMenuHooks
     const group = groups.find((g) => g.id === id)
     return group ? [{ label: literal(group.name), submenu: folderRows(id, bookmarks, groups, open) }] : []
   })
-  if (template.length > 0) Menu.buildFromTemplate(template).popup({ window, x: Math.round(x), y: Math.round(y) })
+  if (template.length > 0) Menu.buildFromTemplate(template).popup({ ...named('More bookmarks'), window, x: Math.round(x), y: Math.round(y) })
 }
 
 /** Where one search goes, under the magnifying glass. Picking the usual engine takes another pick back. */
@@ -611,7 +626,7 @@ export function popupSearchPlaces(actions: BrowserActions, window: BaseWindow, {
     ...(sites.length > 0 ? [{ type: 'separator' as const }, ...sites.map(row)] : []),
     { type: 'separator' },
     { label: 'Search settings', click: () => actions.openPage('settings', 'search') }
-  ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+  ]).popup({ ...named('Search this time with'), window, x: Math.round(x), y: Math.round(y) })
 }
 
 export function popupProfilesMenu(actions: BrowserActions, window: BaseWindow, x: number, y: number): void {
@@ -620,7 +635,7 @@ export function popupProfilesMenu(actions: BrowserActions, window: BaseWindow, x
     ...names.map((name) => ({ label: literal(name), type: 'radio' as const, checked: name === current, click: () => name !== current && openProfile(name) })),
     { type: 'separator' },
     { label: 'Manage profiles…', click: () => actions.openPage('settings', 'data') }
-  ]).popup({ window, x: Math.round(x), y: Math.round(y) })
+  ]).popup({ ...named('Profiles'), window, x: Math.round(x), y: Math.round(y) })
 }
 
 export function popupAppMenu(actions: BrowserActions, bookmarksBarAlways: boolean, update: UpdateState, compact: boolean, window: BaseWindow, x: number, y: number): void {
@@ -681,7 +696,6 @@ export function popupAppMenu(actions: BrowserActions, bookmarksBarAlways: boolea
         { label: 'Assistant', accelerator: keyFor('assistant'), click: actions.toggleAssistant },
         { label: 'Briefs', click: () => actions.openPage('briefs') },
         { label: 'Terra Code (beta)', click: () => actions.openCode() },
-        { label: 'scTerminal', accelerator: keyFor('terminal'), registerAccelerator: false, click: () => actions.openPage('terminal') },
         { type: 'separator' },
         { label: 'AI setup', click: () => actions.openPage('ai') }
       ]
@@ -726,6 +740,7 @@ export function popupAppMenu(actions: BrowserActions, bookmarksBarAlways: boolea
         { label: 'Notifications', submenu: actions.notificationRows() },
         { type: 'checkbox', label: 'Performance Mode', checked: actions.performanceMode.enabled(), click: actions.performanceMode.toggle },
         { type: 'separator' },
+        { label: 'scTerminal', accelerator: keyFor('terminal'), registerAccelerator: false, click: () => actions.openPage('terminal') },
         { label: 'Task Manager', accelerator: keyFor('task-manager'), click: () => actions.openPage('tasks') },
         { label: 'Developer tools', accelerator: keyFor('devtools'), click: onActive((id) => tabs.toggleDevTools(id)) }
       ]
@@ -734,5 +749,5 @@ export function popupAppMenu(actions: BrowserActions, bookmarksBarAlways: boolea
     { label: 'Design', click: () => actions.openPage('design') },
     { label: 'Settings', accelerator: keyFor('settings'), click: () => actions.openPage('settings') },
     { label: 'Quit', accelerator: keyFor('quit'), click: actions.quit }
-  ])).popup({ window, x: Math.round(x), y: Math.round(y) })
+  ])).popup({ ...named('More'), window, x: Math.round(x), y: Math.round(y) })
 }

@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType, type KeyboardEvent } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { cx, Icon, LogoMark, Menu, MenuItem, TooltipProvider, useMark, type IconName } from '@scbrowser/ui'
 import type { InternalPage } from '@scbrowser/shared'
 import { PageActionsSlot, PageHeader } from './PageHeader'
 import { designGroups } from './designGroups'
-import { useSettingsSearching, type PageParts } from './pageGroups'
+import { focusTitle, navLinks, useNavKeys } from './navKeys'
+import { useOpenPart, type PageParts } from './pageGroups'
 import { isOldAppearance, settingsGroups } from './settingsGroups'
 import { useVpnInstalled } from './VpnInstall'
 const AiPage = lazy(() => import('./pages/AiPage').then((m) => ({ default: m.AiPage })))
@@ -74,7 +75,14 @@ const NAV_TOOLS: InternalPage[] = ['terminal', 'tasks', 'flags']
 /** The pages shown a part at a time, whose parts are listed under them in the sidebar. */
 const PARTS: Partial<Record<InternalPage, PageParts>> = { settings: settingsGroups, design: designGroups }
 
-function NavLink({ page, current }: { page: InternalPage; current: InternalPage }) {
+/** What either menu of pages needs: the page open, the part of it open, and which pages there are. */
+interface NavProps {
+  current: InternalPage
+  part: string | null
+  shown: (page: InternalPage) => boolean
+}
+
+function NavLink({ page, current, part }: { page: InternalPage } & Omit<NavProps, 'shown'>) {
   const { title, icon } = pages[page]
   return (
     <>
@@ -90,7 +98,7 @@ function NavLink({ page, current }: { page: InternalPage; current: InternalPage 
         <Icon name={icon} />
         <span className="truncate slim:sr-only">{title}</span>
       </a>
-      {page === current && PARTS[page] && <Parts groups={PARTS[page]} />}
+      {page === current && PARTS[page] && <Parts page={page} part={part} />}
     </>
   )
 }
@@ -150,22 +158,24 @@ function InternalPage() {
 }
 
 /** The parts of Settings or Design: under it in the sidebar, or in a row of their own under the top bar. */
-function Parts({ groups, across = false }: { groups: PageParts; across?: boolean }) {
-  const group = groups.useGroup()
-  // While searching, results come from every part, so none of them is the current one.
-  const current = useSettingsSearching() ? null : group
+function Parts({ page, part, across = false }: { page: InternalPage; part: string | null; across?: boolean }) {
+  const groups = PARTS[page]!
+  // In a row of their own they're a list of their own too. Down the side they're part of the one round them.
+  const keys = useNavKeys<HTMLDivElement>(true)
   return (
-    <div className={across ? 'flex flex-wrap gap-1 bg-sidebar px-4 pb-2 max-[720px]:hidden' : 'flex flex-col pb-1 slim:hidden'}>
+    <div role="group" aria-label={`Parts of ${pages[page].title}`} {...(across && keys)} className={across ? 'flex flex-wrap gap-1 bg-sidebar px-4 pb-2 max-[720px]:hidden' : 'flex flex-col pb-1 slim:hidden'}>
       {groups.list.map(({ id, title }) => (
         <a
           key={id}
           href={`#${id}`}
-          aria-current={id === current ? 'page' : undefined}
+          aria-current={id === part ? 'page' : undefined}
           // Down the side, level with the word above, so the list reads as its own.
           className={cx('sc-nav-item', across ? 'shrink-0' : 'sc-nav-item--sub')}
           onClick={(event) => {
             event.preventDefault()
             groups.open(id)
+            // Opened from the keyboard, or by a screen reader. After a press the list keeps the keys, to go on down it.
+            if (event.detail === 0) focusTitle()
           }}
         >
           <span className="truncate">{title}</span>
@@ -176,10 +186,11 @@ function Parts({ groups, across = false }: { groups: PageParts; across?: boolean
 }
 
 /** Every page in a column: names and icons, or icons alone in a narrow window and for whoever picked that at sc://design. */
-function SideNav({ current, shown }: { current: InternalPage; shown: (page: InternalPage) => boolean }) {
+function SideNav({ current, part, shown }: NavProps) {
+  const keys = useNavKeys<HTMLElement>()
   return (
     // Positioned, as narrow its names are hidden words that would otherwise hang out of it and make the whole page scroll.
-    <nav aria-label="Browser pages" className="sc-sidebar sc-scroll-quiet relative shrink-0 overflow-y-auto slim:w-14 slim:px-2">
+    <nav aria-label="Browser pages" {...keys} className="sc-sidebar sc-scroll-quiet relative shrink-0 overflow-y-auto slim:w-14 slim:px-2">
       <div className="sc-sidebar__app shrink-0 slim:justify-center slim:px-0">
         <LogoMark />
         <span className="truncate slim:sr-only">scTerra</span>
@@ -189,36 +200,63 @@ function SideNav({ current, shown }: { current: InternalPage; shown: (page: Inte
           {/* With only icons, the gap alone parts the groups. */}
           {label && <p className="sc-nav-label slim:h-4 slim:p-0 slim:text-transparent slim:select-none">{label}</p>}
           {section.filter(shown).map((page) => (
-            <NavLink key={page} page={page} current={current} />
+            <NavLink key={page} page={page} current={current} part={part} />
           ))}
         </div>
       ))}
       <div className="mt-auto flex shrink-0 flex-col pt-6">
         {NAV_TOOLS.map((page) => (
-          <NavLink key={page} page={page} current={current} />
+          <NavLink key={page} page={page} current={current} part={part} />
         ))}
       </div>
     </nav>
   )
 }
 
-/** The same pages along the top: twenty names don't fit in a row, so each group is a menu. */
-function TopNav({ current, shown }: { current: InternalPage; shown: (page: InternalPage) => boolean }) {
-  const groups = PARTS[current]
+/**
+ * The same pages along the top: twenty names don't fit in a row, so each group is a menu. Its keys are any
+ * menu bar's: left and right go along it, taking an open menu with them, and Down opens the one they're on.
+ */
+function TopNav({ current, part, shown }: NavProps) {
+  /** The menu open, and whether the keys brought it, for it to open on its first row. */
+  const [open, setOpen] = useState<{ label: string; byKey: boolean } | null>(null)
+  const { onKeyDown, ...bar } = useNavKeys<HTMLDivElement>(true)
+  const alongMenus = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!open) return onKeyDown(event)
+    // With Alt they're Back and Forward.
+    if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.altKey || event.ctrlKey || event.metaKey) return
+    event.preventDefault()
+    const links = navLinks(event.currentTarget)
+    const from = links.findIndex((link) => link.dataset.menu === open.label)
+    const next = links.at((from + (event.key === 'ArrowRight' ? 1 : -1)) % links.length)!
+    // Settings and Design have no menu, so there the open one only closes.
+    next.focus()
+    setOpen(next.dataset.menu ? { label: next.dataset.menu, byKey: true } : null)
+  }
+  const menu = (label: string, section: InternalPage[], end = false) => (
+    <TopMenu
+      key={label}
+      label={label}
+      pages={section}
+      current={current}
+      end={end}
+      open={open?.label === label}
+      byKey={open?.byKey}
+      onOpenChange={(next) => setOpen((now) => (next ? { label, byKey: false } : now?.label === label ? null : now))}
+    />
+  )
   return (
     <nav aria-label="Browser pages" className="shrink-0">
-      <div className="sc-topnav">
+      <div className="sc-topnav" {...bar} onKeyDown={alongMenus}>
         <div className="mr-3 flex items-center gap-2.5 font-semibold max-[720px]:mr-1">
           <LogoMark />
           <span className="max-[720px]:sr-only">scTerra</span>
         </div>
-        {NAV.map(({ label, pages: section }) =>
-          label ? <TopMenu key={label} label={label} pages={section.filter(shown)} current={current} /> : section.map((page) => <TopLink key={page} page={page} current={current} />)
-        )}
+        {NAV.map(({ label, pages: section }) => (label ? menu(label, section.filter(shown)) : section.map((page) => <TopLink key={page} page={page} current={current} />)))}
         <span className="flex-1" />
-        <TopMenu label="Tools" pages={NAV_TOOLS} current={current} end />
+        {menu('Tools', NAV_TOOLS, true)}
       </div>
-      {groups && <Parts groups={groups} across />}
+      {PARTS[current] && <Parts page={current} part={part} across />}
     </nav>
   )
 }
@@ -233,7 +271,7 @@ function TopLink({ page, current }: { page: InternalPage; current: InternalPage 
   )
 }
 
-function TopMenu({ label, pages: section, current, end = false }: { label: string; pages: InternalPage[]; current: InternalPage; end?: boolean }) {
+function TopMenu({ label, pages: section, current, end, open, byKey, onOpenChange }: { label: string; pages: InternalPage[]; current: InternalPage; end: boolean; open: boolean; byKey?: boolean; onOpenChange: (open: boolean) => void }) {
   // The group with the open page in it says so, as the page's own row does in the sidebar.
   const here = section.includes(current)
   return (
@@ -241,8 +279,11 @@ function TopMenu({ label, pages: section, current, end = false }: { label: strin
       label={label}
       width="w-60"
       align={end ? 'end' : 'start'}
+      open={open}
+      onOpenChange={onOpenChange}
+      onRow={byKey}
       trigger={(props) => (
-        <button type="button" {...props} aria-current={here ? 'page' : undefined} className="sc-nav-item shrink-0 gap-1.5!">
+        <button type="button" {...props} data-menu={label} aria-current={here ? 'page' : undefined} className="sc-nav-item shrink-0 gap-1.5!">
           {label}
           <ChevronDown aria-hidden size={14} />
         </button>
@@ -262,6 +303,7 @@ function PageFrame() {
   const vpnInstalled = useVpnInstalled()
   const shown = (page: InternalPage) => page !== 'vpn' || vpnInstalled !== false || current === 'vpn'
   const top = useMark('data-page-nav') === 'top' && current !== 'assistant'
+  const part = useOpenPart(PARTS[current])
 
   useEffect(() => {
     document.title = title
@@ -271,7 +313,7 @@ function PageFrame() {
     <TooltipProvider>
       <div className={cx('flex h-full', top && 'flex-col')}>
         {/* The assistant wants the width, and has its own way back to Settings. */}
-        {current !== 'assistant' && (top ? <TopNav current={current} shown={shown} /> : <SideNav current={current} shown={shown} />)}
+        {current !== 'assistant' && (top ? <TopNav current={current} part={part} shown={shown} /> : <SideNav current={current} part={part} shown={shown} />)}
         {current === 'assistant' ? (
           <main className="min-w-0 flex-1">
             <Page />

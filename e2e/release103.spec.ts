@@ -359,7 +359,7 @@ test('Settings has a page for site permissions and one for extensions, each with
   const page = await h.page('sc://settings')
   await expect(page.getByRole('heading', { name: 'Site permissions', level: 1 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Pop-ups' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Protection' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Ads and trackers' })).toHaveCount(0)
   await page.getByRole('navigation', { name: 'Browser pages' }).getByRole('link', { name: 'Extensions and apps' }).click()
   await expect(page).toHaveURL(/#extensions$/)
   await expect(page.getByRole('region', { name: 'Extensions' })).toBeVisible()

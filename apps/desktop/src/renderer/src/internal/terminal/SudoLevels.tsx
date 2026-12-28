@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, cx, Icon, Input } from '@scbrowser/ui'
+import { Button, cx, Icon, Input, RadioGroup } from '@scbrowser/ui'
 import { runsThroughHelper, TERMINAL_SUDO_LEVELS, TERMINAL_SUDO_TEXT, type TerminalSudo, type TerminalSudoState } from '@scbrowser/shared'
 import { api } from '../api'
 
@@ -60,7 +60,8 @@ export function SudoLevels({ state, onChange, compact = false }: { state: Termin
   const waiting: TerminalSudo[] = state.adminRights ? [] : levels.filter(runsThroughHelper)
   return (
     <div className="flex flex-col gap-1">
-      <div role="radiogroup" aria-label="How sudo works in scTerminal" className="flex flex-col gap-0.5">
+      {/* Picking one can ask for the administrator's password, so the arrow keys only move. */}
+      <RadioGroup label="How sudo works in scTerminal" pickOnMove={false} className="flex flex-col gap-0.5">
         {levels.map((level) => {
           const { label, hint, risk } = TERMINAL_SUDO_TEXT[level]
           const needsRights = waiting.includes(level)
@@ -71,12 +72,15 @@ export function SudoLevels({ state, onChange, compact = false }: { state: Termin
               type="button"
               role="radio"
               aria-checked={checked}
-              disabled={busy !== null || needsRights}
+              // Not `disabled` while it waits for an answer, which would take the keyboard off the one just picked.
+              disabled={needsRights}
+              aria-disabled={busy !== null || undefined}
               onClick={() => {
+                if (busy !== null) return
                 if (level === 'password') return setAsking(true)
                 if (!checked) void choose(level)
               }}
-              className={cx('flex items-start gap-3 rounded-md px-3 text-left transition-colors disabled:opacity-60', compact ? 'py-1 text-sm' : 'py-2.5', checked ? 'bg-accent-soft' : 'enabled:hover:bg-hover')}
+              className={cx('flex items-start gap-3 rounded-md px-3 text-left transition-colors disabled:opacity-60 aria-disabled:opacity-60', compact ? 'py-1 text-sm' : 'py-2.5', checked ? 'bg-accent-soft' : 'enabled:hover:bg-hover')}
             >
               <span aria-hidden className={cx('mt-0.5 grid size-5 shrink-0 place-items-center rounded-xs', checked ? 'bg-accent text-on-accent' : 'border-2 border-outline bg-raised')}>
                 {checked && <Icon name="tick" size={14} />}
@@ -90,7 +94,7 @@ export function SudoLevels({ state, onChange, compact = false }: { state: Termin
             </button>
           )
         })}
-      </div>
+      </RadioGroup>
       {asking && (
         <form
           className="flex flex-col gap-3 px-3 py-2"

@@ -45,7 +45,7 @@ import {
   type MenuRow } from '@scbrowser/shared'
 
 import { route, unroute } from './ipcRouter'
-import { setMenuHost, trackPresses } from './themedMenus'
+import { justPressed, setMenuHost, trackPresses } from './themedMenus'
 
 const TOAST_MS = 3000
 
@@ -97,6 +97,8 @@ export class Overlay {
   private readonly channels: string[] = []
   /** Kept for tearing down: by then the view's own may be gone. */
   private readonly routed: Electron.WebContents
+  /** Opened from the keyboard, on one of the browser's buttons, which has the keys again once it's closed. */
+  private fromButton = false
   /** The browser's own controls, the window's page, told when a menu opens and closes over them. */
   private readonly chromeUi: Electron.WebContents | undefined
 
@@ -227,7 +229,7 @@ export class Overlay {
       this.cleanup = null
       this.render()
       this.hooks.onCleanup(list)
-      this.hooks.onPopupClosed()
+      this.giveBackKeys()
     })
     handle('overlay:workspace-save', (edit) => {
       const { id, name, focus, schedule, vpn } = (edit ?? {}) as WorkspaceEdit
@@ -252,7 +254,12 @@ export class Overlay {
       if (!isSiteAction(action)) throw new Error('Invalid site action')
       this.hooks.onSiteAction(action)
     })
-    handle('overlay:site-close', () => this.closeSiteControls())
+    handle('overlay:site-close', (back) => {
+      if (back !== true) return this.closeSiteControls()
+      this.siteControls = null
+      this.render()
+      this.giveBackKeys()
+    })
     handle('overlay:tooltip-clear', () => this.clearTooltip())
     handle('overlay:toast-action', () => {
       const run = this.toastAction
@@ -280,9 +287,14 @@ export class Overlay {
       if (action !== 'open' && action !== 'pin' && action !== 'menu' && action !== 'store' && action !== 'manage') throw new Error('Invalid arguments')
       if (typeof id !== 'string' || !Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Invalid arguments')
       if (action !== 'pin') this.closeExtensionsPopup()
+      // The menu it's about to open gives the keys back to what has them now, which mustn't be this list, as it's gone.
+      if (action === 'menu') this.giveBackKeys()
       this.hooks.onExtensionsAction(action, id, x as number, y as number)
     })
-    handle('overlay:extensions-close', () => this.closeExtensionsPopup())
+    handle('overlay:extensions-close', (back) => {
+      this.closeExtensionsPopup()
+      if (back === true) this.giveBackKeys()
+    })
     handle('overlay:downloads-action', (id, action) => {
       if (typeof id !== 'string' || !isDownloadAction(action)) throw new Error('Invalid arguments')
       // Opening the file or its folder is the end of it; pausing and the rest keep the panel up.
@@ -293,7 +305,10 @@ export class Overlay {
       this.closeDownloads()
       this.hooks.onDownloadsAll()
     })
-    handle('overlay:downloads-close', () => this.closeDownloads())
+    handle('overlay:downloads-close', (back) => {
+      this.closeDownloads()
+      if (back === true) this.giveBackKeys()
+    })
     handle('overlay:lists-height', (height) => {
       if (!this.lists || !Number.isFinite(height)) return
       const fitting = Math.max(LISTS_POPUP.minHeight, Math.min(this.lists.maxHeight, Math.round(height as number)))
@@ -303,8 +318,7 @@ export class Overlay {
     })
     handle('overlay:lists-close', (back) => {
       this.closeLists()
-      // Closed from inside it, rather than by a press somewhere else, which has the keys now.
-      if (back === true) this.hooks.onPopupClosed()
+      if (back === true) this.giveBackKeys()
     })
     handle('overlay:downloads-drag', (id) => typeof id === 'string' && this.hooks.onDownloadsDrag(id))
     handle('overlay:downloads-clear', () => this.hooks.onDownloadsClear())
@@ -364,7 +378,7 @@ export class Overlay {
    * It goes over everything, including an extension's popup or a link preview, whose pages are views
    * kept above this one: opened on them, it would otherwise be drawn underneath.
    */
-  openMenu(menu: { x: number; y: number; rows: MenuRow[] }, onPick: (id: number | null) => void): void {
+  openMenu(menu: { x: number; y: number; rows: MenuRow[]; name?: string }, onPick: (id: number | null) => void): void {
     this.closeMenu()
     const { width, height } = this.window.getContentBounds()
     this.menu = { ...menu, area: { x: 0, y: 0, width, height }, key: ++this.menuKey }
@@ -395,6 +409,22 @@ export class Overlay {
 
   private tellChromeUi(menuOpen: boolean): void {
     if (this.chromeUi && !this.chromeUi.isDestroyed()) this.chromeUi.send('ui:menu-open', menuOpen)
+  }
+
+  /** A popup takes the keys, noting whether a button was pressed for it with Enter or Space. */
+  private takeKeys(): void {
+    const own = this.chromeUi
+    this.fromButton = !!own && !own.isDestroyed() && own.isFocused() && !justPressed(this.window)
+    this.view.webContents.focus()
+  }
+
+  /**
+   * One was closed from inside it, with Escape or its cross, rather than by a press somewhere else, which has
+   * the keys now. They go back to its button, or to the page for whoever opened it with the mouse.
+   */
+  private giveBackKeys(): void {
+    if (this.fromButton && this.chromeUi && !this.chromeUi.isDestroyed()) this.chromeUi.focus()
+    else this.hooks.onPopupClosed()
   }
 
   openBookmarkEditor(editor: BookmarkEditorState): void {
@@ -430,6 +460,14 @@ export class Overlay {
     this.render()
   }
 
+  /** For whoever went down into it from the field with the arrow keys. */
+  focusPasswordSuggest(): void {
+    if (!this.passwordSuggest) return
+    this.passwordSuggest = { ...this.passwordSuggest, keys: true }
+    this.render()
+    this.view.webContents.focus()
+  }
+
   get suggestingPasswords(): boolean {
     return this.passwordSuggest !== null
   }
@@ -463,7 +501,7 @@ export class Overlay {
     if (Date.now() - this.extensionsPopupClosedAt < 250) return
     this.extensionsPopup = popup
     this.render()
-    this.view.webContents.focus()
+    this.takeKeys()
   }
 
   /** Pressing the button again closes it; `started` only ever opens it, as a download begins. */
@@ -472,7 +510,7 @@ export class Overlay {
     if (!started && Date.now() - this.downloadsClosedAt < 250) return
     this.downloads = popup
     this.render()
-    if (!started) this.view.webContents.focus()
+    if (!started) this.takeKeys()
   }
 
   get downloadsOpen(): boolean {
@@ -505,7 +543,7 @@ export class Overlay {
     this.lists = placeLists(view, anchor, this.window.getContentBounds())
     this.render()
     this.hooks.onListsShown(view)
-    this.view.webContents.focus()
+    this.takeKeys()
   }
 
   /** What the open list follows, such as the tabs; the browser UI is told the same. */
@@ -539,19 +577,19 @@ export class Overlay {
   openCleanup(cleanup: CleanupPopupState): void {
     this.cleanup = cleanup
     this.render()
-    this.view.webContents.focus()
+    this.takeKeys()
   }
 
   openWorkspaceEditor(editor: Omit<WorkspaceEditorState, 'y'>): void {
     this.workspaceEditor = placeWorkspaceEditor(editor, this.window.getContentBounds())
     this.render()
-    this.view.webContents.focus()
+    this.takeKeys()
   }
 
   openSiteControls(state: SiteControlsState): void {
     this.siteControls = state
     this.render()
-    this.view.webContents.focus()
+    this.takeKeys()
   }
 
   /** Redraws it after a change, keeping where it is. */
@@ -581,7 +619,7 @@ export class Overlay {
   private closeWorkspaceEditor(): void {
     this.workspaceEditor = null
     this.render()
-    this.hooks.onPopupClosed()
+    this.giveBackKeys()
   }
 
   /** The pointer has moved on, so the chrome UI's leave event may never come. */

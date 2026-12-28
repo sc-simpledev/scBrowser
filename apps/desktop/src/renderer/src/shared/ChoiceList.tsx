@@ -1,10 +1,20 @@
 import type { ReactNode } from 'react'
-import { cx, Tick } from '@scbrowser/ui'
+import { cx, RadioGroup, Tick } from '@scbrowser/ui'
 
-/** A set of choices drawn one way everywhere: a mark, then the words, with the chosen row filled. Radios by default; `multiple` makes ticks. */
-export function ChoiceList({ label, multiple = false, className, children }: { label: string; multiple?: boolean; className?: string; children: ReactNode }) {
+/**
+ * A set of choices drawn one way everywhere: a mark, then the words, with the chosen row filled. Radios by
+ * default; `multiple` makes ticks. `pickOnMove` false is for ones that act as soon as they're picked.
+ */
+export function ChoiceList({ label, multiple = false, pickOnMove, className, children }: { label: string; multiple?: boolean; pickOnMove?: boolean; className?: string; children: ReactNode }) {
+  const look = cx('flex flex-col gap-1', className)
+  if (!multiple)
+    return (
+      <RadioGroup label={label} pickOnMove={pickOnMove} className={look}>
+        {children}
+      </RadioGroup>
+    )
   return (
-    <div role={multiple ? 'group' : 'radiogroup'} aria-label={label} className={cx('flex flex-col gap-1', className)}>
+    <div role="group" aria-label={label} className={look}>
       {children}
     </div>
   )

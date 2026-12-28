@@ -1,10 +1,11 @@
 import { ArrowLeft, Check, ChevronRight, Copy, Lock, Minus, Plus, QrCode, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Select, Switch } from '@scbrowser/ui'
+import { Button, moveKeys, Select, Switch } from '@scbrowser/ui'
 import { encodeQr, qrPath, siteBlockWord, SITE_POPUP, siteControlsHeight, type SiteAction, type SiteControlsState, type SiteFont } from '@scbrowser/shared'
 
 const act = (action: SiteAction) => void window.scbOverlay.invoke('overlay:site-action', action)
-const close = () => void window.scbOverlay.invoke('overlay:site-close')
+/** `back` for Escape and its cross, which give the keys to what had them. */
+const close = (back: boolean) => void window.scbOverlay.invoke('overlay:site-close', back)
 
 function Line({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -62,8 +63,9 @@ export function SiteControls({ state, x, y }: { state: SiteControlsState; x: num
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
     root.current?.focus()
-    window.addEventListener('blur', close)
-    return () => window.removeEventListener('blur', close)
+    const away = () => close(false)
+    window.addEventListener('blur', away)
+    return () => window.removeEventListener('blur', away)
   }, [])
   return (
     <div
@@ -75,7 +77,9 @@ export function SiteControls({ state, x, y }: { state: SiteControlsState; x: num
       // Taller than the window with everything open, it stops at the window's edge and its middle scrolls.
       style={{ left: x, top: y, width: SITE_POPUP.width, height: siteControlsHeight(state), maxHeight: `calc(100vh - ${y + 8}px)` }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') close()
+        if (e.key === 'Escape') return close(true)
+        // Down the panel a control at a time, as in the menus. A list to pick from keeps its own arrows.
+        moveKeys(e, [...e.currentTarget.querySelectorAll<HTMLElement>('button, select')])
       }}
     >
       <div className="flex shrink-0 items-center gap-3 pr-2.5 pl-4" style={{ height: SITE_POPUP.header }}>
@@ -92,7 +96,7 @@ export function SiteControls({ state, x, y }: { state: SiteControlsState; x: num
         <button type="button" aria-label={state.qrOpen ? 'Back to the site’s controls' : 'QR code for this page'} title={state.qrOpen ? undefined : 'QR code, to open this page on a phone'} onClick={() => act('qr-toggle')} className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-nav transition-colors hover:bg-hover">
           {state.qrOpen ? <ArrowLeft aria-hidden size={16} /> : <QrCode aria-hidden size={16} />}
         </button>
-        <button type="button" aria-label="Close" onClick={close} className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-nav transition-colors hover:bg-hover">
+        <button type="button" aria-label="Close" onClick={() => close(true)} className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-nav transition-colors hover:bg-hover">
           <X aria-hidden size={16} />
         </button>
       </div>

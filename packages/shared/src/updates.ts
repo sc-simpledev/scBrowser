@@ -50,7 +50,8 @@ export const WHATS_NEW: ReleaseNotes[] = [
       'Any colour can be your tint now, and there are seven more fonts, among them one made to be easy to read and your computer’s own. Words stay readable whatever you pick.',
       'Appearance has moved out of Settings to sc:design, along with where your tabs, bookmarks and toolbar buttons go. sc:appearance and your old links open it, and searching Settings still finds everything.',
       'Pick another search engine from the magnifying glass and its icon takes the glass’s place, in the address bar and on a new tab.',
-      'Menus work from the keyboard all the way through: arrows, Home, End, the first letter of a row, and Escape. The crowded ones are shorter.'
+      'Menus, lists and sets of choices work from the keyboard all the way through: arrows, Home, End, the first letter of a row, and Escape, which goes back to the button you came from.',
+      'Settings is in smaller groups. Default browser is under General, backing up your settings is under Your data, and privacy and AI are parted by what they’re about. scTerminal is under More tools in the menu.'
     ]
   },
   {

@@ -1,10 +1,11 @@
 import { ArrowDownToLine, Copy, File, FolderOpen, Pause, Play, RotateCw, SquareArrowOutUpRight, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cx } from '@scbrowser/ui'
 import { canRetryDownload, DOWNLOADS_POPUP, downloadLine, downloadsForAll, downloadsPopupHeight, isPictureFile, type DownloadAction, type DownloadInfo, type DownloadsPopupState } from '@scbrowser/shared'
+import { rowKeys } from '../shared/rowKeys'
 
 const act = (id: string, action: DownloadAction) => void window.scbOverlay.invoke('overlay:downloads-action', id, action)
-const close = () => void window.scbOverlay.invoke('overlay:downloads-close')
+const close = (back: boolean) => void window.scbOverlay.invoke('overlay:downloads-close', back)
 
 /** The panel opens by itself when a page starts a download, over that page: a click it lured there mustn't open the file. */
 const ARM_DELAY_MS = 500
@@ -17,6 +18,7 @@ function Row({ download, preview, armed }: { download: DownloadInfo; preview?: s
   const fraction = download.totalBytes > 0 ? Math.min(1, download.receivedBytes / download.totalBytes) : null
   return (
     <li
+      data-row=""
       className="group flex items-center gap-3 rounded-md px-2.5 hover:bg-soft"
       style={{ height: DOWNLOADS_POPUP.row }}
       // A finished file can be dragged out, into a folder, an email or a chat.
@@ -116,20 +118,22 @@ export function DownloadsPanel({ popup, x, y }: { popup: DownloadsPopupState; x:
     const timer = setTimeout(() => setArmed(true), ARM_DELAY_MS)
     return () => clearTimeout(timer)
   }, [])
+  const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
-    }
-    window.addEventListener('blur', close)
+    // Only within this view: a panel that opened by itself leaves the page its keys.
+    root.current?.focus()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close(true)
+    const away = () => close(false)
+    window.addEventListener('blur', away)
     window.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener('blur', close)
+      window.removeEventListener('blur', away)
       window.removeEventListener('keydown', onKey)
     }
   }, [])
   const running = popup.items.filter((item) => item.state === 'progressing' || item.state === 'paused').length
   return (
-    <div role="dialog" aria-label="Downloads" className="sc-popup sc-tooltip absolute flex flex-col overflow-hidden" style={{ left: x, top: y, width: DOWNLOADS_POPUP.width, height: downloadsPopupHeight(popup) }}>
+    <div ref={root} tabIndex={-1} role="dialog" aria-label="Downloads" onKeyDown={rowKeys} className="sc-popup sc-tooltip absolute flex flex-col overflow-hidden outline-none" style={{ left: x, top: y, width: DOWNLOADS_POPUP.width, height: downloadsPopupHeight(popup) }}>
       <header className="flex shrink-0 items-center gap-2.5 px-4" style={{ height: DOWNLOADS_POPUP.header }}>
         <span className="text-md font-semibold">Downloads</span>
         {running > 0 && <span className="text-xs text-ink-2">{running} in progress</span>}
@@ -148,7 +152,7 @@ export function DownloadsPanel({ popup, x, y }: { popup: DownloadsPopupState; x:
             Clear finished
           </button>
         )}
-        <button type="button" aria-label="Close downloads" onClick={close} className={cx(SMALL, '-mr-1.5', !popup.items.some((item) => item.state !== 'progressing' && item.state !== 'paused') && 'ml-auto')}>
+        <button type="button" aria-label="Close downloads" onClick={() => close(true)} className={cx(SMALL, '-mr-1.5', !popup.items.some((item) => item.state !== 'progressing' && item.state !== 'paused') && 'ml-auto')}>
           <X size={16} />
         </button>
       </header>
@@ -161,7 +165,7 @@ export function DownloadsPanel({ popup, x, y }: { popup: DownloadsPopupState; x:
           ))}
         </ul>
       )}
-      <button type="button" onClick={() => void window.scbOverlay.invoke('overlay:downloads-all')} className="flex shrink-0 items-center justify-center bg-panel text-sm font-semibold text-accent-ink transition-colors hover:bg-soft" style={{ height: DOWNLOADS_POPUP.footer }}>
+      <button type="button" data-row="" onClick={() => void window.scbOverlay.invoke('overlay:downloads-all')} className="flex shrink-0 items-center justify-center bg-panel text-sm font-semibold text-accent-ink transition-colors hover:bg-soft" style={{ height: DOWNLOADS_POPUP.footer }}>
         Show all downloads
       </button>
     </div>

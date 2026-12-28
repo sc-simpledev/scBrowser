@@ -91,19 +91,28 @@ export function Group({ id, title, titled = true, children }: { id: string; titl
   )
 }
 
-export function Section({ title, description, keywords = '', children }: { title: string; description?: ReactNode; keywords?: string; children: ReactNode }) {
+/** A group of settings. `untitled` leaves its heading to the one setting in it (`heading`), so the same word isn't there twice. */
+export function Section({ title, untitled = false, description, keywords = '', children }: { title: string; untitled?: boolean; description?: ReactNode; keywords?: string; children: ReactNode }) {
   return (
-    <Card data-settings-section title={title} description={description} flush>
+    <Card data-settings-section title={untitled ? undefined : title} label={title} description={description} flush>
       <Around text={`${title} ${keywords}`}>{children}</Around>
     </Card>
   )
 }
 
+/** A setting's own control, not the Reset button beside a changed one. */
+export const controlOf = (row: HTMLElement) =>
+  row.querySelector<HTMLElement>('[role="switch"], select, input, textarea, [role="radio"][tabindex="0"]') ?? row.querySelector<HTMLElement>('button:not([aria-label^="Reset"])')
+
 /** A row's place on its page, for an address to lead to (#colour/set-accentTint). */
 export const rowId = (label: string, setting?: keyof Settings) => `set-${setting ?? label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
-/** A setting: its name and what it does on the left, its control on the right. `wide` puts a control that needs the width, such as pictures to pick from, under them. */
-export function Row({ label, hint, keywords = '', tone, setting, written = false, wide = false, children }: { label: string; hint?: ReactNode; keywords?: string; tone?: 'danger'; setting?: keyof Settings; /** It holds what the person wrote, which no reset takes away. */ written?: boolean; wide?: boolean; children?: ReactNode }) {
+/**
+ * A setting: its name and what it does on the left, its control on the right. `wide` puts a control that needs
+ * the width, such as pictures to pick from, under them. `heading` shows in place of its name where the row is
+ * all there is to its section.
+ */
+export function Row({ label, heading, hint, keywords = '', tone, setting, written = false, wide = false, children }: { label: string; heading?: string; hint?: ReactNode; keywords?: string; tone?: 'danger'; setting?: keyof Settings; /** It holds what the person wrote, which no reset takes away. */ written?: boolean; wide?: boolean; children?: ReactNode }) {
   const shown = useShown(`${label} ${typeof hint === 'string' ? hint : ''} ${keywords}`)
   const { values, changedOnly, reset } = useContext(Values)
   const { words } = useContext(SearchScope)
@@ -123,19 +132,29 @@ export function Row({ label, hint, keywords = '', tone, setting, written = false
   const jumps = !!scope && (words.length > 0 || changedOnly)
   const id = rowId(label, setting)
   const back = changed && !written && (
-    <IconButton size="sm" label={`Reset ${label} to default`} onClick={() => reset(setting!)}>
+    <IconButton
+      size="sm"
+      label={`Reset ${label} to default`}
+      onClick={(event) => {
+        reset(setting!)
+        // It goes once pressed, so the keyboard moves on to what it reset.
+        if (event.detail === 0) controlOf(event.currentTarget.closest<HTMLElement>('[data-setting]')!)?.focus()
+      }}
+    >
       <RotateCcw aria-hidden size={14} />
     </IconButton>
   )
   return (
     // Wraps rather than squeezing the words, so a wide control drops under them in a narrow window.
-    <div id={id} data-setting data-setting-label={label} className={cx('-mx-2 flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-md px-2 py-2', wide ? 'gap-y-3' : '[&>*:last-child:not(:first-child)]:shrink-0')}>
+    <div id={id} data-setting data-setting-label={label} className={cx('-mx-2 flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-md px-2 py-2', wide ? 'gap-y-3' : '[&>*:last-child:not(:first-child)]:shrink-0', heading && 'min-h-0 pt-0')}>
       <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
         <div className={cx(tone === 'danger' && 'text-danger')} role={tone === 'danger' ? 'alert' : undefined}>
           {jumps ? (
-            <button type="button" title="Show it on its page" className="sc-link text-left" onClick={() => dispatchEvent(new CustomEvent<SettingJump>(JUMP_TO_SETTING, { detail: { group: scope!.id, label, id } }))}>
+            <button type="button" data-result="" title="Show it on its page" className="sc-link text-left" onClick={() => dispatchEvent(new CustomEvent<SettingJump>(JUMP_TO_SETTING, { detail: { group: scope!.id, label, id } }))}>
               {label}
             </button>
+          ) : heading ? (
+            <h2 className="text-lg leading-[1.3] tracking-[-0.01em]">{heading}</h2>
           ) : (
             label
           )}
@@ -147,13 +166,12 @@ export function Row({ label, hint, keywords = '', tone, setting, written = false
           {back}
           <div className="w-full">{children}</div>
         </>
-      ) : back ? (
-        <div className="flex items-center gap-1">
+      ) : (
+        // One box whether or not it's changed: a control put in another as it's first changed would be made anew, and lose the keyboard.
+        <div className={back ? 'flex items-center gap-1' : 'contents [&>*]:shrink-0'}>
           {back}
           {children}
         </div>
-      ) : (
-        children
       )}
     </div>
   )

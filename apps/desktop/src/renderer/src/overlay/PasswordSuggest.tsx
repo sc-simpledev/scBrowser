@@ -1,4 +1,5 @@
-import { Icon } from '@scbrowser/ui'
+import { useEffect, useRef } from 'react'
+import { Icon, menuKeys } from '@scbrowser/ui'
 import { KeyRound, LockKeyhole, Settings, UserRound } from 'lucide-react'
 import { PASSWORD_SUGGEST, passwordSuggestHeight, type PasswordSuggestState } from '@scbrowser/shared'
 
@@ -13,8 +14,15 @@ const ROW = 'flex w-full min-w-0 items-center gap-3 rounded-sm px-2.5 text-left 
 export function PasswordSuggest({ suggest, x, y }: { suggest: PasswordSuggestState; x: number; y: number }) {
   const shown = suggest.logins.slice(0, PASSWORD_SUGGEST.maxRows)
   const row = { height: PASSWORD_SUGGEST.rowHeight }
+  const list = useRef<HTMLDivElement>(null)
+  // The page keeps the keys as it opens. Down in the field brings them here, to the first row.
+  useEffect(() => {
+    if (suggest.keys) list.current?.querySelector<HTMLElement>('[role="option"]')?.focus()
+  }, [suggest.keys])
   return (
     <div
+      ref={list}
+      onKeyDown={(event) => (event.key === 'Escape' ? pick('close') : menuKeys(event))}
       role="listbox"
       aria-label={`Saved passwords for ${suggest.host}`}
       className="sc-popup sc-tooltip absolute flex flex-col overflow-hidden p-1.5"

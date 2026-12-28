@@ -112,6 +112,21 @@ test('a list of saved logins hangs under a sign-in field and fills the form', as
   await expect(list).toContainText('sam')
   await expect(list).toContainText('alex')
   await expect(list).not.toContainText('secret')
+  // Down in the field goes into the list, and Escape back out of it.
+  const down = () =>
+    h.app.evaluate(({ webContents }) => {
+      const contents = webContents.getAllWebContents().find((one) => one.getURL().endsWith('/login'))!
+      contents.sendInputEvent({ type: 'keyDown', keyCode: 'Down' })
+      contents.sendInputEvent({ type: 'keyUp', keyCode: 'Down' })
+    })
+  await down()
+  await expect(list.getByRole('option').first()).toBeFocused()
+  await overlay.keyboard.press('ArrowDown')
+  await expect(list.getByRole('option').nth(1)).toBeFocused()
+  await overlay.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
+  await login.locator('#p').click()
+  await expect(list).toBeVisible()
   await list.getByRole('option', { name: /alex/ }).click()
   await expect(login.locator('#u')).toHaveValue('alex')
   await expect(login.locator('#p')).toHaveValue('second-secret')

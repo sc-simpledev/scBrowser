@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { cx } from '../cx'
+import { menuKeys, menuRows } from '../keys'
 import { Icon } from './Icon'
 
-/** Closes something open when the pointer goes down outside `ref`, or on Escape, which `onClose` is told of so it can give the keys back to what opened it. */
+/**
+ * Closes something open when the pointer goes down outside `ref`, when Tab takes the keyboard out of it, or on
+ * Escape, which `onClose` is told of so it can give the keys back to what opened it.
+ */
 export function useDismiss(ref: RefObject<HTMLElement | null>, onClose: (escaped: boolean) => void, active = true) {
   useEffect(() => {
     if (!active) return
@@ -14,42 +18,18 @@ export function useDismiss(ref: RefObject<HTMLElement | null>, onClose: (escaped
       event.stopPropagation()
       onClose(true)
     }
+    const tabbed = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Tab' && document.activeElement !== document.body && !ref.current?.contains(document.activeElement)) onClose(false)
+    }
     document.addEventListener('mousedown', away)
     document.addEventListener('keydown', escape, true)
+    document.addEventListener('keyup', tabbed)
     return () => {
       document.removeEventListener('mousedown', away)
       document.removeEventListener('keydown', escape, true)
+      document.removeEventListener('keyup', tabbed)
     }
   }, [ref, onClose, active])
-}
-
-const ITEMS = '[role^="menuitem"]:not([disabled]),[role="option"]:not([aria-disabled="true"])'
-
-/** Up and down (and Home and End) move between a menu's rows, wrapping round. */
-export function menuKeys(event: KeyboardEvent<HTMLElement>) {
-  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>(ITEMS)]
-  if (rows.length === 0) return
-  event.preventDefault()
-  const at = rows.indexOf(document.activeElement as HTMLElement)
-  const next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 : event.key === 'ArrowDown' ? (at + 1) % rows.length : at <= 0 ? rows.length - 1 : at - 1
-  rows[next]!.focus()
-}
-
-/**
- * The arrow keys, Home and End in a set of choices (`role="radiogroup"`): each moves to a choice and picks
- * it, as in any set of radio buttons. Only the picked one, or the first, is a Tab stop (`tabIndex`).
- */
-export function radioKeys(event: KeyboardEvent<HTMLElement>) {
-  const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight'
-  if (!forward && !['ArrowUp', 'ArrowLeft', 'Home', 'End'].includes(event.key) || event.ctrlKey || event.altKey || event.metaKey) return
-  const choices = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]:not([disabled])')]
-  const at = choices.indexOf(document.activeElement as HTMLElement)
-  if (at < 0) return
-  event.preventDefault()
-  const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1 : (at + (forward ? 1 : -1) + choices.length) % choices.length
-  choices[next]!.focus()
-  choices[next]!.click()
 }
 
 /** The floating box every menu and picker sits in. */
@@ -65,11 +45,13 @@ export interface MenuTriggerProps {
   'aria-haspopup': 'menu'
   'aria-expanded': boolean
   onClick: () => void
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }
 
 /**
- * A button and the menu it opens below or above it. Rows move with the arrow keys; Escape or a
- * click elsewhere closes it. Pass `open` and `onOpenChange` to open it from outside as well.
+ * A button and the menu it opens below or above it. Down on the button opens it at its first row, and Up at
+ * its last. Rows move with the arrow keys and letters; Escape, Tab or a click elsewhere closes it. Pass `open`
+ * and `onOpenChange` to open it from outside as well, with `onRow` for it to open on its first row.
  */
 export function Menu({
   label,
@@ -80,6 +62,7 @@ export function Menu({
   className,
   open: shown,
   onOpenChange,
+  onRow = false,
   children
 }: {
   label: string
@@ -90,6 +73,7 @@ export function Menu({
   className?: string
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  onRow?: boolean
   children: (close: () => void) => ReactNode
 }) {
   const [own, setOwn] = useState(false)
@@ -136,13 +120,27 @@ export function Menu({
     setSide(roomier)
     if (box.height > spare[roomier]) setRoom(Math.max(120, spare[roomier]))
   }, [open, placement])
-  // The panel takes focus so the arrow keys work at once, without ringing its first row.
+  // The panel takes focus so the arrow keys work at once, without ringing its first row. An arrow key that opened it goes to a row.
+  const start = useRef<0 | -1 | null>(null)
+  const from = start.current ?? (onRow ? 0 : null)
   useEffect(() => {
-    if (open) panel.current?.querySelector<HTMLElement>('[role="menu"],[role="dialog"]')?.focus({ preventScroll: true })
+    start.current = null
+    if (!open || !panel.current) return
+    const row = from === null ? null : menuRows(panel.current).at(from)
+    ;(row ?? panel.current.querySelector<HTMLElement>('[role="menu"],[role="dialog"]'))?.focus({ preventScroll: !row })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+  const openByArrow = (event: KeyboardEvent<HTMLElement>) => {
+    if (open || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.ctrlKey || event.altKey || event.metaKey) return
+    event.preventDefault()
+    event.stopPropagation()
+    start.current = event.key === 'ArrowDown' ? 0 : -1
+    // By its click, as some do something else as they open.
+    event.currentTarget.click()
+  }
   return (
     <div ref={ref} className={cx('relative', className)}>
-      {trigger({ 'aria-haspopup': 'menu', 'aria-expanded': open, onClick: () => set(!open) })}
+      {trigger({ 'aria-haspopup': 'menu', 'aria-expanded': open, onClick: () => set(!open), onKeyDown: openByArrow })}
       {open && (
         <div ref={panel} className={cx('absolute z-30', side === 'below' ? 'top-full mt-1' : 'bottom-full mb-1.5', align === 'start' ? 'left-0' : 'right-0')}>
           <MenuPanel label={label} className={cx(width, 'max-h-[min(32rem,70vh)] overflow-y-auto')} style={room === null ? undefined : { maxHeight: room }}>
@@ -154,7 +152,7 @@ export function Menu({
   )
 }
 
-/** One row: an optional icon, the words, a quieter line under them, and a tick when it's the chosen one. */
+/** One row: an optional icon, the words, a quieter line under them, and a tick when it's the chosen one. The arrow keys go to it rather than Tab, which leaves the menu: rows that scroll in a box of their own need `tabIndex={-1}` on it, or Chromium makes the box a stop. */
 export function MenuItem({
   icon,
   label,
@@ -194,7 +192,9 @@ export function MenuItem({
     <>
       {icon && <span className={cx('flex size-4.5 shrink-0 items-center justify-center', danger ? 'text-danger' : 'text-ink-nav')}>{icon}</span>}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate">{label}</span>
+        <span data-row-name="" className="truncate">
+          {label}
+        </span>
         {hint && <span className="text-xs leading-tight text-ink-2">{hint}</span>}
       </span>
       {trailing}
@@ -203,12 +203,12 @@ export function MenuItem({
   )
   if (href)
     return (
-      <a href={href} role="menuitem" aria-current={current ? 'page' : undefined} title={title} onClick={onClick} className={className}>
+      <a href={href} role="menuitem" tabIndex={-1} aria-current={current ? 'page' : undefined} title={title} onClick={onClick} className={className}>
         {inside}
       </a>
     )
   return (
-    <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} disabled={disabled} title={title} onClick={onClick} className={className}>
+    <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} tabIndex={-1} disabled={disabled} title={title} onClick={onClick} className={className}>
       {inside}
     </button>
   )
@@ -217,4 +217,5 @@ export function MenuItem({
 /** A small heading over a group of rows. */
 export const MenuLabel = ({ children }: { children: ReactNode }) => <p className="px-2.5 pt-2 pb-1 text-xs text-ink-2">{children}</p>
 
-export const MenuSeparator = () => <div role="separator" className="mx-2.5 my-1.5 h-px shrink-0 bg-soft" />
+/** A line between groups. With no group before or after it, as when its rows have nothing to do just now, it isn't drawn. */
+export const MenuSeparator = () => <div role="separator" className="mx-2.5 my-1.5 h-px shrink-0 bg-soft first:hidden last:hidden [[role=separator]+&]:hidden" />

@@ -10,6 +10,7 @@ const electron = vi.hoisted(() => {
   class FakeContents {
     name = 'page'
     destroyed = false
+    focused = false
     sent: { channel: string; payload: unknown }[] = []
     private listeners = new Map<string, Listener[]>()
     on(event: string, listener: Listener) {
@@ -33,6 +34,9 @@ const electron = vi.hoisted(() => {
     send(channel: string, payload: unknown) {
       log.push(`send:${this.name}:${channel}`)
       this.sent.push({ channel, payload })
+    }
+    isFocused() {
+      return this.focused
     }
     isDestroyed() {
       return this.destroyed
@@ -99,9 +103,9 @@ function makeWindow() {
   return { window, stack, state, chromeUi }
 }
 
-const hooks = new Proxy({}, { get: () => () => null })
+const quiet = new Proxy({}, { get: () => () => null })
 
-function makeOverlay() {
+function makeOverlay(hooks: object = quiet) {
   const made = makeWindow()
   const overlay = new Overlay(made.window as never, () => undefined, () => undefined, hooks as never)
   const view = overlay.view as unknown as View
@@ -115,8 +119,8 @@ function makeOverlay() {
 
 const ROWS = [{ id: 0, kind: 'item' as const, label: 'Copy', enabled: true }]
 
+// The handlers stay from one test to the next: each channel is answered once, by whichever overlay asks (ipcRouter.ts).
 beforeEach(() => {
-  electron.handlers.clear()
   electron.log.length = 0
 })
 
@@ -203,5 +207,40 @@ describe('menus drawn in the overlay', () => {
     overlay.showToast('Link copied', 10, 10)
     state.closed = true
     expect(() => overlay.setLinkPreview(null, null)).not.toThrow()
+  })
+})
+
+describe('the keys, once a list hanging from the toolbar closes', () => {
+  const list = { rows: [], height: 186, x: 10, y: 50 }
+  function open(from: 'keyboard' | 'mouse') {
+    const onPopupClosed = vi.fn()
+    const made = makeOverlay({ onPopupClosed })
+    made.chromeUi.focused = true
+    if (from === 'mouse') made.chromeUi.emit('input-event', {}, { type: 'mouseDown', x: 12, y: 30 })
+    made.overlay.openExtensionsPopup(list)
+    electron.log.length = 0
+    return { ...made, onPopupClosed }
+  }
+  const focuses = () => electron.log.filter((entry) => entry.startsWith('focus'))
+
+  it('go back to the button it was opened from with Enter', () => {
+    const { ask, onPopupClosed } = open('keyboard')
+    ask('overlay:extensions-close', true)
+    expect(focuses()).toEqual(['focus:chrome'])
+    expect(onPopupClosed).not.toHaveBeenCalled()
+  })
+
+  it('go to the page when it was opened with the mouse', () => {
+    const { ask, onPopupClosed } = open('mouse')
+    ask('overlay:extensions-close', true)
+    expect(focuses()).toEqual([])
+    expect(onPopupClosed).toHaveBeenCalledTimes(1)
+  })
+
+  it('stay where they are when it closed by losing them', () => {
+    const { ask, onPopupClosed } = open('keyboard')
+    ask('overlay:extensions-close', false)
+    expect(focuses()).toEqual([])
+    expect(onPopupClosed).not.toHaveBeenCalled()
   })
 })

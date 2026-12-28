@@ -1,6 +1,6 @@
 import { LogIn, LogOut, Pencil, Plus, RotateCw, Trash2, X, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Button, cx, Icon, IconButton, Input, Segmented, Spinner, Switch, Textarea } from '@scbrowser/ui'
+import { Button, cx, Icon, IconButton, Input, RadioGroup, Segmented, Spinner, Switch, Textarea } from '@scbrowser/ui'
 import { commandLineOf, commandWords, CODER_BUDGETS, CODER_EFFORTS, CODER_STYLES, MCP_DIRECTORY, type CoderEffort, type McpDirectoryEntry, type CoderExtension, type CoderMode, type CoderModelChoice, type CoderSetup, type CoderHookEvent, type McpServerConfig, type McpServerView, type Settings } from '@scbrowser/shared'
 import { api } from '../api'
 import { MODES, type ModelPick } from './Composer'
@@ -50,10 +50,10 @@ export function SwitchRow({ label, hint, checked, onChange, disabled }: { label:
   )
 }
 
-/** One of a few, as a short list: the chosen one ticked, each with a word on what it means. */
+/** One of a few, as a short list: the chosen one ticked, each with a word on what it means. They count at once, even while it's working, so the arrow keys don't pick what they pass. */
 export function Choices<T extends string | null>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string; hint?: string; disabled?: boolean }[]; onChange: (value: T) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="-mx-2.5 flex flex-col gap-0.5">
+    <RadioGroup label={label} pickOnMove={false} className="-mx-2.5 flex flex-col gap-0.5">
       {options.map((option) => (
         <button
           key={String(option.id)}
@@ -71,7 +71,7 @@ export function Choices<T extends string | null>({ label, value, options, onChan
           {value === option.id && <Icon name="tick" size={16} className="mt-0.5" />}
         </button>
       ))}
-    </div>
+    </RadioGroup>
   )
 }
 

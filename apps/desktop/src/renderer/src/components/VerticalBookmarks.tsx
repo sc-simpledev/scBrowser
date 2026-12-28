@@ -54,6 +54,7 @@ function Row({ bookmark, depth, tabId, drops }: { bookmark: Bookmark; depth: num
   return (
     <button
       type="button"
+      data-row=""
       {...drops.item(item)}
       title={bookmark.url}
       onClick={() => open(bookmark.url, tabId)}
@@ -80,6 +81,7 @@ function FolderRow({ group, depth, groups, bookmarks, tabId, drops }: { group: B
     <>
       {naming ? <FolderName group={group} className="h-9 w-full text-md" /> : <button
         type="button"
+        data-row=""
         {...drops.item(item)}
         aria-expanded={open}
         onClick={() => setOpen(!open)}

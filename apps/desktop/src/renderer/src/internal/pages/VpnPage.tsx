@@ -201,14 +201,15 @@ function Coverage({ state, setState, reload, usesTun, settings, change }: { stat
   return (
     <Card plain title="What it covers" label="What the VPN covers" bodyClassName="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
-        <ChoiceList label="What it covers">
+        {/* Each reconnects at once, for the whole computer in one of them, so the arrow keys don't pick what they pass. */}
+        <ChoiceList label="What it covers" pickOnMove={false}>
           <Choice label="Just scTerra" note="Your other apps keep their normal connection." checked={!computerWide} onSelect={() => set('browser', state.method)} />
           <Choice label="This whole computer" note="Other apps go through the connection too." checked={computerWide} onSelect={() => set('computer', state.method)} />
         </ChoiceList>
         {computerWide && (
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-medium tracking-normal text-ink-nav">How other apps go through it</h3>
-            <ChoiceList label="How other apps go through it">
+            <ChoiceList label="How other apps go through it" pickOnMove={false}>
               <Choice label="System proxy" note={state.unavailable.proxy ?? 'Needs no password. Apps that ignore the system proxy, and most command-line tools, stay on your normal connection.'} checked={state.method === 'proxy'} disabled={!!state.unavailable.proxy} onSelect={() => set('computer', 'proxy')} />
               <Choice label="TUN" note={state.unavailable.tun ?? 'Catches every app through a virtual network device. Asks for your password each time it connects, and pings go through the connection while it’s on.'} checked={state.method === 'tun'} disabled={!!state.unavailable.tun} onSelect={() => set('computer', 'tun')} />
             </ChoiceList>

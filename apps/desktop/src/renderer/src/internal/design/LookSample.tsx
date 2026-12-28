@@ -77,7 +77,7 @@ export function FontSample({ look }: { look: Look }) {
     <LookSample look={look}>
       <div className="middle words">
         <h1>Browse the World</h1>
-        <p>Tabs, bookmarks and 0123456789</p>
+        <p>Tabs and 0123456789</p>
       </div>
     </LookSample>
   )

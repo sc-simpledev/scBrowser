@@ -11,7 +11,8 @@ export function PageHeader({ title, summary, actions, className }: { title: Reac
     <header className={cx('flex flex-col gap-2', className)}>
       {/* As high as the buttons, so a page with none doesn't sit higher than its neighbours. */}
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h1 className="min-w-0 [overflow-wrap:anywhere]">{title}</h1>
+        {/* It takes the keyboard as a part of Settings or Design opens (`focusTitle`), and says so as any control does. */}
+        <h1 className="min-w-0 rounded-xs outline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-3 focus-visible:outline-focus-ring">{title}</h1>
         {actions}
       </div>
       {summary && <p className="max-w-[68ch] text-ink-2">{summary}</p>}
