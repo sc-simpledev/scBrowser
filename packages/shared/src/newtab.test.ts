@@ -44,6 +44,8 @@ describe('imageType', () => {
 it('picks readable text for a colour', () => {
   expect(isDarkColor('#101010')).toBe(true)
   expect(isDarkColor('#f0f0f0')).toBe(false)
+  // Middling ones take whichever tone stands out more: dark words on grey and orange, light ones on blue.
+  expect(['#808080', '#e06000', '#0055ff', '#7d3c98'].map(isDarkColor)).toEqual([false, false, true, true])
 })
 
 describe('scrubStack', () => {

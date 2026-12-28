@@ -50,7 +50,7 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.char
 const PRINT_CSS = `
   @page { size: A4; }
   :root { ${themeValues('light')} --corner: 0 6pt 6pt 6pt; }
-  body { font: 11pt/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--sc-ink); margin: 0; }
+  body { font: 11pt/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--sc-ink); margin: 0; overflow-wrap: break-word; }
   h1, h2, h3 { font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; break-after: avoid; }
   h1 { font-size: 20pt; margin: 0 0 12pt; } h2 { font-size: 14pt; margin: 18pt 0 6pt; } h3 { font-size: 12pt; margin: 14pt 0 4pt; }
   p, ul, ol, table, pre, blockquote { margin: 0 0 8pt; }
@@ -60,7 +60,7 @@ const PRINT_CSS = `
   pre code { background: none; padding: 0; }
   blockquote { background: var(--sc-panel); border-radius: var(--corner); padding: 8pt 10pt; color: var(--sc-ink-nav); }
   blockquote > :last-child { margin-bottom: 0; }
-  table { border-collapse: collapse; width: 100%; } th, td { border-bottom: 1px solid var(--sc-track); padding: 4pt 6pt; text-align: left; vertical-align: top; } th { font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; } th, td { border-bottom: 1px solid var(--sc-track); padding: 4pt 6pt; text-align: left; vertical-align: top; max-width: 18ch; } tr:has(> :nth-child(7)) > * { overflow-wrap: anywhere; } th { font-weight: 600; }
   hr { border: 0; border-top: 1px solid var(--sc-track); margin: 14pt 0; }
   img { max-width: 100%; }
 `

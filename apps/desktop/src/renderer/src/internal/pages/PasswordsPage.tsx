@@ -555,6 +555,8 @@ function Details() {
     >
       {editing && (
         <form
+          // Another one's details are another form, which starts from its first box.
+          key={editing.id}
           aria-label={editing.id ? 'Edit details' : 'New details'}
           className="flex flex-col gap-4 py-3"
           onSubmit={(e) => {
@@ -570,9 +572,9 @@ function Details() {
           }}
         >
           <div className={FIELD_PAIR}>
-            {IDENTITY_FIELDS.map(({ key, label }) => (
+            {IDENTITY_FIELDS.map(({ key, label }, index) => (
               <Field key={key} label={label}>
-                <Input aria-label={label} autoComplete="off" value={editing[key]} onChange={(e) => setEditing({ ...editing, [key]: e.target.value })} />
+                <Input autoFocus={index === 0} aria-label={label} autoComplete="off" value={editing[key]} onChange={(e) => setEditing({ ...editing, [key]: e.target.value })} />
               </Field>
             ))}
           </div>

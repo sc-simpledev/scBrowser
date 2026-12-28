@@ -87,7 +87,7 @@ export function FilesTab({ sessionId, changes, pins, onPin, onAttach, onOpenFile
 
   return (
     <div role="region" aria-label="Files" className="flex flex-col gap-2 px-1.5 pt-3">
-      <p className={cx(NOTE, 'px-2.5')}>Click a file to attach it to your message, or pin it to send it with every message. A teal square marks what this session changed.</p>
+      <p className={cx(NOTE, 'px-2.5')}>Click a file to attach it to your message, or pin it to send it with every message. A small square marks what this session changed.</p>
       <div role="tree" aria-label="Project files">
         {level('', 0)}
       </div>

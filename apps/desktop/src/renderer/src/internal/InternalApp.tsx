@@ -2,8 +2,11 @@ import { lazy, Suspense, useEffect, useState, type ComponentType, type KeyboardE
 import { ChevronDown } from 'lucide-react'
 import { cx, Icon, LogoMark, Menu, MenuItem, TooltipProvider, useMark, type IconName } from '@scbrowser/ui'
 import type { InternalPage } from '@scbrowser/shared'
+import { api } from './api'
+import { EmptyState } from './EmptyState'
 import { PageActionsSlot, PageHeader } from './PageHeader'
 import { designGroups } from './designGroups'
+import { useKeepFocus } from './keepFocus'
 import { focusTitle, navLinks, useNavKeys } from './navKeys'
 import { useOpenPart, type PageParts } from './pageGroups'
 import { isOldAppearance, settingsGroups } from './settingsGroups'
@@ -62,6 +65,16 @@ const pages: Record<InternalPage, { title: string; icon: IconName; component: Co
   terminal: { title: 'scTerminal', icon: 'terminal', component: TerminalPage, bare: true }
 }
 
+/** Pages a private window has nothing for (browserCore.ts), and what they say there. */
+const NOT_PRIVATE: Partial<Record<InternalPage, string>> = {
+  reading: 'Private windows don’t keep a reading list.',
+  highlights: 'Private windows don’t keep highlights.',
+  watching: 'Private windows don’t watch pages.',
+  briefs: 'Private windows don’t keep briefs.',
+  focus: 'The focus timer runs in your other windows, not in a private one.',
+  stats: 'The focus timer runs in your other windows, not in a private one.'
+}
+
 /** The sidebar in quiet labelled sections. scTerra's own tools sit apart at the bottom. */
 const NAV: { label: string | null; pages: InternalPage[] }[] = [
   { label: null, pages: ['settings', 'design'] },
@@ -108,6 +121,7 @@ function NavLink({ page, current, part }: { page: InternalPage } & Omit<NavProps
  * and every other page as well. That keeps each sc:// tab's memory down.
  */
 export function InternalApp() {
+  useKeepFocus()
   return (
     <Suspense fallback={null}>
       <InternalPage />
@@ -197,8 +211,8 @@ function SideNav({ current, part, shown }: NavProps) {
       </div>
       {NAV.map(({ label, pages: section }) => (
         <div key={section[0]} className="flex shrink-0 flex-col">
-          {/* With only icons, the gap alone parts the groups. */}
-          {label && <p className="sc-nav-label slim:h-4 slim:p-0 slim:text-transparent slim:select-none">{label}</p>}
+          {/* With only icons, the gap alone parts the groups. The name is still read out, and is pushed out of a box that hides it, or the column would scroll sideways. */}
+          {label && <p className="sc-nav-label slim:h-4 slim:overflow-hidden slim:p-0 slim:indent-20 slim:whitespace-nowrap">{label}</p>}
           {section.filter(shown).map((page) => (
             <NavLink key={page} page={page} current={current} part={part} />
           ))}
@@ -304,6 +318,9 @@ function PageFrame() {
   const shown = (page: InternalPage) => page !== 'vpn' || vpnInstalled !== false || current === 'vpn'
   const top = useMark('data-page-nav') === 'top' && current !== 'assistant'
   const part = useOpenPart(PARTS[current])
+  const [isPrivate, setPrivate] = useState(false)
+  const notHere = isPrivate ? NOT_PRIVATE[current] : undefined
+  useEffect(() => void api().invoke('browser:is-private').then(setPrivate), [])
 
   useEffect(() => {
     document.title = title
@@ -322,10 +339,8 @@ function PageFrame() {
           // A steady gutter, so a page doesn't shift sideways when it's long enough to scroll.
           <main className="sc-scroll-quiet relative min-h-0 min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] [scrollbar-width:thin]">
             <div className={cx('mx-auto flex flex-col gap-6 px-8 pt-8 pb-14 max-[720px]:px-5 max-[720px]:pt-6', wide ? 'max-w-300' : 'max-w-240')}>
-              {!bare && <PageHeader title={title} summary={summary} actions={<div ref={setActions} className="flex flex-wrap items-center gap-2 empty:hidden" />} />}
-              <PageActionsSlot.Provider value={actions}>
-                <Page />
-              </PageActionsSlot.Provider>
+              {(!bare || notHere) && <PageHeader title={title} summary={summary} actions={<div ref={setActions} className="flex flex-wrap items-center gap-2 empty:hidden" />} />}
+              <PageActionsSlot.Provider value={actions}>{notHere ? <EmptyState>{notHere}</EmptyState> : <Page />}</PageActionsSlot.Provider>
             </div>
           </main>
         )}

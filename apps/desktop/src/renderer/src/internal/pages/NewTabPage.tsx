@@ -197,11 +197,11 @@ function SearchPlacePicker({ place, usualEngine, keywords, onPick }: { place: Se
 /** Over someone's picture, or a colour too middling to read on, the logo stands on a panel of its own. */
 function LogoWidget({ over }: { over: 'light' | 'dark' | 'panel' | undefined }) {
   return (
-    <h1 className="flex justify-center pt-2 pb-6">
+    <div className="flex justify-center pt-2 pb-6">
       <span className={cx(over === 'panel' && 'rounded-lg bg-page px-6 py-5')}>
         <Logo size={56} on={over === 'panel' ? undefined : over} className="h-auto max-w-full" />
       </span>
-    </h1>
+    </div>
   )
 }
 
@@ -985,14 +985,14 @@ function BriefsWidget() {
 }
 
 /** Shown on every new tab while a brief is waiting to be read, whatever widgets are on. */
-function BriefBanner({ issues }: { issues: BriefIssue[] }) {
+function BriefBanner({ issues, className }: { issues: BriefIssue[]; className?: string }) {
   const [hidden, setHidden] = useState(false)
   const speech = useSpeak('brief-banner')
   const waiting = issues.filter((issue) => issue.unseen)
   const latest = waiting[0]
   if (!latest || hidden) return null
   return (
-    <section aria-label="New brief" className="sc-panel col-span-2 flex flex-wrap items-center gap-x-2 gap-y-3 p-4">
+    <section aria-label="New brief" className={cx('sc-panel col-span-2 flex flex-wrap items-center gap-x-2 gap-y-3 p-4', className)}>
       <IconTile>
         <Icon name="briefs" />
       </IconTile>
@@ -1676,6 +1676,8 @@ function useTypeToSearch(on: boolean) {
 
 /** What a new tab is for, over whatever else is on it: these lead in every layout. */
 const LEADING: readonly NewTabWidgetId[] = ['logo', 'greeting', 'clock', 'search', 'ai', 'media']
+/** As wide as the search box, in the middle. */
+const NARROW = 'mx-auto w-full max-w-(--sc-newtab-narrow)'
 /** All there is in the quiet one until the rest is asked for. */
 const QUIET: readonly NewTabWidgetId[] = ['logo', 'greeting', 'clock', 'search']
 
@@ -1702,20 +1704,24 @@ function Widgets({ layout, widgets, getStarted, draw }: { layout: NewTabLayoutId
   const leading = widgets.filter(({ id }) => LEADING.includes(id))
   const rest = widgets.filter(({ id }) => !LEADING.includes(id))
 
-  if (layout === 'dashboard')
+  if (layout === 'dashboard') {
+    // Shortcuts are a row to themselves. One or two others would leave gaps in three columns.
+    const cards = rest.filter(({ id }) => id !== 'shortcuts').length
     return (
       <>
-        <div className="col-span-2 mx-auto grid w-full max-w-(--sc-newtab-narrow) grid-cols-2 gap-4 empty:hidden">{list(leading, () => 'col-span-2')}</div>
-        {rest.length > 0 && <div className="col-span-2 grid grid-cols-3 items-start gap-4 pt-2 @max-[900px]:grid-cols-2 @max-[540px]:grid-cols-1">{list(rest, ({ id }) => (id === 'shortcuts' ? 'col-span-full' : ''), false)}</div>}
+        <div className={cx('col-span-2 grid grid-cols-2 gap-4 empty:hidden', NARROW)}>{list(leading, () => 'col-span-2')}</div>
+        {rest.length > 0 && <div className={cx('col-span-2 grid items-start gap-4 pt-2', cards < 2 ? NARROW : cards === 2 ? 'grid-cols-2 @max-[540px]:grid-cols-1' : 'grid-cols-3 @max-[900px]:grid-cols-2 @max-[540px]:grid-cols-1')}>{list(rest, ({ id }) => (id === 'shortcuts' ? 'col-span-full' : ''), false)}</div>}
       </>
     )
+  }
   if (layout === 'split') {
-    // Nothing for the right yet, so the left stays as narrow as it is in the others.
-    if (!rest.some(({ id }) => id !== 'shortcuts')) return <div className="col-span-2 mx-auto grid w-full max-w-(--sc-newtab-narrow) grid-cols-2 gap-4">{list(widgets, () => 'col-span-2')}</div>
     const left = widgets.filter(({ id }) => LEADING.includes(id) || id === 'shortcuts')
+    // With nothing for one of the sides, the other is in the middle and as narrow as it is in the others.
+    if (left.length === 0 || left.length === widgets.length) return <div className={cx('col-span-2 grid grid-cols-2 gap-4', NARROW)}>{list(widgets, () => 'col-span-2')}</div>
     return (
       <div className="col-span-2 grid grid-cols-2 items-center gap-12 @max-[860px]:grid-cols-1 @max-[860px]:gap-4">
-        <div className="grid min-w-0 grid-cols-2 gap-4">{list(left, () => 'col-span-2')}</div>
+        {/* Halfway down beside a few widgets, but never past the first screen: a column of many would take the search box out of sight. */}
+        <div className="grid min-h-[min(100%,100vh-7rem)] min-w-0 grid-cols-2 content-center gap-4 self-start @max-[860px]:min-h-0">{list(left, () => 'col-span-2')}</div>
         <div className="flex min-w-0 flex-col gap-4">{list(rest.filter(({ id }) => id !== 'shortcuts'), () => '', false)}</div>
       </div>
     )
@@ -1727,7 +1733,7 @@ function Widgets({ layout, widgets, getStarted, draw }: { layout: NewTabLayoutId
       <>
         {list(quiet, () => 'col-span-2')}
         {away.length > 0 && (
-          <div className="col-span-2 flex justify-center pt-2">
+          <div className="sc-over-all col-span-2 flex justify-center pt-2">
             <Button size="sm" aria-expanded={more} onClick={() => setMore(!more)}>
               {more ? 'Put the rest away' : 'Show the rest'}
               <ChevronDown aria-hidden size={16} className={cx('transition-transform', more && 'rotate-180')} />
@@ -1793,6 +1799,7 @@ export function NewTabPage() {
   const dark = onPicture ? !picture.colour || isDarkPicture(picture.colour, shown.dim) : shown.background === 'color' ? isDarkColor(shown.color) : undefined
   const tone = dark === undefined ? undefined : dark ? 'light' : 'dark'
   const logoOver = onPicture ? 'panel' : shown.background === 'color' ? (logoOn(shown.color) ?? 'panel') : undefined
+  const widgets = config.widgets.filter((widget) => widgetShownAt(widget.when, new Date()))
   // Side by side takes the room it needs, whatever the width set for one under another.
   const layout: CSSProperties = { maxWidth: arrangement === 'dashboard' || arrangement === 'split' ? 'var(--sc-newtab-dashboard)' : config.width === 'wide' ? 'var(--sc-newtab-wide)' : 'var(--sc-newtab-narrow)' }
 
@@ -1809,6 +1816,7 @@ export function NewTabPage() {
       <Backdrop config={shown} image={picture.url} />
       {/* Half-width widgets are side by side only where there's room for two, which the page's own width can't say while Customise is open. */}
       <main className={cx('@container flex min-h-full w-full flex-col px-8 pt-8 pb-20 max-[560px]:px-5', config.align === 'center' ? 'justify-center' : 'justify-start', customising && 'min-[900px]:pr-98')}>
+        {!widgets.some(({ id }) => id === 'greeting') && <h1 className="sr-only">New tab</h1>}
         <div className="mx-auto grid w-full grid-cols-2 gap-4" style={layout}>
           {isPrivate && (
             <>
@@ -1818,8 +1826,9 @@ export function NewTabPage() {
               <PrivateVpnNote className="col-span-2 mx-auto" />
             </>
           )}
-          {!isPrivate && <BriefBanner issues={briefs} />}
-          <Widgets layout={arrangement} widgets={config.widgets.filter((widget) => widgetShownAt(widget.when, new Date()))} getStarted={getStarted} draw={(id) => <WidgetById id={id} config={config} update={update} settings={settings} logoOver={logoOver} />} />
+          {/* The search box's width where that isn't the page's. */}
+          {!isPrivate && <BriefBanner issues={briefs} className={arrangement === 'dashboard' || arrangement === 'split' ? NARROW : undefined} />}
+          <Widgets layout={arrangement} widgets={widgets} getStarted={getStarted} draw={(id) => <WidgetById id={id} config={config} update={update} settings={settings} logoOver={logoOver} />} />
         </div>
       </main>
       {customising ? (
@@ -1837,7 +1846,7 @@ export function NewTabPage() {
           }}
         />
       ) : (
-        <div className="fixed right-4 bottom-4 flex items-center gap-2">
+        <div className="sc-over-all fixed right-4 bottom-4 flex items-center gap-2">
           {!isPrivate && <BriefsMenu issues={briefs} />}
           <Button ref={customise} size="sm" onClick={() => setCustomising(true)}>
             <Settings2 aria-hidden size={16} />

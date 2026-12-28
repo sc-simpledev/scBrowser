@@ -33,11 +33,13 @@ export function useNavKeys<List extends HTMLElement>(across = false) {
   return { ref: list, onKeyDown, onFocus, onBlur }
 }
 
-/** Puts the keyboard on the page's title, as opening a page does: it's read out, and Tab goes on into what's under it. */
+/** Puts the keyboard on the page's title, as opening a page does: it's read out, and Tab goes on into what's under it. Not if it has gone somewhere else by the time the title is drawn. */
 export function focusTitle() {
+  const before = document.activeElement
   requestAnimationFrame(() => {
+    const now = document.activeElement
     const title = document.querySelector<HTMLElement>('main h1')
-    if (!title) return
+    if (!title || (now !== before && now !== document.body)) return
     title.tabIndex = -1
     title.focus({ preventScroll: true })
   })

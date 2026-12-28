@@ -6,7 +6,7 @@ import '@xterm/xterm/css/xterm.css'
 import { Button, cx, IconButton, MenuPanel, useDismiss } from '@scbrowser/ui'
 import { terminalOutputSeed, terminalUrl, type TerminalStarted } from '@scbrowser/shared'
 import { api } from '../api'
-import { addWebLinks, followTheme, listenForTerra, monoFont, pipeLineEditor, printedLines, themeColours } from '../terminal/xterm'
+import { addWebLinks, followTheme, listenForTerra, pipeLineEditor, printedLines, terminalLook } from '../terminal/xterm'
 import { SudoLevels, sudoChipLabel, useTerminalSudo } from '../terminal/SudoLevels'
 import { BOX_BUTTON } from '../../shared/chatLook'
 
@@ -100,7 +100,7 @@ export function TerminalPage() {
 
   useEffect(() => {
     document.title = 'scTerminal'
-    const terminal = new Terminal({ fontFamily: monoFont(), fontSize: 13, lineHeight: 1.25, cursorBlink: true, scrollback: 10_000, allowProposedApi: false, theme: themeColours() })
+    const terminal = new Terminal({ ...terminalLook(), fontSize: 13, scrollback: 10_000, allowProposedApi: false })
     const fitter = new FitAddon()
     terminal.loadAddon(fitter)
     terminal.open(holder.current!)
@@ -188,7 +188,7 @@ export function TerminalPage() {
   const allow = sudo?.level === 'allow'
   return (
     // Pinned to the window: a scrollbar coming and going would resize the terminal, which would bring it back, over and over.
-    <div className="@container fixed inset-0 flex flex-col overflow-hidden bg-sidebar">
+    <main className="@container fixed inset-0 flex flex-col overflow-hidden bg-sidebar">
       <header className="relative z-10 flex h-14 shrink-0 items-center gap-3 pr-3 pl-5 @max-[45rem]:pl-4">
         <h1 className="shrink-0 text-lg leading-normal tracking-[-0.01em]">scTerminal</h1>
         {folder && (
@@ -260,6 +260,6 @@ export function TerminalPage() {
           )}
         </footer>
       )}
-    </div>
+    </main>
   )
 }

@@ -105,6 +105,7 @@ import { ReplyMarkdown, Thinking } from '../../shared/ReplyContent'
 import { AiNetworkHelp } from '../../shared/AiNetworkHelp'
 import { useEscapeStops } from '../../shared/useEscapeStops'
 import { CHAT_CARD, CODE_BLOCK, FOLD, SAID } from '../../shared/chatLook'
+import { followEnd, type DrawnLog } from '../../shared/followEnd'
 import { OUTCOME_WORDS, outcomeTitle, applyEvent, catchUp, emptyState, savedItems, sessionHtml, sessionMarkdown, shortDuration, shortTokens, type CodeState, type Item } from './codeState'
 import { AgentCard, ChangeIcon, ChangePath, Checklist, Chevron, CONTEXT_SHADES, CopyButton, LineCounts, ReasoningBlock, useElapsed } from './CodeParts'
 import { BAR_BUTTON, FOLDED, INLINE_INPUT, LINE, LINE_BUTTON, NOTE, ON_PANEL, PROBLEM } from './codeLook'
@@ -689,7 +690,8 @@ function DiffRows({ rows, startLine, path, comments, onComment, onRemove }: { ro
         return (
           <div key={i}>
             <div className={cx('group/line relative flex w-max min-w-full', diffTint(row))}>
-              <span aria-hidden className="w-14 shrink-0 pr-3 text-right text-ink-2 select-none">
+              {/* A new line's number is darker, to read on its green. */}
+              <span aria-hidden className={cx('w-14 shrink-0 pr-3 text-right select-none', row.startsWith('+ ') ? 'text-ink-nav' : 'text-ink-2')}>
                 {removed ? '' : at}
               </span>
               <span className="pr-4 whitespace-pre">{row || ' '}</span>
@@ -1449,8 +1451,8 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [refresh, loadCommands])
 
-  /** A session opened again starts at its newest step, where it goes on, rather than at its first. */
-  const atEnd = useRef(false)
+  /** The session as last drawn. Opened again it's drawn anew, which starts it at its newest step, where it goes on. */
+  const drawnLog = useRef<DrawnLog | null>(null)
   // Going back to a saved chat brings its folder, what was on screen, and what it did while away.
   useEffect(() => {
     if (!chat) return
@@ -1478,7 +1480,7 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
       if (cancelled) return
       // The last turn as it really went, which may have carried on after the screen was saved.
       if (replay) next = catchUp(next, replay, data?.settled === true)
-      atEnd.current = true
+      drawnLog.current = null
       setState(next)
       refresh()
       loadCommands()
@@ -1525,11 +1527,11 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
     []
   )
 
+  // What's in the panel above the box counts too, as it takes its room from the session.
   useEffect(() => {
-    const log = logRef.current
-    if (log && (atEnd.current || log.scrollHeight - log.scrollTop - log.clientHeight < 200)) log.scrollTop = log.scrollHeight
-    atEnd.current = false
-  }, [items, step, streaming, reasoning, todo])
+    // Behind another screen it has no size to go by.
+    if (logRef.current?.clientHeight) drawnLog.current = followEnd(logRef.current, items.filter(({ kind }) => kind === 'task').length, drawnLog.current)
+  }, [items, step, streaming, reasoning, todo, jobs, state.changes])
 
   // The panel sits beside the conversation when there's room, and floats over it when there isn't.
   const shown = narrow ? floatOpen : panelOpen
@@ -2224,6 +2226,9 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
   }
   const stop = () => void api().invoke('coder:stop', session.current)
   // Esc anywhere on the page stops the session's work, not only in the box, unless it's working out of sight behind Chat.
+  const panelFloating = floatOpen && narrow && screen === 'log'
+  // First what lies over the session, and then the run.
+  useEscapeStops(panelFloating, () => setFloatOpen(false), undefined, root)
   useEscapeStops(working, stop, undefined, root)
   // Ctrl Shift P opens the command palette from anywhere on the page, and Ctrl ` the terminal, as in editors.
   useEffect(() => {
@@ -2277,7 +2282,6 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
   const title = name || (firstTask ? (firstTask.shown ?? firstTask.text).split('\n')[0]! : null)
   const compactNow = () => command('/compact')
   const panelBeside = panelOpen && !narrow && screen === 'log'
-  const panelFloating = floatOpen && narrow && screen === 'log'
   const modelName = model?.model ?? status.model ?? 'No model'
   // The panel shows the checklist itself, so above the box it only shows while the panel is closed.
   const strip = !panelBeside && !panelFloating
@@ -2785,11 +2789,11 @@ export function CodeWorkspace({ chat = null, onChat, onList, initialTask = null,
           )}
         </div>
 
-        {panelBeside && <div className="w-80 shrink-0">{panel}</div>}
+        {panelBeside && <div className="w-80 shrink-0 in-data-[font=mono]:w-96">{panel}</div>}
         {panelFloating && (
           <>
             <button type="button" aria-label="Hide the session panel" tabIndex={-1} onClick={() => togglePanel(false)} className="absolute inset-0 z-20 bg-(--sc-scrim)" />
-            <div className="sc-popup absolute top-0 right-2 bottom-2 z-30 w-84 max-w-[calc(100%-1rem)] overflow-hidden">{panel}</div>
+            <div className="sc-popup absolute top-0 right-2 bottom-2 z-30 w-84 max-w-[calc(100%-1rem)] in-data-[font=mono]:w-96 overflow-hidden">{panel}</div>
           </>
         )}
       </div>

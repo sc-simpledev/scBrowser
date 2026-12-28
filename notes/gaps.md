@@ -9,6 +9,7 @@ What bug scans found and left, and what no person has checked. Take a line out o
 - Importing bookmarks drops `javascript:` ones on purpose (`release101.test.ts`), so an exported file brought back loses scripts, which matters more now they can be dragged in.
 - Deleting a Terra Code session leaves its separate copy and any cloud run; removing the copy could lose uncommitted work.
 - A downloads panel that opened by itself stays up when the page is pressed, where every other popup closes.
+- The assistant's Bubbles and Cards keep room under each reply for the buttons that show on hover.
 - The hosted server: deploying the Worker from 1.2.2, logging upstream failures, and the dashboard's `MAX_OUTPUT_TOKENS`.
 - `read_url` in a chat can reach local-network addresses if a page's text steers the model, and MCP tools marked `readOnlyHint` run without asking.
 
@@ -21,6 +22,7 @@ Mostly from reading the code, not from seeing them happen.
 - `blob:` links have no link rows in the page menu. Links from a sidebar site open in the active tab's container. A page watched from a container tab is checked in the default session. A permission asked for in a link preview is never shown. In an installed site's window, `open_tab` gives the wrong tab id.
 - A website can load scTerra's own script and style files from `sc://`, which tells it the browser is scTerra but nothing about the person or their look.
 - On Linux the system draws tiny window buttons over the page while the toolbar is hidden.
+- While a reply runs, the side panel's This page button is cut short, and Geist Mono hides the share of the context used. A busy picture behind a new tab can take large words under 4.5:1 in places. At 200% zoom in a window near its smallest, with the smallest font at 20, most of scTerra's pages scroll sideways.
 - Web pages see a blur when one of scTerra's menus opens (the overlay takes the keys), so a page's own dropdown may close. The "Use system menus" flag is the way round.
 - Per-site lists other than the blocker compare exact hosts, so `site.com.` escapes them; `siteContent.ts` and `study.ts` look sites up as plain keys.
 - Focus rings on tabs down the side are trimmed at the scroller's edge. The overlay and the pages have no error boundary, so a render error would blank them.
@@ -68,7 +70,7 @@ Ask about these when the work touches them.
 - **Printing:** a real printer, "flip on short edge" on paper, Windows and the Mac.
 - **Blocking and QR codes (1.2.3):** the real lists were fetched, built and tried on made-up pages here (ready 2.6 s after a first start; no measurable delay to a page of 3,000 rows). Real websites weren't, as this container can't reach them: whether video sites' adverts go, whether any site breaks, and QR codes in real pictures and on scaled screens.
 - **The new logo (1.2.4):** the Windows setup was compiled and clicked through under Wine only; no real Windows, Mac Dock, disk image or KDE taskbar.
-- **The looks at sc://design (1.3.0):** no real Windows or Mac screen has shown one, nor "Your system's" font on Kubuntu. Every ready-made look and every choice alone was pictured, light and dark, and the pictures looked through; mixtures of choices were not (there are thousands). Glass and big shadows weren't timed on a slow computer. An older scTerra sharing a sync folder was tried with the real apps, on Linux.
+- **The looks at sc://design (1.3.0):** no real Windows or Mac screen has shown one, nor "Your system's" font on Kubuntu. Every ready-made look and every choice alone was pictured, light and dark, and the pictures looked through; mixtures of choices were not (there are thousands). Windows' contrast themes were only emulated, and a chat's PDF only looked at. Glass and big shadows weren't timed on a slow computer. An older scTerra sharing a sync folder was tried with the real apps, on Linux.
 - **Site colours, Now playing and the engine picker (1.2.4):** tried with made-up pages, icons and a tone playing in a page. Not with real sites' colours, real players, or what the other engines answer.
 - **Real sites:** Discord across sleep and restart, the pop-up blocker, cookie banners, autoplay, password fill and save on multi-step sign-ins, the Chrome Web Store, a real extension's side panel.
 - **Claude and ChatGPT in the side panel (1.2.3):** tested with local pages standing in for both, never claude.ai or chatgpt.com, which this container can't reach: signing in, Google's sign-in window, uploads, the microphone, and whether either site objects to the browser.

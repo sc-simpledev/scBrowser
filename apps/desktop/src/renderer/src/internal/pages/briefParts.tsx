@@ -1,5 +1,6 @@
 import { api } from '../api'
 import type { OpenSource } from '../../shared/ReplyContent'
+import { fragment } from '../pageGroups'
 
 /** What the briefs page and its reader share. */
 
@@ -24,7 +25,7 @@ export const clock = (time: number) => new Date(time).toLocaleTimeString(undefin
 export const whenLabel = (time: number) => `${dayLabel(time)} at ${clock(time)}`
 
 /** Reads the address's fragment, which names a brief to show. */
-export const fragmentId = () => decodeURIComponent(location.hash.slice(1)) || null
+export const fragmentId = () => fragment() || null
 
 /** Sources worth listing: real pages, not the search engine's own results page. */
 export const listedSources = <T extends { url: string }>(sources: T[]) => sources.filter((source) => /^https?:/i.test(source.url) && !/duckduckgo\.com$/.test(new URL(source.url).hostname))

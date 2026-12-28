@@ -15,6 +15,7 @@ import { PlanCard } from '../../shared/PlanCard'
 import { OutputsCard, type OutputsActions } from '../../shared/OutputsCard'
 import { AppsNotice, APPS_SETTING_ADDRESS } from '../../shared/AppsNotice'
 import { newestFile } from '../../state/files'
+import { followEnd, saidIn, type DrawnLog } from '../../shared/followEnd'
 import { markFound } from '../../shared/markFound'
 import { api } from '../api'
 import { CodeWorkspace } from '../code/CodeWorkspace'
@@ -694,13 +695,10 @@ export function AssistantPage() {
   }, [setTurns])
 
   /** The conversation as last drawn: opening a saved chat, or coming back from Code or Projects, draws it anew. */
-  const drawnLog = useRef<HTMLDivElement | null>(null)
+  const drawnLog = useRef<DrawnLog | null>(null)
   useLayoutEffect(() => {
-    const log = logRef.current
-    // Drawn anew it starts at the newest message, where the chat goes on, rather than at its first.
-    if (log && (log !== drawnLog.current || log.scrollHeight - log.scrollTop - log.clientHeight < 160)) log.scrollTop = log.scrollHeight
-    drawnLog.current = log
-  }, [turns, view, section])
+    drawnLog.current = logRef.current && followEnd(logRef.current, saidIn(turns), drawnLog.current)
+  }, [turns, approval, view, section])
 
   // The reply that wrote the open report: its sources are the report's, and edits are made in it.
   const reportTurn = report ? thread.findIndex((turn) => turn.role === 'assistant' && repliesReports(turn.content).some((found) => JSON.stringify(found) === JSON.stringify(report))) : -1
@@ -1232,7 +1230,7 @@ export function AssistantPage() {
         </div>
       )}
       {view === 'chat' && <>
-      <div className="@container/chat relative flex min-w-72 flex-1 flex-col">
+      <div className="@container/chat relative flex min-w-72 flex-1 flex-col @max-[35rem]/assistant:min-w-0">
         {/* A bar of its own, so the conversation scrolls under nothing. */}
         <div className="flex h-14 shrink-0 items-center gap-2 px-4">
           {unfold}
@@ -1243,7 +1241,10 @@ export function AssistantPage() {
               Temporary chat
             </span>
           ) : !section && openChat && !empty ? (
-            <ChatTitle chat={openChat} projects={projects} busy={!!streamId} onChanged={refreshChats} onExport={exportChat} onExportPdf={exportChatPdf} onDelete={() => deleteChat(openChat.id)} onOpenProject={(id) => showSection('projects', id)} />
+            // The page's heading, as the greeting is before anything's said. A real h1 would be drawn as large as one.
+            <div role="heading" aria-level={1} className="flex min-w-0">
+              <ChatTitle chat={openChat} projects={projects} busy={!!streamId} onChanged={refreshChats} onExport={exportChat} onExportPdf={exportChatPdf} onDelete={() => deleteChat(openChat.id)} onOpenProject={(id) => showSection('projects', id)} />
+            </div>
           ) : /* The project this chat is in, a step back to its page. */ (
             !section && chatProject && projectName && (
             <button type="button" onClick={() => showSection('projects', chatProject)} title="Open the project" className="flex h-9 min-w-0 items-center gap-2 rounded-md px-2.5 text-ink-2 transition-colors hover:bg-hover">

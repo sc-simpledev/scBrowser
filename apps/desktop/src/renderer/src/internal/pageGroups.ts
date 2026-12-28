@@ -15,13 +15,23 @@ export interface PageParts {
   open: (id: string) => void
 }
 
+/** What follows the # in the address. One that isn't written as it should be, like a lone %, is read as it stands rather than leaving the page blank. */
+export function fragment(): string {
+  const written = location.hash.slice(1)
+  try {
+    return decodeURIComponent(written)
+  } catch {
+    return written
+  }
+}
+
 /** The parts of a page that shows one at a time, picked by the address: Settings' pages, and Design's. */
 export function pageGroups<const List extends readonly PageGroup[]>(list: List) {
   type Id = List[number]['id']
   const isGroup = (id: string): id is Id => list.some((group) => group.id === id)
   /** The open one, from the address's #fragment. A place on it can follow, like #privacy/clear-data. */
   const current = (): Id => {
-    const id = decodeURIComponent(location.hash.slice(1)).toLowerCase().split('/')[0]!
+    const id = fragment().toLowerCase().split('/')[0]!
     return isGroup(id) ? id : list[0]!.id
   }
   const useGroup = (): Id => {

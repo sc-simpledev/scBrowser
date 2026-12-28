@@ -56,7 +56,9 @@ test('its chats go to its model in its style, and other chats stay as they were'
   await page.getByRole('textbox', { name: 'Project name' }).fill('Biology')
   await page.getByRole('button', { name: 'Create project' }).click()
   const answers = page.getByRole('region', { name: 'Model and style' })
-  await answers.getByRole('button', { name: 'Your usual model' }).click()
+  await expect(page.getByRole('heading', { name: 'Biology', level: 1 })).toBeAttached()
+  // Short enough for every look's font.
+  await answers.getByRole('button', { name: 'Your usual', exact: true }).click()
   await page.getByRole('menuitemradio', { name: 'patient-model' }).click()
   await expect(answers.getByRole('button', { name: 'patient-model' })).toBeVisible()
   await answers.getByRole('combobox', { name: 'Reply style in Biology' }).selectOption('explanatory')

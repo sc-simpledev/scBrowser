@@ -7,6 +7,7 @@ import { useActiveTab, useTabs } from '../../state/tabs'
 import { CopyReply, RememberOffer, ReplyContent, ReplyError, RetryReply, SaveNoteReply, SpeakReply, Thinking, type OpenSource } from '../../shared/ReplyContent'
 import { ASKED, ATTACHED, BOX, BOX_TEXT, CHAT_CARD, LOG, ON_BOX, REPLY, SAID, UNDER_MESSAGE } from '../../shared/chatLook'
 import { QuoteSelection } from '../../shared/QuoteSelection'
+import { followEnd, saidIn, type DrawnLog } from '../../shared/followEnd'
 import { CUT_OFF } from '../../shared/stopNotes'
 import { ReportPane } from '../../shared/ReportPane'
 import { pasteCleanly } from '../../shared/pasteCleanly'
@@ -380,18 +381,15 @@ export function OwnAssistant({ hidden }: { hidden: boolean }) {
   }, [open, hidden, focusRequest])
 
   /** The conversation as last drawn, and whose it was: the panel opening, or a saved chat, draws it anew. */
-  const drawn = useRef<{ log: HTMLDivElement; chatId: string | null } | null>(null)
-  // Follow the reply as it streams, unless the person has scrolled up to read. Drawn anew, it starts at the newest message.
+  const drawn = useRef<(DrawnLog & { chatId: string | null }) | null>(null)
   useLayoutEffect(() => {
     const log = logRef.current
     if (!log || empty) {
       drawn.current = null
       return
     }
-    const anew = log !== drawn.current?.log || chatId !== drawn.current.chatId
-    if (anew || log.scrollHeight - log.scrollTop - log.clientHeight < 120) log.scrollTop = log.scrollHeight
-    drawn.current = { log, chatId }
-  }, [turns, empty, chatId, open, chats])
+    drawn.current = { ...followEnd(log, saidIn(turns), chatId === drawn.current?.chatId ? drawn.current : null), chatId }
+  }, [turns, approval, empty, chatId, open, chats])
 
   if (!open || hidden) return null
 

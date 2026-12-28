@@ -6,7 +6,7 @@ import '@xterm/xterm/css/xterm.css'
 import { Button, cx, Icon, IconButton } from '@scbrowser/ui'
 import { terminalFileRefs, terminalOutputSeed, terminalUrl, type TerminalStarted } from '@scbrowser/shared'
 import { api } from '../api'
-import { followTheme, listenForTerra, monoFont, pipeLineEditor, printedLines, themeColours } from '../terminal/xterm'
+import { followTheme, listenForTerra, pipeLineEditor, printedLines, terminalLook } from '../terminal/xterm'
 
 const MIN_HEIGHT = 140
 const HEIGHT_KEY = 'terra-code:terminal-height'
@@ -67,7 +67,7 @@ export function TerminalDrawer({ sessionId, onClose, onSend, onFileLink }: { /**
   }, [])
 
   useEffect(() => {
-    const terminal = new Terminal({ fontFamily: monoFont(), fontSize: 12.5, lineHeight: 1.25, cursorBlink: true, scrollback: 5000, allowProposedApi: false, theme: themeColours() })
+    const terminal = new Terminal({ ...terminalLook(), fontSize: 12.5, scrollback: 5000, allowProposedApi: false })
     const fitter = new FitAddon()
     terminal.loadAddon(fitter)
     terminal.open(holder.current!)

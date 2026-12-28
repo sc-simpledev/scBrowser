@@ -424,7 +424,7 @@ function Setup({ onFinish, onAccent }: { onFinish: (then?: string) => void; onAc
         </span>
         {step + 1} of {SETUP_STEPS}
       </div>
-      <h2>{page.title}</h2>
+      <h1>{page.title}</h1>
       <p>{page.lead}</p>
       <div className="sc-welcome-body">{page.body}</div>
       <footer>

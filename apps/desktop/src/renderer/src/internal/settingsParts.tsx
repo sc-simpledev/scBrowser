@@ -198,9 +198,9 @@ export function Searchable({ text, settings = [], children }: { text: string; /*
   )
 }
 
-/** The same width everywhere, so the choices line up in a column down the page. */
+/** The same width everywhere, so the choices line up in a column down the page. Its words are as long in compact spacing, so it's as wide. */
 export function RowSelect(props: ComponentProps<typeof Select>) {
-  return <Select {...props} className="w-64 max-w-full shrink-0" />
+  return <Select {...props} className="sc-row-select w-[16rem] max-w-full shrink-0" />
 }
 
 /** A set of on-or-off choices in one row, instead of a row and a switch for each. */

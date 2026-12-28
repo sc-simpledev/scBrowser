@@ -141,6 +141,44 @@
   vertical-align: top;
 }
 
+/* A word or a time isn't broken in two to make room, as the table scrolls: only an address is, past a length no word has. */
+.sc-prose :is(th, td),
+.sc-report :is(th, td) {
+  overflow-wrap: normal;
+}
+
+.sc-prose :is(th, td) .sc-link {
+  max-width: 40ch;
+  overflow-wrap: break-word;
+}
+
+/* Paper can't scroll, so there it all has to fit: anything too long is broken, and any word is where there are many columns. */
+@media print {
+  .sc-prose :is(th, td),
+  .sc-report :is(th, td) {
+    max-width: 18ch;
+    overflow-wrap: break-word;
+  }
+
+  .sc-prose :is(th, td) .sc-link {
+    max-width: 100%;
+  }
+
+  :is(.sc-prose, .sc-report) tr:has(> :nth-child(7)) > * {
+    overflow-wrap: anywhere;
+  }
+
+  .sc-prose .sc-table {
+    overflow: visible;
+  }
+
+  .sc-prose pre {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
+
 .sc-prose th {
   color: var(--sc-ink-2);
   font-size: var(--sc-text-sm);
@@ -320,7 +358,9 @@
   border-top: 1px solid var(--sc-soft);
 }
 
+/* A block, as Tailwind has a class of the same name that makes it a table, which grows past the page rather than scroll. */
 .sc-report .table {
+  display: block;
   overflow-x: auto;
 }
 

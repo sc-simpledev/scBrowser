@@ -174,3 +174,29 @@ test('Terra Code’s terminal is the same shell: terra fills its box, and it ope
   const terminal = await h.page('sc://terminal')
   await expect(terminal.getByLabel(`Folder: ${folder}`)).toBeVisible()
 })
+
+test('what a program prints in colour reads on light and dark', async () => {
+  const page = await openTerminal(mkdtempSync(join(tmpdir(), 'scb-term-')))
+  // Yellow, bright yellow, and the blue `ls` gives a folder: made for a black screen, and on white hardly there.
+  await run(page, `printf '\\033[33myellow\\033[0m \\033[93mbright\\033[0m \\033[1;34mfolder\\033[0m done\\n'`)
+  await expect(rows(page)).toContainText('yellow bright folder done')
+  const lowest = () =>
+    rows(page).evaluate((all) => {
+      const pen = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!
+      const light = (colour: string) => {
+        pen.fillStyle = colour
+        pen.fillRect(0, 0, 1, 1)
+        const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((part) => part / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+      }
+      const under = light(getComputedStyle(document.querySelector('.bg-sidebar')!).backgroundColor)
+      const words = [...all.querySelectorAll('span')].filter((span) => /^(yellow|bright|folder)$/.test(span.textContent ?? ''))
+      return [words.length, Math.min(...words.map((span) => light(getComputedStyle(span).color)).map((shade) => (Math.max(shade, under) + 0.05) / (Math.min(shade, under) + 0.05)))]
+    })
+  for (const theme of ['light', 'dark']) {
+    await setSetting(h, { theme })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    await expect.poll(async () => (await lowest())[1]).toBeGreaterThanOrEqual(4.45)
+    expect((await lowest())[0]).toBe(3)
+  }
+})

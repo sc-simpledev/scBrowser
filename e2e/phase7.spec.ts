@@ -127,7 +127,7 @@ test('the intro plays on a first run and is not shown again', async () => {
   const page = await app.page('sc://welcome')
   await expect(page.getByRole('heading', { name: 'scTerra' })).toBeVisible()
   await page.getByRole('button', { name: 'Skip intro' }).click()
-  await expect(page.getByRole('heading', { name: 'Bring your world with you' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Bring your world with you', level: 1 })).toBeVisible()
   await page.getByRole('button', { name: 'Skip setup' }).click()
   await expect.poll(() => app.app.evaluate(() => (globalThis as never as { scbTabs: { active: { url: string } } }).scbTabs.active.url), { timeout: 8000 }).toContain('sc://newtab')
   await app.close()

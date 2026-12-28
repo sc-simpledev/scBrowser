@@ -72,7 +72,7 @@ export function SideSearch({ label, value, onChange, onClear, ...rest }: Omit<In
 
 /** The quiet name over some of the list, such as a day. With `onToggle` it folds what's under it. */
 export function SideLabel({ children, open, onToggle, trailing, title }: { children: ReactNode; open?: boolean; onToggle?: () => void; trailing?: ReactNode; title?: string }) {
-  if (!onToggle) return <h3 className="sc-nav-label text-xs! leading-normal! font-regular! tracking-normal!">{children}</h3>
+  if (!onToggle) return <h2 className="sc-nav-label text-xs! leading-normal! font-regular! tracking-normal!">{children}</h2>
   const Chevron = open ? ChevronDown : ChevronRight
   return (
     <button type="button" aria-expanded={open} title={title} onClick={onToggle} className="sc-nav-label flex w-full items-center gap-1.5 text-left hover:text-ink">

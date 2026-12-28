@@ -114,7 +114,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sc-welcome-panel h2 {
+.sc-welcome-panel h1 {
   font-size: var(--sc-text-display);
   letter-spacing: -0.03em;
   line-height: 42px;

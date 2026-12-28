@@ -50,7 +50,7 @@ function Week({ week, goalMinutes }: { week: StudyDay[]; goalMinutes: number }) 
                   <div className={cx('w-full max-w-14 rounded-bar transition-[height,background-color] duration-300', day.total > 0 ? 'bg-accent group-hover:bg-accent-hover' : 'bg-track')} style={{ height: day.total > 0 ? `max(3px, ${(day.total / top) * 100}%)` : '3px', flexShrink: 0 }} />
                 </div>
               </Tooltip>
-              <span aria-hidden className={cx('h-7 truncate pt-1.5 text-center text-sm', day.day === today ? 'font-semibold' : 'text-ink-2')}>
+              <span aria-hidden className={cx('min-h-7 truncate pt-1.5 text-center text-sm', day.day === today ? 'font-semibold' : 'text-ink-2')}>
                 {dayDate(day.day).toLocaleDateString(undefined, { weekday: 'short' })}
               </span>
             </li>

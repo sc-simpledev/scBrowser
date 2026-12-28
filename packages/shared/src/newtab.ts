@@ -181,18 +181,23 @@ export function imageType(bytes: Uint8Array): string | null {
   return null
 }
 
-/** Which of the logo's two sets of colours reads on a `#rrggbb` colour, or null for a middling one neither does (3:1). */
-export function logoOn(color: string): 'light' | 'dark' | null {
+/** How bright a `#rrggbb` colour is to the eye, from 0 to 1: what contrast is worked out from. */
+function brightness(color: string): number {
   const [r, g, b] = [1, 3, 5].map((start) => {
     const part = Number.parseInt(color.slice(start, start + 2), 16) / 255
     return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4
   })
-  const light = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+}
+
+/** Which of the logo's two sets of colours reads on a `#rrggbb` colour, or null for a middling one neither does (3:1). */
+export function logoOn(color: string): 'light' | 'dark' | null {
+  const light = brightness(color)
   return light >= 0.54 ? 'light' : light <= 0.26 ? 'dark' : null
 }
 
 /** Whether light text reads better than dark on a `#rrggbb` colour. */
 export function isDarkColor(color: string): boolean {
-  const [r, g, b] = [1, 3, 5].map((start) => Number.parseInt(color.slice(start, start + 2), 16))
-  return 0.299 * r! + 0.587 * g! + 0.114 * b! < 140
+  // Where the two tones, `--sc-on-image` and `--sc-on-image-dark`, stand out as much as each other.
+  return brightness(color) < 0.19
 }

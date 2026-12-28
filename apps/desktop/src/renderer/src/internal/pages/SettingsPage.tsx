@@ -948,8 +948,8 @@ function ExtensionsSection({ settings, update }: { settings: Settings; update: U
       {extensionError && <Row label={extensionError} tone="danger" />}
       <Row setting="extensionDisplay" label="Open extensions in" hint={settings.extensionDisplay === 'panel' ? 'Popups, side panels and small windows all open under the Extensions button.' : 'The older way: side panels beside the page, and small windows of their own.'} keywords="popup">
         <RowSelect aria-label="Open extensions in" value={settings.extensionDisplay} onChange={(e) => update({ extensionDisplay: e.target.value as Settings['extensionDisplay'] })}>
-          <option value="panel">A panel under the toolbar button</option>
-          <option value="window">Their own windows and side panels</option>
+          <option value="panel">A panel in this window</option>
+          <option value="window">Windows of their own</option>
         </RowSelect>
       </Row>
       <Row setting="extensionSidePanels" label="Side panels" hint={settings.extensionSidePanels === 'beside' ? 'Side panels, like Sider’s, stay open beside the page while you use it.' : 'Side panels open under the Extensions button, and close when you click the page.'}>

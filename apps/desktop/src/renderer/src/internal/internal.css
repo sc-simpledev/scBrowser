@@ -32,6 +32,12 @@
     line-height: var(--sc-leading-normal);
     -webkit-font-smoothing: antialiased;
   }
+
+  /* Where the keyboard is put rather than stops by itself: a page's title as it opens, or the row after a deleted one. */
+  main :is(h1, [data-landed]):focus-visible {
+    outline: var(--sc-focus-width, 3px) solid var(--sc-focus-ring);
+    outline-offset: var(--sc-focus-offset, 2px);
+  }
 }
 
 .sc-newtab input[type='range'],
@@ -81,14 +87,21 @@
   padding: 18px;
 }
 
-:root[data-spacing='compact'] .sc-app h1 {
-  font-size: 30px;
-  line-height: 34px;
+/* In the layer of the size it takes the place of, so a title with a size of its own, as scTerminal's, keeps it. */
+@layer components {
+  :root[data-spacing='compact'] .sc-app h1 {
+    font-size: 30px;
+    line-height: 34px;
+  }
+}
+
+/* The page's own fill, for what stays in place while the rest of the page passes under it. */
+.sc-page-fill {
+  background-color: var(--sc-page);
 }
 
 /* Something for the glass to be in front of. A new tab has its own, and a picture is the person's. */
-:root[data-panels='glass'] #root,
-:root[data-panels='gradient'] #root {
+:root:is([data-panels='glass'], [data-panels='gradient']) :is(#root, .sc-page-fill) {
   background-image:
     radial-gradient(46% 60% at 6% 0%, color-mix(in oklab, var(--sc-accent) var(--sc-page-wash), transparent), transparent 78%),
     radial-gradient(42% 60% at 100% 34%, color-mix(in oklab, oklch(from var(--sc-accent) l c calc(h + 55)) var(--sc-page-wash), transparent), transparent 78%),
@@ -105,8 +118,7 @@
   --sc-page-wash: 11%;
 }
 
-:root[data-panels='glass'][data-performance] #root,
-:root[data-panels='gradient'][data-performance] #root {
+:root[data-panels][data-performance] :is(#root, .sc-page-fill) {
   background-image: none;
 }
 
@@ -228,6 +240,19 @@
   :root[data-font='mono']:not([data-page-nav]) .sc-sidebar {
     width: 248px;
   }
+}
+
+/* For the same reason, a choice in settings, a menu and a time. */
+:root[data-font='mono'] .sc-row-select {
+  width: 18rem !important;
+}
+
+:root[data-font='mono'] .sc-popup[role='menu'] {
+  min-width: 18rem;
+}
+
+:root[data-font='mono'] .sc-input[type='time'] {
+  min-width: 11rem;
 }
 
 /* A key to press, in running text. The same as `Keys` draws in a list. */

@@ -1,7 +1,7 @@
 export { cx } from './cx'
 export { Button } from './components/Button'
 export { Checkbox, Input, Select, Switch, Textarea, Tick } from './components/Field'
-export { useMark } from './mark'
+export { useMark, watchMarks } from './mark'
 export { Icon, type IconLook, type IconName } from './components/Icon'
 export { Chip } from './components/Chip'
 export { IconButton } from './components/IconButton'

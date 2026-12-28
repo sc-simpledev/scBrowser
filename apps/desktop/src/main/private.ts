@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { app } from 'electron'
-import { DEFAULT_NEW_TAB, type Bookmark, type NewTabConfig, type Settings } from '@scbrowser/shared'
+import { DEFAULT_NEW_TAB, type Bookmark, type NewTabConfig, type NewTabWidgetId, type Settings } from '@scbrowser/shared'
 import { isRoutePath, sweepRoutes } from './vpn/privateRoute'
 import type { SettingsStore } from './settings'
 import type { BookmarksRepo } from './storage/bookmarks'
@@ -74,12 +74,15 @@ export function openPrivateWindow(settings: Settings, bookmarks: Bookmark[], rou
   spawn(process.execPath, args, { detached: true, stdio: 'ignore', env: selfEnv() }).unref()
 }
 
+/** Quick AI has no key here, notes belong to the main profile, and nothing is kept of the others (browserCore.ts). */
+const NOT_HERE: readonly NewTabWidgetId[] = ['ai', 'notes', 'reading', 'watching', 'briefs', 'focus', 'privacy']
+
 function privateNewTab(saved: NewTabConfig): NewTabConfig {
   const config = { ...DEFAULT_NEW_TAB, ...saved }
   return {
     ...config,
-    // Quick AI has no key here, and notes and pictures belong to the main profile.
-    widgets: config.widgets.filter((widget) => widget.id !== 'ai' && widget.id !== 'notes'),
+    widgets: config.widgets.filter(({ id }) => !NOT_HERE.includes(id)),
+    // A picture belongs to the main profile.
     background: config.background === 'image' ? 'none' : config.background,
     imageVersion: 0,
     notes: '',

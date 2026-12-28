@@ -30,7 +30,7 @@ h1{margin:0;font-size:var(--sc-text-display);line-height:1.1;font-weight:var(--s
 .sc-prose :is(h1,h2){margin:var(--sc-space-4) 0 0;font-size:var(--sc-text-lg);line-height:1.3;letter-spacing:-.01em}
 .sc-prose h3{margin:var(--sc-space-2) 0 0;font-size:var(--sc-text-md)}
 h2,h3{break-after:avoid}
-button{border:0;font:inherit}
+button{border:0;background:none;font:inherit}
 .sources{margin-top:var(--sc-space-8);font-size:var(--sc-text-sm)}
 .sources h2{margin:0 0 var(--sc-space-2);font-size:var(--sc-text-lg)}
 .sources ol{margin:0;padding-left:var(--sc-space-6)}
@@ -353,7 +353,8 @@ export function BriefReader({
   }, [issue.id])
   // Set in columns, or on cards, a part at a time: down one column and up to the next is only pleasant for a few lines.
   const look = useMark('data-brief')
-  const parts = look === 'cards' || look === 'newspaper' ? briefParts(issue.text) : [issue.text]
+  const inParts = look === 'cards' || look === 'newspaper'
+  const parts = inParts ? briefParts(issue.text) : [issue.text]
   const at = list.findIndex((one) => one.id === issue.id)
   const newer = at > 0 ? list[at - 1] : undefined
   const older = at >= 0 ? list[at + 1] : undefined
@@ -451,7 +452,7 @@ export function BriefReader({
               </p>
             )}
             <div ref={proseRef} className="select-text">
-              {parts.length === 1 ? (
+              {!inParts ? (
                 <ReplyMarkdown text={issue.text} onOpenLink={openLink} sources={issue.sources} onOpenSource={openSource} />
               ) : (
                 parts.map((part, index) => (

@@ -51,10 +51,8 @@ test('Esc stops a reply from anywhere on the assistant page, not only in its box
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
 
   // With the focus on the page itself, Esc stops the reply.
-  await page.evaluate(() => {
-    document.getElementById('own-esc')?.remove()
-    ;(document.activeElement as HTMLElement | null)?.blur()
-  })
+  // Left rather than taken away, as the keyboard would go back to the message box from one that's gone (keepFocus.ts).
+  await page.evaluate(() => document.getElementById('own-esc')?.blur())
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0)

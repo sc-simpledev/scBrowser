@@ -51,7 +51,8 @@ export const WHATS_NEW: ReleaseNotes[] = [
       'Appearance has moved out of Settings to sc:design, along with where your tabs, bookmarks and toolbar buttons go. sc:appearance and your old links open it, and searching Settings still finds everything.',
       'Pick another search engine from the magnifying glass and its icon takes the glass’s place, in the address bar and on a new tab.',
       'Menus, lists and sets of choices work from the keyboard all the way through: arrows, Home, End, the first letter of a row, and Escape, which goes back to the button you came from. Arrows move along the tabs too, where Enter opens one and Delete closes it, and F6 goes to a question a site is asking.',
-      'Settings is in smaller groups. Default browser is under General, backing up your settings is under Your data, and privacy and AI are parted by what they’re about. scTerminal is under More tools in the menu.'
+      'Settings is in smaller groups. Default browser is under General, backing up your settings is under Your data, and privacy and AI are parted by what they’re about. scTerminal is under More tools in the menu.',
+      'Fixed: a long answer that arrived all at once left its end out of sight, in the assistant and Terra Code. Colours in the terminals are readable in light, and Windows’ contrast themes show which switches are on.'
     ]
   },
   {

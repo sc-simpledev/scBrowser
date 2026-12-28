@@ -19,7 +19,7 @@ const ago = (time: number) => {
   const days = calendarDaysBetween(time, Date.now())
   return days === 0 ? 'today' : days === 1 ? 'yesterday' : days < 30 ? `${days} days ago` : new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 }
-const size = (chars: number) => (chars < 1000 ? `${chars} characters` : `${Math.round(chars / 1000)}K characters`)
+const size = (chars: number) => (chars < 1000 ? plural(chars, 'character') : `${Math.round(chars / 1000)}K characters`)
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
 /** The name and a line about it, for a project not made yet. */
@@ -188,6 +188,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
         All projects
       </Button>
       <header className="-mt-3 flex flex-col gap-1">
+        <h1 className="sr-only">{project.name}</h1>
         <input
           // Keyed on its own value, not the project's time, so saving another field doesn't remount this one mid-edit.
           key={`name-${project.name}`}
@@ -196,7 +197,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
           maxLength={80}
           onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== project.name && save({ name: e.target.value })}
           onKeyDown={(e) => e.key === 'Enter' && !isComposing(e) && e.currentTarget.blur()}
-          className="-mx-2 h-12 rounded-md bg-transparent px-2 text-display font-semibold tracking-[-0.03em] hover:bg-panel"
+          className="-mx-2 h-12 rounded-md bg-transparent px-2 text-display text-ellipsis font-semibold tracking-[-0.03em] hover:bg-panel"
         />
         <input
           key={`description-${project.description}`}
@@ -206,7 +207,7 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
           maxLength={300}
           onBlur={(e) => e.target.value !== project.description && save({ description: e.target.value })}
           onKeyDown={(e) => e.key === 'Enter' && !isComposing(e) && e.currentTarget.blur()}
-          className="-mx-2 h-9 rounded-md bg-transparent px-2 text-ink-2 hover:bg-panel"
+          className="-mx-2 h-9 rounded-md bg-transparent px-2 text-ink-2 text-ellipsis hover:bg-panel"
         />
       </header>
       <div className="grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-8 max-[1000px]:grid-cols-1">
@@ -300,12 +301,12 @@ function ProjectPage({ id, chats, onBack, onStartChat, onChanged }: { id: string
             <h2 className="text-lg! leading-[1.3]!">Model and style</h2>
             <div className="flex min-h-11 items-center justify-between gap-3">
               <span className="shrink-0">Model</span>
-              <ModelPicker model={project.model?.model ?? 'Your usual model'} onChanged={() => undefined} project={{ name: project.name, model: project.model, onPick: (model) => save({ model }) }} button={PICK} />
+              <ModelPicker model={project.model?.model ?? 'Your usual'} onChanged={() => undefined} project={{ name: project.name, model: project.model, onPick: (model) => save({ model }) }} button={PICK} />
             </div>
             <div className="flex min-h-11 items-center justify-between gap-3">
               <span className="shrink-0">Reply style</span>
               <Select aria-label={`Reply style in ${project.name}`} className="w-44" value={project.style ?? ''} onChange={(e) => save({ style: projectStyle(e.target.value) })}>
-                <option value="">Your usual style</option>
+                <option value="">Your usual</option>
                 {REPLY_STYLES.map((style) => (
                   <option key={style.id} value={style.id}>
                     {style.name}

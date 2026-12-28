@@ -7,7 +7,8 @@ import { useSyncExternalStore } from 'react'
 const listeners = new Set<() => void>()
 let watcher: MutationObserver | null = null
 
-function subscribe(listener: () => void): () => void {
+/** Tells of any change to the marks, such as a look put on from Ctrl K. */
+export function watchMarks(listener: () => void): () => void {
   listeners.add(listener)
   if (!watcher) {
     watcher = new MutationObserver(() => listeners.forEach((tell) => tell()))
@@ -24,7 +25,7 @@ function subscribe(listener: () => void): () => void {
 /** A mark on the page's root, such as `data-icons`, kept up as it changes. Null while it isn't there: the look scTerra comes with. */
 export const useMark = (name: `data-${string}`): string | null =>
   useSyncExternalStore(
-    subscribe,
+    watchMarks,
     () => document.documentElement.getAttribute(name),
     () => null
   )

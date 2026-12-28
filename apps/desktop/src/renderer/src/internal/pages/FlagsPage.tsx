@@ -41,7 +41,7 @@ export function FlagsPage() {
       </Card>
       {changed && (
         // On a strip of the page's own white, so rows pass under it as they scroll.
-        <div className="sticky bottom-0 -mb-4 bg-page py-4">
+        <div className="sc-page-fill sticky bottom-0 -mb-4 py-4">
           <Button variant="primary" onClick={() => void api().invoke('browser:restart')}>
             Restart now
           </Button>

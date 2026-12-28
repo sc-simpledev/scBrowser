@@ -6,8 +6,8 @@ const body = `<main>
   <p id="reason"></p>
   <p id="url" class="quiet"></p>
   <div class="actions">
-    <button id="retry" type="button" class="btn primary">Try again</button>
-    <button id="http" type="button" class="btn" hidden>Continue without HTTPS</button>
+    <button id="retry" type="button" class="btn primary sc-btn sc-btn--primary">Try again</button>
+    <button id="http" type="button" class="btn sc-btn" hidden>Continue without HTTPS</button>
   </div>
   <p id="code" class="quiet"></p>
 </main>

@@ -252,6 +252,35 @@
 }
 
 /*
+ * In the system's own colours (Windows' contrast themes) every fill goes, and with it which button is
+ * pressed, which tab is open and the whole of a switch. These say so with the system's own.
+ */
+@media (forced-colors: active) {
+  :is(.sc-btn, .sc-seg, .sc-switch, .sc-panel):not(:focus-visible) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+
+  .sc-switch::after {
+    background: ButtonText;
+  }
+
+  :is(button, a, [role='tab'], [role='radio'], [role='option']):is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'], [aria-current]:not([aria-current='false'])) {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  :is(button, a, [role='tab'], [role='radio'], [role='option']):is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'], [aria-current]:not([aria-current='false'])) :not(img),
+  :is(button, a, [role='tab'], [role='radio'], [role='option']):is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'], [aria-current]:not([aria-current='false'])) {
+    color: HighlightText;
+  }
+
+  .sc-switch[aria-checked='true']::after {
+    background: HighlightText;
+  }
+}
+
+/*
  * Every control shows where the keyboard is, as the address bar does, including plain buttons, links
  * and rows that don't come from the kit. Anything marked outline-none draws its focus another way.
  */

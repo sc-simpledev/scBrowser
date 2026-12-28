@@ -1,10 +1,10 @@
 import { X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
-import { Button, Icon, Input, moveKeys, Select } from '@scbrowser/ui'
+import { Button, Icon, Input, moveKeys, Select, watchMarks } from '@scbrowser/ui'
 import { DEFAULT_SETTINGS, type Settings } from '@scbrowser/shared'
 import { api } from './api'
 import { PageHeader } from './PageHeader'
-import { announceSearching, type PageGroup, type PageParts } from './pageGroups'
+import { announceSearching, fragment, type PageGroup, type PageParts } from './pageGroups'
 import { ChangedLately, controlOf, Group, JUMP_TO_SETTING, SearchProvider, searchWords, type SettingJump } from './settingsParts'
 import { useSlashSearch } from './useSlashSearch'
 
@@ -102,15 +102,23 @@ export function SettingsShell({
   // Searching, or listing what's changed, shows matches from every part at once.
   const filtering = words.length > 0 || changedOnly
 
+  /** How many changes were made here: settings asked for before the last of them are older than what's shown. */
+  const edits = useRef(0)
   useEffect(() => {
-    const load = () => void api().invoke('settings:get').then(setSettings)
+    const load = () => {
+      const asked = edits.current
+      void api().invoke('settings:get').then((now) => asked === edits.current && setSettings(now))
+    }
     load()
     // Settings change elsewhere too (the command palette, another settings tab). Read them again on
     // coming back, or a list such as the toolbar's buttons is saved from this page's old copy.
     const again = () => document.visibilityState === 'visible' && load()
     document.addEventListener('visibilitychange', again)
     addEventListener('focus', again)
+    // A look put on from Ctrl K, taken off by its Undo or picked in another window shows on this page at once, so what's ticked has to follow.
+    const unwatch = watchMarks(again)
     return () => {
+      unwatch()
       document.removeEventListener('visibilitychange', again)
       removeEventListener('focus', again)
     }
@@ -120,7 +128,7 @@ export function SettingsShell({
   useEffect(() => {
     if (!loaded) return
     const show = () => {
-      const part = decodeURIComponent(location.hash.slice(1)).split('/')[1]
+      const part = fragment().split('/')[1]
       if (!part) return
       onceDrawn(() => {
         const target = document.getElementById(part)
@@ -163,6 +171,7 @@ export function SettingsShell({
   if (!settings) return null
 
   const update: Update = (patch) => {
+    edits.current++
     // From the latest state, so two quick changes in a row both stick.
     setSettings((current) => (current ? { ...current, ...patch } : current))
     void api().invoke('settings:set', patch)

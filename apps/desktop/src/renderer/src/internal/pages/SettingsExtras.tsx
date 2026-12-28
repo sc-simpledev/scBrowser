@@ -1,6 +1,6 @@
 import { Plus, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Button, Checkbox, cx, Input, Keys, Select } from '@scbrowser/ui'
+import { Button, Checkbox, cx, Input, Keys } from '@scbrowser/ui'
 import {
   CLEAR_KINDS,
   CLEAR_RANGES,
@@ -26,7 +26,7 @@ import {
   type ShortcutId
 } from '@scbrowser/shared'
 import { api } from '../api'
-import { Row, Searchable, Section } from '../settingsParts'
+import { Row, RowSelect, Searchable, Section } from '../settingsParts'
 import { isComposing } from '../../shared/composing'
 
 type Update = (patch: Partial<Settings>) => void
@@ -61,9 +61,8 @@ export function ClearDataPanel() {
   return (
     <>
       <Row label="Time range" keywords="clear delete erase history cookies cache">
-        <Select
+        <RowSelect
           aria-label="Time range"
-          className="w-64 max-w-full"
           value={range}
           onChange={(e) => {
             setRange(e.target.value as ClearRange)
@@ -75,7 +74,7 @@ export function ClearDataPanel() {
               {option.label}
             </option>
           ))}
-        </Select>
+        </RowSelect>
       </Row>
       <Searchable text="clear delete history downloads cookies site data cache">
         <fieldset className="flex flex-col gap-4 py-3">
@@ -188,7 +187,7 @@ export function HomePageRow({ settings, update }: { settings: Settings; update: 
       <Input
         aria-label="Home page"
         placeholder="New tab page"
-        className="w-64! max-w-full"
+        className="sc-row-select w-[16rem]! max-w-full"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={save}

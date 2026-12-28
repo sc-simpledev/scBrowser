@@ -32,7 +32,7 @@ export const READER_CSP =
 
 const css = `
 body { display: block; line-height: 1.7; }
-main { display: block; max-width: 680px; margin: 0 auto; padding: var(--sc-space-12) var(--sc-space-6); translate: none; }
+main { display: block; justify-items: normal; max-width: 680px; margin: 0 auto; padding: var(--sc-space-12) var(--sc-space-6); translate: none; }
 main > h1:first-child { margin-bottom: var(--sc-space-3); }
 h2, h3 { margin: 1.6em 0 0.5em; font-weight: var(--sc-weight-semibold); letter-spacing: -0.015em; line-height: 1.25; }
 h2 { font-size: 1.35em; }

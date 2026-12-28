@@ -220,9 +220,9 @@ export function SessionPanel(props: SessionPanelProps) {
     <aside aria-label="Session" className="flex h-full w-full flex-col bg-sidebar">
       {/* Geist Mono is wide, and the panel isn't. */}
       <div className="flex shrink-0 items-center gap-2 pt-3 pr-3 pb-2 pl-4 in-data-[font=mono]:gap-1">
-        <div role="tablist" aria-label="Session panel" className="sc-seg sc-seg--sm in-data-[font=mono]:gap-0">
+        <div role="tablist" aria-label="Session panel" className="sc-seg sc-seg--sm">
           {(['session', 'files', 'settings'] as const).map((name) => (
-            <button key={name} type="button" role="tab" aria-selected={tab === name} onClick={() => onTab(name)} className="px-2.5! in-data-[font=mono]:px-1!">
+            <button key={name} type="button" role="tab" aria-selected={tab === name} onClick={() => onTab(name)} className="px-2.5! in-data-[font=mono]:px-1.5!">
               {name === 'session' ? 'Session' : name === 'files' ? 'Files' : 'Settings'}
             </button>
           ))}

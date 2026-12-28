@@ -274,7 +274,7 @@ function IssueRow({ issue, onOpen, inPanel }: { issue: BriefIssue; onOpen: () =>
         <SiteTile name={issue.title} className={cx(full && 'self-start')} />
         <span className={ROW_TEXT}>
           <span className="flex min-w-0 items-baseline gap-3">
-            <span className={cx(ROW_TITLE, issue.unseen ? 'font-semibold' : 'text-ink-2')}>{issue.title}</span>
+            <span className={cx('sc-brief-title', ROW_TITLE, issue.unseen ? 'font-semibold' : 'text-ink-2')}>{issue.title}</span>
             {issue.unseen && <span className="shrink-0 text-sm font-semibold text-accent-ink">New</span>}
           </span>
           {full && (
@@ -384,8 +384,13 @@ export function BriefsPage() {
     else history.replaceState(null, '', location.pathname + location.search)
     pushed.current = false
     setReading(null)
-    // Back where it was in the list.
-    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'nearest' }))
+    // Back where it was in the list, the keyboard too.
+    if (!id) return
+    requestAnimationFrame(() => {
+      const row = document.getElementById(id)
+      row?.scrollIntoView({ block: 'nearest' })
+      row?.focus({ preventScroll: true })
+    })
   }, [reading])
 
   // Opens the brief named in the address, or else the newest unread one, as a morning paper does.

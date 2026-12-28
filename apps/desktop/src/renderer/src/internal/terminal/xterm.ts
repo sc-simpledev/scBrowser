@@ -2,7 +2,7 @@ import type { Terminal } from '@xterm/xterm'
 import { parseTerminalAsk, terminalWebLinksInCells, TERMINAL_ASK_OSC, type TerminalCell } from '@scbrowser/shared'
 
 /** The page's colours, so a terminal suits light and dark like everything else. */
-export function themeColours() {
+function themeColours() {
   const css = getComputedStyle(document.documentElement)
   const token = (name: string) => css.getPropertyValue(name).trim()
   return {
@@ -14,7 +14,10 @@ export function themeColours() {
   }
 }
 
-export const monoFont = () => getComputedStyle(document.documentElement).getPropertyValue('--sc-font-mono').trim() || 'monospace'
+const monoFont = () => getComputedStyle(document.documentElement).getPropertyValue('--sc-font-mono').trim() || 'monospace'
+
+/** How every terminal looks. Programs pick their colours for a dark screen: one that wouldn't read on this one, as yellow on white, is made darker or lighter. */
+export const terminalLook = () => ({ fontFamily: monoFont(), lineHeight: 1.25, cursorBlink: true, theme: themeColours(), minimumContrastRatio: 4.5 })
 
 /** Recolours the terminal when the page switches between light and dark. Returns how to stop. */
 export function followTheme(terminal: Terminal): () => void {

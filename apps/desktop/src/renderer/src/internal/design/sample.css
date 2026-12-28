@@ -1,5 +1,6 @@
 /* The small pictures at sc://design (LookSample.tsx). They sit in a shadow root over the app's own tokens and controls, so only their sizes and places are here. */
-:host { display: block; }
+/* In the system's own colours too, as what each look is like is what they're for. */
+:host { display: block; forced-color-adjust: none; }
 * { box-sizing: border-box; }
 p, h1, h2 { margin: 0; }
 .sample { height: 100%; font-size: 11px; line-height: 1.3; background: var(--sc-page); }
@@ -26,6 +27,8 @@ p, h1, h2 { margin: 0; }
 .window .page { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 0; padding: 10px; background: var(--sc-page); }
 .window .sc-panel { display: flex; flex-direction: column; gap: 7px; }
 .window p, .window h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A fifth wider than the others, which would cut its heading short in the narrowest tile. */
+.look[data-font='mono'] .window h1 { font-size: 12px; }
 
 .blocks { display: flex; gap: 8px; height: 100%; padding: 10px; }
 .blocks :is(i, b, .fill, .row) { display: block; border-radius: var(--sc-radius-tiny); }

@@ -184,7 +184,7 @@ export function HistoryPage() {
       {entries.length === 0 && <NoMatches />}
       {[...days].map(([day, visits]) => (
         <section key={day} aria-label={day} className="flex flex-col">
-          <h2 className={cx(LIST_LABEL, 'sticky top-0 z-10 bg-page py-1.5')}>{day}</h2>
+          <h2 className={cx(LIST_LABEL, 'sc-page-fill sticky top-0 z-10 py-1.5')}>{day}</h2>
           <ul className={LIST}>
             {(folding ? foldBySite(visits) : visits.map((entry) => ({ kind: 'page' as const, entry }))).map((row) => {
               if (row.kind === 'page') return <VisitRow key={row.entry.url} entry={row.entry} onRemove={remove} />
