@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { ACCENTS } from '../packages/shared/src/privacy'
+import { DEFAULT_LOOK, LOOK_PRESETS } from '../packages/shared/src/design'
 import { go, omnibox, setSetting } from './app'
 import { ARTICLES, openShowcase, VPN_LINKS, type Showcase } from './showcase'
 
@@ -14,6 +14,7 @@ import { ARTICLES, openShowcase, VPN_LINKS, type Showcase } from './showcase'
  */
 test.skip(!process.env.SCB_PROMO_OUT, 'Run by hand with SCB_PROMO_OUT=<folder>')
 const OUT = process.env.SCB_PROMO_OUT ?? join(tmpdir(), 'scb-promo')
+if (process.env.SCB_PROMO_OUT) mkdirSync(join(OUT, 'looks'), { recursive: true })
 
 let show: Showcase
 test.afterEach(async () => await show?.close())
@@ -157,7 +158,7 @@ test('make: a report, and a bug fixed in a project', async () => {
   await snap(900)
 })
 
-test('focus: a round of the timer, then every theme', async () => {
+test('focus: a round of the timer', async () => {
   show = await openShowcase()
   const { h, main, url } = show
   for (const article of ARTICLES.slice(1)) await main((g, address: string) => g.scbTabs.create(address, { activate: false }), url(article.path))
@@ -186,26 +187,108 @@ test('focus: a round of the timer, then every theme', async () => {
     await ahead((i / 40) * 14.55)
     await snap(110)
   }
+})
 
-  // The same moment in dark, and in each accent. The toolbar's own count is moved on to match.
-  await h.chrome.evaluate((ms) => {
-    const now = Date.now.bind(Date)
-    Date.now = () => now() + ms
-  }, 14.55 * 60_000)
-  await wait(1100)
-  snap = part('themes')
-  for (const { id: accent } of ACCENTS) {
-    await setSetting(h, { accent })
-    // An open page takes a new accent when it's next loaded.
-    await page.reload()
-    await page.addStyleTag({ content: '.sc-ring__value{transition:none!important}' })
-    await ahead(14.55)
-    for (const theme of ['light', 'dark'] as const) {
-      await setSetting(h, { theme })
-      await page.mouse.move(1, 1)
-      await snap(600)
-    }
+/** A new tab with enough on it for each layout to show what it does. */
+const newTab = (url: (path: string) => string) => ({
+  widgets: [{ id: 'logo', size: 'full' }, { id: 'search', size: 'full' }, { id: 'ai', size: 'full' }, { id: 'shortcuts', size: 'full' }, { id: 'calendar', size: 'half' }, { id: 'focus', size: 'half' }, { id: 'notes', size: 'half' }],
+  notes: 'Ask the harbour office about the 1936 survey',
+  topSites: false,
+  links: ARTICLES.map(({ title, path }) => ({ title, url: url(path) }))
+})
+
+test('search: one box, sent somewhere else, and Ctrl K', async () => {
+  show = await openShowcase()
+  const { h, main, url } = show
+  for (const article of ARTICLES) await main((g, address: string) => g.scbTabs.create(address, { activate: false }), url(article.path))
+  await go(h, 'sc://newtab')
+  const page = await h.page('sc://newtab')
+  await page.mouse.move(1, 1)
+  let snap = part('search')
+  await snap(1200)
+  await page.getByRole('button', { name: /Search with something else/ }).click()
+  await snap(500)
+  for (const name of ['DuckDuckGo', 'YouTube', 'Wikipedia']) {
+    await page.getByRole('menuitemradio', { name }).hover()
+    await snap(200)
   }
+  await page.getByRole('menuitemradio', { name: 'Wikipedia' }).click()
+  await page.mouse.move(1, 1)
+  await snap(500)
+  await typeOut(page, 'lighthouses of the north coast', snap)
+
+  await main((g) => g.scbTabs.activate(g.scbTabs.snapshot().tabs[1].id))
+  await wait(900)
+  snap = part('palette')
+  await snap(300)
+  await main((g) => g.scbActions.togglePalette())
+  const overlay = await h.overlay()
+  await overlay.getByRole('combobox', { name: 'Type a command' }).waitFor()
+  await snap(600)
+  await typeOut(overlay, 'design', snap)
+  await snap(400)
+})
+
+test('design: every look put on, any colour, and all of it in each', async () => {
+  test.setTimeout(420_000)
+  show = await openShowcase()
+  const { h, main, mock, url } = show
+  for (const article of ARTICLES) await main((g, address: string) => g.scbTabs.create(address, { activate: false }), url(article.path))
+  await setSetting(h, { newTab: newTab(url) })
+  await go(h, 'sc://design')
+  let page = await h.page('sc://design')
+  let snap = part('design')
+  await page.mouse.move(1, 1)
+  await snap(1500)
+  const looks = page.getByRole('radiogroup', { name: 'Ready-made looks' })
+  for (const { name } of LOOK_PRESETS.slice(1)) {
+    await looks.getByRole('radio', { name }).click()
+    await page.mouse.move(1, 1)
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.evaluate(() => document.querySelector('main')?.scrollTo(0, 0))
+    await snap(700)
+  }
+
+  // Once round the colours, with the toolbar and tabs in them too.
+  await setSetting(h, { ...DEFAULT_LOOK, accentTint: true })
+  await go(h, 'sc://newtab')
+  await wait(900)
+  snap = part('colours')
+  for (let i = 0; i < 48; i++) {
+    const hue = (185 + (i * 360) / 48) % 360
+    const at = (n: number) => {
+      const k = (n + hue / 30) % 12
+      return Math.round(255 * (0.45 - 0.33 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0')
+    }
+    await setSetting(h, { ownAccent: `#${at(0)}${at(8)}${at(4)}` })
+    await snap(130)
+  }
+
+  // Each screen in each look, light and dark.
+  await setSetting(h, { ...DEFAULT_LOOK })
+  await go(h, 'sc://assistant')
+  page = await h.page('sc://assistant')
+  const box = page.getByRole('textbox', { name: 'Message the assistant' })
+  mock.reply = ['Here’s how the three compare.\n\n| Station | Wind | Pressure |\n|---|---|---|\n| North point | 14 kn | 1012 |\n| East reef | 22 kn | 1008 |\n| South bay | 9 kn | 1015 |\n\n**East reef is the one to watch.** Its pressure has dropped since this morning, and the wind is still rising.']
+  await box.fill('Compare this morning’s readings')
+  await box.press('Enter')
+  await expect(page.getByText('still rising')).toBeVisible({ timeout: 30_000 })
+  const chat = await main((g) => g.scbTabs.snapshot().activeId as number)
+  const more = async (address: string) => {
+    await main((g, to: string) => g.scbTabs.create(to), address)
+    await wait(1200)
+    return main((g) => g.scbTabs.snapshot().activeId as number)
+  }
+  const screens = { chat, tab: await more('sc://newtab'), brief: await more('sc://briefs/#i1'), focus: await more('sc://focus') }
+  for (const { id, look } of LOOK_PRESETS)
+    for (const theme of ['light', 'dark'] as const) {
+      await setSetting(h, { ...look, theme })
+      for (const [screen, tab] of Object.entries(screens)) {
+        await main((g, to: number) => g.scbTabs.activate(to), tab)
+        await wait(420)
+        show.snap(join(OUT, 'looks', `${id}-${theme}-${screen}.png`))
+      }
+    }
 })
 
 test('private: the VPN, passwords and a brief', async () => {

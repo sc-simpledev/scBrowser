@@ -17,6 +17,8 @@ html, body { margin: 0; background: var(--sc-page); }
 .words { left: 96px; font-weight: 600; letter-spacing: -.042em; line-height: 1.04; }
 .words > span { display: block; overflow: hidden; padding: 0 .1em .14em .06em; margin: 0 0 -.14em -.06em; white-space: nowrap; }
 .words > span > span { display: block; }
+#wall { inset: 0; transform-origin: 960px 540px; }
+#wall canvas { position: absolute; border-radius: 0 16px 16px 16px; }
 #dot { background: var(--sc-accent); }
 #close { left: 96px; display: flex; align-items: center; gap: 28px; }
 #close .sc-btn { height: 84px; padding: 0 40px; font-size: 34px !important; border-radius: 0 20px 20px 20px; letter-spacing: -.02em; }

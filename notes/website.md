@@ -10,4 +10,4 @@ The landing page's scenes are `SCENES` in `index.html` (word, shot, text, alt): 
 
 ## The film
 
-`promo/` makes a 29-second film of scTerra from real windows (`promo/README.md` has the steps). The owner asked for it on 2026-12-23; the finished file was sent to them and isn't in the repository. It's cut to 1.2.0 as published, so it shows a citation scrolling to its passage but not the mark, which only works from the next version.
+`promo/` makes a 60-second film of scTerra from real windows, and holds the finished one, `promo/scTerra-1.3.0.mp4` (`promo/README.md` has the steps). The owner asked for it on 2026-12-29 and for it to be in the repository. It goes through browsing, search, the assistant, a report, Terra Code, four quick shots and Ctrl K, then the looks at sc://design. A 29-second one, cut to 1.2.0, was sent to them on 2026-12-23 and never kept here; `git show bfed006:promo/film.js` is its cut.

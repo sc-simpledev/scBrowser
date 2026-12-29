@@ -4,6 +4,7 @@ All published on sc-simpledev/scTerra for Linux, Windows and both Macs unless no
 
 | Version | Date | Tag commit | In a line |
 |---|---|---|---|
+| 1.3.0 | 2026-12-29 | `bfed006` | The Design Update: every part of the look at sc:design, eight ready-made looks, search engines' icons, menus by keyboard, Settings regrouped, over 80 fixes. Release run 52414736100; the first tag's run (52395457916) failed twice on an Intel Mac unit test, so the tag was moved before publishing |
 | 1.2.4 | 2026-12-27 | `d56f1e1` | Site colours over the whole window, Now playing and the logo on a new tab, another engine from the magnifying glass, the new logo. Release run 52189751758 |
 | 1.2.3 | 2026-12-26 | `f78b223` | Claude or ChatGPT in the side panel, blocking on the page as well as on requests, the New topbar flag, private windows through the VPN, QR codes in pictures, notes and `main/` reorganised. Release run 51910014371, every job passed first time, published at 06:43 UTC |
 | 1.2.2 | 2026-12-24 | `30a7efa` | PDFs print as they are, drops on bookmarks and tabs, the assistant's own retries, a screensaver flag, shorter menus, about 90 fixes. Release run 51511528372; the first tag's run (51508666466) failed on the Intel Mac's unit tests, so the tag was moved before publishing |

@@ -19,10 +19,9 @@ Also [SUGGESTIONS.md](SUGGESTIONS.md) (open ideas only: built ones are deleted),
 
 **Keep it short:** after a round, change "Where things stand", put what a later session must know into the right note as how it works now rather than as a story of the round, add what nobody could check to `notes/gaps.md`, and add one line to `notes/releases.md`. Lists of what was fixed belong in commit messages. (This file was 172 KB until 1.2.3; the old one is `git show 30a7efa:CONTEXT.md`.)
 
-## Where things stand (2026-12-28)
+## Where things stand (2026-12-29)
 
-- **Latest published:** 1.2.4 (tag `v1.2.4` at `d56f1e1`, 2026-12-27): Site colours over the whole window; Now playing and the logo on a new tab; the magnifying glass picks another search engine; the new logo everywhere.
-- **1.3.0, the Design Update, is on `main`, ready for the owner's tag** (2026-12-28): every part of the look can be changed at sc://design, with eight ready-made looks; Appearance and Layout moved there from Settings; a picked search engine shows as its icon; menus work by keyboard and the crowded ones are shorter. See "Design" in notes/interface.md.
+- **Latest published:** 1.3.0, the Design Update (tag `v1.3.0` at `bfed006`, 2026-12-29): every part of the look can be changed at sc://design, with eight ready-made looks; Appearance and Layout moved there from Settings; a picked search engine shows as its icon; menus work by keyboard and the crowded ones are shorter. See "Design" in notes/interface.md.
 - **The hosted Worker** was last changed in 1.2.2. The owner deploys it, and whether they have since isn't known here.
 - **1.2.3 moved files:** `main/` is in folders by subject (see "Layout"), the side panel is `components/assistant/`, and `releaseNNN.test.ts` files are in `releases/`. Older commits and notes give the old paths.
 - **Built:** a full browser (tabs down the side or across the top, groups, split view, workspaces, containers, private windows, installed sites, extensions with side panels, DRM), an AI assistant (side panel and sc://assistant with reports, projects, artifacts, briefs, agent mode), Terra Code (a coding agent like Claude Code, with git, GitHub, cloud and SSH runs), a VPN with a bundled Xray core, a password vault, folder sync, a focus timer and site blocker, and custom installers.
@@ -93,7 +92,7 @@ CI (`.github/workflows/ci.yml`) runs on pushes to `main` and pull requests: Linu
 | `server` | The hosted AI service, a Cloudflare Worker (`worker.ts`, shared code in `src/`). `main.ts` was the deleted Deno app's entrypoint |
 | `e2e` | Playwright tests. `app.ts` is the harness, `aiMock.ts` fakes OpenAI and Anthropic servers, `releaseNNN.spec.ts` per round |
 | `index.html`, `docs/index.html`, `assets/` | The website (terra.scspace.app): landing page and downloads page |
-| `promo/` | A short film of scTerra and what makes it |
+| `promo/` | A one-minute film of scTerra (1.3.0) and what makes it |
 | `notes/` | The notes by area listed at the top; `notes/old/` holds files nothing uses any more |
 
 ## Architecture rules

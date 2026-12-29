@@ -115,16 +115,25 @@ def thump():
 
 
 # The tune: [bar start, length, chord, bass note]. A chord a bar; one a second for the four quick shots.
-SONG = [
-    (0, 2, 'G3 B3 D4 F#4', 'G1'),
-    (2, 2, 'D3 A3 C#4 E4 F#4', 'D2'), (4, 2, 'B3 D4 F#4 A4', 'B1'),
-    (6, 2, 'G3 B3 D4 F#4 A4', 'G1'), (8, 2, 'A3 C#4 E4 F#4', 'A1'), (10, 2, 'D3 A3 C#4 E4 F#4', 'D2'),
-    (12, 2, 'B3 D4 F#4 A4', 'B1'), (14, 2, 'G3 B3 D4 F#4 A4', 'G1'),
-    (16, 2, 'E3 G3 B3 D4 F#4', 'E2'), (18, 2, 'A3 D4 E4 G4', 'A1'),
-    (20, 1, 'D3 A3 C#4 F#4', 'D2'), (21, 1, 'C#3 A3 C#4 E4', 'C#2'), (22, 1, 'B3 D4 F#4 A4', 'B1'), (23, 1, 'G3 B3 D4 F#4', 'G1'),
-    (24, 2, 'A3 D4 E4 G4', 'A1'),
-    (26, 3.4, 'D3 A3 D4 F#4 A4 E5', 'D2'),
+G, D, B, A, E = ('G3 B3 D4 F#4 A4', 'G1'), ('D3 A3 C#4 E4 F#4', 'D2'), ('B3 D4 F#4 A4', 'B1'), ('A3 C#4 E4 F#4', 'A1'), ('E3 G3 B3 D4 F#4', 'E2')
+HANG = ('A3 D4 E4 G4', 'A1')
+SONG = [(0, 2, 'G3 B3 D4 F#4', 'G1')]
+# The page, the search, the question, its source, the report and the code, a bar at a time.
+SONG += [(2 + 2 * i, 2, *chord) for i, chord in enumerate([D, B, G, A, D, B, G, E, A, D, B, G, A, B, E, HANG])]
+SONG += [
+    (34, 1, 'D3 A3 C#4 F#4', 'D2'), (35, 1, 'C#3 A3 C#4 E4', 'C#2'), (36, 1, 'B3 D4 F#4 A4', 'B1'), (37, 1, 'G3 B3 D4 F#4', 'G1'),
+    (38, 2, *E), (40, 2, *HANG),
 ]
+SONG += [(42 + 2 * i, 2, *chord) for i, chord in enumerate([D, B, G, A, B, G, HANG])]
+SONG += [(56, 4.2, 'D3 A3 D4 F#4 A4 E5', 'D2')]
+END, DROP = 56, 42
+
+
+def beating(at):
+    """The drums rest while Ctrl K opens, and run up to the looks."""
+    return 2 <= at < 38 or DROP <= at < END - 1
+
+
 # Which chord note each quaver plays, and an octave up for the ones marked.
 FIGURE = [0, 2, 1, 3, 2, 4, 3, 1]
 
@@ -134,48 +143,54 @@ for start, length, chord, root in SONG:
     notes = [note(n) for n in chord.split()]
     for i, f in enumerate(notes):
         held.add(start, pad(f, length, 1000 if start < 2 else 1500), 0.13, (i / max(1, len(notes) - 1) - 0.5) * 1.1)
-    if start < 26:
+    if start < END:
         if start >= 2:
             # Held under the quick shots, walking elsewhere.
-            hits = [(0, 0.95)] if length == 1 else [(0, 0.7), (0.75, 0.22), (1.0, 0.45), (1.5, 0.45)]
+            hits = [(0, 1.9)] if 38 <= start < DROP else [(0, 0.95)] if length == 1 else [(0, 0.7), (0.75, 0.22), (1.0, 0.45), (1.5, 0.45)]
             for at, last in hits:
                 low.add(start + at, bass(note(root), last), 0.24)
         for q in range(int(length / 0.25)):
             f = notes[FIGURE[q % 8] % len(notes)] * 2
             level = (0.26 if start < 2 else 0.36) * (1 if q % 2 == 0 else 0.68)
             melody.add(start + q * 0.25, pluck(f, bright=0.8 if start < 2 else 1.15), level, 0.4 if q % 2 else -0.4)
-        if 12 <= start < 24:
-            # A second line, higher, for the middle of the film.
+        if 12 <= start < 38 or start >= DROP:
+            # A second line, higher, once the film is going.
             for at, n in ((0.5, -1), (1.25, -2)) if length == 2 else ((0.5, -1),):
                 melody.add(start + at, pluck(notes[n] * 4, 1.2, 1.4), 0.13, 0.15)
+        if start >= DROP:
+            # And a third under the looks, which answers it.
+            for at, n in ((0, 2), (0.75, 3), (1.5, 1)):
+                melody.add(start + at, pluck(notes[n % len(notes)] * 2, 1.1, 2.2), 0.24, -0.1)
 for i, n in enumerate(('D5', 'A5', 'F#5', 'D6')):
-    melody.add(26 + i * 0.125, pluck(note(n), 2.4, 1.5), 0.3 - i * 0.03, (-0.5, 0.4, -0.2, 0.5)[i])
+    melody.add(END + i * 0.125, pluck(note(n), 2.4, 1.5), 0.3 - i * 0.03, (-0.5, 0.4, -0.2, 0.5)[i])
 
-beats = [b * BEAT for b in range(int(2 / BEAT), int(26 / BEAT))]
-kicks = [at for at in beats if at < 24] + [24, 24.5, 26]
+beats = [b * BEAT for b in range(int(2 / BEAT), int(END / BEAT))]
+kicks = [at for at in beats if beating(at)] + [END]
 for at in kicks:
     drums.add(at, kick(), 0.5)
 for at in beats:
-    if at < 24 and round(at / BEAT) % 2 == 1:
+    if not beating(at):
+        continue
+    if round(at / BEAT) % 2 == 1:
         drums.add(at, clap(), 0.5, 0.05)
-    if 4 <= at < 24:
+    if at >= 4:
         drums.add(at + 0.25, hat(0.045), 0.24, 0.25)
-    if 8 <= at < 24:
+    if at >= 12:
         for k in (0.125, 0.375):
             drums.add(at + k, hat(0.02), 0.11, -0.3)
-# The run up to the end: the colours change twice a beat, and so does this.
-for i in range(16):
-    drums.add(24 + i * 0.125, clap(), 0.07 + 0.017 * i, -0.2 + 0.4 * (i % 2))
+# The runs up: to the looks, over two seconds, and to the end, over one.
+for start, count in ((DROP - 2, 16), (END - 1, 8)):
+    for i in range(count):
+        drums.add(start + i * 0.125, clap(), 0.07 + 0.27 * i / count, -0.2 + 0.4 * (i % 2))
 
 air.add(0.75, sweep(1.25), 0.2)
-air.add(24.2, sweep(1.8), 0.26)
+air.add(DROP - 2.4, sweep(2.4), 0.26)
+air.add(END - 1.8, sweep(1.8), 0.24)
 for at in cues['wipes']:
-    big = at in (2, 6, 12, 16, 26)
+    big = at in (2, 6, 12, 22, 28, DROP, 48, 52, END)
     air.add(at, sweep(0.55 if big else 0.3, up=False), 0.11 if big else 0.07, -0.3)
     if big:
-        low.add(at, thump(), 0.4 if at in (2, 26) else 0.24)
-for at in cues['flips']:
-    melody.add(at, pluck(note('D6'), 0.4, 1.6), 0.12)
+        low.add(at, thump(), 0.4 if at in (2, DROP, END) else 0.24)
 
 
 def key():
